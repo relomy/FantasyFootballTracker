@@ -1,0 +1,237 @@
+using System.Diagnostics;
+using System.Net;
+using FantasyFootball.Api.ErrorHandling;
+using FantasyFootball.Application.Abstractions;
+using FantasyFootball.Application.Validation;
+using FantasyFootball.Infrastructure.Providers.Sleeper;
+using Microsoft.AspNetCore.HttpLogging;
+using Microsoft.OpenApi.Models;
+using Polly;
+using Polly.Extensions.Http;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// ---------- logging
+builder.Services.AddLogging(logging =>
+{
+    logging.ClearProviders();
+    logging.AddConsole();
+    logging.AddDebug();
+});
+
+builder.Services.AddHttpLogging(o =>
+{
+    o.LoggingFields =
+        HttpLoggingFields.RequestPropertiesAndHeaders
+        | HttpLoggingFields.ResponsePropertiesAndHeaders
+        | HttpLoggingFields.Duration;
+
+    // By default, sensitive headers (Authorization) are redacted. We keep defaults.
+    // If you need to include extra headers later, add them carefully:
+    // o.RequestHeaders.Add("X-Correlation-Id");
+});
+
+// ---------- JSON options (camelCase)
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
+});
+
+// ---------- Swagger/OpenAPI
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(c =>
+{
+    c.SwaggerDoc(
+        "v1",
+        new OpenApiInfo
+        {
+            Title = "Fantasy Football Tracker API",
+            Version = "v1",
+            Description = "Minimal API for league/roster/waivers.",
+        }
+    );
+});
+
+// ---------- CORS (dev-friendly; tighten later)
+const string DevCors = "DevCors";
+builder.Services.AddCors(o =>
+{
+    var origins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
+    o.AddPolicy(
+        DevCors,
+        p =>
+        {
+            p.WithOrigins(origins ?? Array.Empty<string>())
+                .AllowAnyHeader()
+                .AllowAnyMethod()
+                .AllowAnyOrigin()
+                // enable this when you need cookies/auth headers from the browser:
+                //.AllowCredentials()
+            ;
+        }
+    );
+});
+
+// ---------- HttpClientFactory + Polly (wired but unused by the stub)
+builder
+    .Services.AddHttpClient(
+        "Sleeper",
+        client =>
+        {
+            client.BaseAddress = new Uri("https://api.sleeper.app/"); // placeholder for when we call Sleeper
+        }
+    )
+    .AddPolicyHandler(GetRetryPolicy()); // requires Polly.Extensions.Http
+
+// ---------- DI: providers (for now, only Sleeper)
+builder.Services.AddScoped<IFantasyProvider, SleeperProvider>();
+
+// ---------- DI: validators
+builder.Services.AddSingleton<ILeagueValidator, LeagueIdValidator>();
+builder.Services.AddSingleton<IProviderValidator, ProviderValidator>();
+
+var app = builder.Build();
+
+// ---------- Middleware
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+// ---------- Correlation scope: attach traceId to logs + echo in response header
+app.Use(
+    async (context, next) =>
+    {
+        // Prefer W3C Activity ID if present; fall back to Http TraceIdentifier
+        var traceId = Activity.Current?.Id ?? context.TraceIdentifier;
+        using (app.Logger.BeginScope(new Dictionary<string, object?> { ["traceId"] = traceId }))
+        {
+            context.Response.OnStarting(() =>
+            {
+                context.Response.Headers["X-Trace-Id"] = traceId;
+                return Task.CompletedTask;
+            });
+
+            await next();
+        }
+    }
+);
+
+app.UseHttpLogging();
+app.UseGlobalProblemDetails();
+app.UseCors(DevCors);
+
+// ---------- Endpoints
+
+// Health check
+app.MapGet("/api/health", () => Results.Ok(new { status = "ok", time = DateTimeOffset.UtcNow }));
+
+// GET /api/leagues/{provider}/{leagueId}
+app.MapGet(
+    "/api/leagues/{provider}/{leagueId}",
+    async Task<IResult> (
+        string provider,
+        string leagueId,
+        IFantasyProvider fantasy,
+        ILeagueValidator validator,
+        IProviderValidator providerValidator,
+        ILogger<Program> log,
+        CancellationToken ct
+    ) =>
+    {
+        validator.ValidateLeagueId(leagueId);
+        providerValidator.ValidateProvider(provider);
+
+        var league = await fantasy.GetLeagueAsync(leagueId, ct);
+        if (league is null)
+        {
+            log.LogInformation("League not found: {LeagueId}", leagueId);
+            return NotFoundProblem($"No league with id '{leagueId}'");
+        }
+        log.LogInformation("League retrieved: {LeagueId} ({Name})", league.LeagueId, league.Name);
+
+        return Results.Ok(league);
+    }
+);
+
+// GET /api/leagues/{provider}/{leagueId}/roster
+app.MapGet(
+    "/api/leagues/{provider}/{leagueId}/roster",
+    async Task<IResult> (
+        string provider,
+        string leagueId,
+        IFantasyProvider fantasy,
+        ILeagueValidator validator,
+        IProviderValidator providerValidator,
+        ILogger<Program> log,
+        CancellationToken ct
+    ) =>
+    {
+        validator.ValidateLeagueId(leagueId);
+        providerValidator.ValidateProvider(provider);
+
+        var roster = await fantasy.GetRostersAsync(leagueId, ct);
+        log.LogInformation(
+            "Roster retrieved for league {LeagueId} with {TeamCount} teams",
+            roster.LeagueId,
+            roster.Teams.Count
+        );
+
+        return Results.Ok(roster);
+    }
+);
+
+// GET /api/leagues/{provider}/{leagueId}/waivers
+app.MapGet(
+    "/api/leagues/{provider}/{leagueId}/waivers",
+    async Task<IResult> (
+        string provider,
+        string leagueId,
+        IFantasyProvider fantasy,
+        ILeagueValidator validator,
+        IProviderValidator providerValidator,
+        ILogger<Program> log,
+        CancellationToken ct
+    ) =>
+    {
+        validator.ValidateLeagueId(leagueId);
+        providerValidator.ValidateProvider(provider);
+
+        var waivers = await fantasy.GetWaiversAsync(leagueId, ct);
+        log.LogInformation(
+            "Waivers retrieved for league {LeagueId} with {Count} entries",
+            leagueId,
+            waivers.Count
+        );
+
+        return Results.Ok(waivers);
+    }
+);
+
+app.Run();
+
+static IResult BadRequestProblem(string field, string detail) =>
+    Results.Problem(
+        title: "Invalid request",
+        detail: detail,
+        statusCode: StatusCodes.Status400BadRequest,
+        extensions: new Dictionary<string, object?> { ["invalidField"] = field }
+    );
+
+static IResult NotFoundProblem(string detail) =>
+    Results.Problem(title: "Not Found", detail: detail, statusCode: StatusCodes.Status404NotFound);
+
+static IAsyncPolicy<HttpResponseMessage> GetRetryPolicy()
+{
+    // Basic exponential backoff for transient failures
+    return HttpPolicyExtensions
+        .HandleTransientHttpError() // 5xx, 408, network failures
+        .OrResult(msg => msg.StatusCode == HttpStatusCode.TooManyRequests)
+        .WaitAndRetryAsync(
+            3,
+            retryAttempt => TimeSpan.FromMilliseconds(200 * Math.Pow(2, retryAttempt))
+        );
+}
+
+public partial class Program { }
