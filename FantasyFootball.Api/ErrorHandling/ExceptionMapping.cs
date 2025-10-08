@@ -1,0 +1,70 @@
+using System.Diagnostics;
+using FantasyFootball.Application.Errors;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Mvc;
+
+namespace FantasyFootball.Api.ErrorHandling;
+
+public static class ExceptionMapping
+{
+    /// <summary>Registers a global exception handler that returns RFC7807 ProblemDetails.</summary>
+    public static void UseGlobalProblemDetails(this IApplicationBuilder app)
+    {
+        app.UseExceptionHandler(errorApp =>
+        {
+            errorApp.Run(async context =>
+            {
+                var feature = context.Features.Get<IExceptionHandlerFeature>();
+                var ex = feature?.Error;
+                var loggerFactory = context.RequestServices.GetRequiredService<ILoggerFactory>();
+                var log = loggerFactory.CreateLogger("GlobalExceptionHandler");
+
+                var (status, title, level) = ex switch
+                {
+                    ValidationException => (
+                        StatusCodes.Status400BadRequest,
+                        "Validation failed",
+                        LogLevel.Warning
+                    ),
+                    ResourceNotFoundException => (
+                        StatusCodes.Status404NotFound,
+                        "Resource not found",
+                        LogLevel.Information
+                    ),
+                    _ => (
+                        StatusCodes.Status500InternalServerError,
+                        "Unexpected error",
+                        LogLevel.Error
+                    ),
+                };
+
+                // structured log with traceId
+                var traceId = Activity.Current?.Id ?? context.TraceIdentifier;
+                log.Log(
+                    level,
+                    ex,
+                    "{Title}: {Message} (traceId={TraceId})",
+                    title,
+                    ex?.Message,
+                    traceId
+                );
+
+                var problem = new ProblemDetails
+                {
+                    Title = title,
+                    Status = status,
+                    Detail = ex?.Message,
+                    Instance = context.Request.Path,
+                };
+
+                // Add helpful extensions
+                problem.Extensions["traceId"] = Activity.Current?.Id ?? context.TraceIdentifier;
+                problem.Extensions["errorType"] = ex?.GetType().Name;
+
+                context.Response.StatusCode = status;
+                context.Response.ContentType = "application/problem+json";
+                await context.Response.WriteAsJsonAsync(problem);
+            });
+        });
+    }
+}
