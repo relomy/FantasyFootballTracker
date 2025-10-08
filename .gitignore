@@ -10,6 +10,7 @@ out/
 *.suo
 *.userprefs
 *.csproj.user
+*/Properties/launchSettings.json
 
 # Logs and generated files
 *.log
@@ -28,3 +29,7 @@ coverage/
 # Tools
 *.nupkg
 .nuget/
+
+# Local development / editor configs
+*.code-workspace
+other/
