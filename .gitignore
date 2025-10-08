@@ -1,0 +1,30 @@
+# Build
+bin/
+obj/
+out/
+
+# User-specific
+.vscode/
+.idea/
+*.user
+*.suo
+*.userprefs
+*.csproj.user
+
+# Logs and generated files
+*.log
+*.db
+*.sqlite
+
+# OS / misc
+.DS_Store
+Thumbs.db
+
+# Test results
+TestResults/
+coverage/
+*.trx
+
+# Tools
+*.nupkg
+.nuget/
