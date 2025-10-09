@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ThemeToggle } from "../components/ThemeToggle";
+import LeagueDemo from "../features/league/LeagueDemo";
 
 export default function App() {
   // mount-class to avoid FOUC
@@ -20,6 +21,10 @@ export default function App() {
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           Frontend scaffold is live. We’ll add pages next.
         </p>
+        {/* Demo */}
+        <div className="mt-6">
+          <LeagueDemo />
+        </div>
       </main>
     </div>
   );
