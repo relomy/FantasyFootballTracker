@@ -39,12 +39,12 @@ export default function LeagueDemo() {
     } catch (e: any) {
       let msg = "Something went wrong.";
 
-      if (e?.problem) {
-        const p = e.problem;
-        const title = p.title || "Unexpected error";
+      const p = e?.problem;
+      if (p) {
+        const title =
+          p.title || (e.status === 404 ? "Not Found" : "Unexpected error");
         const detail = p.detail ? ` — ${p.detail}` : "";
         const trace = p.traceId ? ` (trace ID: ${p.traceId})` : "";
-
         msg = `${title}${detail}${trace}`;
       } else if (e?.message) {
         msg = e.message;
