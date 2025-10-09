@@ -1,9 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
-import { getLeague } from "@/lib/apiClient";
-import type { League } from "@/types/dtos";
+import { useState, useEffect } from "react";
+import { useLeagueQuery } from "@/queries/league";
+import type {
+  League,
+  Roster,
+  WaiverEntry,
+  TeamWithPlayers,
+} from "@/types/dtos";
+import { useRostersQuery } from "@/queries/roster";
+import { useWaiversQuery } from "@/queries/waivers";
 
 const STORAGE_KEY = "fft-demo-form";
-
 type FormState = { provider: string; leagueId: string };
 
 export default function LeagueDemo() {
@@ -18,45 +24,16 @@ export default function LeagueDemo() {
     }
   });
 
-  const [data, setData] = useState<League | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  // Persist form
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
   }, [form]);
 
-  // Fetch on submit
-  const doFetch = async () => {
-    setLoading(true);
-    setError(null);
-    setData(null);
-    const ac = new AbortController();
-    try {
-      const league = await getLeague(form.provider, form.leagueId, ac.signal);
-      setData(league);
-    } catch (e: any) {
-      let msg = "Something went wrong.";
+  const { data, error, isFetching, refetch } = useLeagueQuery(
+    form.provider,
+    form.leagueId,
+    false
+  );
 
-      const p = e?.problem;
-      if (p) {
-        const title =
-          p.title || (e.status === 404 ? "Not Found" : "Unexpected error");
-        const detail = p.detail ? ` — ${p.detail}` : "";
-        const trace = p.traceId ? ` (trace ID: ${p.traceId})` : "";
-        msg = `${title}${detail}${trace}`;
-      } else if (e?.message) {
-        msg = e.message;
-      }
-
-      setError(msg);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Render
   return (
     <section className="space-y-4">
       <h2 className="text-lg font-semibold">League Demo</h2>
@@ -64,7 +41,7 @@ export default function LeagueDemo() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void doFetch();
+          void refetch();
         }}
         className="flex items-end gap-3"
       >
@@ -94,7 +71,7 @@ export default function LeagueDemo() {
         </button>
       </form>
 
-      {loading && (
+      {isFetching && (
         <div className="rounded-md border border-zinc-300 p-4 text-sm dark:border-zinc-700">
           Loading…
         </div>
@@ -102,27 +79,152 @@ export default function LeagueDemo() {
 
       {error && (
         <div className="rounded-md border border-red-300 bg-red-50 p-4 text-sm text-red-700 dark:border-red-800 dark:bg-red-950/50 dark:text-red-400">
-          ⚠️ {error}
+          {/* our apiClient formats a good message */}
+          ⚠️ {error.message ?? "Request failed"}
         </div>
       )}
 
+      {data && <LeagueCard league={data} />}
       {data && (
-        <div className="rounded-md border border-zinc-300 p-4 text-sm dark:border-zinc-700">
-          <div className="mb-2 font-semibold">{data.name}</div>
-          <div className="opacity-80">
-            <div>
-              <span className="opacity-70">LeagueId:</span> {data.leagueId}
+        <div className="space-y-6">
+          <RostersSection provider={form.provider} leagueId={form.leagueId} />
+          <WaiversSection provider={form.provider} leagueId={form.leagueId} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+function LeagueCard({ league }: { league: League }) {
+  return (
+    <div className="rounded-md border border-zinc-300 p-4 text-sm dark:border-zinc-700">
+      <div className="mb-2 font-semibold">{league.name}</div>
+      <div className="opacity-80">
+        <div>
+          <span className="opacity-70">LeagueId:</span> {league.leagueId}
+        </div>
+        <div>
+          <span className="opacity-70">Season:</span> {league.season}
+        </div>
+        <div>
+          <span className="opacity-70">Platform:</span> {league.platform}
+        </div>
+        <div>
+          <span className="opacity-70">Sport:</span> {league.sport}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RostersSection({
+  provider,
+  leagueId,
+}: {
+  provider: string;
+  leagueId: string;
+}) {
+  const { data, isFetching, error, refetch } = useRostersQuery(
+    provider,
+    leagueId,
+    true
+  );
+
+  return (
+    <section className="space-y-3">
+      <h3 className="font-semibold">Rosters</h3>
+      {isFetching && <div className="text-sm opacity-70">Loading rosters…</div>}
+      {error && (
+        <div className="text-sm text-red-500">
+          ⚠️ {error.message ?? "Failed to load rosters"}
+        </div>
+      )}
+      {data && data.teams.length === 0 && (
+        <div className="text-sm opacity-70">No teams.</div>
+      )}
+      {data && data.teams.length > 0 && (
+        <div className="grid gap-3 md:grid-cols-2">
+          {data.teams.map((t) => (
+            <div
+              key={t.team.teamId}
+              className="rounded-md border border-zinc-300 p-3 text-sm dark:border-zinc-700"
+            >
+              <div className="font-semibold mb-1">
+                {t.team.name}{" "}
+                <span className="opacity-60">({t.team.owner})</span>
+              </div>
+              <ul className="opacity-90">
+                {t.players.slice(0, 6).map((p) => (
+                  <li key={p.playerId} className="flex justify-between">
+                    <span>{p.fullName}</span>
+                    <span className="opacity-70">
+                      {p.position} · {p.nflTeam}
+                    </span>
+                  </li>
+                ))}
+                {t.players.length > 6 && (
+                  <li className="opacity-60">
+                    …and {t.players.length - 6} more
+                  </li>
+                )}
+              </ul>
             </div>
-            <div>
-              <span className="opacity-70">Season:</span> {data.season}
-            </div>
-            <div>
-              <span className="opacity-70">Platform:</span> {data.platform}
-            </div>
-            <div>
-              <span className="opacity-70">Sport:</span> {data.sport}
-            </div>
-          </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function WaiversSection({
+  provider,
+  leagueId,
+}: {
+  provider: string;
+  leagueId: string;
+}) {
+  const { data, isFetching, error } = useWaiversQuery(
+    provider,
+    leagueId,
+    undefined,
+    true
+  );
+
+  return (
+    <section className="space-y-3">
+      <h3 className="font-semibold">Waivers (latest)</h3>
+      {isFetching && <div className="text-sm opacity-70">Loading waivers…</div>}
+      {error && (
+        <div className="text-sm text-red-500">
+          ⚠️ {error.message ?? "Failed to load waivers"}
+        </div>
+      )}
+      {data && data.length === 0 && (
+        <div className="text-sm opacity-70">No waivers.</div>
+      )}
+      {data && data.length > 0 && (
+        <div className="rounded-md border border-zinc-300 p-3 text-sm dark:border-zinc-700">
+          <ul className="space-y-1">
+            {data.slice(0, 20).map((w, i) => (
+              <li key={i} className="flex justify-between">
+                <span>
+                  {w.player.fullName}{" "}
+                  <span className="opacity-60">({w.player.position})</span>
+                </span>
+                <span className="opacity-70">
+                  {w.status}
+                  {w.addedByTeamName || w.addedByTeamId ? (
+                    <>
+                      {" "}
+                      · {w.addedByTeamName ?? w.addedByTeamId}
+                      {w.addedByTeamId ? ` (${w.addedByTeamId})` : ""}
+                    </>
+                  ) : null}
+                  {typeof w.bidAmount === "number" ? ` · $${w.bidAmount}` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </section>

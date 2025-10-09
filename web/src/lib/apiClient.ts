@@ -1,5 +1,33 @@
 import { apiBase } from "@/lib/env";
-import type { League, ProblemDetails } from "@/types/dtos";
+import type { Roster, League, WaiverEntry, ProblemDetails } from "@/types/dtos";
+
+export async function getRosters(
+  provider: string,
+  leagueId: string,
+  signal?: AbortSignal
+): Promise<Roster> {
+  return getJson<Roster>(
+    `/api/leagues/${encodeURIComponent(provider)}/${encodeURIComponent(
+      leagueId
+    )}/roster`,
+    signal
+  );
+}
+
+export async function getWaivers(
+  provider: string,
+  leagueId: string,
+  week?: number,
+  signal?: AbortSignal
+): Promise<WaiverEntry[]> {
+  const q = week ? `?week=${encodeURIComponent(week)}` : "";
+  return getJson<WaiverEntry[]>(
+    `/api/leagues/${encodeURIComponent(provider)}/${encodeURIComponent(
+      leagueId
+    )}/waivers${q}`,
+    signal
+  );
+}
 
 type HttpError = {
   status: number;
