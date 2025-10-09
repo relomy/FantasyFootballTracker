@@ -1,0 +1,52 @@
+// Keep these lean; we’ll auto-generate from OpenAPI later.
+
+export type ProblemDetails = {
+  type?: string;
+  title?: string;
+  status?: number;
+  detail?: string;
+  instance?: string;
+  traceId?: string;
+  errorType?: string;
+};
+
+// League
+export type League = {
+  leagueId: string;
+  name: string;
+  season: number;
+  platform: string; // "sleeper"
+  sport: string; // "nfl"
+};
+
+// Roster shapes (for later steps)
+export type Player = {
+  playerId: string;
+  fullName: string;
+  position: string;
+  nflTeam: string;
+};
+
+export type Team = {
+  teamId: string; // e.g., "r1"
+  name: string; // e.g., "Team 1"
+  owner: string; // e.g., "Alice"
+};
+
+export type TeamWithPlayers = {
+  team: Team;
+  players: Player[];
+};
+
+export type Roster = {
+  leagueId: string;
+  teams: TeamWithPlayers[];
+};
+
+// Waivers (for later steps)
+export type WaiverEntry = {
+  player: Player;
+  status: "claimed" | "pending";
+  addedByTeamId: string;
+  bidAmount?: number | null;
+};
