@@ -49,5 +49,6 @@ export type WaiverEntry = {
   status: "claimed" | "pending";
   addedByTeamId: string | null;
   addedByTeamName?: string | null;
+  addedByOwnerId?: string | null; // new!
   bidAmount?: number | null;
 };
