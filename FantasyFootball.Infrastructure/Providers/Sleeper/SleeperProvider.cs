@@ -9,6 +9,7 @@ public sealed class SleeperProvider : IFantasyProvider
 {
     private readonly SleeperApiClient _api;
     private readonly IPlayersCatalog _catalog;
+    private readonly ILogger<SleeperProvider> _logger;
 
     public SleeperProvider(
         SleeperApiClient api,
@@ -18,21 +19,24 @@ public sealed class SleeperProvider : IFantasyProvider
     {
         _api = api;
         _catalog = catalog;
-        _ = log; // discard for now
+        _logger = log; // discard for now
     }
 
     public async Task<LeagueDto?> GetLeagueAsync(string leagueId, CancellationToken ct = default)
     {
         var league = await _api.GetLeagueAsync(leagueId, ct);
         if (league is null)
-            return null;
+        {
+            _logger.LogInformation("League {LeagueId} not found in Sleeper.", leagueId);
+            return null; // let API layer return 404 ProblemDetails
+        }
 
         return new LeagueDto(
-            LeagueId: league.league_id,
-            Name: league.name,
-            Season: league.season,
+            league.league_id,
+            league.name,
+            league.season,
             Platform: "sleeper",
-            Sport: string.IsNullOrWhiteSpace(league.sport) ? "nfl" : league.sport
+            Sport: "nfl"
         );
     }
 
@@ -43,6 +47,15 @@ public sealed class SleeperProvider : IFantasyProvider
             _api.GetRostersAsync(leagueId, ct),
             _catalog.GetSnapshotAsync(ct)
         );
+
+        if (users is null || rosters is null)
+        {
+            _logger.LogInformation(
+                "Rosters or users not found for league {LeagueId}. Returning empty roster.",
+                leagueId
+            );
+            return new RosterDto(leagueId, []);
+        }
 
         var usersById = users.ToDictionary(
             u => u.user_id,
@@ -86,6 +99,12 @@ public sealed class SleeperProvider : IFantasyProvider
             _catalog.GetSnapshotAsync(ct)
         );
 
+        if (rosters is null || txns is null)
+        {
+            _logger.LogInformation("Waivers not found for league {LeagueId}.", leagueId);
+            return Array.Empty<WaiverEntryDto>();
+        }
+
         var teamIdByRosterId = rosters.ToDictionary(r => r.roster_id, r => $"r{r.roster_id}");
         var result = new List<WaiverEntryDto>();
 
@@ -96,12 +115,16 @@ public sealed class SleeperProvider : IFantasyProvider
         )
         {
             if (t.adds is null || t.adds.Count == 0)
+            {
                 continue;
+            }
 
             foreach (var (playerId, rosterIdStr) in t.adds)
             {
                 if (!int.TryParse(rosterIdStr, out var rosterId))
+                {
                     continue;
+                }
 
                 teamIdByRosterId.TryGetValue(rosterId, out var teamId);
                 var status = string.Equals(t.status, "complete", StringComparison.OrdinalIgnoreCase)
