@@ -9,20 +9,20 @@ using Microsoft.Extensions.Options;
 
 namespace FantasyFootball.Infrastructure.Players;
 
-public sealed class SleeperFilePlayersCatalog : IPlayersCatalog
+public sealed class SleeperPlayersCatalog : IPlayersCatalog
 {
     private readonly IHttpClientFactory _httpFactory;
-    private readonly ILogger<SleeperFilePlayersCatalog> _log;
+    private readonly ILogger<SleeperPlayersCatalog> _log;
     private readonly SleeperStoreOptions _opts;
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private volatile PlayersSnapshot? _snapshot; // cached in-memory map
     private volatile string? _etag; // last known etag
 
-    public SleeperFilePlayersCatalog(
+    public SleeperPlayersCatalog(
         IHttpClientFactory httpFactory,
         IOptions<SleeperStoreOptions> options,
-        ILogger<SleeperFilePlayersCatalog> log
+        ILogger<SleeperPlayersCatalog> log
     )
     {
         _httpFactory = httpFactory;
