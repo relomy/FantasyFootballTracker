@@ -234,6 +234,25 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
         return (payloadPath, metaPath);
     }
 
+    public async Task<PlayersCatalogStatus> GetStatusAsync(CancellationToken ct = default)
+    {
+        // Ensure we have at least a snapshot (may load from disk or warm)
+        var snapshot = await GetSnapshotAsync(ct);
+
+        // Try read meta if present
+        var (_, metaPath) = Paths();
+        string? etag = null;
+        DateTimeOffset? lastUpdated = null;
+        if (File.Exists(metaPath))
+        {
+            var meta = await ReadMetaAsync(metaPath, ct);
+            etag = meta.Etag;
+            lastUpdated = meta.LastUpdatedUtc;
+        }
+
+        return new PlayersCatalogStatus(etag, lastUpdated, snapshot.Count);
+    }
+
     private sealed record CatalogMeta(
         string? Etag,
         DateTimeOffset LastUpdatedUtc,
