@@ -1,3 +1,5 @@
+/* TODO @config line should not be necessary? */
+@config "../../tailwind.config.js";
 @import "tailwindcss";
 
 /* optional helpers */
