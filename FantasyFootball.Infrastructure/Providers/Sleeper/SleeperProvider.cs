@@ -1,5 +1,6 @@
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Dtos;
+using FantasyFootball.Application.Players;
 using Microsoft.Extensions.Logging;
 
 namespace FantasyFootball.Infrastructure.Providers.Sleeper;
@@ -7,16 +8,16 @@ namespace FantasyFootball.Infrastructure.Providers.Sleeper;
 public sealed class SleeperProvider : IFantasyProvider
 {
     private readonly SleeperApiClient _api;
-    private readonly SleeperPlayersCache _playersCache;
+    private readonly IPlayersCatalog _catalog;
 
     public SleeperProvider(
         SleeperApiClient api,
-        SleeperPlayersCache playersCache,
+        IPlayersCatalog catalog,
         ILogger<SleeperProvider> log
     )
     {
         _api = api;
-        _playersCache = playersCache;
+        _catalog = catalog;
         _ = log; // discard for now
     }
 
@@ -37,10 +38,10 @@ public sealed class SleeperProvider : IFantasyProvider
 
     public async Task<RosterDto> GetRostersAsync(string leagueId, CancellationToken ct = default)
     {
-        var (users, rosters, players) = await TaskHelpers.WhenAll(
+        var (users, rosters, snapshot) = await TaskHelpers.WhenAll(
             _api.GetUsersAsync(leagueId, ct),
             _api.GetRostersAsync(leagueId, ct),
-            _playersCache.GetAsync(ct)
+            _catalog.GetSnapshotAsync(ct)
         );
 
         var usersById = users.ToDictionary(
@@ -61,7 +62,7 @@ public sealed class SleeperProvider : IFantasyProvider
             var playerDtos = new List<PlayerDto>();
             foreach (var pid in r.players ?? Enumerable.Empty<string>())
             {
-                var dto = MapPlayer(pid, players);
+                var dto = MapPlayer(pid, snapshot);
                 playerDtos.Add(dto);
             }
 
@@ -79,10 +80,10 @@ public sealed class SleeperProvider : IFantasyProvider
         var state = await _api.GetNflStateAsync(ct);
         var week = state?.week ?? 1;
 
-        var (rosters, txns, players) = await TaskHelpers.WhenAll(
+        var (rosters, txns, snapshot) = await TaskHelpers.WhenAll(
             _api.GetRostersAsync(leagueId, ct),
             _api.GetTransactionsAsync(leagueId, week, ct),
-            _playersCache.GetAsync(ct)
+            _catalog.GetSnapshotAsync(ct)
         );
 
         var teamIdByRosterId = rosters.ToDictionary(r => r.roster_id, r => $"r{r.roster_id}");
@@ -109,7 +110,7 @@ public sealed class SleeperProvider : IFantasyProvider
 
                 result.Add(
                     new WaiverEntryDto(
-                        Player: MapPlayer(playerId, players),
+                        Player: MapPlayer(playerId, snapshot),
                         Status: status,
                         AddedByTeamId: teamId,
                         BidAmount: t.waiver_bid.HasValue
@@ -123,17 +124,11 @@ public sealed class SleeperProvider : IFantasyProvider
         return result;
     }
 
-    private static PlayerDto MapPlayer(string playerId, Dictionary<string, SleeperPlayer> players)
+    private static PlayerDto MapPlayer(string playerId, PlayersSnapshot snapshot)
     {
-        if (players.TryGetValue(playerId, out var p))
+        if (snapshot.TryGet(playerId, out var p))
         {
-            var full = p.full_name ?? $"{p.first_name} {p.last_name}".Trim();
-            return new PlayerDto(
-                PlayerId: playerId,
-                FullName: string.IsNullOrWhiteSpace(full) ? playerId : full,
-                Position: p.position ?? "UNK",
-                NflTeam: p.team ?? "FA"
-            );
+            return new PlayerDto(playerId, p.FullName, p.Position, p.NflTeam);
         }
 
         // unknown player (edge cases)
