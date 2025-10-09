@@ -100,22 +100,23 @@ public sealed class SleeperProvider : IFantasyProvider
             _catalog.GetSnapshotAsync(ct)
         );
 
-        // Map user_id → display name
         var usersById = users.ToDictionary(
             u => u.user_id,
             u => u.display_name,
             StringComparer.Ordinal
         );
 
-        // Map roster_id → owner name
-        var teamNameByRosterId = new Dictionary<int, string>();
+        // map roster_id → (owner_id, name)
+        var teamInfoByRosterId = new Dictionary<int, (string? ownerId, string displayName)>();
         foreach (var r in rosters)
         {
-            string? ownerName = null;
-            if (r.owner_id is not null && usersById.TryGetValue(r.owner_id, out var name))
-                ownerName = name;
+            string? name = null;
+            if (r.owner_id is not null && usersById.TryGetValue(r.owner_id, out var n))
+            {
+                name = n;
+            }
 
-            teamNameByRosterId[r.roster_id] = ownerName ?? $"Team {r.roster_id}";
+            teamInfoByRosterId[r.roster_id] = (r.owner_id, name ?? $"Team {r.roster_id}");
         }
 
         var result = new List<WaiverEntryDto>();
@@ -127,12 +128,14 @@ public sealed class SleeperProvider : IFantasyProvider
         )
         {
             if (t.adds is null || t.adds.Count == 0)
+            {
                 continue;
+            }
 
             foreach (var (playerId, rosterId) in t.adds)
             {
                 var teamId = $"r{rosterId}";
-                teamNameByRosterId.TryGetValue(rosterId, out var teamName);
+                teamInfoByRosterId.TryGetValue(rosterId, out var teamInfo);
 
                 var status = string.Equals(t.status, "complete", StringComparison.OrdinalIgnoreCase)
                     ? "claimed"
@@ -143,8 +146,11 @@ public sealed class SleeperProvider : IFantasyProvider
                         Player: MapPlayer(playerId, snapshot),
                         Status: status,
                         AddedByTeamId: teamId,
-                        AddedByTeamName: teamName,
-                        BidAmount: t.settings?.WaiverBid is int bid ? Convert.ToDecimal(bid) : null
+                        AddedByTeamName: teamInfo.displayName,
+                        AddedByOwnerId: teamInfo.ownerId,
+                        BidAmount: t.settings?.WaiverBid is int bid
+                            ? Convert.ToDecimal(bid)
+                            : (decimal?)null
                     )
                 );
             }
