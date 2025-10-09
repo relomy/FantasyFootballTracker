@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\FantasyFootball.Api\FantasyFootball.Api.csproj" />
+    <ProjectReference Include="..\..\FantasyFootball.Application\FantasyFootball.Application.csproj" />
   </ItemGroup>
 
 </Project>
