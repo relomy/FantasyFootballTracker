@@ -9,18 +9,26 @@ type HttpError = {
 
 function buildUrl(path: string): string {
   const base = apiBase(); // '' or 'https://...'
-  return `${base}${path}`; // if base === '' then relative, so Vite proxy handles /api
+  return `${base}${path}`;
 }
 
 async function parseProblem(
   res: Response
 ): Promise<ProblemDetails | undefined> {
+  // Accept both application/json and application/problem+json (or anything with "json")
   const ct = res.headers.get("content-type") || "";
-  if (ct.includes("application/json")) {
+  if (ct.includes("json")) {
     try {
       return (await res.json()) as ProblemDetails;
     } catch {
-      /* ignore */
+      // ignore invalid JSON
+    }
+  } else {
+    // Some proxies strip content-type on errors; try anyway without crashing
+    try {
+      return (await res.clone().json()) as ProblemDetails;
+    } catch {
+      // ignore
     }
   }
   return undefined;
@@ -35,13 +43,17 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
     const err: HttpError = {
       status: res.status,
       problem,
-      message: problem?.title || res.statusText || "Request failed",
+      message:
+        (problem?.title && problem?.detail
+          ? `${problem.title} — ${problem.detail}`
+          : problem?.title || problem?.detail) ||
+        res.statusText ||
+        "Request failed",
     };
     throw err;
   }
 
-  const data = (await res.json()) as T;
-  return data;
+  return (await res.json()) as T;
 }
 
 /** Fetch league details */
@@ -50,7 +62,6 @@ export async function getLeague(
   leagueId: string,
   signal?: AbortSignal
 ): Promise<League> {
-  // backend route: /api/leagues/{provider}/{leagueId}
   return getJson<League>(
     `/api/leagues/${encodeURIComponent(provider)}/${encodeURIComponent(
       leagueId
@@ -58,7 +69,3 @@ export async function getLeague(
     signal
   );
 }
-
-// You can add more later:
-// export const getRosters = (provider: string, leagueId: string, signal?: AbortSignal) =>
-//   getJson<Roster>(`/api/leagues/${provider}/${leagueId}/roster`, signal);
