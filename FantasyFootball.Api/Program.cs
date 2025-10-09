@@ -72,18 +72,33 @@ builder.Services.AddCors(o =>
     );
 });
 
+// Memory cache for players catalog
+builder.Services.AddMemoryCache();
+
 // ---------- HttpClientFactory + Polly (wired but unused by the stub)
 builder
     .Services.AddHttpClient(
         "Sleeper",
         client =>
         {
-            client.BaseAddress = new Uri("https://api.sleeper.app/"); // placeholder for when we call Sleeper
+            client.BaseAddress = new Uri("https://api.sleeper.app/");
+            client.Timeout = TimeSpan.FromSeconds(10); // hard cap per request
+            client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
         }
     )
-    .AddPolicyHandler(GetRetryPolicy()); // requires Polly.Extensions.Http
+    // Compose: Timeout (soft), Retry on transient, Circuit-breaker on sustained failures
+    .AddPolicyHandler(GetTimeoutPolicy())
+    .AddPolicyHandler(GetRetryPolicy())
+    .AddPolicyHandler(GetCircuitBreakerPolicy()); // requires Polly
 
 // ---------- DI: providers (for now, only Sleeper)
+builder.Services.AddScoped<IFantasyProvider, SleeperProvider>();
+
+// Typed client bound to named "Sleeper"
+builder.Services.AddHttpClient<SleeperApiClient>("Sleeper");
+
+// Infrastructure helpers
+builder.Services.AddSingleton<SleeperPlayersCache>();
 builder.Services.AddScoped<IFantasyProvider, SleeperProvider>();
 
 // ---------- DI: validators
@@ -211,14 +226,6 @@ app.MapGet(
 
 app.Run();
 
-static IResult BadRequestProblem(string field, string detail) =>
-    Results.Problem(
-        title: "Invalid request",
-        detail: detail,
-        statusCode: StatusCodes.Status400BadRequest,
-        extensions: new Dictionary<string, object?> { ["invalidField"] = field }
-    );
-
 static IResult NotFoundProblem(string detail) =>
     Results.Problem(title: "Not Found", detail: detail, statusCode: StatusCodes.Status404NotFound);
 
@@ -232,6 +239,20 @@ static IAsyncPolicy<HttpResponseMessage> GetRetryPolicy()
             3,
             retryAttempt => TimeSpan.FromMilliseconds(200 * Math.Pow(2, retryAttempt))
         );
+}
+
+static IAsyncPolicy<HttpResponseMessage> GetTimeoutPolicy()
+{
+    // Additional soft timeout (client.Timeout is a hard cap)
+    return Policy.TimeoutAsync<HttpResponseMessage>(TimeSpan.FromSeconds(5));
+}
+
+static IAsyncPolicy<HttpResponseMessage> GetCircuitBreakerPolicy()
+{
+    // Break after 5 consecutive failures, for 30s
+    return HttpPolicyExtensions
+        .HandleTransientHttpError()
+        .CircuitBreakerAsync(5, TimeSpan.FromSeconds(30));
 }
 
 public partial class Program { }
