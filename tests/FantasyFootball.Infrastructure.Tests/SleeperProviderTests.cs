@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Net.Http;
 using System.Threading.Tasks;
+using FantasyFootball.Application.Players;
 using FantasyFootball.Infrastructure.Providers.Sleeper;
 using FantasyFootball.Infrastructure.Tests.Http;
 using Microsoft.Extensions.Caching.Memory;
@@ -8,6 +9,16 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace FantasyFootball.Infrastructure.Tests;
+
+file sealed class FakePlayersCatalog(Dictionary<string, PlayerLite> seed) : IPlayersCatalog
+{
+    private readonly PlayersSnapshot _snapshot = new(seed);
+
+    public Task<PlayersSnapshot> GetSnapshotAsync(CancellationToken ct = default) =>
+        Task.FromResult(_snapshot);
+
+    public Task WarmAsync(CancellationToken ct = default) => Task.CompletedTask;
+}
 
 public class SleeperProviderTests
 {
@@ -47,14 +58,17 @@ public class SleeperProviderTests
             BaseAddress = new System.Uri("https://api.sleeper.app/"),
         };
         var api = new SleeperApiClient(http, NullLogger<SleeperApiClient>.Instance);
-        var cache = new MemoryCache(new MemoryCacheOptions());
-        var playersCache = new SleeperPlayersCache(
-            cache,
-            api,
-            NullLogger<SleeperPlayersCache>.Instance
+        var catalog = new FakePlayersCatalog(
+            new Dictionary<string, PlayerLite>
+            {
+                ["p-101"] = new PlayerLite("Christian McCaffrey", "RB", "SF"),
+                ["p-102"] = new PlayerLite("Justin Jefferson", "WR", "MIN"),
+                ["p-201"] = new PlayerLite("Bijan Robinson", "RB", "ATL"),
+                ["w-303"] = new PlayerLite("Sam LaPorta", "TE", "DET"),
+            }
         );
 
-        var sut = new SleeperProvider(api, playersCache, NullLogger<SleeperProvider>.Instance);
+        var sut = new SleeperProvider(api, catalog, NullLogger<SleeperProvider>.Instance);
         return (sut, handler);
     }
 

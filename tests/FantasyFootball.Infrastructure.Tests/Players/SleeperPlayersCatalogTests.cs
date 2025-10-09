@@ -1,0 +1,147 @@
+using System.Net;
+using System.Net.Http;
+using System.Text.Json;
+using FantasyFootball.Application.Players;
+using FantasyFootball.Infrastructure.Players;
+using FantasyFootball.Infrastructure.Providers.Sleeper;
+using FantasyFootball.Infrastructure.Tests.Http;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Xunit;
+
+namespace FantasyFootball.Infrastructure.Tests.Players;
+
+public class FileBackedPlayersCatalogTests
+{
+    private static (SleeperPlayersCatalog Catalog, StubHttpMessageHandler Stub, string Dir) Build(
+        Action<StubHttpMessageHandler>? seed = null,
+        SleeperStoreOptions? opts = null
+    )
+    {
+        var dir = System.IO.Path.Combine(
+            System.IO.Path.GetTempPath(),
+            "fftracker-tests",
+            Guid.NewGuid().ToString("N")
+        );
+        Directory.CreateDirectory(dir);
+
+        var handler = new StubHttpMessageHandler();
+        seed?.Invoke(handler);
+
+        // default players payload
+        handler.AddJson(
+            "v1/players/nfl",
+            """
+            {
+              "p1": { "full_name":"Player One", "position":"RB", "team":"SF" },
+              "p2": { "full_name":"Player Two", "position":"WR", "team":"MIN" }
+            }
+            """,
+            etag: "\"tag-1\""
+        );
+
+        var http = new HttpClient(handler) { BaseAddress = new Uri("https://api.sleeper.app/") };
+        var httpFactory = new FakeFactory(http);
+
+        var options = Options.Create(
+            opts
+                ?? new SleeperStoreOptions
+                {
+                    Directory = dir,
+                    FileName = "players-nfl.json.gz",
+                    MetaFileName = "players-nfl.meta.json",
+                    MaxAgeHours = 24,
+                    Compressed = true,
+                }
+        );
+
+        var catalog = new SleeperPlayersCatalog(
+            httpFactory,
+            options,
+            NullLogger<SleeperPlayersCatalog>.Instance
+        );
+        return (catalog, handler, dir);
+    }
+
+    [Fact]
+    public async Task Cold_start_downloads_and_builds_snapshot()
+    {
+        var (cat, _, dir) = Build();
+        await cat.WarmAsync();
+
+        var snap = await cat.GetSnapshotAsync();
+        Assert.True(snap.Count >= 2);
+
+        // files exist
+        Assert.True(File.Exists(Path.Combine(dir, "players-nfl.json.gz")));
+        Assert.True(File.Exists(Path.Combine(dir, "players-nfl.meta.json")));
+    }
+
+    [Fact]
+    public async Task Stale_file_not_modified_keeps_existing()
+    {
+        var (cat, stub, dir) = Build();
+        await cat.WarmAsync();
+
+        // mark files older than 1 day to force refresh
+        var payload = Path.Combine(dir, "players-nfl.json.gz");
+        var meta = Path.Combine(dir, "players-nfl.meta.json");
+        File.SetLastWriteTimeUtc(payload, DateTime.UtcNow.AddDays(-2));
+        File.SetLastWriteTimeUtc(meta, DateTime.UtcNow.AddDays(-2));
+
+        // respond 304
+        stub.AddNotModified("v1/players/nfl", "\"tag-1\"");
+
+        var snap2 = await cat.GetSnapshotAsync();
+        Assert.True(snap2.Count >= 2); // unchanged
+    }
+
+    [Fact]
+    public async Task Stale_file_modified_replaces_snapshot()
+    {
+        var (cat, stub, dir) = Build(
+            opts: new SleeperStoreOptions
+            {
+                // Keep defaults you rely on:
+                Directory = Path.Combine(
+                    Path.GetTempPath(),
+                    "fftracker-tests",
+                    Guid.NewGuid().ToString("N")
+                ),
+                FileName = "players-nfl.json.gz",
+                MetaFileName = "players-nfl.meta.json",
+                Compressed = true,
+                // Force refresh on every WarmAsync() call:
+                MaxAgeHours = 0,
+            }
+        );
+        await cat.WarmAsync();
+
+        // respond 200 with new player
+        stub.AddJson(
+            "v1/players/nfl",
+            """
+            {
+              "p1": { "full_name":"Player One", "position":"RB", "team":"SF" },
+              "p3": { "full_name":"Player Three", "position":"TE", "team":"DET" }
+            }
+            """,
+            HttpStatusCode.OK,
+            etag: "\"tag-2\""
+        );
+
+        await cat.WarmAsync();
+        var snap = await cat.GetSnapshotAsync();
+
+        // p3 visible
+        Assert.True(snap.TryGet("p3", out var p3));
+        Assert.Equal("Player Three", p3.FullName);
+    }
+
+    // --- helpers ---
+
+    private sealed class FakeFactory(HttpClient http) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => http;
+    }
+}
