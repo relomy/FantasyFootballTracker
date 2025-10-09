@@ -47,6 +47,7 @@ export type Roster = {
 export type WaiverEntry = {
   player: Player;
   status: "claimed" | "pending";
-  addedByTeamId: string;
+  addedByTeamId: string | null;
+  addedByTeamName?: string | null;
   bidAmount?: number | null;
 };
