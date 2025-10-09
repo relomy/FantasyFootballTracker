@@ -119,6 +119,21 @@ if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
+
+    // Admin: players catalog status
+    app.MapGet(
+            "/api/admin/players/status",
+            async Task<IResult> (IPlayersCatalog catalog, CancellationToken ct) =>
+            {
+                var status = await catalog.GetStatusAsync(ct);
+                return Results.Ok(status);
+            }
+        )
+        .WithTags("Admin")
+        .WithSummary("Players catalog status (dev only)")
+        .WithDescription(
+            "Returns ETag, last updated timestamp, and total player count from the local catalog."
+        );
 }
 
 // ---------- Correlation scope: attach traceId to logs + echo in response header
