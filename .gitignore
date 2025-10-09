@@ -16,6 +16,7 @@ out/
 *.log
 *.db
 *.sqlite
+repomix-output.xml
 
 # OS / misc
 .DS_Store
