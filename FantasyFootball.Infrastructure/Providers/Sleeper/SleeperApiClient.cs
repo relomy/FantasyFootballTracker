@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.EventSource;
 
 namespace FantasyFootball.Infrastructure.Providers.Sleeper;
 
@@ -172,13 +174,21 @@ internal sealed record SleeperRoster(int roster_id, string? owner_id, List<strin
 
 internal sealed record SleeperState(string season_type, int? week);
 
-internal sealed record SleeperTransaction(
-    string transaction_id,
-    string type,
+public sealed record SleeperTransaction(
     string status,
-    int? roster_id,
-    int? waiver_bid,
-    Dictionary<string, string>? adds
+    string type,
+    SleeperTransactionSettings? settings,
+    int leg,
+    Dictionary<string, int>? adds,
+    Dictionary<string, int>? drops,
+    List<int>? roster_ids,
+    string? transaction_id = null,
+    long? created = null
+);
+
+public sealed record SleeperTransactionSettings(
+    [property: JsonPropertyName("waiver_bid")] int? WaiverBid,
+    int? seq = null
 );
 
 internal sealed record SleeperPlayer(
