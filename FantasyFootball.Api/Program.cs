@@ -2,7 +2,9 @@ using System.Diagnostics;
 using System.Net;
 using FantasyFootball.Api.ErrorHandling;
 using FantasyFootball.Application.Abstractions;
+using FantasyFootball.Application.Players;
 using FantasyFootball.Application.Validation;
+using FantasyFootball.Infrastructure.Players;
 using FantasyFootball.Infrastructure.Providers.Sleeper;
 using Microsoft.AspNetCore.HttpLogging;
 using Microsoft.OpenApi.Models;
@@ -74,6 +76,11 @@ builder.Services.AddCors(o =>
 
 // Memory cache for players catalog
 builder.Services.AddMemoryCache();
+
+// Players catalog options (configurable)
+builder.Services.Configure<SleeperStoreOptions>(builder.Configuration.GetSection("PlayersStore"));
+builder.Services.AddSingleton<IPlayersCatalog, SleeperPlayersCatalog>();
+builder.Services.AddHostedService<PlayersCatalogWarmupHostedService>();
 
 // ---------- HttpClientFactory + Polly (wired but unused by the stub)
 builder
