@@ -93,19 +93,31 @@ public sealed class SleeperProvider : IFantasyProvider
         var state = await _api.GetNflStateAsync(ct);
         var week = state?.week ?? 1;
 
-        var (rosters, txns, snapshot) = await TaskHelpers.WhenAll(
+        var (users, rosters, txns, snapshot) = await TaskHelpers.WhenAll(
+            _api.GetUsersAsync(leagueId, ct),
             _api.GetRostersAsync(leagueId, ct),
             _api.GetTransactionsAsync(leagueId, week, ct),
             _catalog.GetSnapshotAsync(ct)
         );
 
-        if (rosters is null || txns is null)
+        // Map user_id → display name
+        var usersById = users.ToDictionary(
+            u => u.user_id,
+            u => u.display_name,
+            StringComparer.Ordinal
+        );
+
+        // Map roster_id → owner name
+        var teamNameByRosterId = new Dictionary<int, string>();
+        foreach (var r in rosters)
         {
-            _logger.LogInformation("Waivers not found for league {LeagueId}.", leagueId);
-            return Array.Empty<WaiverEntryDto>();
+            string? ownerName = null;
+            if (r.owner_id is not null && usersById.TryGetValue(r.owner_id, out var name))
+                ownerName = name;
+
+            teamNameByRosterId[r.roster_id] = ownerName ?? $"Team {r.roster_id}";
         }
 
-        var teamIdByRosterId = rosters.ToDictionary(r => r.roster_id, r => $"r{r.roster_id}");
         var result = new List<WaiverEntryDto>();
 
         foreach (
@@ -115,18 +127,13 @@ public sealed class SleeperProvider : IFantasyProvider
         )
         {
             if (t.adds is null || t.adds.Count == 0)
-            {
                 continue;
-            }
 
-            foreach (var (playerId, rosterIdStr) in t.adds)
+            foreach (var (playerId, rosterId) in t.adds)
             {
-                if (!int.TryParse(rosterIdStr, out var rosterId))
-                {
-                    continue;
-                }
+                var teamId = $"r{rosterId}";
+                teamNameByRosterId.TryGetValue(rosterId, out var teamName);
 
-                teamIdByRosterId.TryGetValue(rosterId, out var teamId);
                 var status = string.Equals(t.status, "complete", StringComparison.OrdinalIgnoreCase)
                     ? "claimed"
                     : "pending";
@@ -136,9 +143,8 @@ public sealed class SleeperProvider : IFantasyProvider
                         Player: MapPlayer(playerId, snapshot),
                         Status: status,
                         AddedByTeamId: teamId,
-                        BidAmount: t.waiver_bid.HasValue
-                            ? Convert.ToDecimal(t.waiver_bid.Value)
-                            : null
+                        AddedByTeamName: teamName,
+                        BidAmount: t.settings?.WaiverBid is int bid ? Convert.ToDecimal(bid) : null
                     )
                 );
             }
@@ -170,5 +176,18 @@ file static class TaskHelpers
             await t1.ConfigureAwait(false),
             await t2.ConfigureAwait(false),
             await t3.ConfigureAwait(false)
+        );
+
+    public static async Task<(T1, T2, T3, T4)> WhenAll<T1, T2, T3, T4>(
+        Task<T1> t1,
+        Task<T2> t2,
+        Task<T3> t3,
+        Task<T4> t4
+    ) =>
+        (
+            await t1.ConfigureAwait(false),
+            await t2.ConfigureAwait(false),
+            await t3.ConfigureAwait(false),
+            await t4.ConfigureAwait(false)
         );
 }
