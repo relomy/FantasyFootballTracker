@@ -1,6 +1,10 @@
+using System.Linq;
 using System.Net;
 using System.Net.Http.Json;
+using FantasyFootball.Application.Abstractions;
+using FantasyFootball.Application.Dtos;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace FantasyFootball.Api.Tests;
@@ -11,7 +15,21 @@ public class ApiSmokeTests : IClassFixture<WebApplicationFactory<Program>>
 
     public ApiSmokeTests(WebApplicationFactory<Program> factory)
     {
-        _factory = factory.WithWebHostBuilder(_ => { /* customize if needed */ });
+        _factory = factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+            {
+                // Remove the real registration (SleeperProvider)
+                var existing = services.FirstOrDefault(d =>
+                    d.ServiceType == typeof(IFantasyProvider)
+                );
+                if (existing is not null)
+                    services.Remove(existing);
+
+                // Add our deterministic fake
+                services.AddSingleton<IFantasyProvider, FakeProvider>();
+            });
+        });
     }
 
     [Fact]
@@ -19,7 +37,6 @@ public class ApiSmokeTests : IClassFixture<WebApplicationFactory<Program>>
     {
         var client = _factory.CreateClient();
         var res = await client.GetAsync("/api/health");
-
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
     }
 
@@ -30,13 +47,48 @@ public class ApiSmokeTests : IClassFixture<WebApplicationFactory<Program>>
         var res = await client.GetAsync("/api/leagues/sleeper/demo-league");
 
         res.EnsureSuccessStatusCode();
-        var payload = await res.Content.ReadFromJsonAsync<LeagueDto>();
 
+        // Use a local shape to deserialize just what we assert
+        var payload = await res.Content.ReadFromJsonAsync<LeaguePayload>();
         Assert.NotNull(payload);
-        Assert.Equal("demo-league", payload!.LeagueId);
-        Assert.Equal("sleeper", payload.Platform);
+        Assert.Equal("demo-league", payload!.leagueId);
+        Assert.Equal("sleeper", payload.platform);
+        Assert.Equal("nfl", payload.sport);
     }
 
-    // Minimal DTO to deserialize just what we assert against
-    private sealed record LeagueDto(string LeagueId, string Name, int Season, string Platform, string Sport);
+    private sealed record LeaguePayload(
+        string leagueId,
+        string name,
+        int season,
+        string platform,
+        string sport
+    );
+
+    // Deterministic, in-memory fake
+    private sealed class FakeProvider : IFantasyProvider
+    {
+        public Task<LeagueDto?> GetLeagueAsync(string leagueId, CancellationToken ct = default) =>
+            Task.FromResult<LeagueDto?>(
+                new LeagueDto(leagueId, "Test League", 2025, "sleeper", "nfl")
+            );
+
+        public Task<RosterDto> GetRostersAsync(string leagueId, CancellationToken ct = default) =>
+            Task.FromResult(
+                new RosterDto(
+                    leagueId,
+                    new[]
+                    {
+                        new TeamWithPlayersDto(
+                            new TeamDto("r1", "Team 1", "Alice"),
+                            new[] { new PlayerDto("p1", "Player One", "RB", "SF") }
+                        ),
+                    }
+                )
+            );
+
+        public Task<IReadOnlyList<WaiverEntryDto>> GetWaiversAsync(
+            string leagueId,
+            CancellationToken ct = default
+        ) => Task.FromResult<IReadOnlyList<WaiverEntryDto>>(Array.Empty<WaiverEntryDto>());
+    }
 }
