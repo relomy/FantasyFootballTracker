@@ -1,0 +1,42 @@
+# Top-level EditorConfig for FantasyFootballTracker
+root = true
+
+# Applies to all C# files
+[*.cs]
+
+#### Coding style: field naming ####
+# Use _camelCase for private and internal fields
+dotnet_naming_rule.private_fields_should_be_camel_case.severity = suggestion
+dotnet_naming_rule.private_fields_should_be_camel_case.symbols  = private_fields
+dotnet_naming_rule.private_fields_should_be_camel_case.style    = camel_case_with_underscore
+
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private, internal
+dotnet_naming_symbols.private_fields.required_modifiers = 
+
+dotnet_naming_style.camel_case_with_underscore.capitalization = camel_case
+dotnet_naming_style.camel_case_with_underscore.required_prefix = _
+
+#### Formatting & general style ####
+# Organize using directives
+dotnet_sort_system_directives_first = true
+dotnet_separate_import_directive_groups = true
+
+# Require 'this.' qualification only for instance members (optional)
+dotnet_style_qualification_for_field = false:suggestion
+dotnet_style_qualification_for_property = false:suggestion
+dotnet_style_qualification_for_method = false:suggestion
+dotnet_style_qualification_for_event = false:suggestion
+
+# Prefer explicit type for built-in types (e.g., int, string)
+dotnet_style_predefined_type_for_locals_parameters_members = true:suggestion
+
+# Prefer explicit type instead of 'var' when type is apparent
+csharp_style_var_elsewhere = false:suggestion
+
+# File-scoped namespaces
+csharp_style_namespace_declarations = file_scoped:suggestion
+
+# Use expression-bodied members when short
+csharp_style_expression_bodied_methods = true:silent
+csharp_style_expression_bodied_properties = true:silent
