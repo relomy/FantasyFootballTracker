@@ -18,6 +18,11 @@ file sealed class FakePlayersCatalog(Dictionary<string, PlayerLite> seed) : IPla
         Task.FromResult(_snapshot);
 
     public Task WarmAsync(CancellationToken ct = default) => Task.CompletedTask;
+
+    public Task<PlayersCatalogStatus> GetStatusAsync(CancellationToken ct = default) =>
+        Task.FromResult(
+            new PlayersCatalogStatus(Etag: null, LastUpdatedUtc: null, Count: _snapshot.Count)
+        );
 }
 
 public class SleeperProviderTests
