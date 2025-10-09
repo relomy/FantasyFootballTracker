@@ -2,10 +2,12 @@ using System.Diagnostics;
 using System.Net;
 using FantasyFootball.Api.ErrorHandling;
 using FantasyFootball.Application.Abstractions;
+using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Players;
 using FantasyFootball.Application.Validation;
 using FantasyFootball.Infrastructure.Players;
 using FantasyFootball.Infrastructure.Providers.Sleeper;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.HttpLogging;
 using Microsoft.OpenApi.Models;
 using Polly;
@@ -164,92 +166,119 @@ app.UseCors(DevCors);
 // Health check
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok", time = DateTimeOffset.UtcNow }));
 
-// GET /api/leagues/{provider}/{leagueId}
 app.MapGet(
-    "/api/leagues/{provider}/{leagueId}",
-    async Task<IResult> (
-        string provider,
-        string leagueId,
-        IFantasyProvider fantasy,
-        ILeagueValidator validator,
-        IProviderValidator providerValidator,
-        ILogger<Program> log,
-        CancellationToken ct
-    ) =>
-    {
-        validator.ValidateLeagueId(leagueId);
-        providerValidator.ValidateProvider(provider);
-
-        var league = await fantasy.GetLeagueAsync(leagueId, ct);
-        if (league is null)
+        "/api/leagues/{provider}/{leagueId}",
+        async Task<IResult> (
+            string provider,
+            string leagueId,
+            IFantasyProvider fantasy,
+            ILeagueValidator validator,
+            IProviderValidator providerValidator,
+            ILogger<Program> log,
+            CancellationToken ct
+        ) =>
         {
-            log.LogInformation("League not found: {LeagueId}", leagueId);
-            return NotFoundProblem($"No league with id '{leagueId}'");
+            validator.ValidateLeagueId(leagueId);
+            providerValidator.ValidateProvider(provider);
+            var league = await fantasy.GetLeagueAsync(leagueId, ct);
+
+            if (league is null)
+            {
+                return NotFoundProblem("League not found", "ResourceNotFoundException");
+            }
+
+            log.LogInformation(
+                "League retrieved: {LeagueId} - {LeagueName}",
+                leagueId,
+                league?.Name ?? "(not found)"
+            );
+
+            return Results.Ok(league);
         }
-        log.LogInformation("League retrieved: {LeagueId} ({Name})", league.LeagueId, league.Name);
+    )
+    .WithName("GetLeague")
+    .WithSummary("Get league details")
+    .Produces<LeagueDto>(StatusCodes.Status200OK)
+    .ProducesProblem(StatusCodes.Status400BadRequest)
+    .ProducesProblem(StatusCodes.Status404NotFound);
 
-        return Results.Ok(league);
-    }
-);
-
-// GET /api/leagues/{provider}/{leagueId}/roster
 app.MapGet(
-    "/api/leagues/{provider}/{leagueId}/roster",
-    async Task<IResult> (
-        string provider,
-        string leagueId,
-        IFantasyProvider fantasy,
-        ILeagueValidator validator,
-        IProviderValidator providerValidator,
-        ILogger<Program> log,
-        CancellationToken ct
-    ) =>
-    {
-        validator.ValidateLeagueId(leagueId);
-        providerValidator.ValidateProvider(provider);
+        "/api/leagues/{provider}/{leagueId}/roster",
+        async Task<IResult> (
+            string provider,
+            string leagueId,
+            IFantasyProvider fantasy,
+            ILeagueValidator validator,
+            IProviderValidator providerValidator,
+            ILogger<Program> log,
+            CancellationToken ct
+        ) =>
+        {
+            validator.ValidateLeagueId(leagueId);
+            providerValidator.ValidateProvider(provider);
 
-        var roster = await fantasy.GetRostersAsync(leagueId, ct);
-        log.LogInformation(
-            "Roster retrieved for league {LeagueId} with {TeamCount} teams",
-            roster.LeagueId,
-            roster.Teams.Count
-        );
+            var roster = await fantasy.GetRostersAsync(leagueId, ct);
 
-        return Results.Ok(roster);
-    }
-);
+            if (roster.Teams.Count == 0)
+            {
+                log.LogWarning("League {LeagueId} has no teams/rosters.", leagueId);
+            }
 
-// GET /api/leagues/{provider}/{leagueId}/waivers
+            log.LogInformation(
+                "Roster retrieved for league {LeagueId} with {TeamCount} teams",
+                roster.LeagueId,
+                roster.Teams.Count
+            );
+
+            return Results.Ok(roster);
+        }
+    )
+    .WithName("GetRosters")
+    .WithSummary("Get league rosters")
+    .Produces<RosterDto>(StatusCodes.Status200OK)
+    .ProducesProblem(StatusCodes.Status400BadRequest)
+    .ProducesProblem(StatusCodes.Status404NotFound);
+
 app.MapGet(
-    "/api/leagues/{provider}/{leagueId}/waivers",
-    async Task<IResult> (
-        string provider,
-        string leagueId,
-        IFantasyProvider fantasy,
-        ILeagueValidator validator,
-        IProviderValidator providerValidator,
-        ILogger<Program> log,
-        CancellationToken ct
-    ) =>
-    {
-        validator.ValidateLeagueId(leagueId);
-        providerValidator.ValidateProvider(provider);
+        "/api/leagues/{provider}/{leagueId}/waivers",
+        async Task<IResult> (
+            string provider,
+            string leagueId,
+            IFantasyProvider fantasy,
+            ILeagueValidator validator,
+            IProviderValidator providerValidator,
+            ILogger<Program> log,
+            CancellationToken ct
+        ) =>
+        {
+            validator.ValidateLeagueId(leagueId);
+            providerValidator.ValidateProvider(provider);
 
-        var waivers = await fantasy.GetWaiversAsync(leagueId, ct);
-        log.LogInformation(
-            "Waivers retrieved for league {LeagueId} with {Count} entries",
-            leagueId,
-            waivers.Count
-        );
+            var waivers = await fantasy.GetWaiversAsync(leagueId, ct);
+            log.LogInformation(
+                "Waivers retrieved for league {LeagueId} with {Count} entries",
+                leagueId,
+                waivers.Count
+            );
 
-        return Results.Ok(waivers);
-    }
-);
+            return Results.Ok(waivers);
+        }
+    )
+    .WithName("GetWaivers")
+    .WithSummary("Get waiver results for the (optional) week")
+    .Produces<IReadOnlyList<WaiverEntryDto>>(StatusCodes.Status200OK)
+    .ProducesProblem(StatusCodes.Status400BadRequest)
+    .ProducesProblem(StatusCodes.Status404NotFound);
 
 app.Run();
 
-static IResult NotFoundProblem(string detail) =>
-    Results.Problem(title: "Not Found", detail: detail, statusCode: StatusCodes.Status404NotFound);
+static IResult NotFoundProblem(string detail, string errorType) =>
+    Results.Problem(
+        title: "Resource not found",
+        detail: detail,
+        statusCode: StatusCodes.Status404NotFound,
+        extensions: new Dictionary<string, object?> { ["errorType"] = errorType }
+    );
 
 static IAsyncPolicy<HttpResponseMessage> GetRetryPolicy()
 {

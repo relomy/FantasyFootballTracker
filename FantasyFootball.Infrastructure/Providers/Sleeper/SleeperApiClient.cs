@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
@@ -6,47 +7,122 @@ namespace FantasyFootball.Infrastructure.Providers.Sleeper;
 
 public sealed class SleeperApiClient
 {
-    public SleeperApiClient(HttpClient http, ILogger<SleeperApiClient> log)
+    public SleeperApiClient(
+        HttpClient http,
+        ILogger<SleeperApiClient> logger,
+        JsonSerializerOptions? json = null
+    )
     {
         _http = http;
-        _ = log; // discard for now
+        _logger = logger;
+        _jsonOptions = json ?? new JsonSerializerOptions(JsonSerializerDefaults.Web);
     }
 
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
     private readonly HttpClient _http;
+    private readonly ILogger<SleeperApiClient> _logger;
+    private JsonSerializerOptions _jsonOptions;
 
     // --- League, Users, Rosters -------------------------------------------------
 
-    internal async Task<SleeperLeague?> GetLeagueAsync(string leagueId, CancellationToken ct) =>
-        await _http.GetFromJsonAsync<SleeperLeague>($"v1/league/{leagueId}", JsonOpts, ct);
+    internal async Task<SleeperLeague?> GetLeagueAsync(string leagueId, CancellationToken ct)
+    {
+        try
+        {
+            var resp = await _http.GetAsync($"v1/league/{leagueId}", ct);
+            if (resp.StatusCode == HttpStatusCode.NotFound)
+            {
+                _logger.LogInformation("Sleeper league {LeagueId} not found (404).", leagueId);
+                return null;
+            }
+            resp.EnsureSuccessStatusCode();
+            await using var stream = await resp.Content.ReadAsStreamAsync(ct);
+            return await JsonSerializer.DeserializeAsync<SleeperLeague>(stream, _jsonOptions, ct);
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogError(ex, "Error fetching Sleeper league {LeagueId}", leagueId);
+            throw;
+        }
+    }
 
     internal async Task<List<SleeperUser>> GetUsersAsync(string leagueId, CancellationToken ct) =>
         await _http.GetFromJsonAsync<List<SleeperUser>>($"v1/league/{leagueId}/users", JsonOpts, ct)
         ?? [];
 
-    internal async Task<List<SleeperRoster>> GetRostersAsync(
-        string leagueId,
-        CancellationToken ct
-    ) =>
-        await _http.GetFromJsonAsync<List<SleeperRoster>>(
-            $"v1/league/{leagueId}/rosters",
-            JsonOpts,
-            ct
-        ) ?? [];
+    internal async Task<List<SleeperRoster>?> GetRostersAsync(string leagueId, CancellationToken ct)
+    {
+        try
+        {
+            var resp = await _http.GetAsync($"v1/league/{leagueId}/rosters", ct);
+            if (resp.StatusCode == HttpStatusCode.NotFound)
+            {
+                _logger.LogInformation(
+                    "Sleeper rosters for league {LeagueId} not found (404).",
+                    leagueId
+                );
+                return null;
+            }
+            resp.EnsureSuccessStatusCode();
+            await using var stream = await resp.Content.ReadAsStreamAsync(ct);
+            var rosters = await JsonSerializer.DeserializeAsync<List<SleeperRoster>>(
+                stream,
+                _jsonOptions,
+                ct
+            );
+            return rosters;
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogError(ex, "Error fetching Sleeper rosters for league {LeagueId}", leagueId);
+            throw;
+        }
+    }
 
     internal async Task<SleeperState?> GetNflStateAsync(CancellationToken ct) =>
         await _http.GetFromJsonAsync<SleeperState>("v1/state/nfl", JsonOpts, ct);
 
-    internal async Task<List<SleeperTransaction>> GetTransactionsAsync(
+    internal async Task<IReadOnlyList<SleeperTransaction>?> GetTransactionsAsync(
         string leagueId,
-        int week,
+        int? week,
         CancellationToken ct
-    ) =>
-        await _http.GetFromJsonAsync<List<SleeperTransaction>>(
-            $"v1/league/{leagueId}/transactions/{week}",
-            JsonOpts,
-            ct
-        ) ?? [];
+    )
+    {
+        var path = week.HasValue
+            ? $"v1/league/{leagueId}/transactions/{week.Value}"
+            : $"v1/league/{leagueId}/transactions";
+        try
+        {
+            var resp = await _http.GetAsync(path, ct);
+            if (resp.StatusCode == HttpStatusCode.NotFound)
+            {
+                _logger.LogInformation(
+                    "Sleeper transactions not found (404) for league {LeagueId}, week {Week}.",
+                    leagueId,
+                    week
+                );
+                return null;
+            }
+            resp.EnsureSuccessStatusCode();
+            await using var stream = await resp.Content.ReadAsStreamAsync(ct);
+            var data = await JsonSerializer.DeserializeAsync<IReadOnlyList<SleeperTransaction>>(
+                stream,
+                _jsonOptions,
+                ct
+            );
+            return data;
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogError(
+                ex,
+                "Error fetching Sleeper transactions for league {LeagueId}, week {Week}",
+                leagueId,
+                week
+            );
+            throw;
+        }
+    }
 
     // --- Players (big payload; use ETag + conditional GET) ----------------------
 
