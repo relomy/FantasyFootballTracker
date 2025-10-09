@@ -33,3 +33,6 @@ coverage/
 # Local development / editor configs
 *.code-workspace
 other/
+
+# data
+*/data
