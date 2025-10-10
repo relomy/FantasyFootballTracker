@@ -1,0 +1,20 @@
+import { useQuery } from "@tanstack/react-query";
+import { suggestPlayers, getOwnership } from "@/lib/apiClient";
+
+export function usePlayerSuggest(query: string, enabled = true) {
+  return useQuery({
+    queryKey: ["player-suggest", query],
+    queryFn: ({ signal }) => suggestPlayers(query, 10, signal),
+    enabled: enabled && query.trim().length >= 2,
+    staleTime: 60_000,
+  });
+}
+
+export function useGetOwnership(playerId: string, enabled = true) {
+  return useQuery({
+    queryKey: ["ownership", playerId],
+    queryFn: ({ signal }) => getOwnership(playerId, signal),
+    enabled: enabled && !!playerId,
+    staleTime: 0,
+  });
+}

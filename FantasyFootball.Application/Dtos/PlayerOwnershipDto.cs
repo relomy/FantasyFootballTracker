@@ -5,6 +5,7 @@ namespace FantasyFootball.Application.Dtos;
 /// </summary>
 public sealed record PlayerOwnershipDto(
     string PlayerId,
+    string FullName,
     IReadOnlyList<PlayerOwnershipEntryDto> Ownerships
 );
 

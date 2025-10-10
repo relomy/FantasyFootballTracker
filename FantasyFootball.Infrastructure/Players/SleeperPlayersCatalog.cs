@@ -62,13 +62,17 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
     public async Task<PlayersSnapshot> GetSnapshotAsync(CancellationToken ct = default)
     {
         if (_snapshot is not null)
+        {
             return _snapshot;
+        }
 
         await _gate.WaitAsync(ct);
         try
         {
             if (_snapshot is not null)
+            {
                 return _snapshot;
+            }
 
             // If nothing on disk, WarmAsync will attempt download.
             await WarmAsync(ct);
@@ -140,7 +144,10 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
 
             // Move tmp into place atomically
             if (File.Exists(payloadPath))
+            {
                 File.Delete(payloadPath);
+            }
+
             File.Move(tmp, payloadPath);
 
             await WriteMetaAsync(metaPath, newEtag, DateTimeOffset.UtcNow, ct);
@@ -196,7 +203,8 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
             result[id] = new PlayerLite(
                 FullName: string.IsNullOrWhiteSpace(full) ? id : full,
                 Position: p.position ?? "UNK",
-                NflTeam: p.team ?? "FA"
+                NflTeam: p.team ?? "FA",
+                PlayerId: id
             );
         }
         return result;
@@ -251,6 +259,24 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
         }
 
         return new PlayersCatalogStatus(etag, lastUpdated, snapshot.Count);
+    }
+
+    public async Task<IReadOnlyList<PlayerLite>> SearchByNameAsync(
+        string query,
+        int limit = 10,
+        CancellationToken ct = default
+    )
+    {
+        if (string.IsNullOrWhiteSpace(query))
+            return Array.Empty<PlayerLite>();
+
+        var snapshot = await GetSnapshotAsync(ct);
+        var results = snapshot
+            .All.Where(p => p.FullName.Contains(query, StringComparison.OrdinalIgnoreCase))
+            .Take(limit)
+            .ToList();
+
+        return results;
     }
 
     private sealed record CatalogMeta(

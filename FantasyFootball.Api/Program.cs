@@ -293,14 +293,30 @@ app.MapGet(
                 );
             }
 
-            var result = await ownership.GetOwnershipAsync(playerId, ct);
-            return Results.Ok(result);
+            var results = await ownership.GetOwnershipAsync(playerId, ct);
+
+            return Results.Ok(results);
         }
     )
     .WithName("GetPlayerOwnership")
     .WithSummary("Returns where a given player is rostered across configured leagues/providers")
     .Produces<PlayerOwnershipDto>(StatusCodes.Status200OK)
     .ProducesProblem(StatusCodes.Status400BadRequest);
+
+app.MapGet(
+        "/api/players/suggest",
+        async Task<IResult> (string q, int? limit, IPlayersCatalog catalog, CancellationToken ct) =>
+        {
+            if (string.IsNullOrWhiteSpace(q))
+                return Results.Ok(Array.Empty<PlayerLite>());
+
+            var results = await catalog.SearchByNameAsync(q, limit ?? 10, ct);
+            return Results.Ok(results);
+        }
+    )
+    .WithName("SuggestPlayers")
+    .WithSummary("Lightweight player search from cached catalog")
+    .Produces<IReadOnlyList<PlayerLite>>(StatusCodes.Status200OK);
 
 app.Run();
 

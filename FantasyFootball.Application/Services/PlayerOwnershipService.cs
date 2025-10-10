@@ -4,6 +4,7 @@ namespace FantasyFootball.Application.Services;
 
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Dtos;
+using FantasyFootball.Application.Players;
 
 /// <summary>
 /// Options binding for "Leagues" section in configuration:
@@ -21,10 +22,12 @@ public sealed class LeaguesOptions : Dictionary<string, List<string>> { }
 /// </summary>
 public sealed class PlayerOwnershipService(
     IProviderResolver resolver,
+    IPlayersCatalog catalog,
     IOptions<LeaguesOptions> leagues
 ) : IPlayerOwnershipService
 {
     private readonly IProviderResolver _resolver = resolver;
+    private readonly IPlayersCatalog _catalog = catalog;
     private readonly LeaguesOptions _leagues = leagues.Value;
 
     public async Task<PlayerOwnershipDto> GetOwnershipAsync(
@@ -33,6 +36,10 @@ public sealed class PlayerOwnershipService(
     )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(playerId);
+
+        // fetch player full name for nicer output
+        var snapshot = await _catalog.GetSnapshotAsync(ct);
+        var fullName = snapshot.TryGet(playerId, out var p) ? p.FullName : playerId;
 
         var entries = new List<PlayerOwnershipEntryDto>();
 
@@ -96,6 +103,6 @@ public sealed class PlayerOwnershipService(
             }
         }
 
-        return new PlayerOwnershipDto(playerId, entries);
+        return new PlayerOwnershipDto(playerId, fullName, entries);
     }
 }

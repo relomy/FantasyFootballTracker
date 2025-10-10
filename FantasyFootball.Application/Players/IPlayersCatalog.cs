@@ -10,4 +10,11 @@ public interface IPlayersCatalog
 
     /// <summary>Returns current catalog status (etag, timestamp, count).</summary>
     Task<PlayersCatalogStatus> GetStatusAsync(CancellationToken ct = default);
+
+    /// <summary>Searches players by full or partial name match.</summary>
+    Task<IReadOnlyList<PlayerLite>> SearchByNameAsync(
+        string query,
+        int limit = 10,
+        CancellationToken ct = default
+    );
 }
