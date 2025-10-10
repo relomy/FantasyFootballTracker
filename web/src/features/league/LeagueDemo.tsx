@@ -23,7 +23,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { toast } from "sonner";
 
 const STORAGE_KEY = "fft-demo-form";
@@ -50,6 +49,24 @@ export default function LeagueDemo() {
     form.leagueId,
     false
   );
+
+  // toast outcomes for league fetch
+  useEffect(() => {
+    if (!isFetching && data) {
+      toast.success(`Loaded league: ${data.name}`);
+    }
+  }, [isFetching, data]);
+
+  useEffect(() => {
+    if (error) {
+      const status = (error as any)?.status;
+      if (status === 404) {
+        toast.info(error.message ?? "League not found");
+      } else {
+        toast.error(error.message ?? "Failed to load league");
+      }
+    }
+  }, [error]);
 
   return (
     <section className="space-y-4">
@@ -88,8 +105,8 @@ export default function LeagueDemo() {
           </div>
 
           <div className="md:justify-self-end">
-            <Button type="submit" variant="default">
-              Fetch
+            <Button type="submit" variant="default" disabled={isFetching}>
+              {isFetching ? "Fetching…" : "Fetch"}
             </Button>
           </div>
         </form>
