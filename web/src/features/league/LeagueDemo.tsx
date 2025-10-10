@@ -8,6 +8,23 @@ import type {
 } from "@/types/dtos";
 import { useRostersQuery } from "@/queries/roster";
 import { useWaiversQuery } from "@/queries/waivers";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { toast } from "sonner";
 
 const STORAGE_KEY = "fft-demo-form";
 type FormState = { provider: string; leagueId: string };
@@ -36,52 +53,58 @@ export default function LeagueDemo() {
 
   return (
     <section className="space-y-4">
-      <h2 className="text-lg font-semibold">League Demo</h2>
+      <h2 className="text-lg font-semibold text-emerald-600">League</h2>
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void refetch();
-        }}
-        className="flex items-end gap-3"
-      >
-        <div>
-          <label className="block text-xs opacity-70 mb-1">Provider</label>
-          <input
-            value={form.provider}
-            onChange={(e) => setForm({ ...form, provider: e.target.value })}
-            className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-            placeholder="sleeper"
-          />
-        </div>
-        <div>
-          <label className="block text-xs opacity-70 mb-1">League Id</label>
-          <input
-            value={form.leagueId}
-            onChange={(e) => setForm({ ...form, leagueId: e.target.value })}
-            className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-            placeholder="demo-league"
-          />
-        </div>
-        <button
-          type="submit"
-          className="rounded-md border border-zinc-300 bg-white px-4 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+      <Card className="p-4">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void refetch();
+          }}
+          className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end"
         >
-          Fetch
-        </button>
-      </form>
+          <div>
+            <Label htmlFor="provider" className="mb-1 block">
+              Provider
+            </Label>
+            <Input
+              id="provider"
+              value={form.provider}
+              onChange={(e) => setForm({ ...form, provider: e.target.value })}
+              placeholder="sleeper"
+            />
+          </div>
 
-      {isFetching && (
-        <div className="rounded-md border border-zinc-300 p-4 text-sm dark:border-zinc-700">
-          Loading…
-        </div>
-      )}
+          <div>
+            <Label htmlFor="leagueId" className="mb-1 block">
+              League Id
+            </Label>
+            <Input
+              id="leagueId"
+              value={form.leagueId}
+              onChange={(e) => setForm({ ...form, leagueId: e.target.value })}
+              placeholder="1182720917335293952"
+            />
+          </div>
+
+          <div className="md:justify-self-end">
+            <Button type="submit" variant="default">
+              Fetch
+            </Button>
+          </div>
+        </form>
+      </Card>
+
+      {isFetching && <LoadingCard />}
 
       {error && (
-        <div className="rounded-md border border-red-300 bg-red-50 p-4 text-sm text-red-700 dark:border-red-800 dark:bg-red-950/50 dark:text-red-400">
-          {/* our apiClient formats a good message */}
-          ⚠️ {error.message ?? "Request failed"}
-        </div>
+        <Alert variant="destructive">
+          <AlertTitle>Request failed</AlertTitle>
+          <AlertDescription>
+            {/* apiClient crafts a good message from ProblemDetails */}
+            {error.message ?? "Something went wrong."}
+          </AlertDescription>
+        </Alert>
       )}
 
       {data && <LeagueCard league={data} />}
@@ -97,9 +120,9 @@ export default function LeagueDemo() {
 
 function LeagueCard({ league }: { league: League }) {
   return (
-    <div className="rounded-md border border-zinc-300 p-4 text-sm dark:border-zinc-700">
-      <div className="mb-2 font-semibold">{league.name}</div>
-      <div className="opacity-80">
+    <Card className="p-4 text-sm">
+      <div className="mb-2 font-semibold text-emerald-600">{league.name}</div>
+      <div className="opacity-80 grid grid-cols-1 sm:grid-cols-2 gap-y-1">
         <div>
           <span className="opacity-70">LeagueId:</span> {league.leagueId}
         </div>
@@ -113,70 +136,116 @@ function LeagueCard({ league }: { league: League }) {
           <span className="opacity-70">Sport:</span> {league.sport}
         </div>
       </div>
-    </div>
+    </Card>
   );
 }
 
-function RostersSection({
+function LoadingCard() {
+  return (
+    <Card className="p-4">
+      <div className="space-y-2">
+        <Skeleton className="h-4 w-40" />
+        <Skeleton className="h-4 w-72" />
+        <Skeleton className="h-4 w-56" />
+      </div>
+    </Card>
+  );
+}
+
+/* -------------------- Rosters -------------------- */
+
+export function RostersSection({
   provider,
   leagueId,
 }: {
   provider: string;
   leagueId: string;
 }) {
-  const { data, isFetching, error, refetch } = useRostersQuery(
-    provider,
-    leagueId,
-    true
-  );
+  const { data, isFetching, error } = useRostersQuery(provider, leagueId, true);
+
+  useEffect(() => {
+    if (!isFetching && data) {
+      toast.success(`Loaded ${data.teams.length} teams`);
+    }
+  }, [isFetching, data]);
 
   return (
     <section className="space-y-3">
-      <h3 className="font-semibold">Rosters</h3>
-      {isFetching && <div className="text-sm opacity-70">Loading rosters…</div>}
+      <h3 className="font-semibold text-emerald-600">Rosters</h3>
+
+      {isFetching && (
+        <Card className="p-4 text-sm opacity-70">Loading rosters…</Card>
+      )}
+
       {error && (
-        <div className="text-sm text-red-500">
-          ⚠️ {error.message ?? "Failed to load rosters"}
-        </div>
+        <Alert variant="destructive">
+          <AlertDescription>
+            ⚠️ {error.message ?? "Failed to load rosters"}
+          </AlertDescription>
+        </Alert>
       )}
-      {data && data.teams.length === 0 && (
-        <div className="text-sm opacity-70">No teams.</div>
-      )}
-      {data && data.teams.length > 0 && (
-        <div className="grid gap-3 md:grid-cols-2">
-          {data.teams.map((t) => (
-            <div
-              key={t.team.teamId}
-              className="rounded-md border border-zinc-300 p-3 text-sm dark:border-zinc-700"
-            >
-              <div className="font-semibold mb-1">
-                {t.team.name}{" "}
-                <span className="opacity-60">({t.team.owner})</span>
-              </div>
-              <ul className="opacity-90">
-                {t.players.slice(0, 6).map((p) => (
-                  <li key={p.playerId} className="flex justify-between">
-                    <span>{p.fullName}</span>
-                    <span className="opacity-70">
-                      {p.position} · {p.nflTeam}
-                    </span>
-                  </li>
+
+      {data && (
+        <Card className="p-0 overflow-hidden">
+          {" "}
+          {/* <-- clips inner borders to rounded corners */}
+          {/* Use a normal div so the clip applies; ScrollArea viewport won’t clip by default */}
+          <div className="max-h-[520px] overflow-auto">
+            <Table className="w-full">
+              <TableHeader className="bg-emerald-50 dark:bg-emerald-950">
+                <TableRow className="border-b">
+                  <TableHead className="w-40 text-emerald-900 dark:text-emerald-200">
+                    Team
+                  </TableHead>
+                  <TableHead className="text-emerald-900 dark:text-emerald-200">
+                    Owner
+                  </TableHead>
+                  <TableHead className="text-emerald-900 dark:text-emerald-200">
+                    Players (first 8)
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.teams.map((t) => (
+                  <TableRow
+                    key={t.team.teamId}
+                    className="border-b last:border-0"
+                  >
+                    <TableCell className="font-medium">{t.team.name}</TableCell>
+                    <TableCell className="text-sm opacity-80">
+                      {t.team.owner}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap gap-2">
+                        {t.players.slice(0, 8).map((p) => (
+                          <Badge
+                            key={p.playerId}
+                            className="bg-emerald-700 text-white hover:bg-emerald-800"
+                          >
+                            {p.fullName} · {p.position}
+                          </Badge>
+                        ))}
+                        {t.players.length > 8 && (
+                          <span className="text-xs opacity-60">
+                            +{t.players.length - 8} more
+                          </span>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
                 ))}
-                {t.players.length > 6 && (
-                  <li className="opacity-60">
-                    …and {t.players.length - 6} more
-                  </li>
-                )}
-              </ul>
-            </div>
-          ))}
-        </div>
+              </TableBody>
+            </Table>
+          </div>
+        </Card>
       )}
     </section>
   );
 }
 
-function WaiversSection({
+/* -------------------- Waivers -------------------- */
+
+export function WaiversSection({
   provider,
   leagueId,
 }: {
@@ -190,42 +259,115 @@ function WaiversSection({
     true
   );
 
+  // success / empty info toasts
+  useEffect(() => {
+    if (!isFetching && data) {
+      if (data.length === 0) {
+        toast.info("No waivers found for the latest week.");
+      } else {
+        toast.success(
+          `Loaded ${data.length} waiver entr${data.length === 1 ? "y" : "ies"}.`
+        );
+      }
+    }
+  }, [isFetching, data]);
+
+  // error toast
+  useEffect(() => {
+    if (error) {
+      toast.error(
+        typeof error?.message === "string"
+          ? error.message
+          : "Failed to load waivers"
+      );
+    }
+  }, [error]);
+
   return (
     <section className="space-y-3">
-      <h3 className="font-semibold">Waivers (latest)</h3>
-      {isFetching && <div className="text-sm opacity-70">Loading waivers…</div>}
+      <h3 className="font-semibold text-emerald-600">Waivers (latest)</h3>
+
+      {isFetching && (
+        <Card className="p-4 text-sm opacity-70">Loading waivers…</Card>
+      )}
+
       {error && (
-        <div className="text-sm text-red-500">
-          ⚠️ {error.message ?? "Failed to load waivers"}
-        </div>
+        <Alert variant="destructive">
+          <AlertDescription>
+            ⚠️ {error.message ?? "Failed to load waivers"}
+          </AlertDescription>
+        </Alert>
       )}
-      {data && data.length === 0 && (
-        <div className="text-sm opacity-70">No waivers.</div>
-      )}
-      {data && data.length > 0 && (
-        <div className="rounded-md border border-zinc-300 p-3 text-sm dark:border-zinc-700">
-          <ul className="space-y-1">
-            {data.slice(0, 20).map((w, i) => (
-              <li key={i} className="flex justify-between">
-                <span>
-                  {w.player.fullName}{" "}
-                  <span className="opacity-60">({w.player.position})</span>
-                </span>
-                <span className="opacity-70">
-                  {w.status}
-                  {w.addedByTeamName || w.addedByTeamId ? (
-                    <>
-                      {" "}
-                      · {w.addedByTeamName ?? w.addedByTeamId}
-                      {w.addedByTeamId ? ` (${w.addedByTeamId})` : ""}
-                    </>
-                  ) : null}
-                  {typeof w.bidAmount === "number" ? ` · $${w.bidAmount}` : ""}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
+
+      {data && (
+        <Card className="p-0 overflow-hidden">
+          {" "}
+          {/* important */}
+          {data.length === 0 ? (
+            <div className="p-4 text-sm opacity-70">No waivers.</div>
+          ) : (
+            <div className="max-h-[520px] overflow-auto">
+              <Table className="w-full">
+                <TableHeader className="bg-emerald-50 dark:bg-emerald-950">
+                  <TableRow className="border-b">
+                    <TableHead className="text-emerald-900 dark:text-emerald-200">
+                      Player
+                    </TableHead>
+                    <TableHead className="text-emerald-900 dark:text-emerald-200">
+                      Status
+                    </TableHead>
+                    <TableHead className="text-emerald-900 dark:text-emerald-200">
+                      Team
+                    </TableHead>
+                    <TableHead className="w-24 text-right text-emerald-900 dark:text-emerald-200">
+                      Bid
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.map((w, i) => (
+                    <TableRow
+                      key={`${w.player.playerId}-${i}`}
+                      className="border-b last:border-0"
+                    >
+                      <TableCell className="font-medium">
+                        {w.player.fullName}{" "}
+                        <span className="opacity-60">
+                          ({w.player.position})
+                        </span>
+                      </TableCell>
+                      <TableCell className="capitalize">
+                        <span
+                          className={
+                            w.status === "claimed"
+                              ? "text-emerald-600"
+                              : "text-yellow-600"
+                          }
+                        >
+                          {w.status}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-sm">
+                        {w.addedByTeamName ?? w.addedByTeamId ?? "—"}
+                        {w.addedByTeamId ? (
+                          <span className="opacity-60">
+                            {" "}
+                            ({w.addedByTeamId})
+                          </span>
+                        ) : null}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {typeof w.bidAmount === "number"
+                          ? `$${w.bidAmount}`
+                          : "—"}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </Card>
       )}
     </section>
   );
