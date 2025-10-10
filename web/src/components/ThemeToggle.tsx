@@ -1,50 +1,78 @@
 import { useEffect, useState } from "react";
+import { Sun, Moon, Monitor } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
 
-// localStorage key
-const KEY = "fft-theme"; // 'light' | 'dark' | 'system'
+type Mode = "light" | "dark" | "system";
+const STORAGE_KEY = "fft-theme";
 
-export function ThemeToggle() {
-  const [mode, setMode] = useState<"light" | "dark" | "system">(() => {
-    const saved = localStorage.getItem(KEY);
-    return (saved as any) || "system";
+export default function ThemeToggle() {
+  const [mode, setMode] = useState<Mode>(() => {
+    const saved =
+      (localStorage.getItem(STORAGE_KEY) as Mode | null) ?? "system";
+    return saved;
   });
 
   useEffect(() => {
-    const root = document.documentElement;
-    const prefersDark = window.matchMedia(
-      "(prefers-color-scheme: dark)"
-    ).matches;
-
-    const apply = (m: "light" | "dark" | "system") => {
-      const dark = m === "system" ? prefersDark : m === "dark";
-      root.classList.toggle("dark", dark);
-      localStorage.setItem(KEY, m);
-    };
-
-    apply(mode);
-
-    // react to OS theme changes when on 'system'
-    if (mode === "system") {
-      const mq = window.matchMedia("(prefers-color-scheme: dark)");
-      const handler = () => apply("system");
-      mq.addEventListener("change", handler);
-      return () => mq.removeEventListener("change", handler);
-    }
+    localStorage.setItem(STORAGE_KEY, mode);
+    applyMode(mode);
   }, [mode]);
 
+  useEffect(() => {
+    // apply once on mount in case of SSR/first paint
+    applyMode(mode);
+  }, []);
+
   return (
-    <div className="inline-flex items-center gap-2">
-      <label className="text-xs opacity-70">Theme</label>
-      <select
-        value={mode}
-        onChange={(e) => setMode(e.target.value as any)}
-        className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-        aria-label="Theme"
-      >
-        <option value="light">Light</option>
-        <option value="dark">Dark</option>
-        <option value="system">System</option>
-      </select>
+    <div className="flex items-center gap-2">
+      <Label htmlFor="theme" className="text-xs opacity-70">
+        Theme
+      </Label>
+      <Select value={mode} onValueChange={(v: Mode) => setMode(v)}>
+        <SelectTrigger id="theme" className="w-[160px]">
+          <SelectValue placeholder="Select theme" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="light">
+            <span className="inline-flex items-center gap-2">
+              <Sun className="h-4 w-4" /> Light
+            </span>
+          </SelectItem>
+          <SelectItem value="dark">
+            <span className="inline-flex items-center gap-2">
+              <Moon className="h-4 w-4" /> Dark
+            </span>
+          </SelectItem>
+          <SelectItem value="system">
+            <span className="inline-flex items-center gap-2">
+              <Monitor className="h-4 w-4" /> System
+            </span>
+          </SelectItem>
+        </SelectContent>
+      </Select>
+      <Separator orientation="vertical" className="mx-1 h-6" />
     </div>
   );
+}
+
+function applyMode(mode: Mode) {
+  const root = document.documentElement;
+  const prefersDark =
+    window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
+
+  // Tailwind v4: manage color-scheme via data attribute on <html>
+  const resolved = mode === "system" ? (prefersDark ? "dark" : "light") : mode;
+  root.dataset.theme = resolved; // optional, for your own selectors
+  if (resolved === "dark") {
+    root.classList.add("dark");
+  } else {
+    root.classList.remove("dark");
+  }
 }

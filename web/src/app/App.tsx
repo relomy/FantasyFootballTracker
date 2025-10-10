@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { ThemeToggle } from "../components/ThemeToggle";
-import LeagueDemo from "../features/league/LeagueDemo";
+import ThemeToggle from "@/components/ThemeToggle";
+import LeagueDemo, { WaiversSection } from "../features/league/LeagueDemo";
 
 export default function App() {
   // mount-class to avoid FOUC
@@ -13,7 +13,9 @@ export default function App() {
     <div className="min-h-dvh bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
       <header className="border-b border-zinc-200 dark:border-zinc-800">
         <div className="mx-auto max-w-6xl px-4 py-3 flex items-center justify-between">
-          <h1 className="text-lg font-semibold">Fantasy Football Tracker</h1>
+          <h1 className="text-3xl font-bold text-primary mb-2">
+            Fantasy Football Tracker
+          </h1>
           <ThemeToggle />
         </div>
       </header>

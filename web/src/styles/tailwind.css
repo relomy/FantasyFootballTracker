@@ -2,7 +2,21 @@
 @config "../../tailwind.config.js";
 @import "tailwindcss";
 
-/* optional helpers */
-:root {
-  color-scheme: light dark;
+@layer base {
+  :root {
+    /* Let the browser know we support both themes */
+    color-scheme: light dark;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  /* App-wide background + text, matching what you already use */
+  body {
+    /* @apply bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100; */
+    @apply bg-zinc-50 dark:bg-zinc-900;
+  }
 }
