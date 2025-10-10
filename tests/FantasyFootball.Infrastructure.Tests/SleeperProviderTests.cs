@@ -31,7 +31,9 @@ file sealed class FakePlayersCatalog(Dictionary<string, PlayerLite> seed) : IPla
     )
     {
         if (string.IsNullOrWhiteSpace(query))
+        {
             return Task.FromResult<IReadOnlyList<PlayerLite>>(Array.Empty<PlayerLite>());
+        }
 
         // Clamp limit for predictable results
         var max = Math.Clamp(limit, 1, 50);
@@ -56,7 +58,9 @@ public class SleeperProviderTests
     {
         var handler = new StubHttpMessageHandler();
         foreach (var kvp in routes)
+        {
             handler.AddJson(kvp.Key, kvp.Value);
+        }
 
         // Players catalog default: minimal set so we can enrich names/positions
         if (!routes.ContainsKey("v1/players/nfl"))

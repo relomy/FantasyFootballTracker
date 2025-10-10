@@ -268,7 +268,9 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
     )
     {
         if (string.IsNullOrWhiteSpace(query))
+        {
             return Array.Empty<PlayerLite>();
+        }
 
         var snapshot = await GetSnapshotAsync(ct);
         var results = snapshot

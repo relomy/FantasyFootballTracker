@@ -119,6 +119,7 @@ builder.Services.AddSingleton<SleeperPlayersCache>();
 // Validators
 builder.Services.AddSingleton<ILeagueValidator, LeagueIdValidator>();
 builder.Services.AddSingleton<IProviderValidator, ProviderValidator>();
+builder.Services.AddSingleton<IPlayerIdValidator, PlayerIdValidator>();
 
 var app = builder.Build();
 
@@ -281,9 +282,12 @@ app.MapGet(
         async Task<IResult> (
             string playerId,
             IPlayerOwnershipService ownership,
+            IPlayerIdValidator playerIdValidator,
             CancellationToken ct
         ) =>
         {
+            playerIdValidator.ValidatePlayerId(playerId);
+
             if (string.IsNullOrWhiteSpace(playerId))
             {
                 return Results.Problem(
@@ -308,7 +312,9 @@ app.MapGet(
         async Task<IResult> (string q, int? limit, IPlayersCatalog catalog, CancellationToken ct) =>
         {
             if (string.IsNullOrWhiteSpace(q))
+            {
                 return Results.Ok(Array.Empty<PlayerLite>());
+            }
 
             var results = await catalog.SearchByNameAsync(q, limit ?? 10, ct);
             return Results.Ok(results);

@@ -14,7 +14,9 @@ public sealed class ProviderResolver(IServiceProvider sp) : IProviderResolver
     public IFantasyProvider? Resolve(string provider)
     {
         if (string.IsNullOrWhiteSpace(provider))
+        {
             return null;
+        }
 
         return provider.Trim().ToLowerInvariant() switch
         {

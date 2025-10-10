@@ -24,7 +24,9 @@ public class ApiSmokeTests : IClassFixture<WebApplicationFactory<Program>>
                     d.ServiceType == typeof(IFantasyProvider)
                 );
                 if (existing is not null)
+                {
                     services.Remove(existing);
+                }
 
                 // Add our deterministic fake
                 services.AddSingleton<IFantasyProvider, FakeProvider>();
