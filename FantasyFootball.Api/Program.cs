@@ -5,10 +5,10 @@ using FantasyFootball.Api.ErrorHandling;
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Players;
+using FantasyFootball.Application.Services;
 using FantasyFootball.Application.Validation;
 using FantasyFootball.Infrastructure.Players;
 using FantasyFootball.Infrastructure.Providers.Sleeper;
-using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.HttpLogging;
 using Microsoft.OpenApi.Models;
 using Polly;
@@ -115,9 +115,8 @@ builder.Services.AddHttpClient<SleeperApiClient>("Sleeper");
 
 // Infrastructure helpers
 builder.Services.AddSingleton<SleeperPlayersCache>();
-builder.Services.AddScoped<IFantasyProvider, SleeperProvider>();
 
-// ---------- DI: validators
+// Validators
 builder.Services.AddSingleton<ILeagueValidator, LeagueIdValidator>();
 builder.Services.AddSingleton<IProviderValidator, ProviderValidator>();
 
@@ -276,6 +275,32 @@ app.MapGet(
     .Produces<IReadOnlyList<WaiverEntryDto>>(StatusCodes.Status200OK)
     .ProducesProblem(StatusCodes.Status400BadRequest)
     .ProducesProblem(StatusCodes.Status404NotFound);
+
+app.MapGet(
+        "/api/players/{playerId}/ownership",
+        async Task<IResult> (
+            string playerId,
+            IPlayerOwnershipService ownership,
+            CancellationToken ct
+        ) =>
+        {
+            if (string.IsNullOrWhiteSpace(playerId))
+            {
+                return Results.Problem(
+                    title: "Invalid input",
+                    detail: "PlayerId must be provided.",
+                    statusCode: StatusCodes.Status400BadRequest
+                );
+            }
+
+            var result = await ownership.GetOwnershipAsync(playerId, ct);
+            return Results.Ok(result);
+        }
+    )
+    .WithName("GetPlayerOwnership")
+    .WithSummary("Returns where a given player is rostered across configured leagues/providers")
+    .Produces<PlayerOwnershipDto>(StatusCodes.Status200OK)
+    .ProducesProblem(StatusCodes.Status400BadRequest);
 
 app.Run();
 
