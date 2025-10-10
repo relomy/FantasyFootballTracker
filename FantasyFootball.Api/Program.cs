@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using FantasyFootball.Api.Composition;
 using FantasyFootball.Api.ErrorHandling;
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Dtos;
@@ -100,8 +101,14 @@ builder
     .AddPolicyHandler(GetRetryPolicy())
     .AddPolicyHandler(GetCircuitBreakerPolicy()); // requires Polly
 
-// ---------- DI: providers (for now, only Sleeper)
+// Providers
+builder.Services.AddScoped<SleeperProvider>();
 builder.Services.AddScoped<IFantasyProvider, SleeperProvider>();
+builder.Services.AddScoped<IProviderResolver, ProviderResolver>();
+builder.Services.AddScoped<IPlayerOwnershipService, PlayerOwnershipService>();
+
+// Options
+builder.Services.Configure<LeaguesOptions>(builder.Configuration.GetSection("Leagues"));
 
 // Typed client bound to named "Sleeper"
 builder.Services.AddHttpClient<SleeperApiClient>("Sleeper");
