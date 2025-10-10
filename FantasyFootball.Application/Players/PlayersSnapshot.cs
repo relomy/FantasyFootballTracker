@@ -10,4 +10,6 @@ public sealed class PlayersSnapshot
         _map.TryGetValue(playerId, out player!);
 
     public int Count => _map.Count;
+
+    public IEnumerable<PlayerLite> All => _map.Values;
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import ThemeToggle from "@/components/ThemeToggle";
-import LeagueDemo, { WaiversSection } from "../features/league/LeagueDemo";
+import LeagueDemo from "../features/league/LeagueDemo";
+import PlayerSearch from "@/features/player-search/PlayerSearch";
 
 export default function App() {
   // mount-class to avoid FOUC
@@ -26,6 +27,9 @@ export default function App() {
         {/* Demo */}
         <div className="mt-6">
           <LeagueDemo />
+        </div>
+        <div className="mt-6">
+          <PlayerSearch />
         </div>
       </main>
     </div>

@@ -52,3 +52,18 @@ export type WaiverEntry = {
   addedByOwnerId?: string | null; // new!
   bidAmount?: number | null;
 };
+
+export type PlayerOwnershipEntry = {
+  provider: string;
+  leagueId: string;
+  leagueName?: string | null;
+  teamId?: string | null;
+  teamName?: string | null;
+  ownerName?: string | null;
+};
+
+export type PlayerOwnership = {
+  playerId: string;
+  fullName: string;
+  ownerships: PlayerOwnershipEntry[];
+};

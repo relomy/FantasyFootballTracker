@@ -23,6 +23,29 @@ file sealed class FakePlayersCatalog(Dictionary<string, PlayerLite> seed) : IPla
         Task.FromResult(
             new PlayersCatalogStatus(Etag: null, LastUpdatedUtc: null, Count: _snapshot.Count)
         );
+
+    public Task<IReadOnlyList<PlayerLite>> SearchByNameAsync(
+        string query,
+        int limit = 10,
+        CancellationToken ct = default
+    )
+    {
+        if (string.IsNullOrWhiteSpace(query))
+            return Task.FromResult<IReadOnlyList<PlayerLite>>(Array.Empty<PlayerLite>());
+
+        // Clamp limit for predictable results
+        var max = Math.Clamp(limit, 1, 50);
+
+        // Filter snapshot results
+        var results = _snapshot
+            .All.Where(p => p.FullName.Contains(query, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(p => p.FullName)
+            .ThenBy(p => p.PlayerId)
+            .Take(max)
+            .ToList();
+
+        return Task.FromResult<IReadOnlyList<PlayerLite>>(results);
+    }
 }
 
 public class SleeperProviderTests
@@ -66,10 +89,10 @@ public class SleeperProviderTests
         var catalog = new FakePlayersCatalog(
             new Dictionary<string, PlayerLite>
             {
-                ["p-101"] = new PlayerLite("Christian McCaffrey", "RB", "SF"),
-                ["p-102"] = new PlayerLite("Justin Jefferson", "WR", "MIN"),
-                ["p-201"] = new PlayerLite("Bijan Robinson", "RB", "ATL"),
-                ["w-303"] = new PlayerLite("Sam LaPorta", "TE", "DET"),
+                ["p-101"] = new PlayerLite("1", "Christian McCaffrey", "RB", "SF"),
+                ["p-102"] = new PlayerLite("2", "Justin Jefferson", "WR", "MIN"),
+                ["p-201"] = new PlayerLite("3", "Bijan Robinson", "RB", "ATL"),
+                ["w-303"] = new PlayerLite("4", "Sam LaPorta", "TE", "DET"),
             }
         );
 
@@ -148,21 +171,42 @@ public class SleeperProviderTests
                 """,
                 ["v1/league/demo-league/transactions/5"] = """
                 [
-                  { "transaction_id":"t1", "type":"waiver", "status":"complete", "roster_id":2, "waiver_bid":17,
+                  { "transaction_id":"t1", "type":"waiver", "status":"complete", "roster_id":2,
+                    "settings": { "waiver_bid":17 },
                     "adds": { "w-303":"1" } }
+                ]
+                """,
+                ["v1/league/demo-league/users"] = """
+                [
+                  { "user_id": "u1", "display_name": "Alice" },
+                  { "user_id": "u2", "display_name": "Bob" }
                 ]
                 """,
             }
         );
 
+        // Act
         var waivers = await sut.GetWaiversAsync("demo-league");
 
-        Assert.Single(waivers);
-        var w = waivers[0];
+        // Assert
+        var w = Assert.Single(waivers);
 
+        // Status mapping
         Assert.Equal("claimed", w.Status);
-        Assert.Equal("r1", w.AddedByTeamId); // roster_id 1 -> team "r1"
+
+        // Team mapping:
+        //  - the add maps to roster_id "1" (string) in 'adds'
+        //  - we map roster_id 1 -> teamId "r1"
+        Assert.Equal("r1", w.AddedByTeamId);
+
+        // Owner mapping for the team that received the player (roster_id 1 -> owner u1)
+        Assert.Equal("u1", w.AddedByOwnerId); // new field we added
+        Assert.Equal("Alice", w.AddedByTeamName); // if you exposed owner display name as well
+
+        // Bid amount (nested shape supported)
         Assert.Equal(17m, w.BidAmount);
+
+        // Player projection (from catalog snapshot mapping)
         Assert.Equal("Sam LaPorta", w.Player.FullName);
     }
 }

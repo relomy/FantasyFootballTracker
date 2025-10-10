@@ -1,5 +1,12 @@
 import { apiBase } from "@/lib/env";
-import type { Roster, League, WaiverEntry, ProblemDetails } from "@/types/dtos";
+import type {
+  Roster,
+  League,
+  WaiverEntry,
+  ProblemDetails,
+  Player,
+  PlayerOwnership,
+} from "@/types/dtos";
 
 export async function getRosters(
   provider: string,
@@ -94,6 +101,29 @@ export async function getLeague(
     `/api/leagues/${encodeURIComponent(provider)}/${encodeURIComponent(
       leagueId
     )}`,
+    signal
+  );
+}
+
+export type PlayerSuggest = Player; // same shape as your Player type
+
+/** server-side suggest from cached snapshot */
+export async function suggestPlayers(
+  q: string,
+  limit = 10,
+  signal?: AbortSignal
+): Promise<PlayerSuggest[]> {
+  const qs = new URLSearchParams({ q, limit: String(limit) }).toString();
+  return getJson<PlayerSuggest[]>(`/api/players/suggest?${qs}`, signal);
+}
+
+/** ownership across configured leagues/providers */
+export async function getOwnership(
+  playerId: string,
+  signal?: AbortSignal
+): Promise<PlayerOwnership> {
+  return getJson<PlayerOwnership>(
+    `/api/players/${encodeURIComponent(playerId)}/ownership`,
     signal
   );
 }
