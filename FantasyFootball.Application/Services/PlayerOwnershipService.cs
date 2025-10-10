@@ -48,7 +48,9 @@ public sealed class PlayerOwnershipService(
             var providerName = kvp.Key.Trim();
             var provider = _resolver.Resolve(providerName);
             if (provider is null)
+            {
                 continue; // unknown provider in config, safely skip
+            }
 
             foreach (var leagueId in kvp.Value.Distinct(StringComparer.Ordinal))
             {
