@@ -3,19 +3,9 @@ using Microsoft.Extensions.Options;
 namespace FantasyFootball.Application.Services;
 
 using FantasyFootball.Application.Abstractions;
+using FantasyFootball.Application.Configuration;
 using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Players;
-
-/// <summary>
-/// Options binding for "Leagues" section in configuration:
-/// {
-///   "Leagues": {
-///     "sleeper": [ "1000000000000000902", "123..." ],
-///     "espn":    [ "espn-league-1" ]
-///   }
-/// }
-/// </summary>
-public sealed class LeaguesOptions : Dictionary<string, List<string>> { }
 
 /// <summary>
 /// Aggregates per-league ownership for a given player across configured providers/leagues.
@@ -55,25 +45,18 @@ public sealed class PlayerOwnershipService(
             foreach (var leagueId in kvp.Value.Distinct(StringComparer.Ordinal))
             {
                 // Fetch roster set and see if any team contains the player
-                var roster = await provider.GetRostersAsync(leagueId, ct).ConfigureAwait(false);
+                // Get friendly league name from the provider (fallback to ID)
+                var league = await provider.GetLeagueAsync(leagueId, ct);
+                var leagueName =
+                    league?.Name ?? kvp.Value.FirstOrDefault(l => l == leagueId) ?? leagueId;
+
+                var roster = await provider.GetRostersAsync(leagueId, ct);
 
                 var owningTeam = roster.Teams.FirstOrDefault(t =>
                     t.Players.Any(p =>
                         string.Equals(p.PlayerId, playerId, StringComparison.Ordinal)
                     )
                 );
-
-                // Optionally fetch league metadata for nicer output (name)
-                string? leagueName = null;
-                try
-                {
-                    var league = await provider.GetLeagueAsync(leagueId, ct).ConfigureAwait(false);
-                    leagueName = league?.Name;
-                }
-                catch
-                {
-                    // Non-fatal: keep going if a provider fails to return league metadata.
-                }
 
                 if (owningTeam is null)
                 {
