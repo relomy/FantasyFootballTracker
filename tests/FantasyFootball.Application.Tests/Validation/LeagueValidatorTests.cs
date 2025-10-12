@@ -2,7 +2,7 @@ using FantasyFootball.Application.Errors;
 using FantasyFootball.Application.Validation;
 using Xunit;
 
-namespace FantasyFootball.Application.Tests;
+namespace FantasyFootball.Application.Tests.Validation;
 
 public class LeagueIdValidatorTests
 {
