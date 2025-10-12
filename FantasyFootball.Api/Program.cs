@@ -3,6 +3,7 @@ using System.Net;
 using FantasyFootball.Api.Composition;
 using FantasyFootball.Api.ErrorHandling;
 using FantasyFootball.Application.Abstractions;
+using FantasyFootball.Application.Configuration;
 using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Players;
 using FantasyFootball.Application.Services;
