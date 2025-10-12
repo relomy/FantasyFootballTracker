@@ -10,14 +10,27 @@ import {
 } from "@/components/ui/command";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { usePlayerSuggest, useGetOwnership } from "@/queries/playerSearch";
 import { PlayerOwnership } from "@/types/dtos";
 
+const LastSelectedKey = "fft:lastSelectedPlayerId";
+const RecentPlayersKey = "fft:recentPlayers";
+type RecentItem = {
+  playerId: string;
+  fullName: string;
+  position?: string;
+  nflTeam?: string;
+  ts: number;
+};
+const MAX_RECENTS = 8;
+
 export default function PlayerSearch() {
   const [query, setQuery] = useState("");
-  const [debouncedQuery] = useDebounce(query, 300); // 👈 300 ms debouncev
+  const [debouncedQuery] = useDebounce(query, 300);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [recents, setRecents] = useState<RecentItem[]>([]);
 
   const {
     data: suggestions,
@@ -36,15 +49,51 @@ export default function PlayerSearch() {
   }, [suggestError]);
 
   useEffect(() => {
-    if (ownershipError) toast.error("Failed to load ownership");
+    if (ownershipError) {
+      toast.error("Failed to load ownership");
+      return;
+    }
     if (!loadingOwnership && ownership) {
       const owned = ownership.ownerships.filter((o) => o.teamId).length;
       const total = ownership.ownerships.length;
       toast.success(
-        `${owned}/${total} leagues: ${owned > 0 ? "owned" : "free agent"}`
+        `${ownership.fullName}: owned in ${owned}/${total} leagues`,
+        { duration: 2500 }
       );
     }
   }, [ownership, loadingOwnership, ownershipError]);
+
+  useEffect(() => {
+    const saved = localStorage.getItem(LastSelectedKey);
+    if (saved) {
+      setSelectedId(saved);
+    }
+    const raw = localStorage.getItem(RecentPlayersKey);
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw) as RecentItem[];
+        setRecents(parsed);
+      } catch {
+        // ignore bad JSON
+      }
+    }
+  }, []);
+
+  function saveRecent(item: RecentItem) {
+    setRecents((prev) => {
+      const deduped = [
+        item,
+        ...prev.filter((x) => x.playerId !== item.playerId),
+      ].slice(0, MAX_RECENTS);
+      localStorage.setItem(RecentPlayersKey, JSON.stringify(deduped));
+      return deduped;
+    });
+  }
+
+  function clearRecents() {
+    localStorage.removeItem(RecentPlayersKey);
+    setRecents([]);
+  }
 
   return (
     <section className="space-y-4">
@@ -61,9 +110,58 @@ export default function PlayerSearch() {
           </div>
           <CommandList className="max-h-72">
             {loadingSuggest && (
-              <div className="p-3 text-sm opacity-70">Searching…</div>
+              <div className="p-3 space-y-2">
+                <div className="h-6 w-2/3 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
+                <div className="h-6 w-1/2 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
+                <div className="h-6 w-3/4 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
+              </div>
             )}
             <CommandEmpty>No results</CommandEmpty>
+            {recents.length > 0 && (
+              <>
+                <div className="flex items-center justify-between px-3 pt-2 pb-1">
+                  <div className="text-xs uppercase tracking-wide opacity-70">
+                    Recent
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-xs"
+                    onClick={clearRecents}
+                    aria-label="Clear recent searches"
+                  >
+                    Clear
+                  </Button>
+                </div>
+                <CommandGroup>
+                  {recents.map((r) => (
+                    <CommandItem
+                      key={`recent-${r.playerId}`}
+                      value={r.fullName}
+                      onSelect={() => {
+                        setQuery(r.fullName);
+                        setSelectedId(r.playerId);
+                        localStorage.setItem(LastSelectedKey, r.playerId);
+                      }}
+                    >
+                      <div className="flex w-full items-center justify-between gap-4">
+                        <div className="font-medium">{r.fullName}</div>
+                        <div className="flex items-center gap-2">
+                          {r.position && (
+                            <Badge variant="secondary">{r.position}</Badge>
+                          )}
+                          {r.nflTeam && (
+                            <span className="text-xs opacity-70">
+                              {r.nflTeam}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              </>
+            )}
             <CommandGroup heading="Players">
               {suggestions?.map((s) => (
                 <CommandItem
@@ -71,6 +169,15 @@ export default function PlayerSearch() {
                   value={s.fullName}
                   onSelect={() => {
                     setSelectedId(s.playerId);
+                    setQuery(s.fullName);
+                    localStorage.setItem(LastSelectedKey, s.playerId);
+                    saveRecent({
+                      playerId: s.playerId,
+                      fullName: s.fullName,
+                      position: s.position,
+                      nflTeam: s.nflTeam,
+                      ts: Date.now(),
+                    });
                   }}
                 >
                   <div className="flex w-full items-center justify-between gap-4">
@@ -130,11 +237,13 @@ function OwnershipResults({
                   <span
                     className={e.teamId ? "text-emerald-600" : "opacity-60"}
                   >
-                    {e.teamId
-                      ? `${e.teamName ?? e.teamId} — ${
-                          e.ownerName ?? "Unknown"
-                        }`
-                      : "Free Agent"}
+                    {e.teamId ? (
+                      <Badge className="bg-emerald-600 text-white hover:bg-emerald-600/90">
+                        Owned
+                      </Badge>
+                    ) : (
+                      <Badge variant="secondary">Free Agent</Badge>
+                    )}
                   </span>
                 </li>
               ))}
