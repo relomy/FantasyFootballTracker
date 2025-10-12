@@ -31,6 +31,11 @@ public static class ExceptionMapping
                         "Resource not found",
                         LogLevel.Information
                     ),
+                    OperationCanceledException or TaskCanceledException => (
+                        StatusCodes.Status499ClientClosedRequest, // non-standard
+                        "Request canceled by the client",
+                        LogLevel.Information
+                    ),
                     _ => (
                         StatusCodes.Status500InternalServerError,
                         "Unexpected error",
@@ -63,7 +68,12 @@ public static class ExceptionMapping
 
                 context.Response.StatusCode = status;
                 context.Response.ContentType = "application/problem+json";
-                await context.Response.WriteAsJsonAsync(problem);
+
+                var jsonOpts = context
+                    .RequestServices.GetRequiredService<Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions>>()
+                    .Value.SerializerOptions;
+
+                await context.Response.WriteAsJsonAsync(problem, jsonOpts);
             });
         });
     }
