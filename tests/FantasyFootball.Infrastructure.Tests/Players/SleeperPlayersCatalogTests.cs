@@ -55,10 +55,13 @@ public class FileBackedPlayersCatalogTests
                 }
         );
 
+        IPlayerSearchRanker ranker = new StubRanker();
+
         var catalog = new SleeperPlayersCatalog(
             httpFactory,
             options,
-            NullLogger<SleeperPlayersCatalog>.Instance
+            NullLogger<SleeperPlayersCatalog>.Instance,
+            ranker
         );
         return (catalog, handler, dir);
     }
@@ -143,5 +146,28 @@ public class FileBackedPlayersCatalogTests
     private sealed class FakeFactory(HttpClient http) : IHttpClientFactory
     {
         public HttpClient CreateClient(string name) => http;
+    }
+
+    private sealed class StubRanker : IPlayerSearchRanker
+    {
+        public int Score(string query, string fullName, string position, string nflTeam)
+        {
+            if (string.IsNullOrWhiteSpace(query) || string.IsNullOrWhiteSpace(fullName))
+                return int.MinValue;
+            var q = query.Trim().ToLowerInvariant();
+            var n = fullName.ToLowerInvariant();
+            if (n == q)
+                return 10_000;
+            if (n.StartsWith(q))
+                return 5_000;
+            // small bias if position token appears in query
+            var posBonus =
+                (!string.IsNullOrEmpty(position) && q.Contains(position.ToLowerInvariant()))
+                    ? 50
+                    : 0;
+            // fallback: inverse edit proxy via length similarity (cheap, deterministic)
+            var sim = 1_000 - Math.Abs(n.Length - q.Length);
+            return sim + posBonus;
+        }
     }
 }

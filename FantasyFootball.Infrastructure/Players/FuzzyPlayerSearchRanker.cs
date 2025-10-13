@@ -1,10 +1,18 @@
+// FantasyFootball.Infrastructure/Players/FuzzyPlayerSearchRanker.cs
+using System;
 using System.Globalization;
 using System.Text;
+using FantasyFootball.Application.Players;
 
 namespace FantasyFootball.Infrastructure.Players;
 
-/// <summary>Fast, allocation-light scoring for player-name search.</summary>
-internal static class PlayerSearchScorer
+/// <summary>
+/// Production scorer that encapsulates all fuzzy matching logic previously in PlayerSearchScorer.
+/// - Normalizes the query internally
+/// - Infers activity from nflTeam (RET/FA*/FA → inactive)
+/// - Uses position/team signals as small tie-breakers
+/// </summary>
+public sealed class FuzzyPlayerSearchRanker : IPlayerSearchRanker
 {
     private static readonly HashSet<string> IdpOrDef = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -21,26 +29,80 @@ internal static class PlayerSearchScorer
         "D/ST",
     };
 
-    public static int Score(
-        string query,
+    public int Score(string query, string fullName, string position, string nflTeam)
+    {
+        if (string.IsNullOrWhiteSpace(query) || string.IsNullOrWhiteSpace(fullName))
+            return int.MinValue;
+
+        var q = Normalize(query);
+
+        // Infer activity from team
+        var team = nflTeam ?? string.Empty;
+        var isInactive =
+            team.Equals("RET", StringComparison.OrdinalIgnoreCase)
+            || team.Equals("FA", StringComparison.OrdinalIgnoreCase)
+            || team.Equals("FA*", StringComparison.OrdinalIgnoreCase);
+        var isActive = !isInactive;
+
+        return ScoreInternal(
+            q,
+            fullName,
+            position ?? string.Empty,
+            team,
+            isActive
+        // , lastName
+        );
+    }
+
+    /// <summary>Normalize for comparisons: lowercase, strip diacritics, keep letters/numbers/spaces only.</summary>
+    public static string Normalize(string s)
+    {
+        if (string.IsNullOrEmpty(s))
+        {
+            return string.Empty;
+        }
+
+        var formD = s.Normalize(NormalizationForm.FormD);
+        var sb = new StringBuilder(formD.Length);
+        foreach (var ch in formD)
+        {
+            var uc = CharUnicodeInfo.GetUnicodeCategory(ch);
+            if (uc == UnicodeCategory.NonSpacingMark)
+            {
+                continue;
+            }
+
+            var c = char.ToLowerInvariant(ch);
+            if (char.IsLetterOrDigit(c) || char.IsWhiteSpace(c))
+            {
+                sb.Append(c);
+            }
+        }
+        return sb.ToString().Normalize(NormalizationForm.FormC).Trim();
+    }
+
+    private static int ScoreInternal(
+        string normalizedQuery,
         string fullName,
         string position,
         string nflTeam,
-        bool isActive,
-        string? lastName = null
+        bool isActive
     )
     {
-        if (string.IsNullOrWhiteSpace(query))
+        if (string.IsNullOrWhiteSpace(normalizedQuery))
         {
             return int.MinValue;
         }
 
-        var q = Normalize(query);
+        var q = normalizedQuery;
         var name = Normalize(fullName);
         var tokens = name.Split(
             ' ',
             StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
         );
+
+        var lastName = ExtractLastName(fullName);
+
         var last = lastName is { Length: > 0 }
             ? Normalize(lastName)
             : (tokens.Length > 0 ? tokens[^1] : name);
@@ -117,33 +179,6 @@ internal static class PlayerSearchScorer
 
     private static bool IsIdpOrDef(string pos) => pos is not null && (IdpOrDef.Contains(pos));
 
-    /// <summary>Normalize for comparisons: lowercase, strip diacritics, keep letters/numbers/spaces only.</summary>
-    public static string Normalize(string s)
-    {
-        if (string.IsNullOrEmpty(s))
-        {
-            return string.Empty;
-        }
-
-        var formD = s.Normalize(NormalizationForm.FormD);
-        var sb = new StringBuilder(formD.Length);
-        foreach (var ch in formD)
-        {
-            var uc = CharUnicodeInfo.GetUnicodeCategory(ch);
-            if (uc == UnicodeCategory.NonSpacingMark)
-            {
-                continue;
-            }
-
-            var c = char.ToLowerInvariant(ch);
-            if (char.IsLetterOrDigit(c) || char.IsWhiteSpace(c))
-            {
-                sb.Append(c);
-            }
-        }
-        return sb.ToString().Normalize(NormalizationForm.FormC).Trim();
-    }
-
     /// <summary>Levenshtein with early-exit if distance exceeds max.</summary>
     private static int BoundedLevenshtein(string a, string b, int maxDistance)
     {
@@ -193,5 +228,50 @@ internal static class PlayerSearchScorer
         }
 
         return prev[m];
+    }
+
+    internal static string ExtractLastName(string fullName)
+    {
+        if (string.IsNullOrWhiteSpace(fullName))
+            return string.Empty;
+
+        // Split on spaces (names usually simple)
+        var parts = fullName.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0)
+            return string.Empty;
+
+        // Common suffixes to ignore
+        static bool IsSuffix(string s)
+        {
+            var span = s.AsSpan().TrimEnd('.');
+            return span.Equals("Jr", StringComparison.OrdinalIgnoreCase)
+                || span.Equals("Sr", StringComparison.OrdinalIgnoreCase)
+                || span.Equals("II", StringComparison.OrdinalIgnoreCase)
+                || span.Equals("III", StringComparison.OrdinalIgnoreCase)
+                || span.Equals("IV", StringComparison.OrdinalIgnoreCase)
+                || span.Equals("V", StringComparison.OrdinalIgnoreCase);
+        }
+
+        // If last token is a suffix, skip it
+        var lastIdx = parts.Length - 1;
+        if (IsSuffix(parts[lastIdx]))
+            lastIdx--;
+
+        if (lastIdx < 0)
+            return string.Empty;
+
+        // Handle "St. Brown" style compounds
+        if (
+            lastIdx > 0
+            && (
+                parts[lastIdx - 1].Equals("St.", StringComparison.OrdinalIgnoreCase)
+                || parts[lastIdx - 1].Equals("St", StringComparison.OrdinalIgnoreCase)
+            )
+        )
+        {
+            return $"{parts[lastIdx - 1]} {parts[lastIdx]}";
+        }
+
+        return parts[lastIdx];
     }
 }

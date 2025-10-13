@@ -1,0 +1,11 @@
+namespace FantasyFootball.Application.Players;
+
+/// <summary>
+/// Strategy for scoring how well a player candidate matches a search query.
+/// Keeps <paramref name="position"/> to slightly bias same-position matches.
+/// Activity is inferred from <paramref name="nflTeam"/> (e.g., RET/FA treated as inactive).
+/// </summary>
+public interface IPlayerSearchRanker
+{
+    int Score(string query, string fullName, string position, string nflTeam);
+}
