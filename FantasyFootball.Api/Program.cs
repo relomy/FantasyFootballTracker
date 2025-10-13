@@ -8,9 +8,13 @@ using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Players;
 using FantasyFootball.Application.Services;
 using FantasyFootball.Application.Validation;
+using FantasyFootball.Infrastructure.Configuration;
 using FantasyFootball.Infrastructure.Players;
+using FantasyFootball.Infrastructure.Providers.Espn;
 using FantasyFootball.Infrastructure.Providers.Sleeper;
 using Microsoft.AspNetCore.HttpLogging;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using Microsoft.OpenApi.Models;
 using Polly;
 using Polly.Extensions.Http;
@@ -78,23 +82,13 @@ builder.Services.AddCors(o =>
     );
 });
 
+builder.Services.AddOptions();
+builder.Services.Configure<SleeperStoreOptions>(builder.Configuration.GetSection("PlayersStore"));
+builder.Services.Configure<EspnOptions>(builder.Configuration.GetSection("Espn"));
+
 // Memory cache for players catalog
 builder.Services.AddMemoryCache();
-
-// Players catalog options (configurable)
-builder.Services.Configure<SleeperStoreOptions>(builder.Configuration.GetSection("PlayersStore"));
-builder.Services.AddSingleton<IPlayerSearchRanker, FuzzyPlayerSearchRanker>();
-builder.Services.AddSingleton<IPlayersCatalog, SleeperPlayersCatalog>();
-builder.Services.AddHostedService<PlayersCatalogWarmupHostedService>();
-
-// ESPN provider (feature-flagged)
-var espnEnabled = builder.Configuration.GetValue("Providers:Espn:Enabled", false);
-if (espnEnabled)
-{
-    builder.Services.AddTransient<IFantasyProvider, EspnProvider>();
-}
-
-builder.Services.Configure<EspnOptions>(builder.Configuration.GetSection("Espn"));
+builder.Services.AddHttpContextAccessor();
 
 // ---------- HttpClientFactory + Polly (wired but unused by the stub)
 builder
@@ -112,11 +106,89 @@ builder
     .AddPolicyHandler(GetRetryPolicy())
     .AddPolicyHandler(GetCircuitBreakerPolicy()); // requires Polly
 
-// Providers
-builder.Services.AddScoped<SleeperProvider>();
-builder.Services.AddScoped<IFantasyProvider, SleeperProvider>();
-builder.Services.AddScoped<IProviderResolver, ProviderResolver>();
-builder.Services.AddScoped<IPlayerOwnershipService, PlayerOwnershipService>();
+// --- Domain services (stateless/singletons first) ---
+
+// Player search ranker (used by catalog and anywhere scoring occurs)
+builder.Services.AddSingleton<IPlayerSearchRanker, FuzzyPlayerSearchRanker>();
+
+// Players catalog (depends on: IHttpClientFactory, IOptions<SleeperStoreOptions>, ILogger, IPlayerSearchRanker)
+builder.Services.AddSingleton<IPlayersCatalog, SleeperPlayersCatalog>();
+builder.Services.AddSingleton<SleeperPlayersCatalog>();
+
+// Player resolution and crosswalk (depend on catalog)
+builder.Services.AddSingleton<IPlayerResolver, SleeperPlayerResolver>();
+builder.Services.AddSingleton<IPlayerIdCrosswalk, SleeperBackedPlayerIdCrosswalk>();
+
+// ESPN (feature-flag)
+var espnEnabled = builder.Configuration.GetValue("Providers:Espn:Enabled", false);
+if (espnEnabled)
+{
+    builder
+        .Services.AddHttpClient("espn")
+        .ConfigureHttpClient(
+            (sp, http) =>
+            {
+                var opts = sp.GetRequiredService<IOptions<EspnOptions>>().Value;
+                http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+                if (opts.Timeout <= TimeSpan.Zero)
+                {
+                    http.Timeout = TimeSpan.FromSeconds(10); // fallback to a safe default
+                }
+                else
+                {
+                    http.Timeout = opts.Timeout;
+                }
+            }
+        )
+        .ConfigurePrimaryHttpMessageHandler(sp =>
+        {
+            var opts = sp.GetRequiredService<IOptions<EspnOptions>>().Value;
+            var handler = new HttpClientHandler
+            {
+                AutomaticDecompression = System.Net.DecompressionMethods.All,
+                CookieContainer = new System.Net.CookieContainer(),
+            };
+            // set cookies only if present (tests/dev often omit)
+            if (!string.IsNullOrWhiteSpace(opts.EspnS2))
+            {
+                handler.CookieContainer.Add(
+                    new Uri("https://fantasy.espn.com"),
+                    new System.Net.Cookie("espn_s2", opts.EspnS2)
+                );
+            }
+
+            if (!string.IsNullOrWhiteSpace(opts.Swid))
+            {
+                handler.CookieContainer.Add(
+                    new Uri("https://fantasy.espn.com"),
+                    new System.Net.Cookie("SWID", opts.Swid)
+                );
+            }
+
+            return handler;
+        })
+        .AddPolicyHandler(Policy.TimeoutAsync<HttpResponseMessage>(TimeSpan.FromSeconds(10)))
+        .AddPolicyHandler(
+            HttpPolicyExtensions
+                .HandleTransientHttpError()
+                .WaitAndRetryAsync(3, retry => TimeSpan.FromMilliseconds(200 * (retry + 1)))
+        )
+        .AddPolicyHandler(
+            HttpPolicyExtensions
+                .HandleTransientHttpError()
+                .CircuitBreakerAsync(5, TimeSpan.FromSeconds(30))
+        );
+
+    builder.Services.AddTransient<IEspnClient, EspnClient>(); // your HTTP client
+    builder.Services.AddTransient<IFantasyProvider, EspnProvider>(); // the provider
+}
+
+// --- Providers (registered after their prerequisites) ---
+// Sleeper provider (if you have a concrete type)
+builder.Services.AddTransient<IFantasyProvider, SleeperProvider>();
+builder.Services.AddTransient<SleeperProvider>();
+
+builder.Services.AddHostedService<PlayersCatalogWarmupHostedService>();
 
 // Options
 builder.Services.Configure<LeaguesOptions>(builder.Configuration.GetSection("Leagues"));
@@ -132,7 +204,14 @@ builder.Services.AddSingleton<ILeagueValidator, LeagueIdValidator>();
 builder.Services.AddSingleton<IProviderValidator, ProviderValidator>();
 builder.Services.AddSingleton<IPlayerIdValidator, PlayerIdValidator>();
 
+// Provider resolver (ESPN or Sleeper)
+builder.Services.AddSingleton<IProviderResolver, ProviderResolver>();
+
 var app = builder.Build();
+
+app.UseHttpLogging();
+app.UseGlobalProblemDetails();
+app.UseCors(DevCors);
 
 // ---------- Middleware
 if (app.Environment.IsDevelopment())
@@ -143,7 +222,7 @@ if (app.Environment.IsDevelopment())
     // Admin: players catalog status
     app.MapGet(
             "/api/admin/players/status",
-            async Task<IResult> (IPlayersCatalog catalog, CancellationToken ct) =>
+            async Task<IResult> ([FromServices] IPlayersCatalog catalog, CancellationToken ct) =>
             {
                 var status = await catalog.GetStatusAsync(ct);
                 return Results.Ok(status);
@@ -175,10 +254,6 @@ app.Use(
     }
 );
 
-app.UseHttpLogging();
-app.UseGlobalProblemDetails();
-app.UseCors(DevCors);
-
 // ---------- Endpoints
 
 // Health check
@@ -189,16 +264,19 @@ app.MapGet(
         async Task<IResult> (
             string provider,
             string leagueId,
-            IFantasyProvider fantasy,
-            ILeagueValidator validator,
-            IProviderValidator providerValidator,
-            ILogger<Program> log,
+            [FromServices] IProviderResolver providerResolver,
+            [FromServices] ILeagueValidator validator,
+            [FromServices] IProviderValidator providerValidator,
+            [FromServices] ILogger<Program> log,
             CancellationToken ct
         ) =>
         {
             validator.ValidateLeagueId(leagueId);
             providerValidator.ValidateProvider(provider);
-            var league = await fantasy.GetLeagueAsync(leagueId, ct);
+
+            var fantasyProvider = providerResolver.Resolve(provider);
+
+            var league = await fantasyProvider.GetLeagueAsync(leagueId, ct);
 
             if (league is null)
             {
@@ -225,9 +303,9 @@ app.MapGet(
         async Task<IResult> (
             string provider,
             string leagueId,
-            IFantasyProvider fantasy,
-            ILeagueValidator validator,
-            IProviderValidator providerValidator,
+            [FromServices] IFantasyProvider fantasy,
+            [FromServices] ILeagueValidator validator,
+            [FromServices] IProviderValidator providerValidator,
             ILogger<Program> log,
             CancellationToken ct
         ) =>
@@ -262,10 +340,10 @@ app.MapGet(
         async Task<IResult> (
             string provider,
             string leagueId,
-            IFantasyProvider fantasy,
-            ILeagueValidator validator,
-            IProviderValidator providerValidator,
-            ILogger<Program> log,
+            [FromServices] IFantasyProvider fantasy,
+            [FromServices] ILeagueValidator validator,
+            [FromServices] IProviderValidator providerValidator,
+            [FromServices] ILogger<Program> log,
             CancellationToken ct
         ) =>
         {
@@ -292,8 +370,8 @@ app.MapGet(
         "/api/players/{playerId}/ownership",
         async Task<IResult> (
             string playerId,
-            IPlayerOwnershipService ownership,
-            IPlayerIdValidator playerIdValidator,
+            [FromServices] IPlayerOwnershipService ownership,
+            [FromServices] IPlayerIdValidator playerIdValidator,
             CancellationToken ct
         ) =>
         {
@@ -320,7 +398,12 @@ app.MapGet(
 
 app.MapGet(
         "/api/players/suggest",
-        async Task<IResult> (string q, int? limit, IPlayersCatalog catalog, CancellationToken ct) =>
+        async Task<IResult> (
+            string q,
+            int? limit,
+            [FromServices] IPlayersCatalog catalog,
+            CancellationToken ct
+        ) =>
         {
             if (string.IsNullOrWhiteSpace(q))
             {
