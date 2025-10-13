@@ -87,6 +87,15 @@ builder.Services.AddSingleton<IPlayerSearchRanker, FuzzyPlayerSearchRanker>();
 builder.Services.AddSingleton<IPlayersCatalog, SleeperPlayersCatalog>();
 builder.Services.AddHostedService<PlayersCatalogWarmupHostedService>();
 
+// ESPN provider (feature-flagged)
+var espnEnabled = builder.Configuration.GetValue("Providers:Espn:Enabled", false);
+if (espnEnabled)
+{
+    builder.Services.AddTransient<IFantasyProvider, EspnProvider>();
+}
+
+builder.Services.Configure<EspnOptions>(builder.Configuration.GetSection("Espn"));
+
 // ---------- HttpClientFactory + Polly (wired but unused by the stub)
 builder
     .Services.AddHttpClient(
