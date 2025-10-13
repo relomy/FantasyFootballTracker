@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -18,6 +19,16 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
     private readonly SemaphoreSlim _gate = new(1, 1);
     private volatile PlayersSnapshot? _snapshot; // cached in-memory map
     private volatile string? _etag; // last known etag
+
+    private readonly ConcurrentDictionary<string, string> _espnToInternal = new(
+        StringComparer.OrdinalIgnoreCase
+    );
+
+    /// <summary>
+    /// Try to map an ESPN numeric player id to our canonical internal id.
+    /// </summary>
+    public bool TryMapEspnToInternal(string espnId, out string internalId) =>
+        _espnToInternal.TryGetValue(espnId, out internalId);
 
     public SleeperPlayersCatalog(
         IHttpClientFactory httpFactory,
@@ -193,9 +204,10 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
         }
     }
 
-    private static Dictionary<string, PlayerLite> ToLite(Dictionary<string, SleeperPlayer> raw)
+    private Dictionary<string, PlayerLite> ToLite(Dictionary<string, SleeperPlayer> raw)
     {
         var result = new Dictionary<string, PlayerLite>(raw.Count, StringComparer.Ordinal);
+        _espnToInternal.Clear();
         foreach (var (id, p) in raw)
         {
             var full = !string.IsNullOrWhiteSpace(p.full_name)
@@ -208,6 +220,13 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
                 NflTeam: p.team ?? "FA",
                 PlayerId: id
             );
+
+            // Capture crosswalk if Sleeper exposes espn_id
+            // (Add 'public string? espn_id {get;init;}' to SleeperPlayer if it's missing.)
+            if (!string.IsNullOrWhiteSpace(p.espn_id))
+            {
+                _espnToInternal.TryAdd(p.espn_id!, id);
+            }
         }
         return result;
     }
@@ -275,10 +294,10 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
             return Array.Empty<PlayerLite>();
         }
 
-        // Build a simple projection we can score quickly (ranker handles normalization internally)d
+        // Build a simple projection we can score quickly (ranker handles normalization internally)
         var projections = new List<(PlayerLite Player, int Score)>(Math.Min(snapshot.Count, 256));
 
-        foreach (var (playerId, lite) in Enumerate(snapshot))
+        foreach (var lite in snapshot.All)
         {
             var score = _ranker.Score(query, lite.FullName, lite.Position, lite.NflTeam);
             if (score > int.MinValue)
@@ -298,38 +317,6 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
             .ToArray();
 
         return ranked;
-    }
-
-    // Helper to enumerate PlayersSnapshot; add this accessor in your snapshot if needed.
-    private static IEnumerable<(string Id, PlayerLite Player)> Enumerate(PlayersSnapshot snapshot)
-    {
-        // If you already have a way to iterate internally, use that.
-        // Otherwise, expose a method on PlayersSnapshot to iterate its map.
-        return snapshot switch
-        {
-            _ => EnumerateViaReflection(snapshot),
-        };
-    }
-
-    private static IEnumerable<(string Id, PlayerLite Player)> EnumerateViaReflection(
-        PlayersSnapshot snapshot
-    )
-    {
-        // As a fallback only. Prefer exposing a accessor on PlayersSnapshot.
-        var field = typeof(PlayersSnapshot).GetField(
-            "_map",
-            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance
-        );
-        var map = field?.GetValue(snapshot) as IReadOnlyDictionary<string, PlayerLite>;
-        if (map is null)
-        {
-            yield break;
-        }
-
-        foreach (var kvp in map)
-        {
-            yield return (kvp.Key, kvp.Value);
-        }
     }
 
     private sealed record CatalogMeta(
