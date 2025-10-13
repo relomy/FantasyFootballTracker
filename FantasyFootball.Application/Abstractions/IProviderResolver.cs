@@ -5,5 +5,5 @@ namespace FantasyFootball.Application.Abstractions;
 /// </summary>
 public interface IProviderResolver
 {
-    IFantasyProvider? Resolve(string provider);
+    IFantasyProvider Resolve(string provider);
 }
