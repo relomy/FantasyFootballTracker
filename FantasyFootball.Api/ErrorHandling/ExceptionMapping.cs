@@ -26,6 +26,18 @@ public static class ExceptionMapping
                         "Validation failed",
                         LogLevel.Warning
                     ),
+                    // Guard clause / resolver errors (e.g., unknown provider) → 400
+                    ArgumentException or ArgumentOutOfRangeException or FormatException => (
+                        StatusCodes.Status400BadRequest,
+                        "Invalid argument",
+                        LogLevel.Warning
+                    ),
+                    // Model binding / bad requests thrown by the framework → 400
+                    BadHttpRequestException => (
+                        StatusCodes.Status400BadRequest,
+                        "Bad request",
+                        LogLevel.Warning
+                    ),
                     ResourceNotFoundException => (
                         StatusCodes.Status404NotFound,
                         "Resource not found",
