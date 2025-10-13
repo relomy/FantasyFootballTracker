@@ -1,0 +1,16 @@
+namespace FantasyFootball.Infrastructure.Providers.Espn;
+
+public interface IEspnClient
+{
+    Task<EspnLeague> GetLeagueAsync(int season, string leagueId, CancellationToken ct);
+    Task<IReadOnlyList<EspnTeamRoster>> GetRostersAsync(
+        int season,
+        string leagueId,
+        CancellationToken ct
+    );
+    Task<IReadOnlyList<EspnWaiver>> GetWaiversAsync(
+        int season,
+        string leagueId,
+        CancellationToken ct
+    );
+}
