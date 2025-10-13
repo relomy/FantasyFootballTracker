@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.EventSource;
 
 namespace FantasyFootball.Infrastructure.Providers.Sleeper;
 
@@ -196,5 +195,6 @@ internal sealed record SleeperPlayer(
     string? last_name,
     string? full_name,
     string? position,
-    string? team // NFL team code like "SF"
+    string? team, // NFL team code like "SF"
+    string? espn_id
 );
