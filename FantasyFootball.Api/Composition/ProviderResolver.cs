@@ -1,4 +1,5 @@
 using FantasyFootball.Application.Abstractions;
+using FantasyFootball.Infrastructure.Providers.Espn;
 using FantasyFootball.Infrastructure.Providers.Sleeper;
 
 namespace FantasyFootball.Api.Composition;
@@ -11,18 +12,20 @@ public sealed class ProviderResolver(IServiceProvider sp) : IProviderResolver
 {
     private readonly IServiceProvider _sp = sp;
 
-    public IFantasyProvider? Resolve(string provider)
+    public IFantasyProvider Resolve(string provider)
     {
         if (string.IsNullOrWhiteSpace(provider))
         {
-            return null;
+            throw new ArgumentException("Provider is required.", nameof(provider));
         }
 
         return provider.Trim().ToLowerInvariant() switch
         {
+            // GetRequiredService will throw if misconfigured; that's OK (mapped to 400).
             "sleeper" => _sp.GetRequiredService<SleeperProvider>(),
-            // "espn" => _sp.GetService<EspnProvider>(), // TODO when ESPN is added
-            _ => null,
+            // ESPN is feature-flagged: if not registered, GetRequiredService throws.
+            "espn" => _sp.GetRequiredService<EspnProvider>(),
+            _ => throw new ArgumentException($"Unknown provider '{provider}'.", nameof(provider)),
         };
     }
 }
