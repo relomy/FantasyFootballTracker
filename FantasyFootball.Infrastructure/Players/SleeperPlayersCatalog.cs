@@ -2,8 +2,7 @@ using System.IO.Compression;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using FantasyFootball.Application.Players;
-using FantasyFootball.Infrastructure.Providers.Sleeper; // for SleeperPlayer
-using Microsoft.Extensions.Http;
+using FantasyFootball.Infrastructure.Providers.Sleeper;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -267,18 +266,82 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
         CancellationToken ct = default
     )
     {
+        var snapshot = await GetSnapshotAsync(ct).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(query))
         {
             return Array.Empty<PlayerLite>();
         }
 
-        var snapshot = await GetSnapshotAsync(ct);
-        var results = snapshot
-            .All.Where(p => p.FullName.Contains(query, StringComparison.OrdinalIgnoreCase))
-            .Take(limit)
-            .ToList();
+        // Build a simple projection we can score quickly
+        var q = PlayerSearchScorer.Normalize(query);
+        var projections = new List<(PlayerLite Player, int Score)>(Math.Min(snapshot.Count, 256));
 
-        return results;
+        // If your snapshot doesn’t expose enumeration, add an accessor (e.g., AsEnumerable()).
+        // Assuming we can iterate key->PlayerLite via a helper:
+        foreach (var (playerId, lite) in Enumerate(snapshot))
+        {
+            // If you have richer metadata available (active/team/last name), pull it here.
+            // For now, infer minimal context:
+            var isActive =
+                !string.Equals(lite.NflTeam, "RET", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(lite.NflTeam, "FA*", StringComparison.OrdinalIgnoreCase); // crude heuristic
+
+            var score = PlayerSearchScorer.Score(
+                q,
+                lite.FullName,
+                lite.Position,
+                lite.NflTeam,
+                isActive
+            );
+            if (score > int.MinValue)
+            {
+                projections.Add((lite, score));
+            }
+        }
+
+        var ranked = projections
+            .OrderByDescending(p => p.Score)
+            .ThenByDescending(p =>
+                !string.Equals(p.Player.NflTeam, "FA", StringComparison.OrdinalIgnoreCase)
+            )
+            .ThenBy(p => p.Player.FullName, StringComparer.OrdinalIgnoreCase)
+            .Take(Math.Max(1, limit))
+            .Select(p => p.Player)
+            .ToArray();
+
+        return ranked;
+    }
+
+    // Helper to enumerate PlayersSnapshot; add this accessor in your snapshot if needed.
+    private static IEnumerable<(string Id, PlayerLite Player)> Enumerate(PlayersSnapshot snapshot)
+    {
+        // If you already have a way to iterate internally, use that.
+        // Otherwise, expose a method on PlayersSnapshot to iterate its map.
+        return snapshot switch
+        {
+            _ => EnumerateViaReflection(snapshot),
+        };
+    }
+
+    private static IEnumerable<(string Id, PlayerLite Player)> EnumerateViaReflection(
+        PlayersSnapshot snapshot
+    )
+    {
+        // As a fallback only. Prefer exposing a accessor on PlayersSnapshot.
+        var field = typeof(PlayersSnapshot).GetField(
+            "_map",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance
+        );
+        var map = field?.GetValue(snapshot) as IReadOnlyDictionary<string, PlayerLite>;
+        if (map is null)
+        {
+            yield break;
+        }
+
+        foreach (var kvp in map)
+        {
+            yield return (kvp.Key, kvp.Value);
+        }
     }
 
     private sealed record CatalogMeta(
