@@ -83,6 +83,7 @@ builder.Services.AddMemoryCache();
 
 // Players catalog options (configurable)
 builder.Services.Configure<SleeperStoreOptions>(builder.Configuration.GetSection("PlayersStore"));
+builder.Services.AddSingleton<IPlayerSearchRanker, FuzzyPlayerSearchRanker>();
 builder.Services.AddSingleton<IPlayersCatalog, SleeperPlayersCatalog>();
 builder.Services.AddHostedService<PlayersCatalogWarmupHostedService>();
 

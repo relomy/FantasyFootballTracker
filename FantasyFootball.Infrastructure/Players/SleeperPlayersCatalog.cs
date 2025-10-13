@@ -12,6 +12,7 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
 {
     private readonly IHttpClientFactory _httpFactory;
     private readonly ILogger<SleeperPlayersCatalog> _log;
+    private readonly IPlayerSearchRanker _ranker;
     private readonly SleeperStoreOptions _opts;
 
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -21,11 +22,13 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
     public SleeperPlayersCatalog(
         IHttpClientFactory httpFactory,
         IOptions<SleeperStoreOptions> options,
-        ILogger<SleeperPlayersCatalog> log
+        ILogger<SleeperPlayersCatalog> log,
+        IPlayerSearchRanker ranker
     )
     {
         _httpFactory = httpFactory;
         _log = log;
+        _ranker = ranker;
         _opts = options.Value;
     }
 
@@ -272,27 +275,12 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
             return Array.Empty<PlayerLite>();
         }
 
-        // Build a simple projection we can score quickly
-        var q = PlayerSearchScorer.Normalize(query);
+        // Build a simple projection we can score quickly (ranker handles normalization internally)d
         var projections = new List<(PlayerLite Player, int Score)>(Math.Min(snapshot.Count, 256));
 
-        // If your snapshot doesn’t expose enumeration, add an accessor (e.g., AsEnumerable()).
-        // Assuming we can iterate key->PlayerLite via a helper:
         foreach (var (playerId, lite) in Enumerate(snapshot))
         {
-            // If you have richer metadata available (active/team/last name), pull it here.
-            // For now, infer minimal context:
-            var isActive =
-                !string.Equals(lite.NflTeam, "RET", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(lite.NflTeam, "FA*", StringComparison.OrdinalIgnoreCase); // crude heuristic
-
-            var score = PlayerSearchScorer.Score(
-                q,
-                lite.FullName,
-                lite.Position,
-                lite.NflTeam,
-                isActive
-            );
+            var score = _ranker.Score(query, lite.FullName, lite.Position, lite.NflTeam);
             if (score > int.MinValue)
             {
                 projections.Add((lite, score));
