@@ -1,17 +1,10 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Xunit;
 
-namespace FantasyFootball.Api.Tests;
-
-public class ValidationApiTests : IClassFixture<WebApplicationFactory<Program>>
+public class ValidationApiTests : IClassFixture<ApiTestFactory>
 {
-    private readonly WebApplicationFactory<Program> _factory;
+    private readonly ApiTestFactory _factory;
 
-    public ValidationApiTests(WebApplicationFactory<Program> factory)
-    {
-        _factory = factory;
-    }
+    public ValidationApiTests(ApiTestFactory factory) => _factory = factory;
 
     [Fact]
     public async Task League_endpoints_return_400_for_bad_leagueId()

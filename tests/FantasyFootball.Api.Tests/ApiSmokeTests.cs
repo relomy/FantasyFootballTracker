@@ -9,30 +9,11 @@ using Xunit;
 
 namespace FantasyFootball.Api.Tests;
 
-public class ApiSmokeTests : IClassFixture<WebApplicationFactory<Program>>
+public class ApiSmokeTests : IClassFixture<ApiTestFactory>
 {
-    private readonly WebApplicationFactory<Program> _factory;
+    private readonly ApiTestFactory _factory;
 
-    public ApiSmokeTests(WebApplicationFactory<Program> factory)
-    {
-        _factory = factory.WithWebHostBuilder(builder =>
-        {
-            builder.ConfigureServices(services =>
-            {
-                // Remove the real registration (SleeperProvider)
-                var existing = services.FirstOrDefault(d =>
-                    d.ServiceType == typeof(IFantasyProvider)
-                );
-                if (existing is not null)
-                {
-                    services.Remove(existing);
-                }
-
-                // Add our deterministic fake
-                services.AddSingleton<IFantasyProvider, FakeProvider>();
-            });
-        });
-    }
+    public ApiSmokeTests(ApiTestFactory factory) => _factory = factory;
 
     [Fact]
     public async Task Health_Returns_Ok()
