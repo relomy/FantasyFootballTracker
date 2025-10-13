@@ -1,0 +1,198 @@
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Text.Json;
+using FantasyFootball.Application.Abstractions;
+using FantasyFootball.Application.Dtos;
+using FantasyFootball.Infrastructure.Configuration;
+using FantasyFootball.Infrastructure.Players;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
+
+public sealed class ApiTestFactory : WebApplicationFactory<Program>
+{
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Development");
+
+        builder.ConfigureAppConfiguration(
+            (ctx, cfg) =>
+            {
+                var dict = new Dictionary<string, string?>
+                {
+                    // keep ESPN fully disabled in tests
+                    ["Providers:Espn:Enabled"] = "false",
+
+                    // make Sleeper catalog read from an in-memory stub (we’ll override the client)
+                    ["Sleeper:Directory"] = Path.Combine(Path.GetTempPath(), "fftracker-tests"),
+                    ["Sleeper:FileName"] = "players-nfl.json",
+                    ["Sleeper:MetaFileName"] = "players-nfl.meta.json",
+                    ["Sleeper:MaxAgeHours"] = "24",
+                    ["Sleeper:Compressed"] = "false",
+                };
+                cfg.AddInMemoryCollection(dict);
+            }
+        );
+
+        builder.ConfigureTestServices(services =>
+        {
+            // Ensure directory exists (catalog WarmAsync checks it)
+            var sp = services.BuildServiceProvider();
+            var sleeperOpts = sp.GetRequiredService<IOptions<SleeperStoreOptions>>().Value;
+            Directory.CreateDirectory(sleeperOpts.Directory);
+
+            // Replace the provider resolver so "sleeper" resolves to a fake provider
+            services.RemoveAll<IProviderResolver>();
+            services.AddSingleton<IProviderResolver>(sp => new FakeResolver(
+                new FakeSleeperProvider()
+            ));
+
+            // Replace the named Sleeper HttpClient with a stub that returns a tiny players payload.
+            services.RemoveAll<IHttpClientFactory>();
+            services
+                .AddHttpClient("Sleeper")
+                .ConfigurePrimaryHttpMessageHandler(() =>
+                    new StaticJsonHandler(
+                        path: "/v1/players/nfl",
+                        status: HttpStatusCode.OK,
+                        json: MinimalPlayersJson()
+                    )
+                );
+
+            // 2) Optional: seed on-disk files to avoid any I/O surprises (catalog will happily load from disk).
+            var payloadPath = Path.Combine(sleeperOpts.Directory, sleeperOpts.FileName);
+            var metaPath = Path.Combine(sleeperOpts.Directory, sleeperOpts.MetaFileName);
+            File.WriteAllText(payloadPath, MinimalPlayersJson());
+            File.WriteAllText(
+                metaPath,
+                JsonSerializer.Serialize(
+                    new
+                    {
+                        Etag = "\"test-etag\"",
+                        LastUpdatedUtc = DateTimeOffset.UtcNow,
+                        FormatVersion = 1,
+                    }
+                )
+            );
+
+            // 3) If your app registers ESPN HttpClient unconditionally, ensure it won't break:
+            services
+                .AddHttpClient("espn")
+                .ConfigurePrimaryHttpMessageHandler(() =>
+                    new StaticJsonHandler(path: "/", status: HttpStatusCode.NotFound, json: "{}")
+                );
+        });
+    }
+
+    private static string MinimalPlayersJson()
+    {
+        // Just enough fields your catalog needs. Keys are internal player IDs.
+        // Include a couple so search/ownership code doesn’t choke.
+        return """
+            {
+              "p1": { "full_name": "Player One", "position": "RB", "team": "SF",  "espn_id": "111" },
+              "p2": { "full_name": "Player Two", "position": "WR", "team": "MIN", "espn_id": "222" }
+            }
+            """;
+    }
+
+    private sealed class FakeResolver : IProviderResolver
+    {
+        private readonly IFantasyProvider _sleeper;
+
+        public FakeResolver(IFantasyProvider sleeper) => _sleeper = sleeper;
+
+        public IFantasyProvider Resolve(string provider)
+        {
+            // mimic your real resolver semantics
+            if (string.Equals(provider, "sleeper", StringComparison.OrdinalIgnoreCase))
+            {
+                return _sleeper;
+            }
+
+            throw new ArgumentException($"Unknown provider '{provider}'.", nameof(provider));
+        }
+    }
+
+    private sealed class FakeSleeperProvider : IFantasyProvider
+    {
+        public Task<LeagueDto?> GetLeagueAsync(string leagueId, CancellationToken ct = default) =>
+            Task.FromResult<LeagueDto?>(
+                new LeagueDto(
+                    LeagueId: leagueId,
+                    Name: "Test League",
+                    Season: 2025,
+                    Platform: "sleeper",
+                    Sport: "nfl"
+                )
+            );
+
+        public Task<RosterDto> GetRostersAsync(string leagueId, CancellationToken ct = default) =>
+            Task.FromResult(
+                new RosterDto(
+                    LeagueId: leagueId,
+                    Teams: new[]
+                    {
+                        new TeamWithPlayersDto(
+                            new TeamDto("r1", "Team 1", "Alice"),
+                            new[] { new PlayerDto("p1", "Player One", "RB", "SF") }
+                        ),
+                    }
+                )
+            );
+
+        public Task<IReadOnlyList<WaiverEntryDto>> GetWaiversAsync(
+            string leagueId,
+            CancellationToken ct = default
+        ) => Task.FromResult<IReadOnlyList<WaiverEntryDto>>(Array.Empty<WaiverEntryDto>());
+    }
+
+    private sealed class StaticJsonHandler : HttpMessageHandler
+    {
+        private readonly string _path;
+        private readonly HttpStatusCode _status;
+        private readonly string _json;
+
+        public StaticJsonHandler(string path, HttpStatusCode status, string json)
+        {
+            _path = path;
+            _status = status;
+            _json = json;
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken ct
+        )
+        {
+            if (
+                request.RequestUri is not null
+                && request.RequestUri.AbsolutePath.EndsWith(
+                    _path,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
+            {
+                return Task.FromResult(
+                    new HttpResponseMessage(_status)
+                    {
+                        Content = new StringContent(_json, Encoding.UTF8, "application/json"),
+                    }
+                );
+            }
+
+            // default 404 for anything else
+            return Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.NotFound)
+                {
+                    Content = new StringContent("{}", Encoding.UTF8, "application/json"),
+                }
+            );
+        }
+    }
+}
