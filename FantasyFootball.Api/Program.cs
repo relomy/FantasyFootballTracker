@@ -6,7 +6,6 @@ using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Configuration;
 using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Players;
-using FantasyFootball.Application.Services;
 using FantasyFootball.Application.Validation;
 using FantasyFootball.Infrastructure.Configuration;
 using FantasyFootball.Infrastructure.Players;
@@ -115,12 +114,12 @@ builder
 builder.Services.AddSingleton<IPlayerSearchRanker, FuzzyPlayerSearchRanker>();
 
 // Players catalog (depends on: IHttpClientFactory, IOptions<SleeperStoreOptions>, ILogger, IPlayerSearchRanker)
-builder.Services.AddSingleton<IPlayersCatalog, SleeperPlayersCatalog>();
 builder.Services.AddSingleton<SleeperPlayersCatalog>();
 
-// Player resolution and crosswalk (depend on catalog)
-builder.Services.AddSingleton<IPlayerResolver, SleeperPlayerResolver>();
-builder.Services.AddSingleton<IPlayerIdCrosswalk, SleeperBackedPlayerIdCrosswalk>();
+// Map interface to same instance of SleeperPlayersCatalog
+builder.Services.AddSingleton<IPlayersCatalog>(sp =>
+    sp.GetRequiredService<SleeperPlayersCatalog>()
+);
 
 // ESPN (feature-flag)
 var espnEnabled = builder.Configuration.GetValue("Providers:Espn:Enabled", false);
@@ -149,23 +148,59 @@ if (espnEnabled)
             var handler = new HttpClientHandler
             {
                 AutomaticDecompression = System.Net.DecompressionMethods.All,
-                CookieContainer = new System.Net.CookieContainer(),
+                CookieContainer = new CookieContainer(),
             };
-            // set cookies only if present (tests/dev often omit)
+
+            // we call lm-api-reads.fantasy.espn.com; scope cookies to ALL *.espn.com
+            var cookieDomain = ".espn.com";
             if (!string.IsNullOrWhiteSpace(opts.EspnS2))
             {
-                handler.CookieContainer.Add(
-                    new Uri("https://fantasy.espn.com"),
-                    new System.Net.Cookie("espn_s2", opts.EspnS2)
-                );
+                var c = new Cookie("espn_s2", opts.EspnS2)
+                {
+                    Domain = cookieDomain,
+                    Path = "/",
+                    HttpOnly = true,
+                    Secure = true,
+                };
+                handler.CookieContainer.Add(c);
             }
 
             if (!string.IsNullOrWhiteSpace(opts.Swid))
             {
-                handler.CookieContainer.Add(
-                    new Uri("https://fantasy.espn.com"),
-                    new System.Net.Cookie("SWID", opts.Swid)
+                var c = new Cookie("SWID", opts.Swid)
+                {
+                    Domain = cookieDomain,
+                    Path = "/",
+                    HttpOnly = true,
+                    Secure = true,
+                };
+                handler.CookieContainer.Add(c);
+            }
+
+            // ---- VERIFY: log what will be sent to the ACTUAL host (masked) ----
+            try
+            {
+                var logger = sp.GetRequiredService<ILogger<Program>>();
+                var verifyUri = new Uri("https://lm-api-reads.fantasy.espn.com");
+                var header = handler.CookieContainer.GetCookieHeader(verifyUri);
+                // Mask the values for safety
+                string Mask(string? v) =>
+                    string.IsNullOrEmpty(v)
+                        ? "(null)"
+                        : (v.Length <= 6 ? "***" : $"{v[..3]}…{v[^3..]}");
+                var maskedS2 = Mask(opts.EspnS2);
+                var maskedSwid = string.IsNullOrWhiteSpace(opts.Swid) ? "(null)" : "{…}";
+                logger.LogInformation(
+                    "ESPN cookies configured: s2={S2}, swid={SWID}; header for {Host}: {Header}",
+                    maskedS2,
+                    maskedSwid,
+                    verifyUri.Host,
+                    string.IsNullOrEmpty(header) ? "(none)" : "(present)"
                 );
+            }
+            catch
+            {
+                /* ignore */
             }
 
             return handler;
@@ -182,8 +217,9 @@ if (espnEnabled)
                 .CircuitBreakerAsync(5, TimeSpan.FromSeconds(30))
         );
 
-    builder.Services.AddTransient<IEspnClient, EspnClient>(); // your HTTP client
+    builder.Services.AddTransient<IEspnClient, EspnApiClient>(); // your HTTP client
     builder.Services.AddTransient<IFantasyProvider, EspnProvider>(); // the provider
+    builder.Services.AddTransient<EspnProvider>();
 }
 
 // --- Providers (registered after their prerequisites) ---
@@ -192,6 +228,10 @@ builder.Services.AddTransient<IFantasyProvider, SleeperProvider>();
 builder.Services.AddTransient<SleeperProvider>();
 
 builder.Services.AddHostedService<PlayersCatalogWarmupHostedService>();
+
+// Player resolution and crosswalk (depend on catalog)
+builder.Services.AddSingleton<IPlayerResolver, SleeperPlayerResolver>();
+builder.Services.AddSingleton<IPlayerIdCrosswalk, SleeperBackedPlayerIdCrosswalk>();
 
 // Options
 builder.Services.Configure<LeaguesOptions>(builder.Configuration.GetSection("Leagues"));
@@ -306,7 +346,7 @@ app.MapGet(
         async Task<IResult> (
             string provider,
             string leagueId,
-            [FromServices] IFantasyProvider fantasy,
+            [FromServices] IProviderResolver providerResolver,
             [FromServices] ILeagueValidator validator,
             [FromServices] IProviderValidator providerValidator,
             ILogger<Program> log,
@@ -316,7 +356,8 @@ app.MapGet(
             validator.ValidateLeagueId(leagueId);
             providerValidator.ValidateProvider(provider);
 
-            var roster = await fantasy.GetRostersAsync(leagueId, ct);
+            var fantasyProvider = providerResolver.Resolve(provider);
+            var roster = await fantasyProvider.GetRostersAsync(leagueId, ct);
 
             if (roster.Teams.Count == 0)
             {
