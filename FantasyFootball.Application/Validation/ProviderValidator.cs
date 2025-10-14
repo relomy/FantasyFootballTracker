@@ -11,7 +11,7 @@ public sealed class ProviderValidator : IProviderValidator
     private static readonly HashSet<string> Supported = new(StringComparer.OrdinalIgnoreCase)
     {
         "sleeper",
-        // "espn", // enable later
+        "espn",
     };
 
     public void ValidateProvider(string provider)
