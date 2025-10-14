@@ -13,4 +13,9 @@ public interface IEspnClient
         string leagueId,
         CancellationToken ct
     );
+    Task<EspnLeagueWebsite?> GetLeagueWebsiteAsync(
+        int season,
+        string leagueId,
+        CancellationToken ct
+    );
 }
