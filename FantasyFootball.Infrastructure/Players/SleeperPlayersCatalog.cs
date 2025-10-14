@@ -98,7 +98,6 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
     }
 
     // --------------- helpers ---------------
-
     public async Task RefreshAsync(CancellationToken ct = default) =>
         await RefreshInternalAsync(force: true, ct);
 

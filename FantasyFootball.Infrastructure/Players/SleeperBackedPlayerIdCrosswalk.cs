@@ -3,11 +3,20 @@ using Microsoft.Extensions.Logging;
 
 namespace FantasyFootball.Infrastructure.Players;
 
-public sealed class SleeperBackedPlayerIdCrosswalk(
-    SleeperPlayersCatalog catalog,
-    ILogger<SleeperBackedPlayerIdCrosswalk> logger
-) : IPlayerIdCrosswalk
+public sealed class SleeperBackedPlayerIdCrosswalk : IPlayerIdCrosswalk
 {
+    private readonly SleeperPlayersCatalog _catalog;
+    private readonly ILogger<SleeperBackedPlayerIdCrosswalk> _logger;
+
+    public SleeperBackedPlayerIdCrosswalk(
+        SleeperPlayersCatalog catalog,
+        ILogger<SleeperBackedPlayerIdCrosswalk> logger
+    )
+    {
+        _catalog = catalog;
+        _logger = logger;
+    }
+
     public string? MapEspnToInternal(string espnPlayerId)
     {
         if (string.IsNullOrWhiteSpace(espnPlayerId))
@@ -15,7 +24,7 @@ public sealed class SleeperBackedPlayerIdCrosswalk(
             return null;
         }
 
-        return catalog.TryMapEspnToInternal(espnPlayerId, out var internalId) ? internalId : null;
+        return _catalog.TryMapEspnToInternal(espnPlayerId, out var internalId) ? internalId : null;
     }
 
     public IReadOnlyList<string> MapEspnToInternal(IEnumerable<string> espnPlayerIds)
@@ -33,9 +42,13 @@ public sealed class SleeperBackedPlayerIdCrosswalk(
                 continue;
             }
 
-            if (catalog.TryMapEspnToInternal(raw, out var internalId))
+            if (_catalog.TryMapEspnToInternal(raw, out var internalId))
             {
                 result.Add(internalId);
+            }
+            else
+            {
+                _logger.LogInformation("no mapping for ESPN player id {EspnId}", raw);
             }
         }
         return result;
