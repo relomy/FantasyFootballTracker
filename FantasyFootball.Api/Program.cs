@@ -21,6 +21,9 @@ using Polly.Extensions.Http;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// add /data path provider
+builder.Services.AddSingleton<IAppDataPathProvider, WebHostDataPathProvider>();
+
 // ---------- logging
 builder.Services.AddLogging(logging =>
 {
