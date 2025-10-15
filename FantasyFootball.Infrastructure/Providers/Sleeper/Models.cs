@@ -1,0 +1,43 @@
+using System.Text.Json.Serialization;
+using FantasyFootball.Infrastructure.Providers.Sleeper;
+
+internal sealed record SleeperLeague(string league_id, string name, int season, string sport);
+
+internal sealed record SleeperUser(
+    string user_id,
+    string? display_name,
+    string? username,
+    SleeperUserMetadata? metadata
+);
+
+internal sealed record SleeperUserMetadata(string? team_name);
+
+internal sealed record SleeperRoster(int roster_id, string? owner_id, List<string>? players);
+
+internal sealed record SleeperState(string season_type, int? week);
+
+public sealed record SleeperTransaction(
+    string status,
+    string type,
+    SleeperTransactionSettings? settings,
+    int leg,
+    Dictionary<string, int>? adds,
+    Dictionary<string, int>? drops,
+    List<int>? roster_ids,
+    string? transaction_id = null,
+    long? created = null
+);
+
+public sealed record SleeperTransactionSettings(
+    [property: JsonPropertyName("waiver_bid")] int? WaiverBid,
+    int? seq = null
+);
+
+internal sealed record SleeperPlayer(
+    string? first_name,
+    string? last_name,
+    string? full_name,
+    string? position,
+    string? team, // NFL team code like "SF"
+    [property: JsonConverter(typeof(FlexibleStringConverter))] string? espn_id
+);
