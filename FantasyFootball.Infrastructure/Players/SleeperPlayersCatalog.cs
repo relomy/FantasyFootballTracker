@@ -27,8 +27,16 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
     /// <summary>
     /// Try to map an ESPN numeric player id to our canonical internal id.
     /// </summary>
-    public bool TryMapEspnToInternal(string espnId, out string internalId) =>
-        _espnToInternal.TryGetValue(espnId, out internalId);
+    public bool TryMapEspnToInternal(string espnId, out string internalId)
+    {
+        if (_espnToInternal.TryGetValue(espnId, out var id))
+        {
+            internalId = id;
+            return true;
+        }
+        internalId = string.Empty; // caller ignores on false
+        return false;
+    }
 
     public SleeperPlayersCatalog(
         IHttpClientFactory httpFactory,
@@ -207,6 +215,7 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
     {
         var result = new Dictionary<string, PlayerLite>(raw.Count, StringComparer.Ordinal);
         _espnToInternal.Clear();
+
         foreach (var (id, p) in raw)
         {
             var full = !string.IsNullOrWhiteSpace(p.full_name)
@@ -220,13 +229,12 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
                 PlayerId: id
             );
 
-            // Capture crosswalk if Sleeper exposes espn_id
-            // (Add 'public string? espn_id {get;init;}' to SleeperPlayer if it's missing.)
-            if (!string.IsNullOrWhiteSpace(p.espn_id))
+            if (!string.IsNullOrEmpty(p.espn_id))
             {
-                _espnToInternal.TryAdd(p.espn_id!, id);
+                _espnToInternal.TryAdd(p.espn_id, id);
             }
         }
+
         return result;
     }
 
