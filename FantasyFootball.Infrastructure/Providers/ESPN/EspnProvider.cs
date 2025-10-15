@@ -1,7 +1,5 @@
-// FantasyFootball.Infrastructure/Providers/Espn/EspnProvider.cs
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Dtos;
-using FantasyFootball.Application.Players;
 using FantasyFootball.Infrastructure.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -13,7 +11,6 @@ public sealed class EspnProvider(
     IOptions<EspnOptions> options,
     IPlayerIdCrosswalk crosswalk, // ESPN -> internal (Sleeper is source of truth)
     IPlayerResolver resolver, // internal -> PlayerDto (from Sleeper snapshot)
-    IPlayersCatalog catalog, // for fuzzy name search fallback
     ILogger<EspnProvider> logger
 ) : IFantasyProvider
 {
@@ -56,64 +53,86 @@ public sealed class EspnProvider(
 
         foreach (var t in teams)
         {
+            var seenInternalIds = new HashSet<string>(StringComparer.Ordinal);
             var players = new List<PlayerDto>(t.Players.Count);
 
             foreach (var p in t.Players)
             {
-                // 1) Crosswalk: ESPN id -> internal id
+                // 1) try crosswalk: ESPN id -> internal id
                 var internalId = crosswalk.MapEspnToInternal(p.EspnId);
 
-                // 2) Fallback: name-based search when crosswalk misses
-                if (internalId is null && !string.IsNullOrWhiteSpace(p.FullName))
+                PlayerDto? dto = null;
+
+                // 2) resolve: internal id -> PlayerDto
+                if (internalId is not null)
                 {
-                    try
+                    dto = resolver.ResolveByInternalId(internalId);
+
+                    if (dto is not null)
                     {
-                        // Ask for a few candidates; ranker already normalizes
-                        var candidates = await catalog.SearchByNameAsync(p.FullName, limit: 5, ct);
+                        logger.LogInformation(
+                            "[CROSSWALK] mapped ESPN({EspnId}) '{Name}' -> internal '{InternalId}' "
+                                + "[ESPN {EPos}/{ETeam}] => [Sleeper {SPos}/{STeam}]",
+                            p.EspnId,
+                            p.FullName,
+                            dto.PlayerId,
+                            p.Position,
+                            p.ProTeam,
+                            dto.Position,
+                            dto.NflTeam
+                        );
 
-                        // Heuristics: prefer same position, then matching NFL team
-                        var best = candidates
-                            .OrderByDescending(c =>
-                                (
-                                    string.Equals(
-                                        c.Position,
-                                        p.Position,
-                                        StringComparison.OrdinalIgnoreCase
-                                    )
-                                        ? 2
-                                        : 0
-                                )
-                                + (
-                                    string.Equals(
-                                        c.NflTeam,
-                                        p.ProTeam,
-                                        StringComparison.OrdinalIgnoreCase
-                                    )
-                                        ? 1
-                                        : 0
-                                )
+                        // Optional: highlight differences to help spot drift in your catalog/crosswalk
+                        if (
+                            !string.Equals(
+                                p.Position,
+                                dto.Position,
+                                StringComparison.OrdinalIgnoreCase
                             )
-                            .ThenBy(c => c.FullName, StringComparer.OrdinalIgnoreCase)
-                            .FirstOrDefault();
-
-                        if (best is not null)
+                            || !string.Equals(
+                                p.ProTeam,
+                                dto.NflTeam,
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                        )
                         {
-                            internalId = best.PlayerId;
-                            logger.LogInformation(
-                                "Fallback matched ESPN({EspnId}) '{Name}' -> internal '{InternalId}' [{Pos}/{Team}]",
+                            logger.LogDebug(
+                                "[CROSSWALK] metadata mismatch for ESPN({EspnId}) '{Name}': "
+                                    + "ESPN {EPos}/{ETeam} vs Sleeper {SPos}/{STeam}",
                                 p.EspnId,
                                 p.FullName,
-                                internalId,
+                                p.Position,
+                                p.ProTeam,
+                                dto.Position,
+                                dto.NflTeam
+                            );
+                        }
+                    }
+                }
+                else if (!string.IsNullOrWhiteSpace(p.FullName))
+                {
+                    // 3) fallback: resolver does name + (position, pro team) matching via ranker
+                    try
+                    {
+                        dto = await resolver
+                            .ResolveByNameAndMeta(p.FullName, p.Position, p.ProTeam, ct)
+                            .ConfigureAwait(false);
+
+                        if (dto is not null)
+                        {
+                            logger.LogInformation(
+                                "fallback matched ESPN({EspnId}) '{Name}' -> internal '{InternalId}' [{Pos}/{Team}]",
+                                p.EspnId,
+                                p.FullName,
+                                dto.PlayerId,
                                 p.Position,
                                 p.ProTeam
                             );
-                            // Optional: persist learned mapping here if/when you add an augment store
-                            // crosswalk.AddLearnedMapping(p.EspnId, internalId);
                         }
                         else
                         {
                             logger.LogInformation(
-                                "No match for ESPN({EspnId}) '{Name}' [{Pos}/{Team}]",
+                                "no match for ESPN({EspnId}) '{Name}' [{Pos}/{Team}]",
                                 p.EspnId,
                                 p.FullName,
                                 p.Position,
@@ -125,19 +144,17 @@ public sealed class EspnProvider(
                     {
                         logger.LogWarning(
                             ex,
-                            "Fallback search failed for '{Name}' (ESPN id {EspnId})",
+                            "fallback resolver failed for '{Name}' (ESPN id {EspnId})",
                             p.FullName,
                             p.EspnId
                         );
                     }
                 }
 
-                // 3) Resolve internal id -> PlayerDto
-                if (internalId is not null)
+                // 4) add if found and not a duplicate within team
+                if (dto is not null && seenInternalIds.Add(dto.PlayerId))
                 {
-                    var dto = resolver.ResolveByInternalId(internalId);
-                    if (dto is not null)
-                        players.Add(dto);
+                    players.Add(dto);
                 }
             }
 
