@@ -70,6 +70,12 @@ public sealed class EspnMember
 
     [JsonPropertyName("isLeagueManager")]
     public bool IsLeagueManager { get; set; }
+
+    [JsonPropertyName("firstName")]
+    public string? FirstName { get; set; }
+
+    [JsonPropertyName("lastName")]
+    public string? LastName { get; set; }
 }
 
 public sealed class EspnLeagueWithRosters
