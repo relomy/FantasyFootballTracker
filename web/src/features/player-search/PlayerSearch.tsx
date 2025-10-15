@@ -221,36 +221,41 @@ function OwnershipResults({
         Ownership for{" "}
         <span className="text-emerald-600">{ownership.fullName}</span>
       </div>
-      <div className="space-y-4">
+      <div className="space-y-3">
         {Object.entries(groups).map(([provider, entries]) => (
-          <div key={provider}>
-            <div className="mb-1 text-sm uppercase tracking-wide opacity-70">
+          <div
+key={provider}
+            className="rounded-xl border border-border/40 p-4 bg-card/50 space-y-3"
+>
+            <div className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">
               {provider}
             </div>
-            <ul className="space-y-1 text-sm">
-              {entries.map((e) => (
+            <ul className="space-y-3">
+              {entries.map((e, idx) => (
                 <li
                   key={`${provider}-${e.leagueId}`}
                   className="flex items-center justify-between"
                 >
-                  <span>{e.leagueName ?? e.leagueId}</span>
+                  <div>
+                    <div className="font-semibold text-base">
+{e.leagueName ?? e.leagueId}
+                    </div>
+                    {e.ownerName && (
+                      <div className="text-xs text-muted-foreground mt-0.5">
+                        {e.ownerName}
+                        {e.teamName ? ` — ${e.teamName}` : ""}
+                      </div>
+                    )}
+                  </div>
                   {e.teamId ? (
-                    <div className="flex items-center gap-2">
-                      <Badge className="bg-emerald-600 text-white hover:bg-emerald-600/90">
+                                          <Badge className="bg-emerald-600 text-white hover:bg-emerald-600/90 text-xs px-3 py-1">
                         Owned
                       </Badge>
-                      {e.ownerName && (
-                        <span className="text-xs text-muted-foreground truncate max-w-[16rem]">
-                          {e.ownerName}
-                          {e.teamName ? ` — ${e.teamName}` : ""}
-                        </span>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="opacity-60">
-                      <Badge variant="secondary">Free Agent</Badge>
-                    </div>
-                  )}
+                                        ) : (
+                                          <Badge variant="secondary" className="text-xs px-3 py-1">
+Free Agent
+</Badge>
+                                      )}
                 </li>
               ))}
             </ul>
