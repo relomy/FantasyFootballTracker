@@ -231,20 +231,26 @@ function OwnershipResults({
               {entries.map((e) => (
                 <li
                   key={`${provider}-${e.leagueId}`}
-                  className="flex justify-between"
+                  className="flex items-center justify-between"
                 >
                   <span>{e.leagueName ?? e.leagueId}</span>
-                  <span
-                    className={e.teamId ? "text-emerald-600" : "opacity-60"}
-                  >
-                    {e.teamId ? (
+                  {e.teamId ? (
+                    <div className="flex items-center gap-2">
                       <Badge className="bg-emerald-600 text-white hover:bg-emerald-600/90">
                         Owned
                       </Badge>
-                    ) : (
+                      {e.ownerName && (
+                        <span className="text-xs text-muted-foreground truncate max-w-[16rem]">
+                          {e.ownerName}
+                          {e.teamName ? ` — ${e.teamName}` : ""}
+                        </span>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="opacity-60">
                       <Badge variant="secondary">Free Agent</Badge>
-                    )}
-                  </span>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
