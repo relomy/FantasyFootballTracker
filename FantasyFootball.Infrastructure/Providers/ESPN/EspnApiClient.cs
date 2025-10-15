@@ -69,14 +69,10 @@ public sealed class EspnApiClient : IEspnClient
         var site = await GetLeagueWebsiteAsync(season, leagueId, ct);
 
         // SWID -> display name
-        var nameBySwid = (site?.Members ?? Array.Empty<EspnMember>())
+        var espnMemberBySwid = (site?.Members ?? Array.Empty<EspnMember>())
             .Where(m => !string.IsNullOrWhiteSpace(m.Id))
             .GroupBy(m => m.Id!, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(
-                g => g.Key,
-                g => g.First().DisplayName ?? "",
-                StringComparer.OrdinalIgnoreCase
-            );
+            .ToDictionary(g => g.Key, g => g.FirstOrDefault(), StringComparer.OrdinalIgnoreCase);
 
         // TeamId -> (Abbrev, Owners[])
         var teamMeta = (site?.Teams ?? Array.Empty<EspnTeamStub>())
@@ -127,8 +123,11 @@ public sealed class EspnApiClient : IEspnClient
             if (teamMeta.TryGetValue(teamId, out var meta))
             {
                 teamName = meta.Abbrev;
-                if (meta.Owners.Length > 0 && nameBySwid.TryGetValue(meta.Owners[0], out var disp))
-                    ownerName = disp ?? "";
+                if (
+                    meta.Owners.Length > 0
+                    && espnMemberBySwid.TryGetValue(meta.Owners[0], out var disp)
+                )
+                    ownerName = $"{disp?.FirstName} {disp?.LastName}" ?? disp?.DisplayName ?? "";
             }
 
             var team = new EspnTeamRoster
@@ -306,13 +305,14 @@ public sealed class EspnApiClient : IEspnClient
 
         // 3) fetch fresh
         var url =
-            $"https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/{season}/segments/0/leagues/{leagueId}";
+            $"https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/{season}/segments/0/leagues/{leagueId}?view=mSettings&view=mTeam&view=mTeamOwners";
         var res = await _http.GetAsync(url, ct);
         res.EnsureSuccessStatusCode();
 
         var site =
             await res.Content.ReadFromJsonAsync<EspnLeagueWebsite>(cancellationToken: ct)
             ?? new EspnLeagueWebsite();
+
         var cache = BuildCachePayload(season, leagueId, site);
 
         // set memory
@@ -331,7 +331,7 @@ public sealed class EspnApiClient : IEspnClient
         {
             var json = JsonSerializer.Serialize(
                 cache,
-                new JsonSerializerOptions { WriteIndented = false }
+                new JsonSerializerOptions { WriteIndented = true }
             );
             await File.WriteAllTextAsync(path, json, ct);
         }
@@ -349,10 +349,12 @@ public sealed class EspnApiClient : IEspnClient
             SeasonId = c.Season,
             Settings = new EspnSettings { Name = c.LeagueName },
             Members = c
-                .SwidToDisplayName.Select(kv => new EspnMember
+                .SwidToEspnMember.Select(kv => new EspnMember
                 {
                     Id = kv.Key,
-                    DisplayName = kv.Value,
+                    DisplayName = kv.Value.DisplayName,
+                    FirstName = kv.Value.FirstName,
+                    LastName = kv.Value.LastName,
                 })
                 .ToArray(),
             Teams = c
@@ -386,7 +388,7 @@ public sealed class EspnApiClient : IEspnClient
             {
                 if (!string.IsNullOrWhiteSpace(m.Id) && !string.IsNullOrWhiteSpace(m.DisplayName))
                 {
-                    cache.SwidToDisplayName[m.Id!] = m.DisplayName!;
+                    cache.SwidToEspnMember[m.Id!] = m!;
                 }
             }
         }
@@ -399,7 +401,11 @@ public sealed class EspnApiClient : IEspnClient
                 var owners = t.Owners ?? Array.Empty<string>();
                 var ownerNames = owners
                     .Select(swid =>
-                        cache.SwidToDisplayName.TryGetValue(swid, out var name) ? name : swid
+                        cache.SwidToEspnMember.TryGetValue(swid, out var espnMember)
+                            ? !string.IsNullOrEmpty(espnMember?.LastName)
+                                ? $"{espnMember?.FirstName} {espnMember?.LastName}"
+                                : espnMember?.DisplayName
+                            : swid
                     )
                     .ToArray();
 
@@ -421,7 +427,7 @@ public sealed class EspnApiClient : IEspnClient
         public int Season { get; set; }
         public string LeagueId { get; set; } = "";
         public string LeagueName { get; set; } = "";
-        public Dictionary<string, string> SwidToDisplayName { get; set; } = new();
+        public Dictionary<string, EspnMember> SwidToEspnMember { get; set; } = new();
         public Dictionary<string, TeamMeta> TeamMeta { get; set; } = new(); // "1".."N"
         public DateTimeOffset FetchedAtUtc { get; set; } = DateTimeOffset.UtcNow;
     }
