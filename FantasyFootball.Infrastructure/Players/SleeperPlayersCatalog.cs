@@ -3,7 +3,6 @@ using System.IO.Compression;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using FantasyFootball.Application.Players;
-using FantasyFootball.Infrastructure.Providers.Sleeper;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -297,34 +296,105 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
     )
     {
         var snapshot = await GetSnapshotAsync(ct).ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(query))
+        if (string.IsNullOrWhiteSpace(query) || snapshot.Count == 0)
         {
             return Array.Empty<PlayerLite>();
         }
 
-        // Build a simple projection we can score quickly (ranker handles normalization internally)
-        var projections = new List<(PlayerLite Player, int Score)>(Math.Min(snapshot.Count, 256));
+        // Keep only a small top-K pool while scanning to reduce allocations and sort cost.
+        var poolSize = Math.Max(limit * 6, 48);
+        var heap = new PriorityQueue<(PlayerLite Player, int Score), int>(); // min-heap by Score
+        var total = snapshot.Count;
+        int seen = 0,
+            dropped = 0;
 
         foreach (var lite in snapshot.All)
         {
             var score = _ranker.Score(query, lite.FullName, lite.Position, lite.NflTeam);
-            if (score > int.MinValue)
+            if (score == int.MinValue)
+                continue;
+
+            heap.Enqueue((lite, score), score);
+            seen++;
+
+            if (heap.Count > poolSize)
             {
-                projections.Add((lite, score));
+                heap.Dequeue(); // drop current worst
+                dropped++;
             }
         }
 
-        var ranked = projections
+        if (heap.Count == 0)
+        {
+            return Array.Empty<PlayerLite>();
+        }
+
+        // Drain heap (ascending by score), then do a tiny sort.
+        var candidates = new List<(PlayerLite Player, int Score)>(heap.Count);
+        while (heap.TryDequeue(out var elem, out var pri))
+        {
+            candidates.Add((elem.Player, pri));
+        }
+
+        var ordered = candidates
             .OrderByDescending(p => p.Score)
+            .ThenBy(p => p.Player.SearchRank ?? int.MaxValue) // lower rank = better
             .ThenByDescending(p =>
                 !string.Equals(p.Player.NflTeam, "FA", StringComparison.OrdinalIgnoreCase)
             )
             .ThenBy(p => p.Player.FullName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var bestScore = ordered[0].Score;
+
+        // --- Adaptive floor: keep strong matches, trim obvious junk ---
+        // Stricter for ultra-short queries to avoid noise.
+        var isShort = query.Trim().Length < 3;
+        var baseline = isShort ? 85 : 70; // hard floor
+        var bandTop = isShort ? 10 : 15; // keep near-best within this band
+
+        var floor = Math.Max(baseline, bestScore - bandTop);
+
+        var filtered = ordered
+            .Where(p => p.Score >= floor)
             .Take(Math.Max(1, limit))
             .Select(p => p.Player)
             .ToArray();
 
-        return ranked;
+        // ---- Diagnostics (cheap; gated by log level) ----
+        if (_log.IsEnabled(LogLevel.Debug))
+        {
+            _log.LogDebug(
+                "player-search q='{Query}' limit={Limit} total={Total} pool={Pool} scanned={Seen} dropped={Dropped} best={Best} floor={Floor} kept={Kept}",
+                query,
+                limit,
+                total,
+                poolSize,
+                seen,
+                dropped,
+                bestScore,
+                floor,
+                filtered.Length
+            );
+        }
+
+        // Optional: show top few candidates with scores at TRACE
+        if (_log.IsEnabled(LogLevel.Trace))
+        {
+            var preview = ordered
+                .Take(5)
+                .Select(c =>
+                    $"{c.Player.FullName} [{c.Player.Position}/{c.Player.NflTeam}] score={c.Score} rank={c.Player.SearchRank}"
+                )
+                .ToArray();
+            _log.LogTrace(
+                "player-search top candidates for '{Query}': {Preview}",
+                query,
+                string.Join(" | ", preview)
+            );
+        }
+
+        return filtered;
     }
 
     private sealed record CatalogMeta(
