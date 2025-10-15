@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 
 namespace FantasyFootball.Infrastructure.Providers.Sleeper;
@@ -47,9 +46,20 @@ public sealed class SleeperApiClient
         }
     }
 
-    internal async Task<List<SleeperUser>> GetUsersAsync(string leagueId, CancellationToken ct) =>
-        await _http.GetFromJsonAsync<List<SleeperUser>>($"v1/league/{leagueId}/users", JsonOpts, ct)
-        ?? [];
+    internal async Task<List<SleeperUser>> GetUsersAsync(string leagueId, CancellationToken ct)
+    {
+        var response = await _http.GetAsync($"v1/league/{leagueId}/users", ct);
+
+        response.EnsureSuccessStatusCode();
+
+        var content = await response.Content.ReadAsStringAsync(ct);
+
+        var sleeperUsers =
+            JsonSerializer.Deserialize<List<SleeperUser>>(content, _jsonOptions)
+            ?? new List<SleeperUser>();
+
+        return sleeperUsers;
+    }
 
     internal async Task<List<SleeperRoster>?> GetRostersAsync(string leagueId, CancellationToken ct)
     {
@@ -162,39 +172,3 @@ public sealed class SleeperApiClient
         return (dict ?? new Dictionary<string, SleeperPlayer>(), res.Headers.ETag?.Tag);
     }
 }
-
-// --- Response shapes (minimal) --------------------------------------------------
-
-internal sealed record SleeperLeague(string league_id, string name, int season, string sport);
-
-internal sealed record SleeperUser(string user_id, string display_name);
-
-internal sealed record SleeperRoster(int roster_id, string? owner_id, List<string>? players);
-
-internal sealed record SleeperState(string season_type, int? week);
-
-public sealed record SleeperTransaction(
-    string status,
-    string type,
-    SleeperTransactionSettings? settings,
-    int leg,
-    Dictionary<string, int>? adds,
-    Dictionary<string, int>? drops,
-    List<int>? roster_ids,
-    string? transaction_id = null,
-    long? created = null
-);
-
-public sealed record SleeperTransactionSettings(
-    [property: JsonPropertyName("waiver_bid")] int? WaiverBid,
-    int? seq = null
-);
-
-internal sealed record SleeperPlayer(
-    string? first_name,
-    string? last_name,
-    string? full_name,
-    string? position,
-    string? team, // NFL team code like "SF"
-    [property: JsonConverter(typeof(FlexibleStringConverter))] string? espn_id
-);

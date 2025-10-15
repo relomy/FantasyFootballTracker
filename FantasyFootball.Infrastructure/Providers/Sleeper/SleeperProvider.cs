@@ -57,29 +57,37 @@ public sealed class SleeperProvider : IFantasyProvider
             return new RosterDto(leagueId, []);
         }
 
+        // map user_id -> (owner display name, team name from metadata.team_name if present)
         var usersById = users.ToDictionary(
             u => u.user_id,
-            u => u.display_name,
+            u => new
+            {
+                OwnerName = u.display_name ?? u.username ?? u.user_id,
+                TeamName = u.metadata?.team_name,
+            },
             StringComparer.Ordinal
         );
         var teams = new List<TeamWithPlayersDto>();
 
         foreach (var r in rosters)
         {
-            var ownerName =
-                (r.owner_id is not null && usersById.TryGetValue(r.owner_id, out var nm))
-                    ? nm
-                    : "Unassigned";
-            var team = new TeamDto($"r{r.roster_id}", $"Team {r.roster_id}", ownerName);
-
-            var playerDtos = new List<PlayerDto>();
-            foreach (var pid in r.players ?? Enumerable.Empty<string>())
+            if (r.owner_id is not null && usersById.TryGetValue(r.owner_id, out var info))
             {
-                var dto = MapPlayer(pid, snapshot);
-                playerDtos.Add(dto);
-            }
+                // prefer user-defined team name from /users metadata; fallback to "Team {roster_id}"
+                var ownerName = info.OwnerName ?? "Unassigned";
+                var teamName = info.TeamName ?? $"Team {r.roster_id}";
 
-            teams.Add(new TeamWithPlayersDto(team, playerDtos));
+                var team = new TeamDto($"r{r.roster_id}", teamName, ownerName);
+
+                var playerDtos = new List<PlayerDto>();
+                foreach (var pid in r.players ?? Enumerable.Empty<string>())
+                {
+                    var dto = MapPlayer(pid, snapshot);
+                    playerDtos.Add(dto);
+                }
+
+                teams.Add(new TeamWithPlayersDto(team, playerDtos));
+            }
         }
 
         return new RosterDto(leagueId, teams);
