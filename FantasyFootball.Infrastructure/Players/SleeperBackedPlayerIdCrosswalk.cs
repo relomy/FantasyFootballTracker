@@ -35,22 +35,35 @@ public sealed class SleeperBackedPlayerIdCrosswalk : IPlayerIdCrosswalk
         }
 
         var result = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+
         foreach (var raw in espnPlayerIds)
         {
             if (string.IsNullOrWhiteSpace(raw))
-            {
                 continue;
-            }
 
             if (_catalog.TryMapEspnToInternal(raw, out var internalId))
             {
-                result.Add(internalId);
+                if (seen.Add(internalId))
+                {
+                    result.Add(internalId);
+                }
+                else
+                {
+                    // same internalId would be emitted twice from this batch — suppress
+                    _logger.LogInformation(
+                        "suppressing duplicate internal id '{InternalId}' for ESPN player id {EspnId}",
+                        internalId,
+                        raw
+                    );
+                }
             }
             else
             {
                 _logger.LogInformation("no mapping for ESPN player id {EspnId}", raw);
             }
         }
+
         return result;
     }
 }
