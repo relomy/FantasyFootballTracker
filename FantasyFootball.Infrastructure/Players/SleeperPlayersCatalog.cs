@@ -226,7 +226,8 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
                 FullName: string.IsNullOrWhiteSpace(full) ? id : full,
                 Position: p.position ?? "UNK",
                 NflTeam: p.team ?? "FA",
-                PlayerId: id
+                PlayerId: id,
+                SearchRank: p.search_rank
             );
 
             if (!string.IsNullOrEmpty(p.espn_id))
