@@ -75,7 +75,7 @@ public sealed class SleeperProvider : IFantasyProvider
             {
                 // prefer user-defined team name from /users metadata; fallback to "Team {roster_id}"
                 var ownerName = info.OwnerName ?? "Unassigned";
-                var teamName = info.TeamName ?? $"Team {r.roster_id}";
+                var teamName = info.TeamName ?? $"Team {ownerName}";
 
                 var team = new TeamDto($"r{r.roster_id}", teamName, ownerName);
 
