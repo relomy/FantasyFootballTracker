@@ -269,7 +269,7 @@ public sealed class EspnApiClient : IEspnClient
         var cacheKey = ($"espn:website", season, leagueId);
 
         // 1) memory
-        if (_cache.TryGetValue(cacheKey, out EspnLeagueWebsiteCache cached))
+        if (_cache.TryGetValue(cacheKey, out EspnLeagueWebsiteCache? cached) && cached is not null)
         {
             return ToWebsiteModel(cached);
         }
