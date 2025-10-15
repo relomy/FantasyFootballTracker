@@ -6,6 +6,7 @@ using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Configuration;
 using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Players;
+using FantasyFootball.Application.Services;
 using FantasyFootball.Application.Validation;
 using FantasyFootball.Infrastructure.Configuration;
 using FantasyFootball.Infrastructure.Players;
@@ -249,6 +250,9 @@ builder.Services.AddSingleton<IPlayerIdValidator, PlayerIdValidator>();
 
 // Provider resolver (ESPN or Sleeper)
 builder.Services.AddSingleton<IProviderResolver, ProviderResolver>();
+
+// Player ownership service (depends on: IPlayersCatalog, IProviderResolver, IPlayerIdCrosswalk, IPlayerResolver)
+builder.Services.AddTransient<IPlayerOwnershipService, PlayerOwnershipService>();
 
 var app = builder.Build();
 
