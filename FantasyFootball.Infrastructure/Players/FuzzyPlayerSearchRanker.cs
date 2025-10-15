@@ -32,7 +32,9 @@ public sealed class FuzzyPlayerSearchRanker : IPlayerSearchRanker
     public int Score(string query, string fullName, string position, string nflTeam)
     {
         if (string.IsNullOrWhiteSpace(query) || string.IsNullOrWhiteSpace(fullName))
+        {
             return int.MinValue;
+        }
 
         var q = Normalize(query);
 
@@ -55,7 +57,7 @@ public sealed class FuzzyPlayerSearchRanker : IPlayerSearchRanker
     }
 
     /// <summary>Normalize for comparisons: lowercase, strip diacritics, keep letters/numbers/spaces only.</summary>
-    public static string Normalize(string s)
+    public string Normalize(string s)
     {
         if (string.IsNullOrEmpty(s))
         {
@@ -81,7 +83,7 @@ public sealed class FuzzyPlayerSearchRanker : IPlayerSearchRanker
         return sb.ToString().Normalize(NormalizationForm.FormC).Trim();
     }
 
-    private static int ScoreInternal(
+    private int ScoreInternal(
         string normalizedQuery,
         string fullName,
         string position,
@@ -230,15 +232,19 @@ public sealed class FuzzyPlayerSearchRanker : IPlayerSearchRanker
         return prev[m];
     }
 
-    internal static string ExtractLastName(string fullName)
+    public string ExtractLastName(string fullName)
     {
         if (string.IsNullOrWhiteSpace(fullName))
+        {
             return string.Empty;
+        }
 
         // Split on spaces (names usually simple)
         var parts = fullName.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length == 0)
+        {
             return string.Empty;
+        }
 
         // Common suffixes to ignore
         static bool IsSuffix(string s)
@@ -255,10 +261,14 @@ public sealed class FuzzyPlayerSearchRanker : IPlayerSearchRanker
         // If last token is a suffix, skip it
         var lastIdx = parts.Length - 1;
         if (IsSuffix(parts[lastIdx]))
+        {
             lastIdx--;
+        }
 
         if (lastIdx < 0)
+        {
             return string.Empty;
+        }
 
         // Handle "St. Brown" style compounds
         if (

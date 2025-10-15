@@ -8,4 +8,6 @@ namespace FantasyFootball.Application.Players;
 public interface IPlayerSearchRanker
 {
     int Score(string query, string fullName, string position, string nflTeam);
+    string Normalize(string text);
+    string ExtractLastName(string fullName);
 }
