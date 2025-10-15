@@ -24,13 +24,15 @@ type RecentItem = {
   nflTeam?: string;
   ts: number;
 };
-const MAX_RECENTS = 8;
+const MAX_RECENTS = 5;
 
 export default function PlayerSearch() {
   const [query, setQuery] = useState("");
   const [debouncedQuery] = useDebounce(query, 300);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [recents, setRecents] = useState<RecentItem[]>([]);
+
+  const showRecents = recents.length > 0 && query.trim().length === 0;
 
   const {
     data: suggestions,
@@ -117,10 +119,10 @@ export default function PlayerSearch() {
               </div>
             )}
             <CommandEmpty>No results</CommandEmpty>
-            {recents.length > 0 && (
+            {showRecents && (
               <>
                 <div className="flex items-center justify-between px-3 pt-2 pb-1">
-                  <div className="text-xs uppercase tracking-wide opacity-70">
+                  <div className="text-[11px] uppercase tracking-wide opacity-70">
                     Recent
                   </div>
                   <Button
@@ -134,9 +136,13 @@ export default function PlayerSearch() {
                   </Button>
                 </div>
                 <CommandGroup>
-                  {recents.map((r) => (
+                  {recents.slice(0, MAX_RECENTS).map((r) => (
                     <CommandItem
                       key={`recent-${r.playerId}`}
+                      className="
+                        hover:bg-emerald-500/15
+                        [&[aria-selected=true]]:bg-transparent [&[aria-selected=true]]:text-inherit
+                      "
                       value={r.fullName}
                       onSelect={() => {
                         setQuery(r.fullName);
@@ -145,13 +151,20 @@ export default function PlayerSearch() {
                       }}
                     >
                       <div className="flex w-full items-center justify-between gap-4">
-                        <div className="font-medium">{r.fullName}</div>
+                        <div className="font-medium text-sm opacity-90">
+                          {r.fullName}
+                        </div>
                         <div className="flex items-center gap-2">
                           {r.position && (
-                            <Badge variant="secondary">{r.position}</Badge>
+                            <Badge
+                              variant="secondary"
+                              className="text-[10px] px-1.5 py-0.5"
+                            >
+                              {r.position}
+                            </Badge>
                           )}
                           {r.nflTeam && (
-                            <span className="text-xs opacity-70">
+                            <span className="text-[11px] opacity-60">
                               {r.nflTeam}
                             </span>
                           )}
@@ -166,6 +179,10 @@ export default function PlayerSearch() {
               {suggestions?.map((s) => (
                 <CommandItem
                   key={s.playerId}
+                  className="
+                        hover:bg-emerald-500/15
+                        [&[aria-selected=true]]:bg-transparent [&[aria-selected=true]]:text-inherit
+                      "
                   value={s.fullName}
                   onSelect={() => {
                     setSelectedId(s.playerId);
@@ -224,9 +241,9 @@ function OwnershipResults({
       <div className="space-y-3">
         {Object.entries(groups).map(([provider, entries]) => (
           <div
-key={provider}
+            key={provider}
             className="rounded-xl border border-border/40 p-4 bg-card/50 space-y-3"
->
+          >
             <div className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">
               {provider}
             </div>
@@ -238,7 +255,7 @@ key={provider}
                 >
                   <div>
                     <div className="font-semibold text-base">
-{e.leagueName ?? e.leagueId}
+                      {e.leagueName ?? e.leagueId}
                     </div>
                     {e.ownerName && (
                       <div className="text-xs text-muted-foreground mt-0.5">
@@ -248,14 +265,14 @@ key={provider}
                     )}
                   </div>
                   {e.teamId ? (
-                                          <Badge className="bg-emerald-600 text-white hover:bg-emerald-600/90 text-xs px-3 py-1">
-                        Owned
-                      </Badge>
-                                        ) : (
-                                          <Badge variant="secondary" className="text-xs px-3 py-1">
-Free Agent
-</Badge>
-                                      )}
+                    <Badge className="bg-emerald-600 text-white hover:bg-emerald-600/90 text-xs px-3 py-1">
+                      Owned
+                    </Badge>
+                  ) : (
+                    <Badge variant="secondary" className="text-xs px-3 py-1">
+                      Free Agent
+                    </Badge>
+                  )}
                 </li>
               ))}
             </ul>
