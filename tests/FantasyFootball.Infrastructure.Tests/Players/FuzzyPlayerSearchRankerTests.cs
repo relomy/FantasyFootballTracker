@@ -11,6 +11,32 @@ public sealed class FuzzyPlayerSearchRankerTests
         _ranker = new FuzzyPlayerSearchRanker();
     }
 
+    [Fact]
+    public void LastNamePrefix_BeatsTokenContains_AndTypo()
+    {
+        var q = "kelc";
+        var target = _ranker.Score(q, "Travis Kelce", "TE", "KC");
+        var contains = _ranker.Score(q, "Kelcie Adams", "WR", "FA"); // token contains but not real
+        var typo = _ranker.Score(q, "Travis Kelcee", "TE", "KC"); // near typo
+        Assert.True(target > contains);
+        Assert.True(target >= typo);
+    }
+
+    [Fact]
+    public void Score_MinValue_When_FullNameMissing()
+    {
+        var s = _ranker.Score("kelce", "", "TE", "KC");
+        Assert.Equal(int.MinValue, s);
+    }
+
+    [Fact]
+    public void DEF_Penalized_Versus_SkillPosition_ForNameSearch()
+    {
+        var def = _ranker.Score("patriots", "New England Patriots", "DEF", "NE");
+        var wr = _ranker.Score("smith", "DeVonta Smith", "WR", "PHI");
+        Assert.True(wr > def);
+    }
+
     [Theory]
     [InlineData("sam la", "Sam LaPorta", "TE", "DET")]
     [InlineData("lap", "Sam LaPorta", "TE", "DET")]
@@ -114,8 +140,30 @@ public sealed class FuzzyPlayerSearchRankerTests
     [InlineData("Marvin Harrison Jr", "Harrison")]
     [InlineData("Jason St. Brown", "St. Brown")]
     [InlineData("T.J. Hockenson", "Hockenson")]
+    [InlineData("Robert Griffin III Jr.", "Griffin")]
+    [InlineData("Odell Beckham Jr", "Beckham")]
+    [InlineData("Amon Ra St Brown", "St Brown")]
+    [InlineData("Courtland Sutton-Smith", "Sutton-Smith")]
+    [InlineData("Madonna", "Madonna")]
     public void ExtractLastName_ParsesCommonCases(string fullName, string expected)
     {
-        Assert.Equal(expected, FuzzyPlayerSearchRanker.ExtractLastName(fullName));
+        Assert.Equal(expected, _ranker.ExtractLastName(fullName));
+    }
+
+    [Theory]
+    [InlineData("José Núñez", "jose nunez", "WR", "FA")]
+    [InlineData("A.J. Brown", "aj brown", "WR", "PHI")]
+    [InlineData("Calvin! Ridley?", "calvin ridley", "WR", "TEN")]
+    [InlineData("O'Neal", "o neal", "TE", "FA")]
+    [InlineData("RG3", "rg3", "QB", "WAS")]
+    public void Normalization_RemovesDiacriticsAndPunct(
+        string name,
+        string q,
+        string pos,
+        string team
+    )
+    {
+        var s = _ranker.Score(q, name, pos, team);
+        Assert.True(s > 0);
     }
 }

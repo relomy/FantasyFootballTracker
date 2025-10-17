@@ -239,15 +239,13 @@ public sealed class FuzzyPlayerSearchRanker : IPlayerSearchRanker
             return string.Empty;
         }
 
-        // Split on spaces (names usually simple)
         var parts = fullName.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length == 0)
         {
             return string.Empty;
         }
 
-        // Common suffixes to ignore
-        static bool IsSuffix(string s)
+        static bool IsSuffixToken(string s)
         {
             var span = s.AsSpan().TrimEnd('.');
             return span.Equals("Jr", StringComparison.OrdinalIgnoreCase)
@@ -258,19 +256,14 @@ public sealed class FuzzyPlayerSearchRanker : IPlayerSearchRanker
                 || span.Equals("V", StringComparison.OrdinalIgnoreCase);
         }
 
-        // If last token is a suffix, skip it
+        // Strip ALL trailing suffix tokens, e.g. "III Jr." → drop both
         var lastIdx = parts.Length - 1;
-        if (IsSuffix(parts[lastIdx]))
+        while (lastIdx > 0 && IsSuffixToken(parts[lastIdx]))
         {
             lastIdx--;
         }
 
-        if (lastIdx < 0)
-        {
-            return string.Empty;
-        }
-
-        // Handle "St. Brown" style compounds
+        // Handle "St. Brown" / "St Brown" compound last names
         if (
             lastIdx > 0
             && (

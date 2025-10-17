@@ -150,16 +150,87 @@ public class FileBackedPlayersCatalogTests
 
     private sealed class StubRanker : IPlayerSearchRanker
     {
+        public string ExtractLastName(string fullName)
+        {
+            if (string.IsNullOrWhiteSpace(fullName))
+            {
+                return string.Empty;
+            }
+
+            var parts = fullName.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0)
+            {
+                return string.Empty;
+            }
+
+            // helper: common suffixes
+            static bool IsSuffix(string s)
+            {
+                if (string.IsNullOrWhiteSpace(s))
+                {
+                    return false;
+                }
+
+                var t = s.Trim().TrimEnd('.');
+                return t.Equals("Jr", StringComparison.OrdinalIgnoreCase)
+                    || t.Equals("Sr", StringComparison.OrdinalIgnoreCase)
+                    || t.Equals("II", StringComparison.OrdinalIgnoreCase)
+                    || t.Equals("III", StringComparison.OrdinalIgnoreCase)
+                    || t.Equals("IV", StringComparison.OrdinalIgnoreCase)
+                    || t.Equals("V", StringComparison.OrdinalIgnoreCase);
+            }
+
+            var lastIdx = parts.Length - 1;
+            var last = parts[lastIdx];
+            if (IsSuffix(last) && lastIdx > 0)
+            {
+                lastIdx--;
+                last = parts[lastIdx];
+            }
+
+            // handle "St. Brown" compound surname
+            if (
+                lastIdx > 0
+                && (
+                    parts[lastIdx - 1].Equals("St", StringComparison.OrdinalIgnoreCase)
+                    || parts[lastIdx - 1].Equals("St.", StringComparison.OrdinalIgnoreCase)
+                )
+            )
+            {
+                return parts[lastIdx - 1] + " " + last;
+            }
+
+            return last;
+        }
+
+        public string Normalize(string text)
+        {
+            // Minimal normalization for tests (enough for prefix-index logic):
+            // - null/empty guard
+            // - trim
+            // - lowercase invariant
+            // (Production uses a richer normalization; tests don’t need diacritics stripping.)
+            return string.IsNullOrWhiteSpace(text) ? string.Empty : text.Trim().ToLowerInvariant();
+        }
+
         public int Score(string query, string fullName, string position, string nflTeam)
         {
             if (string.IsNullOrWhiteSpace(query) || string.IsNullOrWhiteSpace(fullName))
+            {
                 return int.MinValue;
+            }
+
             var q = query.Trim().ToLowerInvariant();
             var n = fullName.ToLowerInvariant();
             if (n == q)
+            {
                 return 10_000;
+            }
+
             if (n.StartsWith(q))
+            {
                 return 5_000;
+            }
             // small bias if position token appears in query
             var posBonus =
                 (!string.IsNullOrEmpty(position) && q.Contains(position.ToLowerInvariant()))
