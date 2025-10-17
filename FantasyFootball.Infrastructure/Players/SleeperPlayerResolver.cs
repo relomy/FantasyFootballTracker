@@ -179,7 +179,7 @@ public sealed class SleeperPlayerResolver(
         if (best.Score < MinAcceptScore)
         {
             // Retry: last-name-only query often fixes suffix mismatches (Jr./III)
-            var last = FuzzyPlayerSearchRanker.ExtractLastName(cleanedName);
+            var last = ranker.ExtractLastName(cleanedName);
             if (
                 !string.IsNullOrWhiteSpace(last)
                 && !last.Equals(cleanedName, StringComparison.OrdinalIgnoreCase)

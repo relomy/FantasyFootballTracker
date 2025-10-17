@@ -36,7 +36,38 @@ public sealed class EspnProviderTests
     [Fact]
     public async Task GetLeague_ReturnsLeagueDto_WithPlatformAndSeason()
     {
-        var client = new FakeEspnClient(leagueName: "Unit Test League");
+        var client = new FakeEspnClient(
+            leagueName: "Unit Test League",
+            rosters: new[]
+            {
+                new EspnTeamRoster
+                {
+                    TeamId = "t1",
+                    TeamName = "Alpha",
+                    Owner = "Owner A",
+                    // EspnProvider now consumes real roster players (not a test-only PlayerIds shortcut)
+                    Players =
+                    [
+                        new EspnRosterPlayer
+                        {
+                            EspnId = "111",
+                            FullName = "Player 111",
+                            Position = "RB",
+                            ProTeam = "SF",
+                        },
+                        new EspnRosterPlayer
+                        {
+                            EspnId = "222",
+                            FullName = "Player 222",
+                            Position = "WR",
+                            ProTeam = "DAL",
+                        },
+                        new EspnRosterPlayer { EspnId = "zzz", FullName = "Unknown" },
+                    ],
+                },
+            }
+        );
+
         var p = CreateProvider(client: client, season: 2030);
 
         var league = await p.GetLeagueAsync("12345", CancellationToken.None);
@@ -65,7 +96,6 @@ public sealed class EspnProviderTests
     [Fact]
     public async Task GetRosters_MapsPlayers_UsingCrosswalkAndResolver()
     {
-        // Client returns ESPN player ids: 111 (known), 222 (known), zzz (unknown)
         var client = new FakeEspnClient(
             rosters: new[]
             {
@@ -74,7 +104,31 @@ public sealed class EspnProviderTests
                     TeamId = "t1",
                     TeamName = "Alpha",
                     Owner = "Owner A",
-                    PlayerIds = new[] { "111", "222", "zzz" },
+                    // EspnProvider iterates real Players now
+                    Players = new List<EspnRosterPlayer>
+                    {
+                        new EspnRosterPlayer
+                        {
+                            EspnId = "111",
+                            FullName = "Player 111",
+                            Position = "RB",
+                            ProTeam = "SF",
+                        },
+                        new EspnRosterPlayer
+                        {
+                            EspnId = "222",
+                            FullName = "Player 222",
+                            Position = "WR",
+                            ProTeam = "DAL",
+                        },
+                        new EspnRosterPlayer
+                        {
+                            EspnId = "zzz",
+                            FullName = "Unknown",
+                            Position = "UNK",
+                            ProTeam = "FA",
+                        },
+                    },
                 },
             }
         );
@@ -144,7 +198,23 @@ public sealed class EspnProviderTests
         }
 
         public Task<EspnLeague> GetLeagueAsync(int season, string leagueId, CancellationToken ct) =>
-            Task.FromResult(new EspnLeague { Id = leagueId, Name = _leagueName });
+            // EspnLeague.Name is derived/read-only; set Settings.Name instead.
+            // Also avoid assigning string -> int on Id.
+            Task.FromResult(
+                new EspnLeague
+                {
+                    // Id is not used by EspnProvider; if you want a value, you can parse:
+                    // Id = int.TryParse(leagueId, out var lid) ? lid : 0,
+                    SeasonId = season,
+                    Settings = new EspnSettings { Name = _leagueName },
+                }
+            );
+
+        public Task<EspnLeagueWebsite?> GetLeagueWebsiteAsync(
+            int season,
+            string leagueId,
+            CancellationToken ct
+        ) => throw new NotImplementedException();
 
         public Task<IReadOnlyList<EspnTeamRoster>> GetRostersAsync(
             int season,
@@ -186,5 +256,12 @@ public sealed class EspnProviderTests
 
         public PlayerDto? ResolveByInternalId(string playerId) =>
             _players.TryGetValue(playerId, out var p) ? p : null;
+
+        public Task<PlayerDto?> ResolveByNameAndMeta(
+            string fullName,
+            string? position = null,
+            string? nflTeam = null,
+            CancellationToken ct = default
+        ) => throw new NotImplementedException();
     }
 }
