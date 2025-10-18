@@ -1,11 +1,7 @@
-using System.Linq;
 using System.Net;
 using System.Net.Http.Json;
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Dtos;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.DependencyInjection;
-using Xunit;
 
 namespace FantasyFootball.Api.Tests;
 

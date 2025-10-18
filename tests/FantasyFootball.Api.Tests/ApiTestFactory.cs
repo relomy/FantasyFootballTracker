@@ -1,10 +1,9 @@
 using System.Net;
-using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using FantasyFootball.Api.Tests.TestLogging;
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Dtos;
-using FantasyFootball.Infrastructure.Configuration;
 using FantasyFootball.Infrastructure.Players;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -12,6 +11,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 public sealed class ApiTestFactory : WebApplicationFactory<Program>
@@ -38,6 +38,29 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
                 cfg.AddInMemoryCollection(dict);
             }
         );
+
+        var loggerProvider = new InMemoryLoggerProvider();
+
+        builder.ConfigureLogging(lb =>
+        {
+            lb.ClearProviders(); // drop console/debug providers in tests
+            lb.SetMinimumLevel(LogLevel.Warning);
+
+            lb.AddFilter("Microsoft", LogLevel.Error);
+            lb.AddFilter("System", LogLevel.Error);
+
+            lb.AddFilter(
+                "Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddleware",
+                LogLevel.None
+            );
+            lb.AddFilter("GlobalExceptionHandler", LogLevel.None);
+
+            lb.AddFilter("FantasyFootball", LogLevel.Warning);
+            lb.AddFilter("FantasyFootball.Infrastructure", LogLevel.Warning);
+
+            // If you *do* want logs captured to xUnit output, add an xUnit provider here instead of ClearProviders.
+            // Otherwise leaving it as-is silences almost everything.
+        });
 
         builder.ConfigureTestServices(services =>
         {

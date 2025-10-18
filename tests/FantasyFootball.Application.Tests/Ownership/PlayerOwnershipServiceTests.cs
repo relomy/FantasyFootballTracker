@@ -95,7 +95,7 @@ public sealed class PlayerOwnershipServiceTests
 
         public IFantasyProvider Resolve(string provider) =>
             provider.Trim().ToLowerInvariant() == "sleeper"
-? _provider
+                ? _provider
                 : throw new ArgumentException(
                     "test hard-coded to support sleeper only",
                     nameof(provider)
