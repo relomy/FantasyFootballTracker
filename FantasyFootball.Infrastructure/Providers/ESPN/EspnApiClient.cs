@@ -39,7 +39,7 @@ public sealed class EspnApiClient : IEspnClient
         var url =
             $"https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/{season}/segments/0/leagues/{leagueId}";
 
-        var response = await _http.GetAsync(url, ct);
+        var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
 
         response.EnsureSuccessStatusCode(); // throws if not 2xx
 
@@ -90,7 +90,7 @@ public sealed class EspnApiClient : IEspnClient
 
         var url =
             $"https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/{season}/segments/0/leagues/{leagueId}?view=mRoster";
-        using var res = await _http.GetAsync(url, ct);
+        using var res = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
         res.EnsureSuccessStatusCode();
 
         await using var stream = await res.Content.ReadAsStreamAsync(ct);
