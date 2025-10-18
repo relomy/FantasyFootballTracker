@@ -181,6 +181,147 @@ public sealed class EspnProviderTests
         Assert.Empty(waivers);
     }
 
+    [Fact]
+    public async Task GetRosters_FallbackLearns_ThenCrosswalkHits()
+    {
+        // Roster has one unknown ESPN id ("222"); resolver knows the player by name.
+        var client = new FakeEspnClient(
+            rosters: new[]
+            {
+                new EspnTeamRoster
+                {
+                    TeamId = "t1",
+                    TeamName = "Alpha",
+                    Owner = "Owner A",
+                    Players =
+                    {
+                        new EspnRosterPlayer
+                        {
+                            EspnId = "222",
+                            FullName = "Bob Catcher",
+                            Position = "WR",
+                            ProTeam = "DAL",
+                        },
+                    },
+                },
+            }
+        );
+
+        var crosswalk = new FakeCrosswalk(); // starts empty
+        var resolver = new FakeResolver(
+            new Dictionary<string, PlayerDto>
+            {
+                ["pB"] = new PlayerDto("pB", "Bob Catcher", "WR", "DAL"),
+            }
+        );
+
+        var p = CreateProvider(client: client, crosswalk: crosswalk, resolver: resolver);
+
+        // First run: fallback should resolve and "learn" 222->pB
+        var roster1 = await p.GetRostersAsync("L-1", CancellationToken.None);
+        var team1 = roster1.Teams.Single();
+        Assert.Single(team1.Players);
+        Assert.Equal("pB", team1.Players[0].PlayerId);
+
+        // Learned mapping should now exist in crosswalk
+        Assert.Equal("pB", crosswalk.MapEspnToInternal("222"));
+
+        // Second run: should be crosswalk-only (still maps correctly and remains single)
+        var roster2 = await p.GetRostersAsync("L-1", CancellationToken.None);
+        var team2 = roster2.Teams.Single();
+        Assert.Single(team2.Players);
+        Assert.Equal("pB", team2.Players[0].PlayerId);
+    }
+
+    [Fact]
+    public async Task GetRosters_SuppressesDuplicateInternalIdsWithinTeam()
+    {
+        // Two entries with the same ESPN id -> same internal id
+        var client = new FakeEspnClient(
+            rosters: new[]
+            {
+                new EspnTeamRoster
+                {
+                    TeamId = "t1",
+                    TeamName = "Alpha",
+                    Owner = "Owner A",
+                    Players =
+                    {
+                        new EspnRosterPlayer
+                        {
+                            EspnId = "111",
+                            FullName = "Alice Runner",
+                            Position = "RB",
+                            ProTeam = "SF",
+                        },
+                        new EspnRosterPlayer
+                        {
+                            EspnId = "111",
+                            FullName = "Alice Runner",
+                            Position = "RB",
+                            ProTeam = "SF",
+                        },
+                    },
+                },
+            }
+        );
+
+        var crosswalk = new FakeCrosswalk(new Dictionary<string, string> { ["111"] = "pA" });
+
+        var resolver = new FakeResolver(
+            new Dictionary<string, PlayerDto>
+            {
+                ["pA"] = new PlayerDto("pA", "Alice Runner", "RB", "SF"),
+            }
+        );
+
+        var p = CreateProvider(client: client, crosswalk: crosswalk, resolver: resolver);
+
+        var roster = await p.GetRostersAsync("L-1", CancellationToken.None);
+        var team = roster.Teams.Single();
+
+        // Even though two entries came in, only one PlayerDto should be emitted
+        Assert.Single(team.Players);
+        Assert.Equal("pA", team.Players[0].PlayerId);
+    }
+
+    [Fact]
+    public async Task GetRosters_DropsUnmapped_WhenFallbackCannotResolve()
+    {
+        var client = new FakeEspnClient(
+            rosters: new[]
+            {
+                new EspnTeamRoster
+                {
+                    TeamId = "t1",
+                    TeamName = "Alpha",
+                    Owner = "Owner A",
+                    Players =
+                    {
+                        new EspnRosterPlayer
+                        {
+                            EspnId = "zzz",
+                            FullName = "Totally Unknown",
+                            Position = "WR",
+                            ProTeam = "FA",
+                        },
+                    },
+                },
+            }
+        );
+
+        var crosswalk = new FakeCrosswalk(); // no mapping for zzz
+        var resolver = new FakeResolver(); // knows nobody by name
+
+        var p = CreateProvider(client: client, crosswalk: crosswalk, resolver: resolver);
+
+        var roster = await p.GetRostersAsync("L-1", CancellationToken.None);
+        var team = roster.Teams.Single();
+
+        // Unknown stays unmapped and is dropped from output
+        Assert.Empty(team.Players);
+    }
+
     // -------------------- fakes --------------------
 
     private sealed class FakeEspnClient : IEspnClient
@@ -245,6 +386,17 @@ public sealed class EspnProviderTests
                 .Where(id => id is not null)!
                 .Cast<string>()
                 .ToArray();
+
+        public bool TryLearnEspnToInternal(string espnPlayerId, string internalId)
+        {
+            if (_map.TryGetValue(espnPlayerId, out var existing))
+            {
+                return false; // keep first mapping in tests
+            }
+
+            _map[espnPlayerId] = internalId;
+            return true;
+        }
     }
 
     private sealed class FakeResolver : IPlayerResolver
@@ -262,6 +414,26 @@ public sealed class EspnProviderTests
             string? position = null,
             string? nflTeam = null,
             CancellationToken ct = default
-        ) => throw new NotImplementedException();
+        )
+        {
+            // Simple name-based fallback for tests; prefer exact, then case-insensitive.
+            var match = _players.Values.FirstOrDefault(p =>
+                string.Equals(p.FullName, fullName, StringComparison.Ordinal)
+                && (
+                    position is null
+                    || string.Equals(p.Position, position, StringComparison.OrdinalIgnoreCase)
+                )
+                && (
+                    nflTeam is null
+                    || string.Equals(p.NflTeam, nflTeam, StringComparison.OrdinalIgnoreCase)
+                )
+            );
+
+            match ??= _players.Values.FirstOrDefault(p =>
+                string.Equals(p.FullName, fullName, StringComparison.OrdinalIgnoreCase)
+            );
+
+            return Task.FromResult<PlayerDto?>(match);
+        }
     }
 }
