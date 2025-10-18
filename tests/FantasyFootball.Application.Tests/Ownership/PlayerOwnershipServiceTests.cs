@@ -89,14 +89,17 @@ public sealed class PlayerOwnershipServiceTests
 
     // ----- fakes -----
 
-    private sealed class FakeResolver : IProviderResolver
+    private sealed class FakeResolver(IFantasyProvider provider) : IProviderResolver
     {
-        private readonly IFantasyProvider _provider;
+        private readonly IFantasyProvider _provider = provider;
 
-        public FakeResolver(IFantasyProvider provider) => _provider = provider;
-
-        public IFantasyProvider? Resolve(string provider) =>
-            provider.Trim().ToLowerInvariant() == "sleeper" ? _provider : null;
+        public IFantasyProvider Resolve(string provider) =>
+            provider.Trim().ToLowerInvariant() == "sleeper"
+? _provider
+                : throw new ArgumentException(
+                    "test hard-coded to support sleeper only",
+                    nameof(provider)
+                );
     }
 
     private sealed class FakeProvider : IFantasyProvider
