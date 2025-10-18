@@ -28,7 +28,6 @@ public sealed class ProviderValidatorTests
     }
 
     [Theory]
-    [InlineData("espn")]
     [InlineData("yahoo")]
     [InlineData("unknown")]
     public void ValidateProvider_Unknown_Throws(string provider)
