@@ -12,4 +12,10 @@ public interface IPlayerIdCrosswalk
     /// Bulk map, skipping null/empty inputs and unknown ids.
     /// </summary>
     IReadOnlyList<string> MapEspnToInternal(IEnumerable<string> espnPlayerIds);
+
+    /// <summary>
+    /// Persist a mapping from ESPN player id -> internal player id.
+    /// Returns true if a new mapping was added (i.e., it didn’t already exist).
+    /// </summary>
+    bool TryLearnEspnToInternal(string espnPlayerId, string internalId);
 }
