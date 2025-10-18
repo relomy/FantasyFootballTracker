@@ -19,6 +19,40 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
     private volatile PlayersSnapshot? _snapshot; // cached in-memory map
     private volatile string? _etag; // last known etag
 
+    // --------- incremental name index (lazy, prefix-based) ----------
+    private readonly ConcurrentDictionary<string, int[]> _prefixIndex = new(StringComparer.Ordinal);
+    private Row[] _rows = Array.Empty<Row>(); // search-optimized projection
+    private const int PrefixCap = 600; // per-prefix cap to keep memory small
+    private const int MinPrefixLen = 2; // don’t index single letters
+    private const int MaxScoredCandidates = 1000; // safety cap per search
+
+    private readonly struct Row
+    {
+        public readonly int SearchRank;
+        public readonly string PlayerId;
+        public readonly string FullNameNorm;
+        public readonly string LastNameNorm;
+        public readonly string Position;
+        public readonly string Team;
+
+        public Row(
+            int searchRank,
+            string id,
+            string fullNorm,
+            string lastNorm,
+            string pos,
+            string team
+        )
+        {
+            SearchRank = searchRank;
+            PlayerId = id;
+            FullNameNorm = fullNorm;
+            LastNameNorm = lastNorm;
+            Position = pos ?? "UNK";
+            Team = team ?? "FA";
+        }
+    }
+
     private readonly ConcurrentDictionary<string, string> _espnToInternal = new(
         StringComparer.OrdinalIgnoreCase
     );
@@ -196,7 +230,7 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
                     new JsonSerializerOptions(JsonSerializerDefaults.Web),
                     ct
                 ) ?? new Dictionary<string, SleeperPlayer>();
-            _snapshot = new PlayersSnapshot(ToLite(dict));
+            _snapshot = new PlayersSnapshot(ToLiteAndBuildRows(dict));
         }
         else
         {
@@ -206,14 +240,16 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
                     new JsonSerializerOptions(JsonSerializerDefaults.Web),
                     ct
                 ) ?? new Dictionary<string, SleeperPlayer>();
-            _snapshot = new PlayersSnapshot(ToLite(dict));
+            _snapshot = new PlayersSnapshot(ToLiteAndBuildRows(dict));
         }
     }
 
-    private Dictionary<string, PlayerLite> ToLite(Dictionary<string, SleeperPlayer> raw)
+    private Dictionary<string, PlayerLite> ToLiteAndBuildRows(Dictionary<string, SleeperPlayer> raw)
     {
         var result = new Dictionary<string, PlayerLite>(raw.Count, StringComparer.Ordinal);
         _espnToInternal.Clear();
+        _prefixIndex.Clear(); // snapshot changed; discard prefix cache
+        var rowList = new List<Row>(raw.Count);
 
         foreach (var (id, p) in raw)
         {
@@ -233,8 +269,20 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
             {
                 _espnToInternal.TryAdd(p.espn_id, id);
             }
+
+            // build search row
+            var fullNorm = _ranker.Normalize(full ?? string.Empty);
+            var last = _ranker.ExtractLastName(full ?? string.Empty);
+            var lastNorm = _ranker.Normalize(last ?? string.Empty);
+            // lower rank value means more popular; normalize null/0 → large number
+            var sr =
+                p.search_rank.HasValue && p.search_rank.Value > 0
+                    ? p.search_rank.Value
+                    : int.MaxValue / 2;
+            rowList.Add(new Row(sr, id, fullNorm, lastNorm, p.position ?? "UNK", p.team ?? "FA"));
         }
 
+        _rows = rowList.ToArray();
         return result;
     }
 
@@ -296,27 +344,76 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
     )
     {
         var snapshot = await GetSnapshotAsync(ct).ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(query) || snapshot.Count == 0)
+        if (string.IsNullOrWhiteSpace(query) || snapshot.Count == 0 || _rows.Length == 0)
         {
             return Array.Empty<PlayerLite>();
         }
 
-        // Keep only a small top-K pool while scanning to reduce allocations and sort cost.
-        var poolSize = Math.Max(limit * 6, 48);
+        // Normalize once and gather a bounded candidate set from the prefix index.
+        var qNorm = _ranker.Normalize(query);
+        if (qNorm.Length < MinPrefixLen)
+        {
+            return Array.Empty<PlayerLite>();
+        }
+
+        // Candidate budget scales with limit; hard cap to avoid huge scans.
+        var maxCandidates = Math.Max(limit * 20, 120);
+        var poolSize = Math.Max(limit * 6, 48); // heap size
         var heap = new PriorityQueue<(PlayerLite Player, int Score), int>(); // min-heap by Score
-        var total = snapshot.Count;
+
+        var tokens = qNorm.Split(
+            ' ',
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+        );
+        var wanted = new HashSet<int>();
+
+        void AddPrefix(string pfx)
+        {
+            if (string.IsNullOrWhiteSpace(pfx) || pfx.Length < MinPrefixLen)
+            {
+                return;
+            }
+
+            foreach (var idx in GetOrBuildPrefix(pfx))
+            {
+                if (wanted.Count >= maxCandidates)
+                {
+                    break;
+                }
+
+                wanted.Add(idx);
+            }
+        }
+
+        // Whole query + first/last token prefixes
+        AddPrefix(qNorm);
+        if (tokens.Length > 1)
+        {
+            AddPrefix(tokens[0]);
+            AddPrefix(tokens[^1]);
+        }
+
+        var total = wanted.Count;
         int seen = 0,
             dropped = 0;
 
-        foreach (var lite in snapshot.All)
+        foreach (var idx in wanted)
         {
+            ref readonly var row = ref _rows[idx];
+            if (!snapshot.TryGet(row.PlayerId, out var lite))
+            {
+                continue;
+            }
+
             var score = _ranker.Score(query, lite.FullName, lite.Position, lite.NflTeam);
             if (score == int.MinValue)
+            {
                 continue;
+            }
 
+            // keep top-K in a small heap to reduce allocations/sorts.
             heap.Enqueue((lite, score), score);
             seen++;
-
             if (heap.Count > poolSize)
             {
                 heap.Dequeue(); // drop current worst
@@ -348,8 +445,9 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
         var bestScore = ordered[0].Score;
 
         // --- Adaptive floor: keep strong matches, trim obvious junk ---
-        // Stricter for ultra-short queries to avoid noise.
-        var isShort = query.Trim().Length < 3;
+
+        // Stricter for ultra-short queries to avoid noise (use normalized length).
+        var isShort = qNorm.Length < 3;
         var baseline = isShort ? 85 : 70; // hard floor
         var bandTop = isShort ? 10 : 15; // keep near-best within this band
 
@@ -365,7 +463,7 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
         if (_log.IsEnabled(LogLevel.Debug))
         {
             _log.LogDebug(
-                "player-search q='{Query}' limit={Limit} total={Total} pool={Pool} scanned={Seen} dropped={Dropped} best={Best} floor={Floor} kept={Kept}",
+                "player-search q='{Query}' limit={Limit} cands={Total} pool={Pool} scored={Seen} dropped={Dropped} best={Best} floor={Floor} kept={Kept}",
                 query,
                 limit,
                 total,
@@ -378,7 +476,6 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
             );
         }
 
-        // Optional: show top few candidates with scores at TRACE
         if (_log.IsEnabled(LogLevel.Trace))
         {
             var preview = ordered
@@ -402,4 +499,71 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
         DateTimeOffset LastUpdatedUtc,
         int FormatVersion
     );
+
+    // ---------- prefix index helpers ----------
+    private int[] GetOrBuildPrefix(string prefix)
+    {
+        if (_prefixIndex.TryGetValue(prefix, out var cached))
+        {
+            return cached;
+        }
+
+        // build: filter rows by full/last name prefix, sort by search_rank, cap
+        var list = new List<(int Idx, int Sr)>(256);
+        for (int i = 0; i < _rows.Length; i++)
+        {
+            ref readonly var r = ref _rows[i];
+            if (
+                r.FullNameNorm.StartsWith(prefix, StringComparison.Ordinal)
+                || r.LastNameNorm.StartsWith(prefix, StringComparison.Ordinal)
+            )
+            {
+                list.Add((i, r.SearchRank));
+                if (list.Count >= PrefixCap * 2)
+                {
+                    break; // soft stop, we’ll cap after sort
+                }
+            }
+        }
+        list.Sort((a, b) => a.Sr.CompareTo(b.Sr)); // lower search_rank first
+        var result = list.Take(PrefixCap).Select(t => t.Idx).ToArray();
+
+        if (_log.IsEnabled(LogLevel.Trace))
+        {
+            _log.LogTrace(
+                "player-search built prefix '{Prefix}': {Found} → {Kept} rows",
+                prefix,
+                list.Count,
+                result.Length
+            );
+        }
+        _prefixIndex[prefix] = result;
+        return result;
+    }
+
+    private static int RankToBonus(int searchRank)
+    {
+        // modest popularity bump: top ~25 get +10, 26–75 +6, 76–200 +3, 201–500 +1
+        if (searchRank <= 25)
+        {
+            return 10;
+        }
+
+        if (searchRank <= 75)
+        {
+            return 6;
+        }
+
+        if (searchRank <= 200)
+        {
+            return 3;
+        }
+
+        if (searchRank <= 500)
+        {
+            return 1;
+        }
+
+        return 0;
+    }
 }
