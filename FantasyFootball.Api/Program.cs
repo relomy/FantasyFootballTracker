@@ -395,7 +395,7 @@ app.MapGet(
         async Task<IResult> (
             string provider,
             string leagueId,
-            [FromServices] IFantasyProvider fantasy,
+            [FromServices] IProviderResolver providerResolver,
             [FromServices] ILeagueValidator validator,
             [FromServices] IProviderValidator providerValidator,
             [FromServices] ILogger<Program> log,
@@ -405,7 +405,9 @@ app.MapGet(
             validator.ValidateLeagueId(leagueId);
             providerValidator.ValidateProvider(provider);
 
-            var waivers = await fantasy.GetWaiversAsync(leagueId, ct);
+            var fantasyProvider = providerResolver.Resolve(provider);
+
+            var waivers = await fantasyProvider.GetWaiversAsync(leagueId, ct);
             log.LogInformation(
                 "Waivers retrieved for league {LeagueId} with {Count} entries",
                 leagueId,
