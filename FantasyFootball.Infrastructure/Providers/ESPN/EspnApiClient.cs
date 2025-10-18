@@ -398,7 +398,10 @@ public sealed class EspnApiClient : IEspnClient
         {
             foreach (var t in site.Teams)
             {
-                var owners = t.Owners ?? Array.Empty<string>();
+                var owners = (t.Owners ?? Array.Empty<string>())
+                    .Where(o => !string.IsNullOrWhiteSpace(o))
+                    .ToArray();
+
                 var ownerNames = owners
                     .Select(swid =>
                         cache.SwidToEspnMember.TryGetValue(swid, out var espnMember)
