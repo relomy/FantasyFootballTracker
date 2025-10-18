@@ -100,7 +100,7 @@ public sealed class SleeperPlayerResolver(
             var baseScore = ranker.Score(
                 cleanedName,
                 p.FullName,
-                p.Position,
+                p.Position ?? "UNK",
                 p.NflTeam ?? string.Empty
             );
             if (baseScore == int.MinValue)
@@ -193,7 +193,7 @@ public sealed class SleeperPlayerResolver(
                     var baseScore = ranker.Score(
                         last,
                         p.FullName,
-                        p.Position,
+                        p.Position ?? "UNK",
                         p.NflTeam ?? string.Empty
                     );
                     if (baseScore == int.MinValue)
