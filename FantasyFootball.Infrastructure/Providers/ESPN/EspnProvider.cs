@@ -243,8 +243,10 @@ public sealed class EspnProvider(
             }
 
             var teamDto = new TeamDto(
-                TeamId: t.TeamId,
-                Name: t.TeamName,
+                TeamId: t.TeamId ?? string.Empty,
+                Name: string.IsNullOrWhiteSpace(t.TeamName)
+                    ? $"Team {t.TeamId ?? "?"}"
+                    : t.TeamName!,
                 Owner: t.Owner ?? string.Empty
             );
 
