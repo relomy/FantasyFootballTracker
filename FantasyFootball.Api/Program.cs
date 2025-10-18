@@ -132,15 +132,21 @@ if (espnEnabled)
             (sp, http) =>
             {
                 var opts = sp.GetRequiredService<IOptions<EspnOptions>>().Value;
+
+                // Prefer HTTP/2 where available
+                http.DefaultRequestVersion = HttpVersion.Version20;
+                http.DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrHigher;
+
+                // Default headers
                 http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
-                if (opts.Timeout <= TimeSpan.Zero)
-                {
-                    http.Timeout = TimeSpan.FromSeconds(10); // fallback to a safe default
-                }
-                else
-                {
-                    http.Timeout = opts.Timeout;
-                }
+                if (!http.DefaultRequestHeaders.Contains("Accept-Encoding"))
+                    http.DefaultRequestHeaders.TryAddWithoutValidation(
+                        "Accept-Encoding",
+                        "gzip, deflate, br"
+                    );
+
+                // Let Polly control timeouts; prevent double timeouts
+                http.Timeout = Timeout.InfiniteTimeSpan;
             }
         )
         .ConfigurePrimaryHttpMessageHandler(sp =>
@@ -206,6 +212,7 @@ if (espnEnabled)
 
             return handler;
         })
+        // Resilience: choose 10s per request via Polly (not HttpClient.Timeout)
         .AddPolicyHandler(Policy.TimeoutAsync<HttpResponseMessage>(TimeSpan.FromSeconds(10)))
         .AddPolicyHandler(
             HttpPolicyExtensions
