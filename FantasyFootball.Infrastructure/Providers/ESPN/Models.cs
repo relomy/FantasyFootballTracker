@@ -134,11 +134,6 @@ public sealed class EspnTeamRoster
     public override string ToString() => $"{Owner} {TeamName} ({TeamId}): {Players.Count} players";
 }
 
-public sealed class EspnWaiver
-{
-    // Placeholder for now
-}
-
 // Root of mRoster and other league views
 public sealed class EspnLeagueEnvelope
 {
@@ -207,4 +202,38 @@ public sealed class EspnTeamStub
     public int Id { get; set; } // 1..N
     public string? Abbrev { get; set; } // e.g. "STON"
     public string[]? Owners { get; set; } // array of SWIDs
+}
+
+public enum EspnWaiverType
+{
+    Unknown = 0,
+    FAAB,
+    Priority,
+    FreeAgent,
+}
+
+public enum EspnWaiverStatus
+{
+    Unknown = 0,
+    Pending,
+    Executed,
+    Failed,
+    Cancelled,
+}
+
+public sealed class EspnWaiver
+{
+    public string EspnId { get; init; } = ""; // ESPN player id (stringified)
+    public string? FullName { get; init; }
+    public string? Position { get; init; }
+    public string? ProTeam { get; init; }
+
+    public string? FromTeamId { get; init; } // null if free agent
+    public string? ToTeamId { get; init; }
+
+    public EspnWaiverType Type { get; init; } = EspnWaiverType.Unknown;
+    public EspnWaiverStatus Status { get; init; } = EspnWaiverStatus.Unknown;
+
+    public int? Bid { get; init; } // FAAB dollars (if applicable)
+    public DateTimeOffset? ExecutedAtUtc { get; init; }
 }

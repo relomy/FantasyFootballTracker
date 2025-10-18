@@ -98,69 +98,116 @@ public sealed class SleeperProvider : IFantasyProvider
         CancellationToken ct = default
     )
     {
+        // figure out "now" week
         var state = await _api.GetNflStateAsync(ct);
-        var week = state?.week ?? 1;
+        var weekNow = state?.week ?? 1;
 
-        var (users, rosters, txns, snapshot) = await TaskHelpers.WhenAll(
-            _api.GetUsersAsync(leagueId, ct),
-            _api.GetRostersAsync(leagueId, ct),
-            _api.GetTransactionsAsync(leagueId, week, ct),
-            _catalog.GetSnapshotAsync(ct)
+        // weeks to fetch: weekNow, weekNow-1, weekNow-2 (stop at 0)
+        var weeksToFetch = new List<int>(3);
+        for (int w = weekNow; w >= 0 && weeksToFetch.Count < 3; w--)
+            weeksToFetch.Add(w);
+
+        // kick off things in parallel
+        var usersTask = _api.GetUsersAsync(leagueId, ct);
+        var rostersTask = _api.GetRostersAsync(leagueId, ct);
+        var snapshotTask = _catalog.GetSnapshotAsync(ct);
+        var txnTasks = weeksToFetch
+            .Select(w => _api.GetTransactionsAsync(leagueId, w, ct))
+            .ToArray();
+
+        await Task.WhenAll(
+            new Task[] { usersTask, rostersTask, snapshotTask }
+                .Concat(txnTasks)
+                .ToArray()
         );
 
+        var users = usersTask.Result ?? new List<SleeperUser>();
+        var rosters = rostersTask.Result ?? new List<SleeperRoster>();
+        var snapshot = snapshotTask.Result;
+
+        // user_id -> { OwnerName, TeamName }
         var usersById = users.ToDictionary(
             u => u.user_id,
-            u => u.display_name,
+            u => new
+            {
+                OwnerName = u.display_name ?? u.username ?? u.user_id, // owner display name
+                TeamName = u.metadata?.team_name, // custom team name
+            },
             StringComparer.Ordinal
         );
 
-        // map roster_id → (owner_id, name)
-        var teamInfoByRosterId = new Dictionary<int, (string? ownerId, string displayName)>();
+        // roster_id -> (ownerId, teamName, ownerName)
+        var teamInfoByRosterId =
+            new Dictionary<int, (string? ownerId, string teamName, string ownerName)>();
         foreach (var r in rosters)
         {
-            string? name = null;
-            if (r.owner_id is not null && usersById.TryGetValue(r.owner_id, out var n))
+            string? ownerId = r.owner_id;
+            string teamName;
+            string ownerName;
+
+            if (ownerId is not null && usersById.TryGetValue(ownerId, out var ui))
             {
-                name = n;
+                ownerName = ui.OwnerName ?? "Unassigned";
+                teamName = ui.TeamName ?? $"Team {ownerName}";
+            }
+            else
+            {
+                ownerName = "Unassigned";
+                teamName = $"Team {r.roster_id}";
             }
 
-            teamInfoByRosterId[r.roster_id] = (r.owner_id, name ?? $"Team {r.roster_id}");
+            teamInfoByRosterId[r.roster_id] = (ownerId, teamName, ownerName);
         }
 
+        // merge all weeks (iterate newest -> oldest so output is "latest first")
+        var seenTxnIds = new HashSet<string>(StringComparer.Ordinal);
         var result = new List<WaiverEntryDto>();
 
-        foreach (
-            var t in txns.Where(t =>
-                string.Equals(t.type, "waiver", StringComparison.OrdinalIgnoreCase)
-            )
-        )
+        foreach (var w in weeksToFetch)
         {
-            if (t.adds is null || t.adds.Count == 0)
+            var txns =
+                txnTasks[weeksToFetch.IndexOf(w)].Result ?? Array.Empty<SleeperTransaction>();
+            // only waiver txns
+            foreach (
+                var t in txns.Where(t =>
+                    string.Equals(t.type, "waiver", StringComparison.OrdinalIgnoreCase)
+                )
+            )
             {
-                continue;
-            }
+                // de-dupe by transaction id (just in case)
+                if (!string.IsNullOrEmpty(t.transaction_id) && !seenTxnIds.Add(t.transaction_id))
+                    continue;
 
-            foreach (var (playerId, rosterId) in t.adds)
-            {
-                var teamId = $"r{rosterId}";
-                teamInfoByRosterId.TryGetValue(rosterId, out var teamInfo);
+                if (t.adds is null || t.adds.Count == 0)
+                    continue;
 
-                var status = string.Equals(t.status, "complete", StringComparison.OrdinalIgnoreCase)
-                    ? "claimed"
-                    : "pending";
+                foreach (var (playerId, rosterId) in t.adds)
+                {
+                    var teamId = $"r{rosterId}";
+                    teamInfoByRosterId.TryGetValue(rosterId, out var info);
 
-                result.Add(
-                    new WaiverEntryDto(
-                        Player: MapPlayer(playerId, snapshot),
-                        Status: status,
-                        AddedByTeamId: teamId,
-                        AddedByTeamName: teamInfo.displayName,
-                        AddedByOwnerId: teamInfo.ownerId,
-                        BidAmount: t.settings?.WaiverBid is int bid
-                            ? Convert.ToDecimal(bid)
-                            : (decimal?)null
+                    var status = string.Equals(
+                        t.status,
+                        "complete",
+                        StringComparison.OrdinalIgnoreCase
                     )
-                );
+                        ? "claimed"
+                        : "pending";
+
+                    result.Add(
+                        new WaiverEntryDto(
+                            Player: MapPlayer(playerId, snapshot),
+                            Status: status,
+                            AddedByTeamId: teamId,
+                            AddedByTeamName: info.teamName,
+                            AddedByOwnerId: info.ownerId,
+                            AddedByOwnerName: info.ownerName,
+                            BidAmount: t.settings?.WaiverBid is int bid
+                                ? Convert.ToDecimal(bid)
+                                : (decimal?)null
+                        )
+                    );
+                }
             }
         }
 

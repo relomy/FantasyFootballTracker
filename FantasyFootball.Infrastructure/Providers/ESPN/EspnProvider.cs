@@ -271,8 +271,155 @@ public sealed class EspnProvider(
         return new RosterDto(LeagueId: leagueId, Teams: mappedTeams);
     }
 
-    public Task<IReadOnlyList<WaiverEntryDto>> GetWaiversAsync(
+    private static string GetWaiverStatus(EspnWaiverStatus status) =>
+        status switch
+        {
+            EspnWaiverStatus.Pending => "pending",
+            EspnWaiverStatus.Executed => "executed",
+            EspnWaiverStatus.Failed => "failed",
+            EspnWaiverStatus.Cancelled => "canceled",
+            EspnWaiverStatus.Unknown => "unknown",
+            _ => "what",
+        };
+
+    public async Task<IReadOnlyList<WaiverEntryDto>> GetWaiversAsync(
         string leagueId,
         CancellationToken ct = default
-    ) => Task.FromResult<IReadOnlyList<WaiverEntryDto>>(Array.Empty<WaiverEntryDto>());
+    )
+    {
+        IReadOnlyList<EspnWaiver> raw = Array.Empty<EspnWaiver>();
+        EspnLeagueWebsite? site = null;
+
+        try
+        {
+            raw = await client.GetWaiversAsync(_opts.Season, leagueId, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "ESPN GetWaiversAsync failed for {LeagueId}", leagueId);
+            return Array.Empty<WaiverEntryDto>();
+        }
+
+        try
+        {
+            site = await client
+                .GetLeagueWebsiteAsync(_opts.Season, leagueId, ct)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(
+                ex,
+                "ESPN GetLeagueWebsiteAsync (for waivers meta) failed for {LeagueId}",
+                leagueId
+            );
+        }
+
+        // Build lookups for team/owner metadata
+        var swidToMember = (site?.Members ?? Array.Empty<EspnMember>())
+            .Where(m => !string.IsNullOrWhiteSpace(m.Id))
+            .GroupBy(m => m.Id!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+        var teamMeta = (site?.Teams ?? Array.Empty<EspnTeamStub>()).ToDictionary(
+            t => t.Id.ToString(),
+            t =>
+            {
+                var abbrev = string.IsNullOrWhiteSpace(t.Abbrev) ? $"Team {t.Id}" : t.Abbrev!;
+                var firstOwnerSwid = (t.Owners ?? Array.Empty<string>()).FirstOrDefault();
+                string? ownerName = null;
+
+                if (
+                    !string.IsNullOrWhiteSpace(firstOwnerSwid)
+                    && swidToMember.TryGetValue(firstOwnerSwid, out var mem)
+                )
+                {
+                    // Build full owner name or fallback to display name
+                    ownerName = !string.IsNullOrWhiteSpace(mem.LastName)
+                        ? $"{mem.FirstName} {mem.LastName}"
+                        : mem.DisplayName;
+                }
+
+                return (Abbrev: abbrev, OwnerSwid: firstOwnerSwid, OwnerName: ownerName);
+            },
+            StringComparer.Ordinal
+        );
+
+        var result = new List<WaiverEntryDto>(raw.Count);
+
+        foreach (var w in raw)
+        {
+            // Map ESPN status → normalized
+            var status = GetWaiverStatus(w.Status);
+
+            PlayerDto? dto = null;
+
+            // 1) Crosswalk path
+            if (!string.IsNullOrWhiteSpace(w.EspnId))
+            {
+                var internalId = crosswalk.MapEspnToInternal(w.EspnId);
+                if (!string.IsNullOrWhiteSpace(internalId))
+                {
+                    dto = resolver.ResolveByInternalId(internalId);
+                }
+            }
+
+            // 2) Fallback resolver
+            if (dto is null && !string.IsNullOrWhiteSpace(w.FullName))
+            {
+                try
+                {
+                    dto = await resolver
+                        .ResolveByNameAndMeta(w.FullName!, w.Position, w.ProTeam, ct)
+                        .ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    logger.LogWarning(
+                        ex,
+                        "waiver fallback resolver failed for '{Name}' (ESPN id {EspnId})",
+                        w.FullName,
+                        w.EspnId
+                    );
+                }
+            }
+
+            if (dto is null)
+            {
+                // Could optionally create a minimal placeholder PlayerDto instead of skipping.
+                continue;
+            }
+
+            // 3) Lookup "AddedBy" team + owner
+            string? addedByTeamId = w.ToTeamId;
+            string? addedByTeamName = null;
+            string? addedByOwnerId = null;
+            string? addedByOwnerName = null;
+
+            if (
+                !string.IsNullOrWhiteSpace(addedByTeamId)
+                && teamMeta.TryGetValue(addedByTeamId!, out var meta)
+            )
+            {
+                addedByTeamName = meta.Abbrev;
+                addedByOwnerId = meta.OwnerSwid;
+                addedByOwnerName = meta.OwnerName;
+            }
+
+            // 4) Create DTO
+            result.Add(
+                new WaiverEntryDto(
+                    Player: dto,
+                    Status: status,
+                    AddedByTeamId: addedByTeamId,
+                    AddedByTeamName: addedByTeamName,
+                    AddedByOwnerId: addedByOwnerId,
+                    AddedByOwnerName: addedByOwnerName,
+                    BidAmount: w.Type == EspnWaiverType.FAAB ? (decimal?)w.Bid : null
+                )
+            );
+        }
+
+        return result;
+    }
 }

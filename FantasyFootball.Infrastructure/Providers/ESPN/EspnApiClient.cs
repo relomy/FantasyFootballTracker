@@ -53,11 +53,199 @@ public sealed class EspnApiClient : IEspnClient
         return league;
     }
 
-    public Task<IReadOnlyList<EspnWaiver>> GetWaiversAsync(
+    public async Task<IReadOnlyList<EspnWaiver>> GetWaiversAsync(
         int season,
         string leagueId,
         CancellationToken ct
-    ) => throw new NotImplementedException();
+    )
+    {
+        // Transactions (including waivers) generally show up under this view.
+        // We request headers first so very large payloads don’t have to buffer before we can start reading.
+        var url =
+            $"https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/{season}/segments/0/leagues/{leagueId}?view=mTransactions2";
+
+        using var res = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+        res.EnsureSuccessStatusCode();
+
+        var str = await res.Content.ReadAsStringAsync(ct);
+
+        await using var stream = await res.Content.ReadAsStreamAsync(ct);
+        using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
+        var root = doc.RootElement;
+
+        if (
+            !root.TryGetProperty("transactions", out var txArr)
+            || txArr.ValueKind != JsonValueKind.Array
+        )
+        {
+            return Array.Empty<EspnWaiver>();
+        }
+
+        var list = new List<EspnWaiver>(Math.Min(txArr.GetArrayLength(), 256));
+
+        static DateTimeOffset? FromEpochMs(JsonElement el)
+        {
+            if (el.ValueKind == JsonValueKind.Number)
+            {
+                try
+                {
+                    return DateTimeOffset.FromUnixTimeMilliseconds(el.GetInt64()).UtcDateTime;
+                }
+                catch { }
+            }
+            return null;
+        }
+
+        foreach (var tx in txArr.EnumerateArray())
+        {
+            var type = tx.TryGetProperty("type", out var tEl) ? tEl.GetString() : null;
+            if (string.IsNullOrWhiteSpace(type))
+            {
+                continue;
+            }
+
+            var typeU = type!.ToUpperInvariant();
+            var isWaiver = typeU == "WAIVER";
+            var isFreeAgent = typeU == "FREEAGENT";
+            if (!isWaiver && !isFreeAgent)
+            {
+                continue; // skip ROSTER, TRADE_*, etc.
+            }
+
+            // Pull ADD/DROP legs
+            if (
+                !tx.TryGetProperty("items", out var itemsEl)
+                || itemsEl.ValueKind != JsonValueKind.Array
+            )
+            {
+                continue;
+            }
+
+            string? espnId = null;
+            string? toTeamId = null;
+            string? fromTeamId = null;
+
+            foreach (var item in itemsEl.EnumerateArray())
+            {
+                var legType = item.TryGetProperty("type", out var lt) ? lt.GetString() : null;
+                if (string.Equals(legType, "ADD", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (item.TryGetProperty("playerId", out var pid))
+                    {
+                        espnId = pid.GetInt64().ToString();
+                    }
+
+                    if (item.TryGetProperty("toTeamId", out var tt))
+                    {
+                        toTeamId = tt.GetInt32().ToString();
+                    }
+                    // we only need the first ADD leg
+                    break;
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(espnId))
+            {
+                continue; // no player identified
+            }
+
+            // Optional DROP leg for fromTeam
+            foreach (var item in itemsEl.EnumerateArray())
+            {
+                var legType = item.TryGetProperty("type", out var lt) ? lt.GetString() : null;
+                if (!string.Equals(legType, "DROP", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (item.TryGetProperty("fromTeamId", out var ft))
+                {
+                    fromTeamId = ft.GetInt32().ToString();
+                    break;
+                }
+            }
+
+            // If toTeamId not present on item, fall back to tx.teamId
+            if (string.IsNullOrWhiteSpace(toTeamId) && tx.TryGetProperty("teamId", out var txTeam))
+            {
+                toTeamId = txTeam.GetInt32().ToString();
+            }
+
+            // Bid and type inference
+            int? bid = null;
+            if (
+                tx.TryGetProperty("bidAmount", out var bidEl)
+                && bidEl.ValueKind == JsonValueKind.Number
+            )
+            {
+                bid = bidEl.GetInt32();
+            }
+
+            var waiverType = isWaiver
+                ? (bid.HasValue && bid.Value > 0 ? EspnWaiverType.FAAB : EspnWaiverType.Priority)
+                : EspnWaiverType.FreeAgent;
+
+            // Status mapping (EXECUTED, PENDING, FAILED_*, CANCELLED…)
+            var status = EspnWaiverStatus.Unknown;
+            if (tx.TryGetProperty("status", out var stEl))
+            {
+                var s = stEl.GetString() ?? "";
+                var su = s.ToUpperInvariant();
+                if (su.Contains("EXECUT"))
+                {
+                    status = EspnWaiverStatus.Executed;
+                }
+                else if (su.Contains("PEND"))
+                {
+                    status = EspnWaiverStatus.Pending;
+                }
+                else if (su.Contains("FAIL"))
+                {
+                    status = EspnWaiverStatus.Failed;
+                }
+                else if (su.Contains("CANCEL"))
+                {
+                    status = EspnWaiverStatus.Cancelled;
+                }
+            }
+
+            // Timestamps (pick the best available)
+            DateTimeOffset? executedAt = null;
+            if (tx.TryGetProperty("processDate", out var pd))
+            {
+                executedAt = FromEpochMs(pd);
+            }
+
+            if (executedAt is null && tx.TryGetProperty("executionDate", out var ed))
+            {
+                executedAt = FromEpochMs(ed);
+            }
+
+            if (executedAt is null && tx.TryGetProperty("proposedDate", out var pr))
+            {
+                executedAt = FromEpochMs(pr);
+            }
+
+            list.Add(
+                new EspnWaiver
+                {
+                    EspnId = espnId,
+                    // The transactions payload here doesn’t include nested player details; leave these null.
+                    FullName = null,
+                    Position = null,
+                    ProTeam = null,
+                    FromTeamId = fromTeamId,
+                    ToTeamId = toTeamId,
+                    Type = waiverType,
+                    Status = status,
+                    Bid = bid,
+                    ExecutedAtUtc = executedAt,
+                }
+            );
+        }
+
+        return list;
+    }
 
     public async Task<IReadOnlyList<EspnTeamRoster>> GetRostersAsync(
         int season,
@@ -127,7 +315,9 @@ public sealed class EspnApiClient : IEspnClient
                     meta.Owners.Length > 0
                     && espnMemberBySwid.TryGetValue(meta.Owners[0], out var disp)
                 )
+                {
                     ownerName = $"{disp?.FirstName} {disp?.LastName}" ?? disp?.DisplayName ?? "";
+                }
             }
 
             var team = new EspnTeamRoster
@@ -245,16 +435,6 @@ public sealed class EspnApiClient : IEspnClient
             35 => "CLE", // sometimes used for CLE in certain feeds
             _ => "FA",
         };
-
-    // public Task<IReadOnlyList<EspnWaiver>> GetWaiversAsync(
-    //     int season,
-    //     string leagueId,
-    //     CancellationToken ct
-    // )
-    // {
-    //     // Placeholder: not all views expose waivers the same way; return empty until implemented.
-    //     return Task.FromResult<IReadOnlyList<EspnWaiver>>(Array.Empty<EspnWaiver>());
-    // }
 
     private string CachePath(int season, string leagueId) =>
         Path.Combine(_cacheDir, $"{season}-{leagueId}-website.json");
