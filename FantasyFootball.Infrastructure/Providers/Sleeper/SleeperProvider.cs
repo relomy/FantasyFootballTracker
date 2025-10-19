@@ -98,14 +98,16 @@ public sealed class SleeperProvider : IFantasyProvider
         CancellationToken ct = default
     )
     {
-        // figure out "now" week
+        // figure out current week, then get up to three previous weeks
         var state = await _api.GetNflStateAsync(ct);
         var weekNow = state?.week ?? 1;
 
-        // weeks to fetch: weekNow, weekNow-1, weekNow-2 (stop at 0)
+        // weeks to fetch: weekNow, weekNow-1, weekNow-2 (no earlier than week 0)
         var weeksToFetch = new List<int>(3);
         for (int w = weekNow; w >= 0 && weeksToFetch.Count < 3; w--)
+        {
             weeksToFetch.Add(w);
+        }
 
         // kick off things in parallel
         var usersTask = _api.GetUsersAsync(leagueId, ct);
@@ -115,11 +117,7 @@ public sealed class SleeperProvider : IFantasyProvider
             .Select(w => _api.GetTransactionsAsync(leagueId, w, ct))
             .ToArray();
 
-        await Task.WhenAll(
-            new Task[] { usersTask, rostersTask, snapshotTask }
-                .Concat(txnTasks)
-                .ToArray()
-        );
+        await Task.WhenAll(new Task[] { usersTask, rostersTask, snapshotTask }.Concat(txnTasks));
 
         var users = usersTask.Result ?? new List<SleeperUser>();
         var rosters = rostersTask.Result ?? new List<SleeperRoster>();
@@ -130,8 +128,8 @@ public sealed class SleeperProvider : IFantasyProvider
             u => u.user_id,
             u => new
             {
-                OwnerName = u.display_name ?? u.username ?? u.user_id, // owner display name
-                TeamName = u.metadata?.team_name, // custom team name
+                OwnerName = u.display_name ?? u.username ?? u.user_id,
+                TeamName = u.metadata?.team_name,
             },
             StringComparer.Ordinal
         );
@@ -159,32 +157,55 @@ public sealed class SleeperProvider : IFantasyProvider
             teamInfoByRosterId[r.roster_id] = (ownerId, teamName, ownerName);
         }
 
-        // merge all weeks (iterate newest -> oldest so output is "latest first")
-        var seenTxnIds = new HashSet<string>(StringComparer.Ordinal);
         var result = new List<WaiverEntryDto>();
+        var seenTxnIds = new HashSet<string>(StringComparer.Ordinal);
 
+        // newest -> oldest week
         foreach (var w in weeksToFetch)
         {
             var txns =
                 txnTasks[weeksToFetch.IndexOf(w)].Result ?? Array.Empty<SleeperTransaction>();
-            // only waiver txns
+
+            // only waiver transactions
             foreach (
                 var t in txns.Where(t =>
                     string.Equals(t.type, "waiver", StringComparison.OrdinalIgnoreCase)
                 )
             )
             {
-                // de-dupe by transaction id (just in case)
+                // de-dupe by transaction id (defensive)
                 if (!string.IsNullOrEmpty(t.transaction_id) && !seenTxnIds.Add(t.transaction_id))
+                {
                     continue;
+                }
 
                 if (t.adds is null || t.adds.Count == 0)
+                {
                     continue;
+                }
 
-                foreach (var (playerId, rosterId) in t.adds)
+                // copy drops so we can mark any used ones
+                var drops =
+                    t.drops != null
+                        ? new Dictionary<string, int>(t.drops, StringComparer.Ordinal)
+                        : new Dictionary<string, int>(StringComparer.Ordinal);
+
+                foreach (var (addedPlayerId, rosterId) in t.adds)
                 {
                     var teamId = $"r{rosterId}";
                     teamInfoByRosterId.TryGetValue(rosterId, out var info);
+
+                    // find a drop from the same roster (if any). Use the first available and remove it.
+                    string? droppedPlayerId = null;
+                    if (drops.Count > 0)
+                    {
+                        var match = drops.FirstOrDefault(kv => kv.Value == rosterId);
+                        if (!string.IsNullOrEmpty(match.Key))
+                        {
+                            droppedPlayerId = match.Key;
+                            drops.Remove(match.Key);
+                        }
+                    }
 
                     var status = string.Equals(
                         t.status,
@@ -196,7 +217,10 @@ public sealed class SleeperProvider : IFantasyProvider
 
                     result.Add(
                         new WaiverEntryDto(
-                            Player: MapPlayer(playerId, snapshot),
+                            PlayerAdded: MapPlayer(addedPlayerId, snapshot),
+                            PlayerDropped: droppedPlayerId is not null
+                                ? MapPlayer(droppedPlayerId, snapshot)
+                                : new PlayerDto("", "", "UNK", "FA"),
                             Status: status,
                             AddedByTeamId: teamId,
                             AddedByTeamName: info.teamName,
@@ -223,6 +247,13 @@ public sealed class SleeperProvider : IFantasyProvider
 
         // unknown player (edge cases)
         return new PlayerDto(playerId, playerId, "UNK", "FA");
+    }
+
+    private static PlayerDto? MapPlayerOrNull(string? playerId, PlayersSnapshot snapshot)
+    {
+        if (string.IsNullOrWhiteSpace(playerId))
+            return null;
+        return MapPlayer(playerId, snapshot);
     }
 }
 
