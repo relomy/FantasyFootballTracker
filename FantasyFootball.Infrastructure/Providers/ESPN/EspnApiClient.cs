@@ -60,12 +60,18 @@ public sealed class EspnApiClient : IEspnClient
     public async Task<List<EspnTransaction>> GetWaiversAsync(
         int season,
         string leagueId,
+        int? scoringPeriodId,
         CancellationToken ct
     )
     {
-        // ESPN's "mTransactions2" view returns the full transaction history (waivers, free agents, trades, etc.)
+        // ESPN's "mTransactions2" view scopes to recent/current activity unless scoringPeriodId
+        // is supplied, in which case it filters server-side to that scoring period.
         var url =
             $"https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/{season}/segments/0/leagues/{leagueId}?view=mTransactions2";
+        if (scoringPeriodId is int sp)
+        {
+            url += $"&scoringPeriodId={sp}";
+        }
 
         using var res = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
         res.EnsureSuccessStatusCode();

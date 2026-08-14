@@ -95,16 +95,27 @@ public sealed class SleeperProvider : IFantasyProvider
 
     public async Task<IReadOnlyList<WaiverEntryDto>> GetWaiversAsync(
         string leagueId,
+        int? week = null,
         CancellationToken ct = default
     )
     {
-        // Current week -> last 3 weeks (down to 0)
-        var state = await _api.GetNflStateAsync(ct);
-        var weekNow = state?.week ?? 1;
+        List<int> weeksToFetch;
 
-        var weeksToFetch = new List<int>(3);
-        for (int w = weekNow; w >= 0 && weeksToFetch.Count < 3; w--)
-            weeksToFetch.Add(w);
+        if (week is int requestedWeek)
+        {
+            // Explicit week filter: fetch exactly that week, no windowing.
+            weeksToFetch = new List<int> { requestedWeek };
+        }
+        else
+        {
+            // Current week -> last 3 weeks (down to 0)
+            var state = await _api.GetNflStateAsync(ct);
+            var weekNow = state?.week ?? 1;
+
+            weeksToFetch = new List<int>(3);
+            for (int w = weekNow; w >= 0 && weeksToFetch.Count < 3; w--)
+                weeksToFetch.Add(w);
+        }
 
         // Fetch in parallel
         var usersTask = _api.GetUsersAsync(leagueId, ct);
@@ -162,7 +173,7 @@ public sealed class SleeperProvider : IFantasyProvider
         var seenTxnIds = new HashSet<string>(StringComparer.Ordinal);
 
         // Newest -> oldest week
-        foreach (var (week, tTask) in txnPairs.OrderByDescending(p => p.week))
+        foreach (var (_, tTask) in txnPairs.OrderByDescending(p => p.week))
         {
             var txns = tTask.Result ?? Array.Empty<SleeperTransaction>();
 

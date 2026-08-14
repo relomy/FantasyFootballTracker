@@ -136,6 +136,7 @@ public sealed class PlayerOwnershipServiceTests
 
         public Task<IReadOnlyList<WaiverEntryDto>> GetWaiversAsync(
             string leagueId,
+            int? week = null,
             CancellationToken ct = default
         ) => Task.FromResult<IReadOnlyList<WaiverEntryDto>>(new List<WaiverEntryDto>());
     }

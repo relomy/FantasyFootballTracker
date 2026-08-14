@@ -249,6 +249,7 @@ builder.Services.AddHttpClient<SleeperApiClient>("Sleeper");
 // Validators
 builder.Services.AddSingleton<ILeagueValidator, LeagueIdValidator>();
 builder.Services.AddSingleton<IProviderValidator, ProviderValidator>();
+builder.Services.AddSingleton<IWeekValidator, WeekValidator>();
 builder.Services.AddSingleton<IPlayerIdValidator, PlayerIdValidator>();
 
 // Provider resolver (ESPN or Sleeper)
@@ -391,22 +392,26 @@ app.MapGet(
         async Task<IResult> (
             string provider,
             string leagueId,
+            [FromQuery] string? week,
             [FromServices] IProviderResolver providerResolver,
             [FromServices] ILeagueValidator validator,
             [FromServices] IProviderValidator providerValidator,
+            [FromServices] IWeekValidator weekValidator,
             [FromServices] ILogger<Program> log,
             CancellationToken ct
         ) =>
         {
             validator.ValidateLeagueId(leagueId);
             providerValidator.ValidateProvider(provider);
+            var validatedWeek = weekValidator.ValidateWeek(week);
 
             var fantasyProvider = providerResolver.Resolve(provider);
 
-            var waivers = await fantasyProvider.GetWaiversAsync(leagueId, ct);
+            var waivers = await fantasyProvider.GetWaiversAsync(leagueId, validatedWeek, ct);
             log.LogInformation(
-                "Waivers retrieved for league {LeagueId} with {Count} entries",
+                "Waivers retrieved for league {LeagueId} (week {Week}) with {Count} entries",
                 leagueId,
+                validatedWeek,
                 waivers.Count
             );
 
