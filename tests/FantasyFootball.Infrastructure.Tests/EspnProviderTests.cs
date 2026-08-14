@@ -204,6 +204,20 @@ public sealed class EspnProviderTests
     }
 
     [Fact]
+    public async Task GetWaivers_WithWeekZero_ReturnsEmptyList_EspnHasNoScoringPeriodZero()
+    {
+        // ESPN has no scoringPeriodId=0 concept; the request still passes through as-is
+        // and the (empty, since nothing is stubbed for period 0) response is a valid 200.
+        var client = new FakeEspnClient();
+        var p = CreateProvider(client: client);
+
+        var waivers = await p.GetWaiversAsync("12345", week: 0, ct: CancellationToken.None);
+
+        Assert.Equal(new List<int?> { 0 }, client.RequestedScoringPeriods);
+        Assert.Empty(waivers);
+    }
+
+    [Fact]
     public async Task GetWaivers_WithoutWeekFilter_LoopsAcrossFullSeasonScoringPeriods()
     {
         var client = new FakeEspnClient(
