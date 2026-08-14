@@ -363,11 +363,11 @@ public sealed class EspnProviderTests
             CancellationToken ct
         ) => Task.FromResult(_rosters);
 
-        public Task<IReadOnlyList<EspnWaiver>> GetWaiversAsync(
+        public Task<List<EspnTransaction>> GetWaiversAsync(
             int season,
             string leagueId,
             CancellationToken ct
-        ) => Task.FromResult<IReadOnlyList<EspnWaiver>>([]);
+        ) => Task.FromResult(new List<EspnTransaction>());
     }
 
     private sealed class FakeCrosswalk : IPlayerIdCrosswalk
