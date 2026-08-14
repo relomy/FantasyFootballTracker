@@ -246,9 +246,6 @@ builder.Services.Configure<LeaguesOptions>(builder.Configuration.GetSection("Lea
 // Typed client bound to named "Sleeper"
 builder.Services.AddHttpClient<SleeperApiClient>("Sleeper");
 
-// Infrastructure helpers
-builder.Services.AddSingleton<SleeperPlayersCache>();
-
 // Validators
 builder.Services.AddSingleton<ILeagueValidator, LeagueIdValidator>();
 builder.Services.AddSingleton<IProviderValidator, ProviderValidator>();
@@ -432,15 +429,6 @@ app.MapGet(
         ) =>
         {
             playerIdValidator.ValidatePlayerId(playerId);
-
-            if (string.IsNullOrWhiteSpace(playerId))
-            {
-                return Results.Problem(
-                    title: "Invalid input",
-                    detail: "PlayerId must be provided.",
-                    statusCode: StatusCodes.Status400BadRequest
-                );
-            }
 
             var results = await ownership.GetOwnershipAsync(playerId, ct);
 

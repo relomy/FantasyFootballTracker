@@ -38,11 +38,6 @@ public static class ExceptionMapping
                         "Bad request",
                         LogLevel.Warning
                     ),
-                    ResourceNotFoundException => (
-                        StatusCodes.Status404NotFound,
-                        "Resource not found",
-                        LogLevel.Information
-                    ),
                     OperationCanceledException or TaskCanceledException => (
                         StatusCodes.Status499ClientClosedRequest, // non-standard
                         "Request canceled by the client",

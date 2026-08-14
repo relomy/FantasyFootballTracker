@@ -271,17 +271,6 @@ public sealed class EspnProvider(
         return new RosterDto(LeagueId: leagueId, Teams: mappedTeams);
     }
 
-    private static string GetWaiverStatus(EspnWaiverStatus status) =>
-        status switch
-        {
-            EspnWaiverStatus.Pending => "pending",
-            EspnWaiverStatus.Executed => "executed",
-            EspnWaiverStatus.Failed => "failed",
-            EspnWaiverStatus.Cancelled => "canceled",
-            EspnWaiverStatus.Unknown => "unknown",
-            _ => "what",
-        };
-
     public async Task<IReadOnlyList<WaiverEntryDto>> GetWaiversAsync(
         string leagueId,
         CancellationToken ct = default
