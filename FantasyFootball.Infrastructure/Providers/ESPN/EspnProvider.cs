@@ -273,16 +273,24 @@ public sealed class EspnProvider(
 
     public async Task<IReadOnlyList<WaiverEntryDto>> GetWaiversAsync(
         string leagueId,
+        int? week = null,
         CancellationToken ct = default
     )
     {
-        List<EspnTransaction> txns = new();
+        List<EspnTransaction> txns;
         EspnLeagueWebsite? site = null;
 
         try
         {
-            // New client method that returns the raw transaction list (modeled above)
-            txns = await client.GetWaiversAsync(_opts.Season, leagueId, ct).ConfigureAwait(false);
+            // scoringPeriodId is ESPN's native (playoff-inclusive) week numbering; it is
+            // intentionally passed through unmapped rather than remapped to a unified
+            // cross-provider "week" concept (see issue #15).
+            txns =
+                week is int requestedWeek
+                    ? await client
+                        .GetWaiversAsync(_opts.Season, leagueId, requestedWeek, ct)
+                        .ConfigureAwait(false)
+                    : await GetAllSeasonWaiversAsync(leagueId, ct).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -431,5 +439,69 @@ public sealed class EspnProvider(
         }
 
         return result;
+    }
+
+    // ESPN's unfiltered mTransactions2 view only returns recent activity, not the full
+    // season. Loop across every scoring period instead and aggregate, de-duped by
+    // transaction id (see issue #15).
+    private async Task<List<EspnTransaction>> GetAllSeasonWaiversAsync(
+        string leagueId,
+        CancellationToken ct
+    )
+    {
+        EspnLeague? league = null;
+        try
+        {
+            league = await client.GetLeagueAsync(_opts.Season, leagueId, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(
+                ex,
+                "ESPN GetLeagueAsync (scoring period range) failed for {LeagueId}",
+                leagueId
+            );
+        }
+
+        var first = league?.Status?.FirstScoringPeriod ?? 1;
+        var final = league?.Status?.FinalScoringPeriod ?? league?.Status?.LatestScoringPeriod ?? first;
+        if (final < first)
+        {
+            final = first;
+        }
+
+        var seenIds = new HashSet<string>(StringComparer.Ordinal);
+        var all = new List<EspnTransaction>();
+
+        for (var period = first; period <= final; period++)
+        {
+            List<EspnTransaction> periodTxns;
+            try
+            {
+                periodTxns = await client
+                    .GetWaiversAsync(_opts.Season, leagueId, period, ct)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(
+                    ex,
+                    "ESPN GetWaiversAsync failed for {LeagueId} scoringPeriodId {Period}",
+                    leagueId,
+                    period
+                );
+                continue;
+            }
+
+            foreach (var t in periodTxns)
+            {
+                if (string.IsNullOrEmpty(t.Id) || seenIds.Add(t.Id))
+                {
+                    all.Add(t);
+                }
+            }
+        }
+
+        return all;
     }
 }

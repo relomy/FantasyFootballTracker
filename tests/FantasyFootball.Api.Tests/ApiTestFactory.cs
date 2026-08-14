@@ -16,6 +16,8 @@ using Microsoft.Extensions.Options;
 
 public sealed class ApiTestFactory : WebApplicationFactory<Program>
 {
+    public FakeSleeperProvider SleeperProvider { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
@@ -71,9 +73,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
 
             // Replace the provider resolver so "sleeper" resolves to a fake provider
             services.RemoveAll<IProviderResolver>();
-            services.AddSingleton<IProviderResolver>(sp => new FakeResolver(
-                new FakeSleeperProvider()
-            ));
+            services.AddSingleton<IProviderResolver>(sp => new FakeResolver(SleeperProvider));
 
             // Replace the named Sleeper HttpClient with a stub that returns a tiny players payload.
             services.RemoveAll<IHttpClientFactory>();
@@ -142,8 +142,10 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
         }
     }
 
-    private sealed class FakeSleeperProvider : IFantasyProvider
+    public sealed class FakeSleeperProvider : IFantasyProvider
     {
+        public int? LastWeekRequested { get; private set; }
+
         public Task<LeagueDto?> GetLeagueAsync(string leagueId, CancellationToken ct = default) =>
             Task.FromResult<LeagueDto?>(
                 new LeagueDto(
@@ -171,8 +173,13 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
 
         public Task<IReadOnlyList<WaiverEntryDto>> GetWaiversAsync(
             string leagueId,
+            int? week = null,
             CancellationToken ct = default
-        ) => Task.FromResult<IReadOnlyList<WaiverEntryDto>>(Array.Empty<WaiverEntryDto>());
+        )
+        {
+            LastWeekRequested = week;
+            return Task.FromResult<IReadOnlyList<WaiverEntryDto>>(Array.Empty<WaiverEntryDto>());
+        }
     }
 
     private sealed class StaticJsonHandler : HttpMessageHandler

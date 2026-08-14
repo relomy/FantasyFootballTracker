@@ -175,10 +175,59 @@ public sealed class EspnProviderTests
     {
         var p = CreateProvider();
 
-        var waivers = await p.GetWaiversAsync("12345", CancellationToken.None);
+        var waivers = await p.GetWaiversAsync("12345", ct: CancellationToken.None);
 
         Assert.NotNull(waivers);
         Assert.Empty(waivers);
+    }
+
+    [Fact]
+    public async Task GetWaivers_WithWeekFilter_PassesWeekAsScoringPeriodId_NoRemapping()
+    {
+        var client = new FakeEspnClient(
+            transactionsByPeriod: new Dictionary<int, List<EspnTransaction>>
+            {
+                [5] = new List<EspnTransaction>
+                {
+                    new EspnTransaction { Id = "t1", Type = "WAIVER", Status = "EXECUTED" },
+                },
+            }
+        );
+        var p = CreateProvider(client: client);
+
+        var waivers = await p.GetWaiversAsync("12345", week: 5, ct: CancellationToken.None);
+
+        // Exactly one call, scoped to scoringPeriodId=5 (the caller's raw week value, unmapped).
+        Assert.Equal(new List<int?> { 5 }, client.RequestedScoringPeriods);
+        Assert.Single(waivers);
+        Assert.Equal("claimed", waivers[0].Status);
+    }
+
+    [Fact]
+    public async Task GetWaivers_WithoutWeekFilter_LoopsAcrossFullSeasonScoringPeriods()
+    {
+        var client = new FakeEspnClient(
+            status: new EspnStatus { FirstScoringPeriod = 1, FinalScoringPeriod = 3 },
+            transactionsByPeriod: new Dictionary<int, List<EspnTransaction>>
+            {
+                [1] = new List<EspnTransaction>
+                {
+                    new EspnTransaction { Id = "t1", Type = "WAIVER", Status = "EXECUTED" },
+                },
+                [2] = new List<EspnTransaction>(), // no activity that period
+                [3] = new List<EspnTransaction>
+                {
+                    new EspnTransaction { Id = "t3", Type = "FREEAGENT", Status = "EXECUTED" },
+                },
+            }
+        );
+        var p = CreateProvider(client: client);
+
+        var waivers = await p.GetWaiversAsync("12345", ct: CancellationToken.None);
+
+        // No scoringPeriodId (null) request: full season loop across every period instead.
+        Assert.Equal(new List<int?> { 1, 2, 3 }, client.RequestedScoringPeriods);
+        Assert.Equal(2, waivers.Count);
     }
 
     [Fact]
@@ -328,14 +377,22 @@ public sealed class EspnProviderTests
     {
         private readonly string _leagueName;
         private readonly IReadOnlyList<EspnTeamRoster> _rosters;
+        private readonly EspnStatus? _status;
+        private readonly IReadOnlyDictionary<int, List<EspnTransaction>> _transactionsByPeriod;
+
+        public List<int?> RequestedScoringPeriods { get; } = new();
 
         public FakeEspnClient(
             string leagueName = "Test League",
-            IReadOnlyList<EspnTeamRoster>? rosters = null
+            IReadOnlyList<EspnTeamRoster>? rosters = null,
+            EspnStatus? status = null,
+            IReadOnlyDictionary<int, List<EspnTransaction>>? transactionsByPeriod = null
         )
         {
             _leagueName = leagueName;
             _rosters = rosters ?? [];
+            _status = status;
+            _transactionsByPeriod = transactionsByPeriod ?? new Dictionary<int, List<EspnTransaction>>();
         }
 
         public Task<EspnLeague> GetLeagueAsync(int season, string leagueId, CancellationToken ct) =>
@@ -348,6 +405,7 @@ public sealed class EspnProviderTests
                     // Id = int.TryParse(leagueId, out var lid) ? lid : 0,
                     SeasonId = season,
                     Settings = new EspnSettings { Name = _leagueName },
+                    Status = _status,
                 }
             );
 
@@ -366,8 +424,17 @@ public sealed class EspnProviderTests
         public Task<List<EspnTransaction>> GetWaiversAsync(
             int season,
             string leagueId,
+            int? scoringPeriodId,
             CancellationToken ct
-        ) => Task.FromResult(new List<EspnTransaction>());
+        )
+        {
+            RequestedScoringPeriods.Add(scoringPeriodId);
+            return Task.FromResult(
+                scoringPeriodId is int sp && _transactionsByPeriod.TryGetValue(sp, out var txns)
+                    ? txns
+                    : new List<EspnTransaction>()
+            );
+        }
     }
 
     private sealed class FakeCrosswalk : IPlayerIdCrosswalk

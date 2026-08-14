@@ -214,4 +214,41 @@ public class SleeperProviderTests
         // Player projection (from catalog snapshot mapping)
         Assert.Equal("Sam LaPorta", w.PlayerAdded?.FullName);
     }
+
+    [Fact]
+    public async Task GetWaiversAsync_WithWeekFilter_FetchesOnlyThatWeek()
+    {
+        var (sut, _) = BuildProviderWithStub(
+            new Dictionary<string, string>
+            {
+                ["v1/league/demo-league/rosters"] = """
+                [
+                  { "roster_id":1, "owner_id":"u1", "players": ["p-101"] }
+                ]
+                """,
+                ["v1/league/demo-league/users"] = """
+                [ { "user_id": "u1", "display_name": "Alice" } ]
+                """,
+                // week 3: the requested filter
+                ["v1/league/demo-league/transactions/3"] = """
+                [
+                  { "transaction_id":"t3", "type":"waiver", "status":"complete", "roster_id":1,
+                    "adds": { "w-303":"1" } }
+                ]
+                """,
+                // week 5 (current, per the default "v1/state/nfl" stub): must NOT be fetched
+                ["v1/league/demo-league/transactions/5"] = """
+                [
+                  { "transaction_id":"t5", "type":"waiver", "status":"complete", "roster_id":1,
+                    "adds": { "p-101":"1" } }
+                ]
+                """,
+            }
+        );
+
+        var waivers = await sut.GetWaiversAsync("demo-league", week: 3);
+
+        var w = Assert.Single(waivers);
+        Assert.Equal("Sam LaPorta", w.PlayerAdded?.FullName);
+    }
 }
