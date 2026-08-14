@@ -66,6 +66,16 @@ public class ApiSmokeTests : IClassFixture<ApiTestFactory>
     }
 
     [Fact]
+    public async Task GetWaivers_WeekZero_IsValid_Returns200()
+    {
+        var client = _factory.CreateClient();
+        var res = await client.GetAsync("/api/leagues/sleeper/demo-league/waivers?week=0");
+
+        res.EnsureSuccessStatusCode();
+        Assert.Equal(0, _factory.SleeperProvider.LastWeekRequested);
+    }
+
+    [Fact]
     public async Task GetWaivers_ValidWeek_PassesThroughToProvider()
     {
         var client = _factory.CreateClient();

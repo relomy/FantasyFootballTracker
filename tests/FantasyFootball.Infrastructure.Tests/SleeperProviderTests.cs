@@ -251,4 +251,33 @@ public class SleeperProviderTests
         var w = Assert.Single(waivers);
         Assert.Equal("Sam LaPorta", w.PlayerAdded?.FullName);
     }
+
+    [Fact]
+    public async Task GetWaiversAsync_WithWeekZero_FetchesPreseasonActivity()
+    {
+        var (sut, _) = BuildProviderWithStub(
+            new Dictionary<string, string>
+            {
+                ["v1/league/demo-league/rosters"] = """
+                [
+                  { "roster_id":1, "owner_id":"u1", "players": ["p-101"] }
+                ]
+                """,
+                ["v1/league/demo-league/users"] = """
+                [ { "user_id": "u1", "display_name": "Alice" } ]
+                """,
+                ["v1/league/demo-league/transactions/0"] = """
+                [
+                  { "transaction_id":"t0", "type":"waiver", "status":"complete", "roster_id":1,
+                    "adds": { "w-303":"1" } }
+                ]
+                """,
+            }
+        );
+
+        var waivers = await sut.GetWaiversAsync("demo-league", week: 0);
+
+        var w = Assert.Single(waivers);
+        Assert.Equal("Sam LaPorta", w.PlayerAdded?.FullName);
+    }
 }

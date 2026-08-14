@@ -449,19 +449,11 @@ public sealed class EspnProvider(
         CancellationToken ct
     )
     {
-        EspnLeague? league = null;
-        try
-        {
-            league = await client.GetLeagueAsync(_opts.Season, leagueId, ct).ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(
-                ex,
-                "ESPN GetLeagueAsync (scoring period range) failed for {LeagueId}",
-                leagueId
-            );
-        }
+        // Deliberately not caught here: without a scoring period range there is no safe
+        // fallback loop bound, and silently narrowing to one period would reproduce the
+        // exact truncation bug this method exists to fix. Let it propagate to the caller's
+        // catch, which logs and returns an empty result instead.
+        var league = await client.GetLeagueAsync(_opts.Season, leagueId, ct).ConfigureAwait(false);
 
         var first = league?.Status?.FirstScoringPeriod ?? 1;
         var final = league?.Status?.FinalScoringPeriod ?? league?.Status?.LatestScoringPeriod ?? first;
