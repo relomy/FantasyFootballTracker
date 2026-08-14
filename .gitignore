@@ -29,6 +29,7 @@ coverage/
 
 # Tools
 *.nupkg
+*.snupkg
 .nuget/
 
 # Local development / editor configs
@@ -37,3 +38,6 @@ other/
 
 # data
 */data
+
+# dotenv
+.env
