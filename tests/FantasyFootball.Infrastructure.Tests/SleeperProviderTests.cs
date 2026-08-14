@@ -205,7 +205,8 @@ public class SleeperProviderTests
 
         // Owner mapping for the team that received the player (roster_id 1 -> owner u1)
         Assert.Equal("u1", w.AddedByOwnerId); // new field we added
-        Assert.Equal("Alice", w.AddedByTeamName); // if you exposed owner display name as well
+        Assert.Equal("Alice", w.AddedByOwnerName); // owner display name
+        Assert.Equal("Team Alice", w.AddedByTeamName); // synthesized team name (no metadata.team_name)
 
         // Bid amount (nested shape supported)
         Assert.Equal(17m, w.BidAmount);
