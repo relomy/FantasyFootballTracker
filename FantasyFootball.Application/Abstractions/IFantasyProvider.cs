@@ -8,6 +8,7 @@ public interface IFantasyProvider
     Task<RosterDto> GetRostersAsync(string leagueId, CancellationToken ct = default);
     Task<IReadOnlyList<WaiverEntryDto>> GetWaiversAsync(
         string leagueId,
+        int? week = null,
         CancellationToken ct = default
     );
 }

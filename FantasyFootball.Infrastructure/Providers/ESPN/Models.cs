@@ -46,6 +46,12 @@ public sealed class EspnStatus
 
     [JsonPropertyName("latestScoringPeriod")]
     public int LatestScoringPeriod { get; set; }
+
+    [JsonPropertyName("firstScoringPeriod")]
+    public int FirstScoringPeriod { get; set; }
+
+    [JsonPropertyName("finalScoringPeriod")]
+    public int FinalScoringPeriod { get; set; }
 }
 
 public sealed class EspnTeamSummary
@@ -154,6 +160,9 @@ public sealed class EspnTransaction
 
     [JsonPropertyName("memberId")]
     public string? MemberId { get; set; }
+
+    [JsonPropertyName("scoringPeriodId")]
+    public int? ScoringPeriodId { get; set; }
 
     [JsonPropertyName("items")]
     public List<EspnTransactionItem>? Items { get; set; }
