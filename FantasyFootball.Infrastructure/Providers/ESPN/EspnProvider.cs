@@ -11,34 +11,19 @@ namespace FantasyFootball.Infrastructure.Providers.Espn;
 public sealed class EspnProvider(
     IEspnClient client,
     IOptions<EspnOptions> options,
-    IPlayerIdCrosswalk crosswalk, // ESPN -> internal (Sleeper is source of truth)
-    IPlayerResolver resolver, // internal -> PlayerDto (from Sleeper snapshot)
+    IEspnPlayerMapper mapper, // owns the ESPN reference -> internal player protocol
     ILogger<EspnProvider> logger
 ) : IFantasyProvider
 {
     private readonly EspnOptions _opts = options.Value;
 
     // -------- metrics --------
+    // The per-player mapping counters live behind the mapper seam. The provider owns only the
+    // per-caller de-dup rule, so duplicates.suppressed stays here.
     private static readonly Meter Meter = new("FantasyFootball.Espn", "1.0.0");
-    private static readonly Counter<long> CrosswalkHit = Meter.CreateCounter<long>(
-        "mapping.crosswalk.hit"
-    );
-    private static readonly Counter<long> CrosswalkMiss = Meter.CreateCounter<long>(
-        "mapping.crosswalk.miss"
-    );
-    private static readonly Counter<long> FallbackHit = Meter.CreateCounter<long>(
-        "mapping.fallback.hit"
-    );
-    private static readonly Counter<long> FallbackMiss = Meter.CreateCounter<long>(
-        "mapping.fallback.miss"
-    );
     private static readonly Counter<long> DuplicatesSuppressed = Meter.CreateCounter<long>(
         "mapping.duplicates.suppressed"
     );
-    private static readonly Counter<long> FallbackLearned = Meter.CreateCounter<long>(
-        "mapping.fallback.learned"
-    );
-    private static readonly Counter<long> Unmapped = Meter.CreateCounter<long>("mapping.unmapped");
 
     public async Task<LeagueDto?> GetLeagueAsync(string leagueId, CancellationToken ct = default)
     {
@@ -90,137 +75,23 @@ public sealed class EspnProvider(
 
             foreach (var p in t.Players)
             {
-                // set up common metric tags
-                var tags = new TagList
+                var mapping = await mapper
+                    .Map(new EspnPlayerRef(p.EspnId, p.FullName, p.Position, p.ProTeam), ct)
+                    .ConfigureAwait(false);
+
+                switch (mapping.Outcome)
                 {
-                    { "leagueId", leagueId },
-                    { "teamId", t.TeamId ?? string.Empty },
-                    { "pos", p.Position ?? "UNK" },
-                    { "team", p.ProTeam ?? "FA" },
-                };
-
-                // 1) try crosswalk: ESPN id -> internal id
-                var internalId = crosswalk.MapEspnToInternal(p.EspnId);
-
-                PlayerDto? dto = null;
-
-                // 2) resolve: internal id -> PlayerDto
-                if (internalId is not null)
-                {
-                    dto = await resolver.ResolveByInternalId(internalId, ct).ConfigureAwait(false);
-
-                    if (dto is not null)
-                    {
-                        CrosswalkHit.Add(1, tags);
+                    case EspnMappingOutcome.CrosswalkHit:
                         crosswalkMapped++;
-
-                        logger.LogInformation(
-                            "[CROSSWALK] mapped ESPN({EspnId}) '{Name}' -> internal '{InternalId}' "
-                                + "[ESPN {EPos}/{ETeam}] => [Sleeper {SPos}/{STeam}]",
-                            p.EspnId,
-                            p.FullName,
-                            dto.PlayerId,
-                            p.Position,
-                            p.ProTeam,
-                            dto.Position,
-                            dto.NflTeam
-                        );
-
-                        // Optional: highlight differences to help spot drift in your catalog/crosswalk
-                        if (
-                            !string.Equals(
-                                p.Position,
-                                dto.Position,
-                                StringComparison.OrdinalIgnoreCase
-                            )
-                            || !string.Equals(
-                                p.ProTeam,
-                                dto.NflTeam,
-                                StringComparison.OrdinalIgnoreCase
-                            )
-                        )
-                        {
-                            logger.LogDebug(
-                                "[CROSSWALK] metadata mismatch for ESPN({EspnId}) '{Name}': "
-                                    + "ESPN {EPos}/{ETeam} vs Sleeper {SPos}/{STeam}",
-                                p.EspnId,
-                                p.FullName,
-                                p.Position,
-                                p.ProTeam,
-                                dto.Position,
-                                dto.NflTeam
-                            );
-                        }
-                    }
-                }
-                else if (!string.IsNullOrWhiteSpace(p.FullName))
-                {
-                    // 3) fallback: resolver does name + (position, pro team) matching via ranker
-                    try
-                    {
-                        dto = await resolver
-                            .ResolveByNameAndMeta(p.FullName, p.Position, p.ProTeam, ct)
-                            .ConfigureAwait(false);
-
-                        if (dto is not null)
-                        {
-                            FallbackHit.Add(1, tags);
-                            fallbackMapped++;
-
-                            logger.LogInformation(
-                                "fallback matched ESPN({EspnId}) '{Name}' -> internal '{InternalId}' [{Pos}/{Team}]",
-                                p.EspnId,
-                                p.FullName,
-                                dto.PlayerId,
-                                p.Position,
-                                p.ProTeam
-                            );
-
-                            if (crosswalk.TryLearnEspnToInternal(p.EspnId, dto.PlayerId))
-                            {
-                                FallbackLearned.Add(1, tags);
-                                learned++;
-                                logger.LogDebug(
-                                    "learned crosswalk mapping ESPN({EspnId}) -> internal '{InternalId}'",
-                                    p.EspnId,
-                                    dto.PlayerId
-                                );
-                            }
-                        }
-                        else
-                        {
-                            FallbackMiss.Add(1, tags);
-
-                            logger.LogInformation(
-                                "no match for ESPN({EspnId}) '{Name}' [{Pos}/{Team}]",
-                                p.EspnId,
-                                p.FullName,
-                                p.Position,
-                                p.ProTeam
-                            );
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        // Count as fallback miss as well; still log the exception.
-                        FallbackMiss.Add(1, tags);
-
-                        logger.LogWarning(
-                            ex,
-                            "fallback resolver failed for '{Name}' (ESPN id {EspnId})",
-                            p.FullName,
-                            p.EspnId
-                        );
-                    }
-                }
-                else
-                {
-                    // No crosswalk id and no name to try fallback on
-                    CrosswalkMiss.Add(1, tags);
-                    FallbackMiss.Add(1, tags);
+                        break;
+                    case EspnMappingOutcome.FallbackHit:
+                        fallbackMapped++;
+                        if (mapping.Learned)
+                            learned++;
+                        break;
                 }
 
-                // 4) add if found and not a duplicate within team
+                var dto = mapping.Player;
                 if (dto is not null)
                 {
                     if (seenInternalIds.Add(dto.PlayerId))
@@ -229,15 +100,23 @@ public sealed class EspnProvider(
                     }
                     else
                     {
-                        // Duplicate within same team payload
-                        DuplicatesSuppressed.Add(1, tags);
+                        // Duplicate internal id within the same team payload.
+                        DuplicatesSuppressed.Add(
+                            1,
+                            new TagList
+                            {
+                                { "leagueId", leagueId },
+                                { "teamId", t.TeamId ?? string.Empty },
+                                { "pos", p.Position ?? "UNK" },
+                                { "team", p.ProTeam ?? "FA" },
+                            }
+                        );
                         duplicatesSuppressedLocal++;
                     }
                 }
                 else
                 {
-                    // Neither crosswalk nor fallback produced a mapping.
-                    Unmapped.Add(1, tags);
+                    // FallbackMiss or Unmapped — no player to add.
                     unmapped++;
                 }
             }
@@ -395,9 +274,10 @@ public sealed class EspnProvider(
                 addedByOwnerName = meta.OwnerName;
             }
 
-            // Map players (nullable)
-            var playerAdded = await MapEspnPlayerAsync(add?.PlayerId);
-            var playerDropped = await MapEspnPlayerAsync(drop?.PlayerId);
+            // Map players (nullable). Waivers carry an id alone, so name fallback cannot fire; the
+            // shared mapper still returns the same CrosswalkHit / Unmapped shape as the roster path.
+            var playerAdded = await MapWaiverPlayerAsync(add?.PlayerId).ConfigureAwait(false);
+            var playerDropped = await MapWaiverPlayerAsync(drop?.PlayerId).ConfigureAwait(false);
 
             // Build entry
             result.Add(
@@ -416,26 +296,17 @@ public sealed class EspnProvider(
             );
         }
 
-        async Task<PlayerDto?> MapEspnPlayerAsync(long? espnPlayerId)
+        async Task<PlayerDto?> MapWaiverPlayerAsync(long? espnPlayerId)
         {
             if (espnPlayerId is null)
                 return null;
 
-            // ESPN sometimes uses negative ids for placeholders; let crosswalk decide.
-            var espnIdStr = espnPlayerId.Value.ToString();
-
-            // 1) Crosswalk: ESPN id -> internal id
-            var internalId = crosswalk.MapEspnToInternal(espnIdStr);
-            if (!string.IsNullOrWhiteSpace(internalId))
-            {
-                var dto = await resolver.ResolveByInternalId(internalId, ct).ConfigureAwait(false);
-                if (dto is not null)
-                    return dto;
-            }
-
-            // 2) (Optional) If you have a way to fetch ESPN player meta by id here, you could call the resolver by name.
-            // With only the id available, return null (keeps DTO nullable as designed).
-            return null;
+            // ESPN sometimes uses negative ids for placeholders; let the mapper decide.
+            // Id-only reference: no name, so the mapper can only hit the crosswalk.
+            var mapping = await mapper
+                .Map(new EspnPlayerRef(espnPlayerId.Value.ToString()), ct)
+                .ConfigureAwait(false);
+            return mapping.Player;
         }
 
         return result;
