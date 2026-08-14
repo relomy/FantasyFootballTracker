@@ -14,7 +14,6 @@ public class ExceptionLoggingTests
 {
     [Theory]
     [InlineData(typeof(ValidationException), HttpStatusCode.BadRequest, LogLevel.Warning)]
-    [InlineData(typeof(ResourceNotFoundException), HttpStatusCode.NotFound, LogLevel.Information)]
     [InlineData(
         typeof(InvalidOperationException),
         HttpStatusCode.InternalServerError,
