@@ -65,7 +65,7 @@ builder.Services.AddSwaggerGen(c =>
     );
 });
 
-// ---------- CORS (dev-friendly; tighten later)
+// ---------- CORS (restricted to Cors:AllowedOrigins)
 const string DevCors = "DevCors";
 builder.Services.AddCors(o =>
 {
@@ -77,7 +77,6 @@ builder.Services.AddCors(o =>
             p.WithOrigins(origins ?? Array.Empty<string>())
                 .AllowAnyHeader()
                 .AllowAnyMethod()
-                .AllowAnyOrigin()
                 // enable this when you need cookies/auth headers from the browser:
                 //.AllowCredentials()
             ;
