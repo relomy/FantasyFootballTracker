@@ -10,14 +10,14 @@ public sealed class SleeperPlayerResolver(
     ILogger<SleeperPlayerResolver> logger
 ) : IPlayerResolver
 {
-    public PlayerDto? ResolveByInternalId(string playerId)
+    public async Task<PlayerDto?> ResolveByInternalId(string playerId, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(playerId))
         {
             return null;
         }
 
-        var snapshot = catalog.GetSnapshotAsync(default).GetAwaiter().GetResult();
+        var snapshot = await catalog.GetSnapshotAsync(ct).ConfigureAwait(false);
         return snapshot.TryGet(playerId, out var lite)
             ? new PlayerDto(lite.PlayerId, lite.FullName, lite.Position, lite.NflTeam)
             : null;
