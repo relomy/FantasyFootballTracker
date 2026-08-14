@@ -406,8 +406,8 @@ public sealed class EspnProviderTests
         public FakeResolver(Dictionary<string, PlayerDto>? players = null) =>
             _players = players ?? new Dictionary<string, PlayerDto>();
 
-        public PlayerDto? ResolveByInternalId(string playerId) =>
-            _players.TryGetValue(playerId, out var p) ? p : null;
+        public Task<PlayerDto?> ResolveByInternalId(string playerId, CancellationToken ct = default) =>
+            Task.FromResult(_players.TryGetValue(playerId, out var p) ? p : null);
 
         public Task<PlayerDto?> ResolveByNameAndMeta(
             string fullName,
