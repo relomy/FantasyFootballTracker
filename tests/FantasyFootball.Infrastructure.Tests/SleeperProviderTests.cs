@@ -211,6 +211,6 @@ public class SleeperProviderTests
         Assert.Equal(17m, w.BidAmount);
 
         // Player projection (from catalog snapshot mapping)
-        Assert.Equal("Sam LaPorta", w.Player.FullName);
+        Assert.Equal("Sam LaPorta", w.PlayerAdded?.FullName);
     }
 }
