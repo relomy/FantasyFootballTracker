@@ -225,6 +225,7 @@ if (espnEnabled)
         );
 
     builder.Services.AddTransient<IEspnClient, EspnApiClient>(); // your HTTP client
+    builder.Services.AddTransient<IEspnPlayerMapper, EspnPlayerMapper>(); // ESPN ref -> internal
     builder.Services.AddTransient<IFantasyProvider, EspnProvider>(); // the provider
     builder.Services.AddTransient<EspnProvider>();
 }
