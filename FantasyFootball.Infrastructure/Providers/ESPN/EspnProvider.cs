@@ -107,7 +107,7 @@ public sealed class EspnProvider(
                 // 2) resolve: internal id -> PlayerDto
                 if (internalId is not null)
                 {
-                    dto = resolver.ResolveByInternalId(internalId);
+                    dto = await resolver.ResolveByInternalId(internalId, ct).ConfigureAwait(false);
 
                     if (dto is not null)
                     {
@@ -431,7 +431,7 @@ public sealed class EspnProvider(
             var internalId = crosswalk.MapEspnToInternal(espnIdStr);
             if (!string.IsNullOrWhiteSpace(internalId))
             {
-                var dto = resolver.ResolveByInternalId(internalId);
+                var dto = await resolver.ResolveByInternalId(internalId, ct).ConfigureAwait(false);
                 if (dto is not null)
                     return dto;
             }
