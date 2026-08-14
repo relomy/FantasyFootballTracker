@@ -344,14 +344,29 @@ export function WaiversSection({
                 <TableBody>
                   {data.map((w, i) => (
                     <TableRow
-                      key={`${w.player.playerId}-${i}`}
+                      key={`${w.playerAdded?.playerId ?? w.playerDropped?.playerId ?? "none"}-${i}`}
                       className="border-b last:border-0"
                     >
                       <TableCell className="font-medium">
-                        {w.player.fullName}{" "}
-                        <span className="opacity-60">
-                          ({w.player.position})
-                        </span>
+                        {w.playerAdded && (
+                          <div>
+                            <span className="text-emerald-600">+</span>{" "}
+                            {w.playerAdded.fullName}{" "}
+                            <span className="opacity-60">
+                              ({w.playerAdded.position})
+                            </span>
+                          </div>
+                        )}
+                        {w.playerDropped && (
+                          <div>
+                            <span className="text-red-600">-</span>{" "}
+                            {w.playerDropped.fullName}{" "}
+                            <span className="opacity-60">
+                              ({w.playerDropped.position})
+                            </span>
+                          </div>
+                        )}
+                        {!w.playerAdded && !w.playerDropped && "—"}
                       </TableCell>
                       <TableCell className="capitalize">
                         <span
