@@ -8,7 +8,12 @@ public interface IEspnClient
         string leagueId,
         CancellationToken ct
     );
-    Task<List<EspnTransaction>> GetWaiversAsync(int season, string leagueId, CancellationToken ct);
+    Task<List<EspnTransaction>> GetWaiversAsync(
+        int season,
+        string leagueId,
+        int? scoringPeriodId,
+        CancellationToken ct
+    );
     Task<EspnLeagueWebsite?> GetLeagueWebsiteAsync(
         int season,
         string leagueId,
