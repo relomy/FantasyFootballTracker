@@ -287,16 +287,17 @@ public sealed class EspnProvider(
         CancellationToken ct = default
     )
     {
-        IReadOnlyList<EspnWaiver> raw = Array.Empty<EspnWaiver>();
+        List<EspnTransaction> txns = new();
         EspnLeagueWebsite? site = null;
 
         try
         {
-            raw = await client.GetWaiversAsync(_opts.Season, leagueId, ct).ConfigureAwait(false);
+            // New client method that returns the raw transaction list (modeled above)
+            txns = await client.GetWaiversAsync(_opts.Season, leagueId, ct).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "ESPN GetWaiversAsync failed for {LeagueId}", leagueId);
+            logger.LogWarning(ex, "ESPN GetTransactionsAsync failed for {LeagueId}", leagueId);
             return Array.Empty<WaiverEntryDto>();
         }
 
@@ -310,19 +311,19 @@ public sealed class EspnProvider(
         {
             logger.LogWarning(
                 ex,
-                "ESPN GetLeagueWebsiteAsync (for waivers meta) failed for {LeagueId}",
+                "ESPN GetLeagueWebsiteAsync (waivers meta) failed for {LeagueId}",
                 leagueId
             );
         }
 
-        // Build lookups for team/owner metadata
+        // --- Build team/owner lookups (same as before) ---
         var swidToMember = (site?.Members ?? Array.Empty<EspnMember>())
             .Where(m => !string.IsNullOrWhiteSpace(m.Id))
             .GroupBy(m => m.Id!, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
         var teamMeta = (site?.Teams ?? Array.Empty<EspnTeamStub>()).ToDictionary(
-            t => t.Id.ToString(),
+            t => t.Id, // int key this time
             t =>
             {
                 var abbrev = string.IsNullOrWhiteSpace(t.Abbrev) ? $"Team {t.Id}" : t.Abbrev!;
@@ -334,90 +335,110 @@ public sealed class EspnProvider(
                     && swidToMember.TryGetValue(firstOwnerSwid, out var mem)
                 )
                 {
-                    // Build full owner name or fallback to display name
                     ownerName = !string.IsNullOrWhiteSpace(mem.LastName)
                         ? $"{mem.FirstName} {mem.LastName}"
                         : mem.DisplayName;
                 }
 
                 return (Abbrev: abbrev, OwnerSwid: firstOwnerSwid, OwnerName: ownerName);
-            },
-            StringComparer.Ordinal
+            }
         );
 
-        var result = new List<WaiverEntryDto>(raw.Count);
-
-        foreach (var w in raw)
+        // --- Helper to normalize ESPN → our status ---
+        static string NormalizeStatus(EspnTransaction t)
         {
-            // Map ESPN status → normalized
-            var status = GetWaiverStatus(w.Status);
+            if (string.Equals(t.Status, "EXECUTED", StringComparison.OrdinalIgnoreCase))
+                return "claimed";
 
-            PlayerDto? dto = null;
+            // Any ESPN failure code starts with "FAILED_"
+            if (t.Status?.StartsWith("FAILED_", StringComparison.OrdinalIgnoreCase) == true)
+                return "failed";
 
-            // 1) Crosswalk path
-            if (!string.IsNullOrWhiteSpace(w.EspnId))
-            {
-                var internalId = crosswalk.MapEspnToInternal(w.EspnId);
-                if (!string.IsNullOrWhiteSpace(internalId))
-                {
-                    dto = resolver.ResolveByInternalId(internalId);
-                }
-            }
+            if (t.IsPending == true)
+                return "pending";
 
-            // 2) Fallback resolver
-            if (dto is null && !string.IsNullOrWhiteSpace(w.FullName))
-            {
-                try
-                {
-                    dto = await resolver
-                        .ResolveByNameAndMeta(w.FullName!, w.Position, w.ProTeam, ct)
-                        .ConfigureAwait(false);
-                }
-                catch (Exception ex)
-                {
-                    logger.LogWarning(
-                        ex,
-                        "waiver fallback resolver failed for '{Name}' (ESPN id {EspnId})",
-                        w.FullName,
-                        w.EspnId
-                    );
-                }
-            }
+            // default fallback
+            return "pending";
+        }
 
-            if (dto is null)
-            {
-                // Could optionally create a minimal placeholder PlayerDto instead of skipping.
-                continue;
-            }
+        // We only care about WAIVER and FREEAGENT (ignore ROSTER, TRADE_*, etc.)
+        var waiverLikeTransactions = txns.Where(t =>
+            string.Equals(t.Type, "WAIVER", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(t.Type, "FREEAGENT", StringComparison.OrdinalIgnoreCase)
+        );
 
-            // 3) Lookup "AddedBy" team + owner
-            string? addedByTeamId = w.ToTeamId;
+        var result = new List<WaiverEntryDto>();
+
+        List<EspnTransactionItem> s_emptyItems = new();
+
+        foreach (var transaction in waiverLikeTransactions)
+        {
+            var items = transaction.Items ?? s_emptyItems;
+
+            // Pull at most one ADD and one DROP (if multiples appear, take first of each for our DTO)
+            var add = items.FirstOrDefault(i =>
+                string.Equals(i.Type, "ADD", StringComparison.OrdinalIgnoreCase)
+            );
+            var drop = items.FirstOrDefault(i =>
+                string.Equals(i.Type, "DROP", StringComparison.OrdinalIgnoreCase)
+            );
+
+            // Determine the acting team: prefer the transaction-level teamId
+            var actingTeamId = transaction.TeamId;
+            var addedByTeamId = actingTeamId.HasValue ? $"t{actingTeamId.Value}" : null;
+
             string? addedByTeamName = null;
             string? addedByOwnerId = null;
             string? addedByOwnerName = null;
 
-            if (
-                !string.IsNullOrWhiteSpace(addedByTeamId)
-                && teamMeta.TryGetValue(addedByTeamId!, out var meta)
-            )
+            if (actingTeamId.HasValue && teamMeta.TryGetValue(actingTeamId.Value, out var meta))
             {
                 addedByTeamName = meta.Abbrev;
                 addedByOwnerId = meta.OwnerSwid;
                 addedByOwnerName = meta.OwnerName;
             }
 
-            // 4) Create DTO
+            // Map players (nullable)
+            var playerAdded = await MapEspnPlayerAsync(add?.PlayerId);
+            var playerDropped = await MapEspnPlayerAsync(drop?.PlayerId);
+
+            // Build entry
             result.Add(
                 new WaiverEntryDto(
-                    Player: dto,
-                    Status: status,
+                    PlayerAdded: playerAdded,
+                    PlayerDropped: playerDropped,
+                    Status: NormalizeStatus(transaction),
                     AddedByTeamId: addedByTeamId,
                     AddedByTeamName: addedByTeamName,
                     AddedByOwnerId: addedByOwnerId,
                     AddedByOwnerName: addedByOwnerName,
-                    BidAmount: w.Type == EspnWaiverType.FAAB ? (decimal?)w.Bid : null
+                    BidAmount: transaction.BidAmount.HasValue
+                        ? Convert.ToDecimal(transaction.BidAmount.Value)
+                        : null
                 )
             );
+        }
+
+        async Task<PlayerDto?> MapEspnPlayerAsync(long? espnPlayerId)
+        {
+            if (espnPlayerId is null)
+                return null;
+
+            // ESPN sometimes uses negative ids for placeholders; let crosswalk decide.
+            var espnIdStr = espnPlayerId.Value.ToString();
+
+            // 1) Crosswalk: ESPN id -> internal id
+            var internalId = crosswalk.MapEspnToInternal(espnIdStr);
+            if (!string.IsNullOrWhiteSpace(internalId))
+            {
+                var dto = resolver.ResolveByInternalId(internalId);
+                if (dto is not null)
+                    return dto;
+            }
+
+            // 2) (Optional) If you have a way to fetch ESPN player meta by id here, you could call the resolver by name.
+            // With only the id available, return null (keeps DTO nullable as designed).
+            return null;
         }
 
         return result;
