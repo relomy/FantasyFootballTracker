@@ -237,3 +237,68 @@ public sealed class EspnWaiver
     public int? Bid { get; init; } // FAAB dollars (if applicable)
     public DateTimeOffset? ExecutedAtUtc { get; init; }
 }
+
+// Root envelope if you need more fields later.
+// If your client already isolates "transactions", you can deserialize straight to List<EspnTransaction>.
+public sealed class EspnTransactionsEnvelope
+{
+    [JsonPropertyName("transactions")]
+    public List<EspnTransaction>? Transactions { get; set; }
+}
+
+public sealed class EspnTransaction
+{
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = "";
+
+    [JsonPropertyName("type")]
+    public string Type { get; set; } = ""; // "WAIVER" | "FREEAGENT" | "ROSTER" | "TRADE_*" etc.
+
+    [JsonPropertyName("status")]
+    public string Status { get; set; } = ""; // "EXECUTED" | "FAILED_*" | etc.
+
+    [JsonPropertyName("executionType")]
+    public string? ExecutionType { get; set; } // "PROCESS" | "EXECUTE" | null
+
+    [JsonPropertyName("isPending")]
+    public bool? IsPending { get; set; }
+
+    [JsonPropertyName("teamId")]
+    public int? TeamId { get; set; } // team that executed the txn
+
+    [JsonPropertyName("bidAmount")]
+    public int? BidAmount { get; set; } // FAAB bid (for WAIVER)
+
+    [JsonPropertyName("proposedDate")]
+    public long? ProposedDateMs { get; set; }
+
+    [JsonPropertyName("processDate")]
+    public long? ProcessDateMs { get; set; }
+
+    [JsonPropertyName("memberId")]
+    public string? MemberId { get; set; }
+
+    [JsonPropertyName("items")]
+    public List<EspnTransactionItem>? Items { get; set; }
+}
+
+public sealed class EspnTransactionItem
+{
+    [JsonPropertyName("type")]
+    public string Type { get; set; } = ""; // "ADD" | "DROP" | "LINEUP" etc.
+
+    [JsonPropertyName("playerId")]
+    public long PlayerId { get; set; } // may be negative for some ESPN placeholders/DST
+
+    [JsonPropertyName("fromTeamId")]
+    public int? FromTeamId { get; set; }
+
+    [JsonPropertyName("toTeamId")]
+    public int? ToTeamId { get; set; }
+
+    [JsonPropertyName("fromLineupSlotId")]
+    public int? FromLineupSlotId { get; set; }
+
+    [JsonPropertyName("toLineupSlotId")]
+    public int? ToLineupSlotId { get; set; }
+}
