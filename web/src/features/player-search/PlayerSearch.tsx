@@ -12,8 +12,13 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { usePlayerSuggest, useGetOwnership } from "@/queries/playerSearch";
+import {
+  usePlayerSuggest,
+  useGetOwnership,
+  useGetPlayer,
+} from "@/queries/playerSearch";
 import { PlayerOwnership } from "@/types/dtos";
+import PlayerCard from "./PlayerCard";
 
 const LastSelectedKey = "fft:lastSelectedPlayerId";
 const RecentPlayersKey = "fft:recentPlayers";
@@ -34,6 +39,17 @@ export default function PlayerSearch() {
 
   const showRecents = recents.length > 0 && query.trim().length === 0;
 
+  // Identity fallback so the card never renders empty on re-open/id-only or on
+  // a failed detail fetch: reuse the recents entry for the selected player.
+  const recentForSelected = recents.find((r) => r.playerId === selectedId);
+  const selectedFallback = recentForSelected
+    ? {
+        fullName: recentForSelected.fullName,
+        position: recentForSelected.position,
+        nflTeam: recentForSelected.nflTeam,
+      }
+    : null;
+
   const {
     data: suggestions,
     isFetching: loadingSuggest,
@@ -46,9 +62,19 @@ export default function PlayerSearch() {
     error: ownershipError,
   } = useGetOwnership(selectedId ?? "", !!selectedId);
 
+  const {
+    data: playerDetail,
+    isFetching: loadingDetail,
+    error: detailError,
+  } = useGetPlayer(selectedId ?? "", !!selectedId);
+
   useEffect(() => {
     if (suggestError) toast.error("Failed to search players");
   }, [suggestError]);
+
+  useEffect(() => {
+    if (detailError) toast.error("Failed to load player detail");
+  }, [detailError]);
 
   useEffect(() => {
     if (ownershipError) {
@@ -210,6 +236,16 @@ export default function PlayerSearch() {
           </CommandList>
         </Command>
       </Card>
+
+      {selectedId && (
+        <PlayerCard
+          detail={playerDetail ?? null}
+          detailLoading={loadingDetail}
+          fallback={selectedFallback}
+          ownership={ownership ?? null}
+          ownershipLoading={loadingOwnership}
+        />
+      )}
 
       <OwnershipResults
         ownership={ownership ?? null}
