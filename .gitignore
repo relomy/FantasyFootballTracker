@@ -41,3 +41,6 @@ other/
 
 # dotenv
 .env
+
+# Claude Code local tooling/state (worktrees, memory, session, launch config)
+.claude/
