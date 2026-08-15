@@ -312,6 +312,59 @@ app.Use(
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok", time = DateTimeOffset.UtcNow }));
 
 app.MapGet(
+        "/api/leagues",
+        async Task<IResult> (
+            [FromServices] IOptions<LeaguesOptions> leaguesOptions,
+            [FromServices] IProviderResolver providerResolver,
+            [FromServices] ILogger<Program> log,
+            CancellationToken ct
+        ) =>
+        {
+            var result = new List<ConfiguredLeagueDto>();
+
+            foreach (var league in leaguesOptions.Value.All)
+            {
+                // Enrich each configured league via the provider's GetLeague. One bad
+                // provider/league must not blank the whole response: on any failure the
+                // league stays listed, degraded (name = configured default, season = null).
+                var name = league.LeagueName;
+                int? season = null;
+
+                try
+                {
+                    var details = await providerResolver
+                        .Resolve(league.Provider)
+                        .GetLeagueAsync(league.LeagueId, ct);
+
+                    if (details is not null)
+                    {
+                        name = details.Name;
+                        season = details.Season;
+                    }
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    log.LogWarning(
+                        ex,
+                        "Could not enrich league {Provider}/{LeagueId}; listing degraded.",
+                        league.Provider,
+                        league.LeagueId
+                    );
+                }
+
+                result.Add(
+                    new ConfiguredLeagueDto(league.Provider, league.LeagueId, name, season)
+                );
+            }
+
+            return Results.Ok(result);
+        }
+    )
+    .WithName("GetLeagues")
+    .WithSummary("List configured leagues, enriched with display name and season")
+    .Produces<IReadOnlyList<ConfiguredLeagueDto>>(StatusCodes.Status200OK);
+
+app.MapGet(
         "/api/leagues/{provider}/{leagueId}",
         async Task<IResult> (
             string provider,
