@@ -25,11 +25,6 @@ export default function ThemeToggle() {
     applyMode(mode);
   }, [mode]);
 
-  useEffect(() => {
-    // apply once on mount in case of SSR/first paint
-    applyMode(mode);
-  }, []);
-
   return (
     <div className="flex items-center gap-2">
       <Label htmlFor="theme" className="text-xs opacity-70">
