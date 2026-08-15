@@ -18,12 +18,24 @@ public sealed class SleeperPlayerResolver(
         }
 
         var snapshot = await catalog.GetSnapshotAsync(ct).ConfigureAwait(false);
+        if (snapshot.Count == 0)
+        {
+            // Cold/empty snapshot: "not ready", not "id unknown". Without this guard every id
+            // resolves null and the mapper mistakes it for a stale mapping, running fallback that
+            // can learn a bad entry (#21). Same defensive early-out as ResolveByNameAndMeta.
+            logger.LogDebug(
+                "ResolveByInternalId('{PlayerId}') on empty snapshot — catalog not ready",
+                playerId
+            );
+            return null;
+        }
+
         return snapshot.TryGet(playerId, out var lite)
             ? new PlayerDto(lite.PlayerId, lite.FullName, lite.Position, lite.NflTeam)
             : null;
     }
 
-    public async Task<PlayerDto?> ResolveByNameAndMeta(
+    public async Task<NameMatch?> ResolveByNameAndMeta(
         string fullName,
         string? position = null,
         string? nflTeam = null,
@@ -69,11 +81,15 @@ public sealed class SleeperPlayerResolver(
                 && string.Equals(defById.Position, "DEF", StringComparison.OrdinalIgnoreCase)
             )
             {
-                return new PlayerDto(
-                    defById.PlayerId,
-                    defById.FullName,
-                    defById.Position,
-                    defById.NflTeam
+                // Deterministic team-code lookup — unambiguous, safe to learn.
+                return new NameMatch(
+                    new PlayerDto(
+                        defById.PlayerId,
+                        defById.FullName,
+                        defById.Position,
+                        defById.NflTeam
+                    ),
+                    MatchConfidence.High
                 );
             }
 
@@ -85,7 +101,11 @@ public sealed class SleeperPlayerResolver(
 
             if (def is not null)
             {
-                return new PlayerDto(def.PlayerId, def.FullName, def.Position, def.NflTeam);
+                // Matched by (Position=DEF, NflTeam=code) — unambiguous, safe to learn.
+                return new NameMatch(
+                    new PlayerDto(def.PlayerId, def.FullName, def.Position, def.NflTeam),
+                    MatchConfidence.High
+                );
             }
         }
         // --- end DST/DEF fast-path ---
@@ -169,12 +189,15 @@ public sealed class SleeperPlayerResolver(
             return null;
         }
 
-        // Pick the best; if too weak, try a last-name-only retry
+        // Pick the best; if too weak, try a last-name-only retry. Track the runner-up score so the
+        // confidence policy can tell a unique match from an ambiguous same-name pair.
         const int MinAcceptScore = 60;
-        var best = scored
+        var ordered = scored
             .OrderByDescending(s => s.Score)
             .ThenBy(s => s.P.FullName, StringComparer.OrdinalIgnoreCase)
-            .First();
+            .ToList();
+        var best = ordered[0];
+        int runnerUpScore = ordered.Count > 1 ? ordered[1].Score : int.MinValue;
 
         if (best.Score < MinAcceptScore)
         {
@@ -246,22 +269,31 @@ public sealed class SleeperPlayerResolver(
 
                 if (scoredLast.Count > 0)
                 {
-                    var bestLast = scoredLast
+                    var orderedLast = scoredLast
                         .OrderByDescending(s => s.Score)
                         .ThenBy(s => s.P.FullName, StringComparer.OrdinalIgnoreCase)
-                        .First();
+                        .ToList();
+                    var bestLast = orderedLast[0];
 
                     if (bestLast.Score > best.Score)
                     {
                         best = bestLast;
+                        runnerUpScore =
+                            orderedLast.Count > 1 ? orderedLast[1].Score : int.MinValue;
                     }
                 }
             }
         }
 
-        return best.Score >= MinAcceptScore
-            ? new PlayerDto(best.P.PlayerId, best.P.FullName, best.P.Position, best.P.NflTeam)
-            : null;
+        if (best.Score < MinAcceptScore)
+        {
+            return null;
+        }
+
+        return new NameMatch(
+            new PlayerDto(best.P.PlayerId, best.P.FullName, best.P.Position, best.P.NflTeam),
+            MatchConfidencePolicy.Evaluate(best.Score, runnerUpScore)
+        );
     }
 
     private static string StripSuffixes(string name)
