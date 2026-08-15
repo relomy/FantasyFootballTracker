@@ -40,5 +40,9 @@ internal sealed record SleeperPlayer(
     string? position,
     string? team, // NFL team code like "SF"
     [property: JsonConverter(typeof(FlexibleStringConverter))] string? espn_id,
-    int? search_rank
+    int? search_rank,
+    // Tier-1 enrichment (all optional in the bulk payload)
+    string? injury_status = null,
+    int? age = null,
+    int? years_exp = null
 );

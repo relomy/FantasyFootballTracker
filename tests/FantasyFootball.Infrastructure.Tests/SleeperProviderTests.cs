@@ -12,10 +12,24 @@ namespace FantasyFootball.Infrastructure.Tests;
 
 file sealed class FakePlayersCatalog(Dictionary<string, PlayerLite> seed) : IPlayersCatalog
 {
-    private readonly PlayersSnapshot _snapshot = new(seed);
+    private readonly PlayersSnapshot _snapshot = new(
+        seed.ToDictionary(
+            kv => kv.Key,
+            kv => new PlayerDetail(
+                kv.Value.PlayerId,
+                kv.Value.FullName,
+                kv.Value.Position,
+                kv.Value.NflTeam,
+                kv.Value.SearchRank
+            )
+        )
+    );
 
     public Task<PlayersSnapshot> GetSnapshotAsync(CancellationToken ct = default) =>
         Task.FromResult(_snapshot);
+
+    public Task<PlayerDetail?> GetPlayerAsync(string playerId, CancellationToken ct = default) =>
+        Task.FromResult(_snapshot.TryGetDetail(playerId, out var d) ? d : null);
 
     public Task WarmAsync(CancellationToken ct = default) => Task.CompletedTask;
 

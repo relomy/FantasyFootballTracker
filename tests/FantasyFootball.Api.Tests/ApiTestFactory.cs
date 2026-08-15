@@ -30,12 +30,18 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
                     // keep ESPN fully disabled in tests
                     ["Providers:Espn:Enabled"] = "false",
 
-                    // make Sleeper catalog read from an in-memory stub (we’ll override the client)
-                    ["Sleeper:Directory"] = Path.Combine(Path.GetTempPath(), "fftracker-tests"),
-                    ["Sleeper:FileName"] = "players-nfl.json",
-                    ["Sleeper:MetaFileName"] = "players-nfl.meta.json",
-                    ["Sleeper:MaxAgeHours"] = "24",
-                    ["Sleeper:Compressed"] = "false",
+                    // Point the players catalog at an isolated, uncompressed on-disk cache.
+                    // NOTE: the app binds SleeperStoreOptions from the "PlayersStore" section
+                    // (see Program.cs), so these keys must use that prefix — not "Sleeper".
+                    ["PlayersStore:Directory"] = Path.Combine(
+                        Path.GetTempPath(),
+                        "fftracker-tests",
+                        Guid.NewGuid().ToString("N")
+                    ),
+                    ["PlayersStore:FileName"] = "players-nfl.json",
+                    ["PlayersStore:MetaFileName"] = "players-nfl.meta.json",
+                    ["PlayersStore:MaxAgeHours"] = "24",
+                    ["PlayersStore:Compressed"] = "false",
                 };
                 cfg.AddInMemoryCollection(dict);
             }
@@ -118,7 +124,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
         // Include a couple so search/ownership code doesn’t choke.
         return """
             {
-              "p1": { "full_name": "Player One", "position": "RB", "team": "SF",  "espn_id": "111" },
+              "p1": { "full_name": "Player One", "position": "RB", "team": "SF",  "espn_id": "111", "injury_status": "Questionable", "age": 27, "years_exp": 5 },
               "p2": { "full_name": "Player Two", "position": "WR", "team": "MIN", "espn_id": "222" }
             }
             """;
