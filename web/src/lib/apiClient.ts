@@ -2,11 +2,19 @@ import { apiBase } from "@/lib/env";
 import type {
   Roster,
   League,
+  ConfiguredLeague,
   WaiverEntry,
   ProblemDetails,
   Player,
   PlayerOwnership,
 } from "@/types/dtos";
+
+/** List configured leagues (picker source), enriched with name/season. */
+export async function getLeagues(
+  signal?: AbortSignal
+): Promise<ConfiguredLeague[]> {
+  return getJson<ConfiguredLeague[]>(`/api/leagues`, signal);
+}
 
 export async function getRosters(
   provider: string,
