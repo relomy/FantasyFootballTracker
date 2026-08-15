@@ -1,11 +1,6 @@
 import { useState, useEffect } from "react";
 import { useLeagueQuery } from "@/queries/league";
-import type {
-  League,
-  Roster,
-  WaiverEntry,
-  TeamWithPlayers,
-} from "@/types/dtos";
+import type { League } from "@/types/dtos";
 import { useRostersQuery } from "@/queries/roster";
 import { useWaiversQuery } from "@/queries/waivers";
 import { Card } from "@/components/ui/card";
@@ -59,7 +54,7 @@ export default function LeagueDemo() {
 
   useEffect(() => {
     if (error) {
-      const status = (error as any)?.status;
+      const status = error.status;
       if (status === 404) {
         toast.info(error.message ?? "League not found");
       } else {
