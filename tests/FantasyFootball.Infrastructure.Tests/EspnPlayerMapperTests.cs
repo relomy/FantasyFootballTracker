@@ -1,0 +1,197 @@
+using FantasyFootball.Application.Abstractions;
+using FantasyFootball.Application.Dtos;
+using FantasyFootball.Infrastructure.Providers.Espn;
+using Microsoft.Extensions.Logging.Abstractions;
+
+public sealed class EspnPlayerMapperTests
+{
+    private static EspnPlayerMapper CreateMapper(
+        IPlayerIdCrosswalk crosswalk,
+        IPlayerResolver resolver
+    ) => new(crosswalk, resolver, NullLogger<EspnPlayerMapper>.Instance);
+
+    [Fact]
+    public async Task CrosswalkHit_ResolvesCleanly_IsCrosswalkHit_NoNameCall_NoLearn()
+    {
+        var crosswalk = new FakeCrosswalk(new() { ["111"] = "pA" });
+        var resolver = new FakeResolver(byId: new() { ["pA"] = Player("pA") });
+        var mapper = CreateMapper(crosswalk, resolver);
+
+        var result = await mapper.Map(
+            new EspnPlayerRef("111", "Alice Runner", "RB", "SF"),
+            CancellationToken.None
+        );
+
+        Assert.Equal(EspnMappingOutcome.CrosswalkHit, result.Outcome);
+        Assert.Equal("pA", result.Player!.PlayerId);
+        Assert.False(result.Learned);
+        Assert.Equal(0, resolver.NameCalls);
+        Assert.Equal(0, crosswalk.LearnCalls);
+    }
+
+    [Fact]
+    public async Task CrosswalkMiss_NameMatches_IsFallbackHit_LearnForwarded_LearnedReflectsReturn()
+    {
+        var crosswalk = new FakeCrosswalk(); // empty
+        var resolver = new FakeResolver(byName: new() { ["Bob Catcher"] = Player("pB") });
+        var mapper = CreateMapper(crosswalk, resolver);
+
+        var result = await mapper.Map(
+            new EspnPlayerRef("222", "Bob Catcher", "WR", "DAL"),
+            CancellationToken.None
+        );
+
+        Assert.Equal(EspnMappingOutcome.FallbackHit, result.Outcome);
+        Assert.Equal("pB", result.Player!.PlayerId);
+        Assert.True(result.Learned); // crosswalk newly learned 222 -> pB
+        Assert.Equal(1, crosswalk.LearnCalls);
+        Assert.Equal(("222", "pB"), crosswalk.LastLearn);
+    }
+
+    [Fact]
+    public async Task CrosswalkMiss_NameMatches_ButAlreadyKnown_IsFallbackHit_NotLearned()
+    {
+        // Crosswalk already knows 222 -> pB but only via the learned sidecar; the primary miss still
+        // takes the fallback path, and the learn-back reports "already there".
+        var crosswalk = new FakeCrosswalk() { LearnResult = false };
+        var resolver = new FakeResolver(byName: new() { ["Bob Catcher"] = Player("pB") });
+        var mapper = CreateMapper(crosswalk, resolver);
+
+        var result = await mapper.Map(
+            new EspnPlayerRef("222", "Bob Catcher", "WR", "DAL"),
+            CancellationToken.None
+        );
+
+        Assert.Equal(EspnMappingOutcome.FallbackHit, result.Outcome);
+        Assert.False(result.Learned);
+        Assert.Equal(1, crosswalk.LearnCalls);
+    }
+
+    [Fact]
+    public async Task CrosswalkMiss_NamePresent_NoMatch_IsFallbackMiss_NoLearn()
+    {
+        var crosswalk = new FakeCrosswalk();
+        var resolver = new FakeResolver(); // knows nobody
+        var mapper = CreateMapper(crosswalk, resolver);
+
+        var result = await mapper.Map(
+            new EspnPlayerRef("222", "Nobody Known", "WR", "FA"),
+            CancellationToken.None
+        );
+
+        Assert.Equal(EspnMappingOutcome.FallbackMiss, result.Outcome);
+        Assert.Null(result.Player);
+        Assert.False(result.Learned);
+        Assert.Equal(1, resolver.NameCalls);
+        Assert.Equal(0, crosswalk.LearnCalls);
+    }
+
+    [Fact]
+    public async Task CrosswalkMiss_NoName_IsUnmapped_NoNameCall_NoLearn()
+    {
+        var crosswalk = new FakeCrosswalk();
+        var resolver = new FakeResolver();
+        var mapper = CreateMapper(crosswalk, resolver);
+
+        var result = await mapper.Map(new EspnPlayerRef("222"), CancellationToken.None);
+
+        Assert.Equal(EspnMappingOutcome.Unmapped, result.Outcome);
+        Assert.Null(result.Player);
+        Assert.Equal(0, resolver.NameCalls);
+        Assert.Equal(0, crosswalk.LearnCalls);
+    }
+
+    [Fact]
+    public async Task CrosswalkHit_ResolvesNull_NameMatches_IsFallbackHit_StaleRecovery()
+    {
+        // 333 is in the crosswalk but its internal id no longer resolves (stale snapshot).
+        var crosswalk = new FakeCrosswalk(new() { ["333"] = "retired" });
+        var resolver = new FakeResolver(byName: new() { ["Carl Deep"] = Player("pC") });
+        var mapper = CreateMapper(crosswalk, resolver);
+
+        var result = await mapper.Map(
+            new EspnPlayerRef("333", "Carl Deep", "TE", "KC"),
+            CancellationToken.None
+        );
+
+        Assert.Equal(EspnMappingOutcome.FallbackHit, result.Outcome);
+        Assert.Equal("pC", result.Player!.PlayerId);
+        Assert.Equal(1, resolver.NameCalls);
+    }
+
+    [Fact]
+    public async Task CrosswalkHit_ResolvesNull_NoName_IsUnmapped()
+    {
+        var crosswalk = new FakeCrosswalk(new() { ["333"] = "retired" });
+        var resolver = new FakeResolver(); // "retired" resolves to null; no name to try
+        var mapper = CreateMapper(crosswalk, resolver);
+
+        var result = await mapper.Map(new EspnPlayerRef("333"), CancellationToken.None);
+
+        Assert.Equal(EspnMappingOutcome.Unmapped, result.Outcome);
+        Assert.Null(result.Player);
+        Assert.Equal(0, resolver.NameCalls);
+    }
+
+    private static PlayerDto Player(string id) => new(id, $"Player {id}", "RB", "SF");
+
+    // -------------------- fakes --------------------
+
+    private sealed class FakeCrosswalk : IPlayerIdCrosswalk
+    {
+        private readonly Dictionary<string, string> _map;
+
+        public FakeCrosswalk(Dictionary<string, string>? map = null) => _map = map ?? new();
+
+        public bool LearnResult { get; init; } = true;
+        public int LearnCalls { get; private set; }
+        public (string EspnId, string InternalId)? LastLearn { get; private set; }
+
+        public string? MapEspnToInternal(string espnPlayerId) =>
+            _map.TryGetValue(espnPlayerId, out var v) ? v : null;
+
+        public IReadOnlyList<string> MapEspnToInternal(IEnumerable<string> espnPlayerIds) =>
+            espnPlayerIds.Select(MapEspnToInternal).OfType<string>().ToArray();
+
+        public bool TryLearnEspnToInternal(string espnPlayerId, string internalId)
+        {
+            LearnCalls++;
+            LastLearn = (espnPlayerId, internalId);
+            if (!LearnResult)
+                return false;
+            _map[espnPlayerId] = internalId;
+            return true;
+        }
+    }
+
+    private sealed class FakeResolver : IPlayerResolver
+    {
+        private readonly Dictionary<string, PlayerDto> _byId;
+        private readonly Dictionary<string, PlayerDto> _byName;
+
+        public FakeResolver(
+            Dictionary<string, PlayerDto>? byId = null,
+            Dictionary<string, PlayerDto>? byName = null
+        )
+        {
+            _byId = byId ?? new();
+            _byName = byName ?? new();
+        }
+
+        public int NameCalls { get; private set; }
+
+        public Task<PlayerDto?> ResolveByInternalId(string playerId, CancellationToken ct = default) =>
+            Task.FromResult(_byId.TryGetValue(playerId, out var p) ? p : null);
+
+        public Task<PlayerDto?> ResolveByNameAndMeta(
+            string fullName,
+            string? position = null,
+            string? nflTeam = null,
+            CancellationToken ct = default
+        )
+        {
+            NameCalls++;
+            return Task.FromResult(_byName.TryGetValue(fullName, out var p) ? p : null);
+        }
+    }
+}
