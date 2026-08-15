@@ -1,0 +1,110 @@
+# FantasyFootballTracker
+
+Tracks fantasy football rosters, waivers, and player ownership across multiple leagues and providers
+(Sleeper + ESPN), normalizing every provider's players onto a single canonical player id.
+
+- **Backend** — ASP.NET Core Web API (.NET 10), clean-architecture layers: `FantasyFootball.Api`,
+  `FantasyFootball.Application`, `FantasyFootball.Infrastructure`.
+- **Frontend** — React + Vite + TanStack Query (`web/`).
+
+For domain vocabulary see [`CONTEXT.md`](CONTEXT.md); for design decisions see [`docs/adr/`](docs/adr/).
+
+## Prerequisites
+
+- **.NET 10 SDK** (`dotnet --version` → `10.0.x`)
+- **Node.js 20+** and **npm**
+
+## Quick start
+
+Two processes: the API and the web dev server. Run each in its own terminal.
+
+### 1. API
+
+```bash
+dotnet run --project FantasyFootball.Api
+```
+
+- Serves on **http://localhost:5231** (the `http` launch profile; `ASPNETCORE_ENVIRONMENT=Development`).
+- Swagger UI at **http://localhost:5231/swagger** (Development only).
+- On first run it downloads the Sleeper players payload into `FantasyFootball.Api/data/` and caches it
+  (refreshed every 24h — `PlayersStore` in `appsettings.Development.json`). No manual data seeding needed.
+
+### 2. Web
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+- Serves on **http://localhost:5173**.
+- `web/.env.local` already points the app at the API via `VITE_API_BASE=http://localhost:5231`, and the
+  API's CORS allows `http://localhost:5173`. If you change the API port, update **both** of those.
+
+Open http://localhost:5173.
+
+## Configuration
+
+Non-secret config lives in [`FantasyFootball.Api/appsettings.Development.json`](FantasyFootball.Api/appsettings.Development.json):
+
+- **`Leagues`** — the leagues to track, keyed by provider:
+  ```json
+  "Leagues": {
+    "sleeper": ["1000000000000000902", "1000000000000000903"],
+    "espn": ["100901"]
+  }
+  ```
+- **`Providers:Espn:Enabled`** — set to `false` to run Sleeper-only and skip ESPN entirely.
+- **`Espn:Season`** — the ESPN season year.
+- **`PlayersStore`** — where the Sleeper players cache lives and how long it's valid.
+
+### ESPN secrets (private leagues)
+
+ESPN private leagues require your session cookies, `espn_s2` and `SWID`. These are secrets, so they are
+**not** in `appsettings` — supply them via user-secrets (the Api project has a `UserSecretsId`):
+
+```bash
+cd FantasyFootball.Api
+dotnet user-secrets set "Espn:EspnS2" "<your espn_s2 cookie value>"
+dotnet user-secrets set "Espn:Swid" "{XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX}"
+```
+
+Get the values from your browser while logged in to `fantasy.espn.com` (DevTools → Application →
+Cookies). On startup the API logs a masked confirmation that the cookies were loaded. Public ESPN
+leagues don't need cookies; if you only track Sleeper, set `Providers:Espn:Enabled` to `false` and skip
+this step.
+
+> Environment-variable alternative: `Espn__EspnS2` / `Espn__Swid` (double underscore) work too, e.g. for CI.
+
+## Tests
+
+```bash
+dotnet test
+```
+
+Runs the xUnit suites under `tests/` (Api, Application, Infrastructure).
+
+Frontend lint:
+
+```bash
+cd web
+npm run lint
+```
+
+## Ports
+
+| Service        | URL                       | Notes                                  |
+| -------------- | ------------------------- | -------------------------------------- |
+| API (http)     | http://localhost:5231     | default `http` launch profile          |
+| API (https)    | https://localhost:7193    | `https` launch profile                 |
+| Swagger        | http://localhost:5231/swagger | Development only                   |
+| Web dev server | http://localhost:5173     | Vite; talks to API via `VITE_API_BASE` |
+
+## Troubleshooting
+
+- **Web shows no data / CORS errors** — confirm the API is running on `:5231` and that `VITE_API_BASE`
+  (`web/.env.local`) and CORS `AllowedOrigins` (`appsettings.Development.json`) agree with your ports.
+- **ESPN leagues empty or 401** — cookies missing or expired. Re-pull `espn_s2` / `SWID` and re-set the
+  user-secrets. Check the masked startup log line confirming cookies were configured.
+- **Player names missing / mapping gaps** — the Sleeper players cache may be cold or stale. It auto-downloads
+  on first request; delete `FantasyFootball.Api/data/` to force a fresh pull.
