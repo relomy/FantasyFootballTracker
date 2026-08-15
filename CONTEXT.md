@@ -49,6 +49,27 @@ players*, not a list of transactions. When two ESPN ids collapse to the same can
 duplicate is suppressed. The unit is "which players", not "how many moves" — a waiver batch is not a
 faithful record of individual transactions.
 
+## Trending and ownership
+
+**Trending player** — a canonical player returned by Sleeper's adds or drops activity signal for a
+chosen lookback window. Trending describes Sleeper-market activity, not ownership in any configured
+league.
+
+**Trending activity count** — the number of Sleeper adds or drops represented by a trending-player
+result for its selected lookback window. Adds and drops remain separate signals; they are not merged
+into a net score.
+
+**Configured league** — a league the tracker is explicitly set up to inspect for league metadata,
+rosters, waivers, or ownership. A player can be owned in some configured leagues and unowned in
+others.
+
+**Ownership summary** — the compact cross-league statement of where a player is rostered, intended
+for scanning a group of players. It is distinct from full ownership details, which identify the
+league, team, and owner for each configured league.
+
+**Sleeper trending signal** — a market-activity signal sourced from Sleeper and enriched with
+ownership information from the tracker's configured leagues, which may include other providers.
+
 ## Two verbs, kept distinct
 
 **Map** — ESPN player reference → canonical internal player id. The direction the crosswalk and the
