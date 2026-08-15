@@ -1,3 +1,4 @@
+using System.Diagnostics.Metrics;
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Dtos;
 using FantasyFootball.Infrastructure.Providers.Espn;
@@ -133,7 +134,91 @@ public sealed class EspnPlayerMapperTests
         Assert.Equal(0, resolver.NameCalls);
     }
 
+    [Fact]
+    public async Task DefenseCrosswalkHit_DstVsDef_EmitsNoDriftMetric()
+    {
+        // The headline bug: DST (ESPN) vs DEF (Sleeper) is the same class — must NOT log drift.
+        var crosswalk = new FakeCrosswalk(new() { ["dPHI"] = "phi" });
+        var resolver = new FakeResolver(
+            byId: new() { ["phi"] = new PlayerDto("phi", "Philadelphia", "DEF", "PHI") }
+        );
+        var mapper = CreateMapper(crosswalk, resolver);
+
+        using var metrics = new DriftMetrics();
+        await mapper.Map(
+            new EspnPlayerRef("dPHI", "Philadelphia", "DST", "PHI"),
+            CancellationToken.None
+        );
+
+        Assert.Equal(0, metrics.HardCount);
+        Assert.Equal(0, metrics.SoftCount);
+    }
+
+    [Fact]
+    public async Task CrosswalkHit_PositionClassChanged_EmitsHardDrift()
+    {
+        var crosswalk = new FakeCrosswalk(new() { ["111"] = "pA" });
+        var resolver = new FakeResolver(
+            byId: new() { ["pA"] = new PlayerDto("pA", "Player pA", "WR", "SF") }
+        );
+        var mapper = CreateMapper(crosswalk, resolver);
+
+        using var metrics = new DriftMetrics();
+        await mapper.Map(new EspnPlayerRef("111", "Player pA", "RB", "SF"), CancellationToken.None);
+
+        Assert.Equal(1, metrics.HardCount);
+        Assert.Equal(0, metrics.SoftCount);
+    }
+
+    [Fact]
+    public async Task CrosswalkHit_TeamOnlyChanged_EmitsSoftDrift()
+    {
+        var crosswalk = new FakeCrosswalk(new() { ["111"] = "pA" });
+        var resolver = new FakeResolver(
+            byId: new() { ["pA"] = new PlayerDto("pA", "Player pA", "RB", "KC") }
+        );
+        var mapper = CreateMapper(crosswalk, resolver);
+
+        using var metrics = new DriftMetrics();
+        await mapper.Map(new EspnPlayerRef("111", "Player pA", "RB", "SF"), CancellationToken.None);
+
+        Assert.Equal(0, metrics.HardCount);
+        Assert.Equal(1, metrics.SoftCount);
+    }
+
     private static PlayerDto Player(string id) => new(id, $"Player {id}", "RB", "SF");
+
+    // Collects drift.hard / drift.soft counter measurements from the mapper's Meter.
+    private sealed class DriftMetrics : IDisposable
+    {
+        private readonly MeterListener _listener = new();
+
+        public long HardCount { get; private set; }
+        public long SoftCount { get; private set; }
+
+        public DriftMetrics()
+        {
+            _listener.InstrumentPublished = (instrument, listener) =>
+            {
+                if (instrument.Meter.Name == "FantasyFootball.Espn")
+                {
+                    listener.EnableMeasurementEvents(instrument);
+                }
+            };
+            _listener.SetMeasurementEventCallback<long>(
+                (instrument, measurement, _, _) =>
+                {
+                    if (instrument.Name == "drift.hard")
+                        HardCount += measurement;
+                    else if (instrument.Name == "drift.soft")
+                        SoftCount += measurement;
+                }
+            );
+            _listener.Start();
+        }
+
+        public void Dispose() => _listener.Dispose();
+    }
 
     // -------------------- fakes --------------------
 
