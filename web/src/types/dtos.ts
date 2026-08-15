@@ -10,6 +10,15 @@ export type ProblemDetails = {
   errorType?: string;
 };
 
+// Configured league exposed by GET /api/leagues (enriched picker source).
+// name falls back to the id and season is null when provider enrichment fails.
+export type ConfiguredLeague = {
+  provider: string;
+  leagueId: string;
+  name: string;
+  season: number | null;
+};
+
 // League
 export type League = {
   leagueId: string;
