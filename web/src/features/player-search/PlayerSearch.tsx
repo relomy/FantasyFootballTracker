@@ -248,7 +248,7 @@ function OwnershipResults({
               {provider}
             </div>
             <ul className="space-y-3">
-              {entries.map((e, idx) => (
+              {entries.map((e) => (
                 <li
                   key={`${provider}-${e.leagueId}`}
                   className="flex items-center justify-between"
