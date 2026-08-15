@@ -141,6 +141,79 @@ public class FileBackedPlayersCatalogTests
         Assert.Equal("Player Three", p3.FullName);
     }
 
+    [Fact]
+    public async Task Detail_projection_parses_tier1_fields_from_payload()
+    {
+        var (cat, stub, _) = Build(
+            opts: new SleeperStoreOptions
+            {
+                Directory = Path.Combine(
+                    Path.GetTempPath(),
+                    "fftracker-tests",
+                    Guid.NewGuid().ToString("N")
+                ),
+                FileName = "players-nfl.json.gz",
+                MetaFileName = "players-nfl.meta.json",
+                Compressed = true,
+                MaxAgeHours = 0, // force refresh so the seeded payload is used
+            }
+        );
+
+        stub.AddJson(
+            "v1/players/nfl",
+            """
+            {
+              "8130": {
+                "full_name": "Trey McBride",
+                "position": "TE",
+                "team": "ARI",
+                "injury_status": "Questionable",
+                "age": 26,
+                "years_exp": 4
+              },
+              "rookie": {
+                "full_name": "Fresh Rookie",
+                "position": "WR",
+                "team": "FA",
+                "years_exp": 0
+              }
+            }
+            """,
+            HttpStatusCode.OK,
+            etag: "\"tag-tier1\""
+        );
+
+        await cat.WarmAsync();
+
+        var detail = await cat.GetPlayerAsync("8130");
+        Assert.NotNull(detail);
+        Assert.Equal("8130", detail!.PlayerId);
+        Assert.Equal("Trey McBride", detail.FullName);
+        Assert.Equal("TE", detail.Position);
+        Assert.Equal("ARI", detail.NflTeam);
+        Assert.Equal("Questionable", detail.InjuryStatus);
+        Assert.Equal(26, detail.Age);
+        Assert.Equal(4, detail.YearsExperience);
+        // Bye week has no source in the bulk payload yet (see #36) — stays null.
+        Assert.Null(detail.ByeWeek);
+
+        // Absent Tier-1 fields degrade to null; a real 0 (rookie experience) is preserved.
+        var rookie = await cat.GetPlayerAsync("rookie");
+        Assert.NotNull(rookie);
+        Assert.Null(rookie!.InjuryStatus);
+        Assert.Null(rookie.Age);
+        Assert.Equal(0, rookie.YearsExperience);
+    }
+
+    [Fact]
+    public async Task GetPlayerAsync_unknown_id_returns_null()
+    {
+        var (cat, _, _) = Build();
+        await cat.WarmAsync();
+
+        Assert.Null(await cat.GetPlayerAsync("does-not-exist"));
+    }
+
     // --- helpers ---
 
     private sealed class FakeFactory(HttpClient http) : IHttpClientFactory

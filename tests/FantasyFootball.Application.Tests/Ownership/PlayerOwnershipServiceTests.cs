@@ -30,7 +30,7 @@ public sealed class PlayerOwnershipServiceTests
 
         // Catalog snapshot for player name
         var snapshot = new PlayersSnapshot(
-            new Dictionary<string, PlayerLite>
+            new Dictionary<string, PlayerDetail>
             {
                 [PlayerId] = new(PlayerId, PlayerName, "TE", "DET"),
             }
@@ -149,6 +149,11 @@ public sealed class PlayerOwnershipServiceTests
 
         public Task<PlayersSnapshot> GetSnapshotAsync(CancellationToken ct = default) =>
             Task.FromResult(_snapshot);
+
+        public Task<PlayerDetail?> GetPlayerAsync(
+            string playerId,
+            CancellationToken ct = default
+        ) => Task.FromResult(_snapshot.TryGetDetail(playerId, out var d) ? d : null);
 
         public Task WarmAsync(CancellationToken ct = default) => Task.CompletedTask;
 

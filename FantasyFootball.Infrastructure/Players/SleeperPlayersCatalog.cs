@@ -85,12 +85,23 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
                 return _snapshot;
 
             await WarmAsync(ct);
-            return _snapshot ?? new PlayersSnapshot(new Dictionary<string, PlayerLite>());
+            return _snapshot ?? new PlayersSnapshot(new Dictionary<string, PlayerDetail>());
         }
         finally
         {
             _gate.Release();
         }
+    }
+
+    public async Task<PlayerDetail?> GetPlayerAsync(string playerId, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(playerId))
+        {
+            return null;
+        }
+
+        var snapshot = await GetSnapshotAsync(ct);
+        return snapshot.TryGetDetail(playerId, out var detail) ? detail : null;
     }
 
     public async Task<PlayersCatalogStatus> GetStatusAsync(CancellationToken ct = default)
@@ -215,8 +226,8 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
         ILogger logger
     )
     {
-        // map for PlayersSnapshot (id -> PlayerLite)
-        var lite = new Dictionary<string, PlayerLite>(raw.Count, StringComparer.Ordinal);
+        // map for PlayersSnapshot (id -> PlayerDetail); search projects down to PlayerLite
+        var details = new Dictionary<string, PlayerDetail>(raw.Count, StringComparer.Ordinal);
         // rank/index rows builder
         var rows = new List<PlayersIndex.Row>(raw.Count);
         // espn crosswalk
@@ -228,11 +239,17 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
                 ? p.full_name!
                 : $"{p.first_name} {p.last_name}".Trim();
 
-            lite[id] = new PlayerLite(
+            details[id] = new PlayerDetail(
+                PlayerId: id,
                 FullName: string.IsNullOrWhiteSpace(full) ? id : full,
                 Position: p.position ?? "UNK",
                 NflTeam: p.team ?? "FA",
-                PlayerId: id
+                // SearchRank stays null here (as before); the index below ranks separately.
+                SearchRank: null,
+                InjuryStatus: p.injury_status,
+                ByeWeek: null, // not in the bulk payload; see #36
+                Age: p.age,
+                YearsExperience: p.years_exp
             );
 
             if (!string.IsNullOrEmpty(p.espn_id))
@@ -260,7 +277,7 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
             );
         }
 
-        var snapshot = new PlayersSnapshot(lite);
+        var snapshot = new PlayersSnapshot(details);
         var index = new PlayersIndex(rows, logger);
 
         return (snapshot, index, espnMap);
