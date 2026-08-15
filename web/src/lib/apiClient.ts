@@ -7,6 +7,7 @@ import type {
   ProblemDetails,
   Player,
   PlayerOwnership,
+  PlayerDetail,
 } from "@/types/dtos";
 
 /** List configured leagues (picker source), enriched with name/season. */
@@ -123,6 +124,17 @@ export async function suggestPlayers(
 ): Promise<PlayerSuggest[]> {
   const qs = new URLSearchParams({ q, limit: String(limit) }).toString();
   return getJson<PlayerSuggest[]>(`/api/players/suggest?${qs}`, signal);
+}
+
+/** full player detail by id (Tier-0 + Tier-1) */
+export async function getPlayer(
+  playerId: string,
+  signal?: AbortSignal
+): Promise<PlayerDetail> {
+  return getJson<PlayerDetail>(
+    `/api/players/${encodeURIComponent(playerId)}`,
+    signal
+  );
 }
 
 /** ownership across configured leagues/providers */

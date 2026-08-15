@@ -77,3 +77,17 @@ export type PlayerOwnership = {
   fullName: string;
   ownerships: PlayerOwnershipEntry[];
 };
+
+// Full per-player detail: PlayerLite search fields plus Tier-1 enrichment.
+// Mirrors FantasyFootball.Application.Players.PlayerDetail.
+export type PlayerDetail = {
+  playerId: string;
+  fullName: string;
+  position: string;
+  nflTeam: string;
+  searchRank?: number | null;
+  injuryStatus?: string | null;
+  byeWeek?: number | null;
+  age?: number | null;
+  yearsExperience?: number | null;
+};
