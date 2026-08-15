@@ -447,6 +447,30 @@ app.MapGet(
     .ProducesProblem(StatusCodes.Status400BadRequest);
 
 app.MapGet(
+        "/api/players/{playerId}",
+        async Task<IResult> (
+            string playerId,
+            [FromServices] IPlayersCatalog catalog,
+            [FromServices] IPlayerIdValidator playerIdValidator,
+            CancellationToken ct
+        ) =>
+        {
+            playerIdValidator.ValidatePlayerId(playerId);
+
+            var detail = await catalog.GetPlayerAsync(playerId, ct);
+
+            return detail is null
+                ? NotFoundProblem("Player not found", "ResourceNotFoundException")
+                : Results.Ok(detail);
+        }
+    )
+    .WithName("GetPlayer")
+    .WithSummary("Get player detail by id")
+    .Produces<PlayerDetail>(StatusCodes.Status200OK)
+    .ProducesProblem(StatusCodes.Status400BadRequest)
+    .ProducesProblem(StatusCodes.Status404NotFound);
+
+app.MapGet(
         "/api/players/suggest",
         async Task<IResult> (
             string q,
