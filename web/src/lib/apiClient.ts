@@ -36,7 +36,7 @@ export async function getWaivers(
   );
 }
 
-type HttpError = {
+export type HttpError = {
   status: number;
   problem?: ProblemDetails;
   message: string;
