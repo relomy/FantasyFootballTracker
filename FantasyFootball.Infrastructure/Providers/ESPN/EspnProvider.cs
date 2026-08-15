@@ -59,6 +59,7 @@ public sealed class EspnProvider(
         }
 
         var mappedTeams = new List<TeamWithPlayersDto>(teams.Count);
+        int leagueUnmappedRemainder = 0; // references dropped across all teams (see RosterDto)
 
         foreach (var t in teams)
         {
@@ -130,6 +131,7 @@ public sealed class EspnProvider(
             );
 
             mappedTeams.Add(new TeamWithPlayersDto(teamDto, players));
+            leagueUnmappedRemainder += unmapped;
 
             // ---- one-line per-team summary ----
             // Example: ESPN team t1 (Alpha): total=15 mapped=13 (crosswalk=10, fallback=3, learned=2) dup=1 unmapped=2
@@ -147,7 +149,11 @@ public sealed class EspnProvider(
             );
         }
 
-        return new RosterDto(LeagueId: leagueId, Teams: mappedTeams);
+        return new RosterDto(
+            LeagueId: leagueId,
+            Teams: mappedTeams,
+            UnmappedRemainder: leagueUnmappedRemainder
+        );
     }
 
     public async Task<IReadOnlyList<WaiverEntryDto>> GetWaiversAsync(

@@ -60,7 +60,9 @@ public sealed class PlayerOwnershipService(
 
                 if (owningTeam is null)
                 {
-                    // Not owned in this league
+                    // Not found on any team. Only a trustworthy "not owned" when the league mapped
+                    // cleanly; if references were dropped (unmapped remainder), the player could be
+                    // among them, so flag the result as incomplete rather than asserting not-owned.
                     entries.Add(
                         new PlayerOwnershipEntryDto(
                             Provider: providerName,
@@ -68,7 +70,8 @@ public sealed class PlayerOwnershipService(
                             LeagueName: leagueName,
                             TeamId: null,
                             TeamName: null,
-                            OwnerName: null
+                            OwnerName: null,
+                            DataIncomplete: roster.UnmappedRemainder > 0
                         )
                     );
                 }

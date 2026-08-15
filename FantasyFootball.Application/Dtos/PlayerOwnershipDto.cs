@@ -18,5 +18,9 @@ public sealed record PlayerOwnershipEntryDto(
     string? LeagueName, // optional: we try to fetch league name
     string? TeamId, // e.g., "r2" in Sleeper
     string? TeamName, // e.g., "Shamrock's"
-    string? OwnerName // user display name, when available
+    string? OwnerName, // user display name, when available
+    // True when the league had an unmapped remainder and the player was not found on any team: the
+    // "not owned" result is not trustworthy because unresolvable references were dropped from the
+    // roster. False for a genuine not-owned (fully mapped league) or when owned.
+    bool DataIncomplete = false
 );
