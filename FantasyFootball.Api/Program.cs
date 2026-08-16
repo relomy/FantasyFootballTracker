@@ -11,6 +11,7 @@ using FantasyFootball.Application.Services;
 using FantasyFootball.Application.Trending;
 using FantasyFootball.Application.Validation;
 using FantasyFootball.Infrastructure.Configuration;
+using FantasyFootball.Infrastructure.Identity;
 using FantasyFootball.Infrastructure.Players;
 using FantasyFootball.Infrastructure.Providers.Espn;
 using FantasyFootball.Infrastructure.Providers.Sleeper;
@@ -275,6 +276,10 @@ builder.Services.AddSingleton<IPlayerIdCrosswalk, SleeperBackedPlayerIdCrosswalk
 
 // Options
 builder.Services.Configure<LeaguesOptions>(builder.Configuration.GetSection("Leagues"));
+
+// Identity-aware ownership: MyTeams config (Sleeper handle/id; ESPN identity derives from Espn.Swid).
+builder.Services.Configure<MyTeamsOptions>(builder.Configuration.GetSection("MyTeams"));
+builder.Services.AddSingleton<IMyTeamIdentity, MyTeamIdentity>();
 
 // Typed client bound to named "Sleeper"
 builder.Services.AddHttpClient<SleeperApiClient>("Sleeper");

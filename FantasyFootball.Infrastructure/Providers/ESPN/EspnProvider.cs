@@ -128,7 +128,12 @@ public sealed class EspnProvider(
                     ? $"Team {t.TeamId ?? "?"}"
                     : t.TeamName!,
                 Owner: t.Owner ?? string.Empty
-            );
+            )
+            {
+                // Surface the team's owner SWIDs as its owner identity tokens; matching against the
+                // caller's Espn.Swid happens in the ownership service, never here.
+                OwnerIdentityTokens = t.OwnerSwids,
+            };
 
             mappedTeams.Add(new TeamWithPlayersDto(teamDto, players));
             leagueUnmappedRemainder += unmapped;

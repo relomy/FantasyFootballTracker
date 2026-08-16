@@ -144,12 +144,14 @@ public sealed class EspnApiClient : IEspnClient
                     ? entriesNode.EnumerateArray()
                     : default;
 
-            // look up team abbrev + first owner name from the website metadata
+            // look up team abbrev + owner SWIDs + first owner name from the website metadata
             string teamName = $"Team {teamId}";
             string ownerName = "";
+            string[] ownerSwids = Array.Empty<string>();
             if (teamMeta.TryGetValue(teamId, out var meta))
             {
                 teamName = meta.Abbrev;
+                ownerSwids = meta.Owners; // already filtered to non-blank SWIDs
                 if (
                     meta.Owners.Length > 0
                     && espnMemberBySwid.TryGetValue(meta.Owners[0], out var disp)
@@ -164,6 +166,7 @@ public sealed class EspnApiClient : IEspnClient
                 TeamId = teamId.ToString(),
                 TeamName = !string.IsNullOrWhiteSpace(teamName) ? teamName : $"Team {teamId}",
                 Owner = ownerName,
+                OwnerSwids = ownerSwids,
             };
 
             if (

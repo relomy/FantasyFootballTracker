@@ -91,3 +91,18 @@ ownership information from the tracker's configured leagues, which may include o
 Sleeper snapshot. The direction `IPlayerResolver` works in.
 
 Keeping *map* and *resolve* separate avoids two things both being called a "resolver."
+
+## Ownership identity
+
+**Owner identity token** — a provider-native string that identifies an owner of a team. For Sleeper
+these are a `user_id` or a `username` (a team surfaces both for its owner and each co-owner); for
+ESPN it is an owner `SWID`. Tokens are *surfaced* by providers on the team projection (`TeamDto`) and
+never interpreted there — the ownership service is the only place that compares them. See
+`docs/adr/0003`.
+
+**Owned-by-me** — the state in which the caller's configured identity for a provider matches one of a
+team's **owner identity tokens**. The caller's identity is configured for Sleeper (`MyTeams.sleeper`,
+matched against both the `user_id` and `username` tokens) and derived from the existing `Espn.Swid`
+credential for ESPN. Owned-by-me is a plain boolean on each ownership entry: `true` only on a
+configured match, `false` otherwise. A `false` reads **neutral** — never as an assertion that the
+team is *not* mine, since an unconfigured or unmatched identity produces `false` too.
