@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace FantasyFootball.Application.Services;
@@ -9,16 +10,24 @@ using FantasyFootball.Application.Players;
 
 /// <summary>
 /// Aggregates per-league ownership for a given player across configured providers/leagues.
+///
+/// This is the single decision seam for "is this team mine?" (see docs/adr/0003): providers only
+/// surface each team's owner identity tokens; the match against the caller's configured/derived
+/// identity happens here and nowhere else.
 /// </summary>
 public sealed class PlayerOwnershipService(
     IProviderResolver resolver,
     IPlayersCatalog catalog,
-    IOptions<LeaguesOptions> leagues
+    IOptions<LeaguesOptions> leagues,
+    IMyTeamIdentity identity,
+    ILogger<PlayerOwnershipService> logger
 ) : IPlayerOwnershipService
 {
     private readonly IProviderResolver _resolver = resolver;
     private readonly IPlayersCatalog _catalog = catalog;
     private readonly LeaguesOptions _leagues = leagues.Value;
+    private readonly IMyTeamIdentity _identity = identity;
+    private readonly ILogger<PlayerOwnershipService> _logger = logger;
 
     public async Task<PlayerOwnershipDto> GetOwnershipAsync(
         string playerId,
@@ -42,6 +51,9 @@ public sealed class PlayerOwnershipService(
                 continue; // unknown provider in config, safely skip
             }
 
+            // The caller's own identity token for this provider (null when none configured/derived).
+            var myToken = _identity.GetIdentityToken(providerName);
+
             foreach (var leagueId in kvp.Value.Distinct(StringComparer.Ordinal))
             {
                 // Fetch roster set and see if any team contains the player
@@ -51,6 +63,20 @@ public sealed class PlayerOwnershipService(
                     league?.Name ?? kvp.Value.FirstOrDefault(l => l == leagueId) ?? leagueId;
 
                 var roster = await provider.GetRostersAsync(leagueId, ct);
+
+                // A configured identity that matches no team in this league is a normal neutral
+                // outcome (a typo or a stale handle), logged for diagnosis — never an error.
+                if (
+                    myToken is not null
+                    && !roster.Teams.Any(t => Contains(t.Team.OwnerIdentityTokens, myToken))
+                )
+                {
+                    _logger.LogInformation(
+                        "Configured {Provider} identity did not match any team in league {LeagueId}; ownership reads neutrally.",
+                        providerName,
+                        leagueId
+                    );
+                }
 
                 var owningTeam = roster.Teams.FirstOrDefault(t =>
                     t.Players.Any(p =>
@@ -77,6 +103,9 @@ public sealed class PlayerOwnershipService(
                 }
                 else
                 {
+                    var tokens = owningTeam.Team.OwnerIdentityTokens;
+                    var ownedByMe = myToken is not null && Contains(tokens, myToken);
+
                     entries.Add(
                         new PlayerOwnershipEntryDto(
                             Provider: providerName,
@@ -86,6 +115,10 @@ public sealed class PlayerOwnershipService(
                             TeamName: owningTeam.Team.Name,
                             OwnerName: owningTeam.Team.Owner
                         )
+                        {
+                            OwnedByMe = ownedByMe,
+                            OwnerIdentityTokens = tokens,
+                        }
                     );
                 }
             }
@@ -93,4 +126,9 @@ public sealed class PlayerOwnershipService(
 
         return new PlayerOwnershipDto(playerId, fullName, entries);
     }
+
+    // Token containment is case-insensitive: forgiving of ESPN SWID casing and a mistyped Sleeper
+    // handle. Pathological id/handle collisions are astronomically unlikely (see docs/adr/0003).
+    private static bool Contains(IReadOnlyList<string> tokens, string token) =>
+        tokens.Any(t => string.Equals(t, token, StringComparison.OrdinalIgnoreCase));
 }

@@ -57,6 +57,16 @@ Non-secret config lives in [`FantasyFootball.Api/appsettings.Development.json`](
 - **`Providers:Espn:Enabled`** — set to `false` to run Sleeper-only and skip ESPN entirely.
 - **`Espn:Season`** — the ESPN season year.
 - **`PlayersStore`** — where the Sleeper players cache lives and how long it's valid.
+- **`MyTeams`** — marks which team is *yours* per provider so a player on your roster reads as
+  owned-by-you. Optional and opt-in: leave it out and ownership reads exactly as before.
+  ```json
+  "MyTeams": {
+    "sleeper": "your_handle_or_user_id"
+  }
+  ```
+  The Sleeper value matches either your `username` (readable, but editable) or your numeric `user_id`
+  (durable). ESPN identity is derived automatically from the `Espn:Swid` credential you already
+  supply, so there is no `MyTeams:espn` entry. See [`docs/adr/0003`](docs/adr/0003-identity-aware-ownership.md).
 
 ### ESPN secrets (private leagues)
 

@@ -23,4 +23,18 @@ public sealed record PlayerOwnershipEntryDto(
     // "not owned" result is not trustworthy because unresolvable references were dropped from the
     // roster. False for a genuine not-owned (fully mapped league) or when owned.
     bool DataIncomplete = false
-);
+)
+{
+    /// <summary>
+    /// True only when a configured identity matches an owner identity token of the owning team.
+    /// False in every other case (no team, another owner, or no identity configured). A false value
+    /// renders <b>neutral</b> — never as an assertion that the team is "not yours". See docs/adr/0003.
+    /// </summary>
+    public bool OwnedByMe { get; init; }
+
+    /// <summary>
+    /// The owning team's owner identity token(s); empty for a free agent. Surfaced so future tooling
+    /// can reason about ownership without re-deriving it (see the "owner identity token" glossary term).
+    /// </summary>
+    public IReadOnlyList<string> OwnerIdentityTokens { get; init; } = Array.Empty<string>();
+}
