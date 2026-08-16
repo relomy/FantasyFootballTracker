@@ -87,6 +87,71 @@ public sealed class PlayerOwnershipServiceTests
         Assert.Null(l2.OwnerName);
     }
 
+    [Fact]
+    public async Task GetOwnershipAsync_NotFound_WithUnmappedRemainder_FlagsIncomplete_NotAsserted()
+    {
+        var leagues = new LeaguesOptions { ["sleeper"] = new List<string> { "L1" } };
+        var snapshot = new PlayersSnapshot(
+            new Dictionary<string, PlayerLite>
+            {
+                [PlayerId] = new(PlayerId, PlayerName, "TE", "DET"),
+            }
+        );
+
+        // Player is in no team's roster, but 2 references in this league could not be mapped.
+        // The service must not assert "not owned" — the player may be one of the dropped references.
+        var provider = new FakeProvider(
+            new Dictionary<string, RosterDto>
+            {
+                ["L1"] = new RosterDto("L1", new List<TeamWithPlayersDto>(), UnmappedRemainder: 2),
+            }
+        );
+
+        var sut = new PlayerOwnershipService(
+            new FakeResolver(provider),
+            new FakeCatalog(snapshot),
+            Options.Create(leagues)
+        );
+
+        var dto = await sut.GetOwnershipAsync(PlayerId, CancellationToken.None);
+
+        var l1 = dto.Ownerships.Single(o => o.LeagueId == "L1");
+        Assert.Null(l1.TeamId); // still not attributed to a team
+        Assert.True(l1.DataIncomplete); // but flagged: not a trustworthy "not owned"
+    }
+
+    [Fact]
+    public async Task GetOwnershipAsync_NotFound_FullyMapped_IsNotFlaggedIncomplete()
+    {
+        var leagues = new LeaguesOptions { ["sleeper"] = new List<string> { "L1" } };
+        var snapshot = new PlayersSnapshot(
+            new Dictionary<string, PlayerLite>
+            {
+                [PlayerId] = new(PlayerId, PlayerName, "TE", "DET"),
+            }
+        );
+
+        // Fully mapped league (no remainder): a genuine, trustworthy "not owned".
+        var provider = new FakeProvider(
+            new Dictionary<string, RosterDto>
+            {
+                ["L1"] = new RosterDto("L1", new List<TeamWithPlayersDto>(), UnmappedRemainder: 0),
+            }
+        );
+
+        var sut = new PlayerOwnershipService(
+            new FakeResolver(provider),
+            new FakeCatalog(snapshot),
+            Options.Create(leagues)
+        );
+
+        var dto = await sut.GetOwnershipAsync(PlayerId, CancellationToken.None);
+
+        var l1 = dto.Ownerships.Single(o => o.LeagueId == "L1");
+        Assert.Null(l1.TeamId);
+        Assert.False(l1.DataIncomplete);
+    }
+
     // ----- fakes -----
 
     private sealed class FakeResolver(IFantasyProvider provider) : IProviderResolver

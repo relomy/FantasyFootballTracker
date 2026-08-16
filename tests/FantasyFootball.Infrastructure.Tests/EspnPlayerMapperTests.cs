@@ -1,3 +1,4 @@
+using System.Diagnostics.Metrics;
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Dtos;
 using FantasyFootball.Infrastructure.Providers.Espn;
@@ -133,7 +134,134 @@ public sealed class EspnPlayerMapperTests
         Assert.Equal(0, resolver.NameCalls);
     }
 
+    [Fact]
+    public async Task DefenseCrosswalkHit_DstVsDef_EmitsNoDriftMetric()
+    {
+        // The headline bug: DST (ESPN) vs DEF (Sleeper) is the same class — must NOT log drift.
+        var crosswalk = new FakeCrosswalk(new() { ["dPHI"] = "phi" });
+        var resolver = new FakeResolver(
+            byId: new() { ["phi"] = new PlayerDto("phi", "Philadelphia", "DEF", "PHI") }
+        );
+        var mapper = CreateMapper(crosswalk, resolver);
+
+        using var metrics = new DriftMetrics();
+        await mapper.Map(
+            new EspnPlayerRef("dPHI", "Philadelphia", "DST", "PHI"),
+            CancellationToken.None
+        );
+
+        Assert.Equal(0, metrics.HardCount);
+        Assert.Equal(0, metrics.SoftCount);
+    }
+
+    [Fact]
+    public async Task CrosswalkHit_PositionClassChanged_EmitsHardDrift()
+    {
+        var crosswalk = new FakeCrosswalk(new() { ["111"] = "pA" });
+        var resolver = new FakeResolver(
+            byId: new() { ["pA"] = new PlayerDto("pA", "Player pA", "WR", "SF") }
+        );
+        var mapper = CreateMapper(crosswalk, resolver);
+
+        using var metrics = new DriftMetrics();
+        await mapper.Map(new EspnPlayerRef("111", "Player pA", "RB", "SF"), CancellationToken.None);
+
+        Assert.Equal(1, metrics.HardCount);
+        Assert.Equal(0, metrics.SoftCount);
+    }
+
+    [Fact]
+    public async Task CrosswalkHit_TeamOnlyChanged_EmitsSoftDrift()
+    {
+        var crosswalk = new FakeCrosswalk(new() { ["111"] = "pA" });
+        var resolver = new FakeResolver(
+            byId: new() { ["pA"] = new PlayerDto("pA", "Player pA", "RB", "KC") }
+        );
+        var mapper = CreateMapper(crosswalk, resolver);
+
+        using var metrics = new DriftMetrics();
+        await mapper.Map(new EspnPlayerRef("111", "Player pA", "RB", "SF"), CancellationToken.None);
+
+        Assert.Equal(0, metrics.HardCount);
+        Assert.Equal(1, metrics.SoftCount);
+    }
+
+    [Fact]
+    public async Task CrosswalkMiss_LowConfidenceNameMatch_ReturnsPlayer_ButDoesNotLearn()
+    {
+        // A low-confidence (ambiguous same-name) match must serve this request but never be
+        // persisted to the learned crosswalk — that is how a wrong guess poisons permanently (#21).
+        var crosswalk = new FakeCrosswalk();
+        var resolver = new FakeResolver(
+            byName: new() { ["Bob Catcher"] = Player("pB") },
+            confidence: MatchConfidence.Low
+        );
+        var mapper = CreateMapper(crosswalk, resolver);
+
+        var result = await mapper.Map(
+            new EspnPlayerRef("222", "Bob Catcher", "WR", "DAL"),
+            CancellationToken.None
+        );
+
+        Assert.Equal(EspnMappingOutcome.FallbackHit, result.Outcome);
+        Assert.Equal("pB", result.Player!.PlayerId);
+        Assert.False(result.Learned);
+        Assert.Equal(0, crosswalk.LearnCalls);
+    }
+
+    [Fact]
+    public async Task CrosswalkMiss_HighConfidenceNameMatch_Learns()
+    {
+        var crosswalk = new FakeCrosswalk();
+        var resolver = new FakeResolver(
+            byName: new() { ["Bob Catcher"] = Player("pB") },
+            confidence: MatchConfidence.High
+        );
+        var mapper = CreateMapper(crosswalk, resolver);
+
+        var result = await mapper.Map(
+            new EspnPlayerRef("222", "Bob Catcher", "WR", "DAL"),
+            CancellationToken.None
+        );
+
+        Assert.Equal(EspnMappingOutcome.FallbackHit, result.Outcome);
+        Assert.True(result.Learned);
+        Assert.Equal(1, crosswalk.LearnCalls);
+    }
+
     private static PlayerDto Player(string id) => new(id, $"Player {id}", "RB", "SF");
+
+    // Collects drift.hard / drift.soft counter measurements from the mapper's Meter.
+    private sealed class DriftMetrics : IDisposable
+    {
+        private readonly MeterListener _listener = new();
+
+        public long HardCount { get; private set; }
+        public long SoftCount { get; private set; }
+
+        public DriftMetrics()
+        {
+            _listener.InstrumentPublished = (instrument, listener) =>
+            {
+                if (instrument.Meter.Name == "FantasyFootball.Espn")
+                {
+                    listener.EnableMeasurementEvents(instrument);
+                }
+            };
+            _listener.SetMeasurementEventCallback<long>(
+                (instrument, measurement, _, _) =>
+                {
+                    if (instrument.Name == "drift.hard")
+                        HardCount += measurement;
+                    else if (instrument.Name == "drift.soft")
+                        SoftCount += measurement;
+                }
+            );
+            _listener.Start();
+        }
+
+        public void Dispose() => _listener.Dispose();
+    }
 
     // -------------------- fakes --------------------
 
@@ -168,14 +296,17 @@ public sealed class EspnPlayerMapperTests
     {
         private readonly Dictionary<string, PlayerDto> _byId;
         private readonly Dictionary<string, PlayerDto> _byName;
+        private readonly MatchConfidence _confidence;
 
         public FakeResolver(
             Dictionary<string, PlayerDto>? byId = null,
-            Dictionary<string, PlayerDto>? byName = null
+            Dictionary<string, PlayerDto>? byName = null,
+            MatchConfidence confidence = MatchConfidence.High
         )
         {
             _byId = byId ?? new();
             _byName = byName ?? new();
+            _confidence = confidence;
         }
 
         public int NameCalls { get; private set; }
@@ -183,7 +314,7 @@ public sealed class EspnPlayerMapperTests
         public Task<PlayerDto?> ResolveByInternalId(string playerId, CancellationToken ct = default) =>
             Task.FromResult(_byId.TryGetValue(playerId, out var p) ? p : null);
 
-        public Task<PlayerDto?> ResolveByNameAndMeta(
+        public Task<NameMatch?> ResolveByNameAndMeta(
             string fullName,
             string? position = null,
             string? nflTeam = null,
@@ -191,7 +322,9 @@ public sealed class EspnPlayerMapperTests
         )
         {
             NameCalls++;
-            return Task.FromResult(_byName.TryGetValue(fullName, out var p) ? p : null);
+            return Task.FromResult(
+                _byName.TryGetValue(fullName, out var p) ? new NameMatch(p, _confidence) : null
+            );
         }
     }
 }
