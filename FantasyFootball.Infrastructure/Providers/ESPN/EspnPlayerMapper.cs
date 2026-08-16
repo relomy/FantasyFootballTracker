@@ -34,9 +34,20 @@ public sealed class EspnPlayerMapper(
     private static readonly Counter<long> FallbackLearnedCounter = Meter.CreateCounter<long>(
         "mapping.fallback.learned"
     );
+    private static readonly Counter<long> FallbackLowConfidenceCounter = Meter.CreateCounter<long>(
+        "mapping.fallback.low_confidence"
+    );
     private static readonly Counter<long> UnmappedCounter = Meter.CreateCounter<long>(
         "mapping.unmapped"
     );
+
+    // Always-on drift signal, normalized (DST≡DEF, team codes canonicalized). Detection only — no
+    // reject/quarantine action lives here (ADR-0002 / #21). Tagged source={authoritative|learned};
+    // provenance is not yet threaded through the crosswalk return, so a placeholder tag is used until
+    // the provenance change lands.
+    private static readonly Counter<long> DriftHardCounter = Meter.CreateCounter<long>("drift.hard");
+    private static readonly Counter<long> DriftSoftCounter = Meter.CreateCounter<long>("drift.soft");
+    private const string DriftSourcePlaceholder = "unknown";
 
     public async Task<EspnMapping> Map(EspnPlayerRef reference, CancellationToken ct = default)
     {
@@ -69,23 +80,36 @@ public sealed class EspnPlayerMapper(
                     dto.NflTeam
                 );
 
-                // Highlight metadata drift between the ESPN reference and the Sleeper snapshot.
-                if (
-                    !string.Equals(
-                        reference.Position,
-                        dto.Position,
-                        StringComparison.OrdinalIgnoreCase
-                    )
-                    || !string.Equals(
-                        reference.ProTeam,
-                        dto.NflTeam,
-                        StringComparison.OrdinalIgnoreCase
-                    )
-                )
+                // Normalized drift signal between the ESPN reference and the Sleeper snapshot.
+                // DST≡DEF and canonicalized team codes are collapsed first, so defenses and code
+                // aliases (e.g. WSH/WAS) no longer register as false mismatches.
+                var drift = EspnCrosswalkDrift.Classify(
+                    reference.Position,
+                    reference.ProTeam,
+                    dto.Position,
+                    dto.NflTeam
+                );
+                if (drift != DriftKind.None)
                 {
+                    var driftTags = new TagList
+                    {
+                        { "pos", reference.Position ?? "UNK" },
+                        { "team", reference.ProTeam ?? "FA" },
+                        { "source", DriftSourcePlaceholder },
+                    };
+                    if (drift == DriftKind.Hard)
+                    {
+                        DriftHardCounter.Add(1, driftTags);
+                    }
+                    else
+                    {
+                        DriftSoftCounter.Add(1, driftTags);
+                    }
+
                     logger.LogDebug(
-                        "[CROSSWALK] metadata mismatch for ESPN({EspnId}) '{Name}': "
+                        "[CROSSWALK] {Drift} drift for ESPN({EspnId}) '{Name}': "
                             + "ESPN {EPos}/{ETeam} vs Sleeper {SPos}/{STeam}",
+                        drift,
                         reference.EspnId,
                         reference.Name,
                         reference.Position,
@@ -122,7 +146,7 @@ public sealed class EspnPlayerMapper(
         }
 
         // Name fallback: resolver does name + (position, pro team) matching via the ranker.
-        PlayerDto? match;
+        NameMatch? match;
         try
         {
             match = await resolver
@@ -155,29 +179,47 @@ public sealed class EspnPlayerMapper(
             return new EspnMapping(null, EspnMappingOutcome.FallbackMiss);
         }
 
+        var player = match.Player;
         FallbackHitCounter.Add(1, tags);
         logger.LogInformation(
-            "fallback matched ESPN({EspnId}) '{Name}' -> internal '{InternalId}' [{Pos}/{Team}]",
+            "fallback matched ESPN({EspnId}) '{Name}' -> internal '{InternalId}' [{Pos}/{Team}] ({Confidence})",
             reference.EspnId,
             reference.Name,
-            match.PlayerId,
+            player.PlayerId,
             reference.Position,
-            reference.ProTeam
+            reference.ProTeam,
+            match.Confidence
         );
 
-        // Forward the learn-back to the crosswalk (conflict resolution, persistence, and locking
-        // stay its responsibility). Learned reflects its return.
-        var learned = crosswalk.TryLearnEspnToInternal(reference.EspnId, match.PlayerId);
-        if (learned)
+        // Only persist high-confidence matches. A low-confidence match (a close same-name runner-up
+        // exists) is served for this request but never written to the learned crosswalk — that is the
+        // "one bad name-match poisons permanently" failure (#21). The learn-back stays the crosswalk's
+        // responsibility (conflict resolution, persistence, locking); Learned reflects its return.
+        var learned = false;
+        if (match.Confidence == MatchConfidence.High)
         {
-            FallbackLearnedCounter.Add(1, tags);
+            learned = crosswalk.TryLearnEspnToInternal(reference.EspnId, player.PlayerId);
+            if (learned)
+            {
+                FallbackLearnedCounter.Add(1, tags);
+                logger.LogDebug(
+                    "learned crosswalk mapping ESPN({EspnId}) -> internal '{InternalId}'",
+                    reference.EspnId,
+                    player.PlayerId
+                );
+            }
+        }
+        else
+        {
+            FallbackLowConfidenceCounter.Add(1, tags);
             logger.LogDebug(
-                "learned crosswalk mapping ESPN({EspnId}) -> internal '{InternalId}'",
+                "not learning low-confidence match ESPN({EspnId}) -> internal '{InternalId}' "
+                    + "(ambiguous name); served for this request only",
                 reference.EspnId,
-                match.PlayerId
+                player.PlayerId
             );
         }
 
-        return new EspnMapping(match, EspnMappingOutcome.FallbackHit, learned);
+        return new EspnMapping(player, EspnMappingOutcome.FallbackHit, learned);
     }
 }
