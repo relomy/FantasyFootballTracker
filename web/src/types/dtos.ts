@@ -91,3 +91,27 @@ export type PlayerDetail = {
   age?: number | null;
   yearsExperience?: number | null;
 };
+
+export type TrendingPlayer = {
+  player: PlayerDetail;
+  activityCount: number;
+};
+
+export type TrendingSection = {
+  activityType: "add" | "drop";
+  lookbackHours: number;
+  limit: number;
+  items: TrendingPlayer[];
+  fetchedAtUtc: string | null;
+  isStale: boolean;
+  isUnavailable: boolean;
+  isPartial: boolean;
+  omittedCount: number;
+  message: string | null;
+};
+
+export type TrendingPlayers = {
+  query: { lookbackHours: number; limit: number };
+  adds: TrendingSection;
+  drops: TrendingSection;
+};

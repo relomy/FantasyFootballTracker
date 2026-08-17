@@ -33,6 +33,11 @@ public sealed record SleeperTransactionSettings(
     int? seq = null
 );
 
+public sealed record SleeperTrendingEntry(
+    [property: JsonPropertyName("player_id")] string PlayerId,
+    int Count
+);
+
 internal sealed record SleeperPlayer(
     string? first_name,
     string? last_name,

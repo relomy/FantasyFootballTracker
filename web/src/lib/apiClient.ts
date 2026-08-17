@@ -8,6 +8,7 @@ import type {
   Player,
   PlayerOwnership,
   PlayerDetail,
+  TrendingPlayers,
 } from "@/types/dtos";
 
 /** List configured leagues (picker source), enriched with name/season. */
@@ -146,4 +147,16 @@ export async function getOwnership(
     `/api/players/${encodeURIComponent(playerId)}/ownership`,
     signal
   );
+}
+
+export async function getTrendingPlayers(
+  lookbackHours = 24,
+  limit = 25,
+  signal?: AbortSignal
+): Promise<TrendingPlayers> {
+  const query = new URLSearchParams({
+    lookbackHours: String(lookbackHours),
+    limit: String(limit),
+  });
+  return getJson<TrendingPlayers>(`/api/trending/players?${query}`, signal);
 }

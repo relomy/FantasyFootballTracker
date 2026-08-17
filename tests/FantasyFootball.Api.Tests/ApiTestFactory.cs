@@ -4,6 +4,8 @@ using System.Text.Json;
 using FantasyFootball.Api.Tests.TestLogging;
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Dtos;
+using FantasyFootball.Application.Players;
+using FantasyFootball.Application.Trending;
 using FantasyFootball.Infrastructure.Players;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -17,6 +19,7 @@ using Microsoft.Extensions.Options;
 public sealed class ApiTestFactory : WebApplicationFactory<Program>
 {
     public FakeSleeperProvider SleeperProvider { get; } = new();
+    public FakeTrendingPlayersService TrendingService { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -80,6 +83,8 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
             // Replace the provider resolver so "sleeper" resolves to a fake provider
             services.RemoveAll<IProviderResolver>();
             services.AddSingleton<IProviderResolver>(sp => new FakeResolver(SleeperProvider));
+            services.RemoveAll<ITrendingPlayersService>();
+            services.AddSingleton<ITrendingPlayersService>(TrendingService);
 
             // Replace the named Sleeper HttpClient with a stub that returns a tiny players payload.
             services.RemoveAll<IHttpClientFactory>();
@@ -185,6 +190,49 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
         {
             LastWeekRequested = week;
             return Task.FromResult<IReadOnlyList<WaiverEntryDto>>(Array.Empty<WaiverEntryDto>());
+        }
+    }
+
+    public sealed class FakeTrendingPlayersService : ITrendingPlayersService
+    {
+        public TrendingQuery? LastQuery { get; private set; }
+
+        public Task<TrendingPlayersDto> GetAsync(
+            TrendingQuery query,
+            CancellationToken ct = default
+        )
+        {
+            LastQuery = query;
+            var player = new PlayerDetail("p1", "Player One", "RB", "SF");
+            return Task.FromResult(
+                new TrendingPlayersDto(
+                    query,
+                    new TrendingSectionDto(
+                        "add",
+                        query.LookbackHours,
+                        query.Limit,
+                        [new TrendingPlayerDto(player, 9)],
+                        DateTimeOffset.Parse("2026-08-17T12:00:00Z"),
+                        false,
+                        false,
+                        false,
+                        0,
+                        null
+                    ),
+                    new TrendingSectionDto(
+                        "drop",
+                        query.LookbackHours,
+                        query.Limit,
+                        [],
+                        DateTimeOffset.Parse("2026-08-17T12:00:00Z"),
+                        true,
+                        false,
+                        false,
+                        0,
+                        "Showing stale data."
+                    )
+                )
+            );
         }
     }
 

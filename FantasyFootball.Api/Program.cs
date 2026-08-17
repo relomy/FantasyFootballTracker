@@ -7,6 +7,7 @@ using FantasyFootball.Application.Configuration;
 using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Players;
 using FantasyFootball.Application.Services;
+using FantasyFootball.Application.Trending;
 using FantasyFootball.Application.Validation;
 using FantasyFootball.Infrastructure.Configuration;
 using FantasyFootball.Infrastructure.Players;
@@ -87,6 +88,11 @@ builder.Services.AddCors(o =>
 builder.Services.AddOptions();
 builder.Services.Configure<SleeperStoreOptions>(builder.Configuration.GetSection("PlayersStore"));
 builder.Services.Configure<EspnOptions>(builder.Configuration.GetSection("Espn"));
+builder.Services.Configure<TrendingCacheOptions>(options =>
+{
+    var minutes = builder.Configuration.GetValue("Trending:CacheFreshnessMinutes", 5);
+    options.Freshness = TimeSpan.FromMinutes(Math.Max(1, minutes));
+});
 
 // Memory cache for players catalog
 builder.Services.AddMemoryCache();
@@ -234,6 +240,16 @@ if (espnEnabled)
 // Sleeper provider (if you have a concrete type)
 builder.Services.AddTransient<IFantasyProvider, SleeperProvider>();
 builder.Services.AddTransient<SleeperProvider>();
+builder.Services.AddTransient<ITrendingSignalSource, SleeperTrendingSignalSource>();
+builder.Services.AddSingleton<ITrendingClock, SystemTrendingClock>();
+builder.Services.AddSingleton<ITrendingPlayersService>(sp =>
+    new TrendingPlayersService(
+        sp.GetRequiredService<ITrendingSignalSource>(),
+        sp.GetRequiredService<IPlayersCatalog>(),
+        sp.GetRequiredService<IOptions<TrendingCacheOptions>>().Value,
+        sp.GetRequiredService<ITrendingClock>()
+    )
+);
 
 builder.Services.AddHostedService<PlayersCatalogWarmupHostedService>();
 
@@ -310,6 +326,28 @@ app.Use(
 
 // Health check
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok", time = DateTimeOffset.UtcNow }));
+
+app.MapGet(
+        "/api/trending/players",
+        async Task<IResult> (
+            int? lookbackHours,
+            int? limit,
+            [FromServices] ITrendingPlayersService trending,
+            CancellationToken ct
+        ) =>
+        {
+            var query = TrendingQuery.Normalize(
+                new TrendingQuery(lookbackHours ?? 24, limit ?? 25)
+            );
+            var result = await trending.GetAsync(query, ct);
+            return Results.Ok(result);
+        }
+    )
+    .WithName("GetTrendingPlayers")
+    .WithSummary("Get cached Sleeper Adds and Drops trending players")
+    .Produces<TrendingPlayersDto>(StatusCodes.Status200OK)
+    .ProducesProblem(StatusCodes.Status400BadRequest)
+    .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
 app.MapGet(
         "/api/leagues",

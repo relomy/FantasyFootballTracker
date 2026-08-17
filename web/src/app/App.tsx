@@ -30,6 +30,9 @@ export default function App() {
               <NavLink to="/player" className={navLinkClass}>
                 Player
               </NavLink>
+              <NavLink to="/trending" className={navLinkClass}>
+                Trending
+              </NavLink>
             </nav>
           </div>
           <ThemeToggle />
