@@ -11,6 +11,7 @@ out/
 *.userprefs
 *.csproj.user
 */Properties/launchSettings.json
+!FantasyFootball.Api/Properties/launchSettings.json
 
 # Logs and generated files
 *.log
