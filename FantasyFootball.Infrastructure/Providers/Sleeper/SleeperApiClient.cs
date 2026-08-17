@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using FantasyFootball.Application.Trending;
 using Microsoft.Extensions.Logging;
 
 namespace FantasyFootball.Infrastructure.Providers.Sleeper;
@@ -133,6 +134,31 @@ public sealed class SleeperApiClient
             );
             throw;
         }
+    }
+
+    internal async Task<IReadOnlyList<TrendingSignalEntry>> GetTrendingAsync(
+        string activityType,
+        int lookbackHours,
+        int limit,
+        CancellationToken ct = default
+    )
+    {
+        var response = await _http.GetAsync(
+            $"v1/players/nfl/trending/{activityType}?lookback_hours={lookbackHours}&limit={limit}",
+            ct
+        );
+        response.EnsureSuccessStatusCode();
+        await using var stream = await response.Content.ReadAsStreamAsync(ct);
+        var entries = await JsonSerializer.DeserializeAsync<List<SleeperTrendingEntry>>(
+            stream,
+            _jsonOptions,
+            ct
+        );
+
+        return entries?
+            .Select(entry => new TrendingSignalEntry(entry.PlayerId, entry.Count))
+            .ToList()
+            ?? [];
     }
 
     // --- Players (big payload; use ETag + conditional GET) ----------------------

@@ -15,7 +15,7 @@ export default defineConfig(({ mode }) => {
         ? undefined
         : {
             "/api": {
-              target: "http://localhost:5059", // change if your API port differs
+              target: "http://localhost:5231",
               changeOrigin: true,
             },
           },
