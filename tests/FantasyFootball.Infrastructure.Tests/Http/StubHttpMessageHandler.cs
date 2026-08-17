@@ -11,6 +11,8 @@ internal sealed class StubHttpMessageHandler : HttpMessageHandler
 {
     private readonly Dictionary<string, HttpResponseMessage> _map = new();
 
+    public List<string> RequestedPaths { get; } = [];
+
     public void AddJson(
         string path,
         string json,
@@ -41,8 +43,15 @@ internal sealed class StubHttpMessageHandler : HttpMessageHandler
         CancellationToken cancellationToken
     )
     {
-        var key = request.RequestUri!.AbsolutePath.TrimStart('/');
+        var key = request.RequestUri!.PathAndQuery.TrimStart('/');
+        RequestedPaths.Add(key);
         if (_map.TryGetValue(key, out var resp))
+        {
+            return Task.FromResult(resp);
+        }
+
+        var pathOnly = request.RequestUri.AbsolutePath.TrimStart('/');
+        if (_map.TryGetValue(pathOnly, out resp))
         {
             return Task.FromResult(resp);
         }
