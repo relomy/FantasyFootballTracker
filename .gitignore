@@ -45,3 +45,4 @@ other/
 
 # Claude Code local tooling/state (worktrees, memory, session, launch config)
 .claude/
+.worktrees/
