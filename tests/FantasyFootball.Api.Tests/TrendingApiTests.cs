@@ -1,9 +1,18 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using FantasyFootball.Application.Ownership;
 using FantasyFootball.Application.Trending;
 
 public sealed class TrendingApiTests : IClassFixture<ApiTestFactory>
 {
+    // Mirror the API's JSON contract: camelCase strings for enums (e.g. ownership availability).
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+    };
+
     private readonly ApiTestFactory _factory;
 
     public TrendingApiTests(ApiTestFactory factory) => _factory = factory;
@@ -15,10 +24,27 @@ public sealed class TrendingApiTests : IClassFixture<ApiTestFactory>
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(new TrendingQuery(24, 25), _factory.TrendingService.LastQuery);
-        var body = await response.Content.ReadFromJsonAsync<TrendingPlayersDto>();
+        var body = await response.Content.ReadFromJsonAsync<TrendingPlayersDto>(Json);
         Assert.NotNull(body);
         Assert.Equal("Player One", body!.Adds.Items.Single().Player.FullName);
         Assert.True(body.Drops.IsStale);
+    }
+
+    [Fact]
+    public async Task Trending_result_serializes_the_compact_ownership_summary()
+    {
+        var response = await _factory.CreateClient().GetAsync("/api/trending/players");
+
+        var body = await response.Content.ReadFromJsonAsync<TrendingPlayersDto>(Json);
+        var ownership = body!.Adds.Items.Single().Ownership;
+
+        Assert.NotNull(ownership);
+        Assert.Equal(OwnershipAvailability.AvailableInSome, ownership!.Availability);
+        Assert.Equal(1, ownership.OwnedLeagues);
+        Assert.Equal(3, ownership.CheckedLeagues);
+        Assert.Equal("League One", ownership.OwnedIn.Single().LeagueName);
+        // Ownership freshness is carried separately from the trending signal's freshness.
+        Assert.NotEqual(body.Adds.FetchedAtUtc, ownership.AsOfUtc);
     }
 
     [Fact]
