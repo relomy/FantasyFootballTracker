@@ -12,7 +12,12 @@ internal sealed record SleeperUser(
 
 internal sealed record SleeperUserMetadata(string? team_name);
 
-internal sealed record SleeperRoster(int roster_id, string? owner_id, List<string>? players);
+internal sealed record SleeperRoster(
+    int roster_id,
+    string? owner_id,
+    List<string>? players,
+    List<string>? co_owners = null
+);
 
 internal sealed record SleeperState(string season_type, int? week);
 

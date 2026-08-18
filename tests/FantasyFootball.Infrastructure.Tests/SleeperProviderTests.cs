@@ -176,6 +176,36 @@ public class SleeperProviderTests
     }
 
     [Fact]
+    public async Task GetRostersAsync_Surfaces_Owner_Identity_Tokens_Including_CoOwners_And_Usernames()
+    {
+        var (sut, _) = BuildProviderWithStub(
+            new Dictionary<string, string>
+            {
+                ["v1/league/demo-league/users"] = """
+                [
+                  { "user_id":"u1", "display_name":"Alice", "username":"alice_h" },
+                  { "user_id":"u2", "display_name":"Bob",   "username":"bob_h" }
+                ]
+                """,
+                ["v1/league/demo-league/rosters"] = """
+                [
+                  { "roster_id":1, "owner_id":"u1", "co_owners":["u2"], "players": ["p-101"] }
+                ]
+                """,
+            }
+        );
+
+        var roster = await sut.GetRostersAsync("demo-league");
+        var team = Assert.Single(roster.Teams);
+
+        // Owner and co-owner each contribute BOTH their user_id and their username as tokens.
+        Assert.Contains("u1", team.Team.OwnerIdentityTokens);
+        Assert.Contains("alice_h", team.Team.OwnerIdentityTokens);
+        Assert.Contains("u2", team.Team.OwnerIdentityTokens);
+        Assert.Contains("bob_h", team.Team.OwnerIdentityTokens);
+    }
+
+    [Fact]
     public async Task GetWaiversAsync_Maps_Waiver_Transactions()
     {
         var (sut, _) = BuildProviderWithStub(

@@ -99,6 +99,13 @@ public sealed class EspnTeamRoster
     public string TeamId { get; set; } = "0";
     public string TeamName { get; set; } = "";
     public string? Owner { get; set; } = "";
+
+    /// <summary>
+    /// Owner SWID(s) for this team, threaded up from the league-website metadata (a list, to carry
+    /// co-owners). These are the team's ESPN owner identity tokens; the ownership service compares
+    /// them against the caller's <c>Espn.Swid</c>. See docs/adr/0003.
+    /// </summary>
+    public IReadOnlyList<string> OwnerSwids { get; set; } = Array.Empty<string>();
     public List<EspnRosterPlayer> Players { get; set; } = new();
 
     public override string ToString() => $"{Owner} {TeamName} ({TeamId}): {Players.Count} players";

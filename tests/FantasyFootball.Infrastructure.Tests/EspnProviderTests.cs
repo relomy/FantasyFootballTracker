@@ -107,6 +107,33 @@ public sealed class EspnProviderTests
     }
 
     [Fact]
+    public async Task GetRosters_SurfacesOwnerSwids_AsOwnerIdentityTokens()
+    {
+        var client = new FakeEspnClient(
+            rosters: new[]
+            {
+                new EspnTeamRoster
+                {
+                    TeamId = "t1",
+                    TeamName = "Alpha",
+                    Owner = "Owner A",
+                    OwnerSwids = new[] { "{SWID-1}", "{SWID-2}" },
+                    Players = { Roster("111") },
+                },
+            }
+        );
+
+        var mapper = new FakeMapper(new() { ["111"] = Hit("pA", "Alice Runner") });
+        var p = CreateProvider(client: client, mapper: mapper);
+
+        var roster = await p.GetRostersAsync("L-1", CancellationToken.None);
+        var team = Assert.Single(roster.Teams);
+
+        // The team's owner SWIDs are threaded up as its owner identity tokens; no matching here.
+        Assert.Equal(new[] { "{SWID-1}", "{SWID-2}" }, team.Team.OwnerIdentityTokens);
+    }
+
+    [Fact]
     public async Task GetRosters_ForwardsFullReferenceToMapper()
     {
         var client = new FakeEspnClient(
