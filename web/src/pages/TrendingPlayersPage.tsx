@@ -131,15 +131,37 @@ const availabilityStyles: Record<
   unknown: { label: "Unknown", className: "border-muted text-muted-foreground" },
 };
 
+function ownershipTooltip(ownership: OwnershipSummary | null): string | undefined {
+  if (!ownership) return undefined;
+  if (ownership.availability === "owned" || ownership.availability === "availableInSome") {
+    const free = ownership.availableIn.map((l) => l.leagueName);
+    const rostered = ownership.ownedIn.map((l) =>
+      l.teamName ? `${l.leagueName} (${l.teamName})` : l.leagueName
+    );
+    const parts: string[] = [];
+    if (free.length) parts.push(`Free in: ${free.join(", ")}`);
+    if (rostered.length) parts.push(`Rostered in: ${rostered.join(", ")}`);
+    return parts.join("\n") || undefined;
+  }
+  return undefined;
+}
+
 function OwnershipRow({ ownership }: { ownership: OwnershipSummary | null }) {
   // A null summary means enrichment did not attach ownership for this player — treat as Unknown.
   const availability = ownership?.availability ?? "unknown";
   const style = availabilityStyles[availability];
   const showCounts = ownership !== null && availability !== "unknown";
+  const tooltip = ownershipTooltip(ownership);
 
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-      <Badge variant="outline" className={style.className}>{style.label}</Badge>
+      <Badge
+        variant="outline"
+        className={`${style.className}${tooltip ? " cursor-help" : ""}`}
+        title={tooltip}
+      >
+        {style.label}
+      </Badge>
       {showCounts && (
         <span>
           {ownership!.ownedLeagues}/{ownership!.checkedLeagues} leagues

@@ -100,10 +100,13 @@ export type OwnershipAvailability =
   | "owned" // owned in every configured league checked
   | "unknown"; // ownership data unavailable
 
-export type OwnedLeagueRef = {
+export type LeagueRef = {
   provider: string;
   leagueId: string;
   leagueName: string;
+};
+
+export type OwnedLeagueRef = LeagueRef & {
   teamName: string | null;
 };
 
@@ -112,7 +115,8 @@ export type OwnershipSummary = {
   ownedLeagues: number;
   checkedLeagues: number;
   unavailableLeagues: number;
-  ownedIn: OwnedLeagueRef[];
+  ownedIn: OwnedLeagueRef[]; // leagues where rostered (with team) — powers the Owned tooltip
+  availableIn: LeagueRef[]; // leagues where free — powers the Available-in-some tooltip
   asOfUtc: string | null; // ownership freshness, separate from trending freshness
 };
 
