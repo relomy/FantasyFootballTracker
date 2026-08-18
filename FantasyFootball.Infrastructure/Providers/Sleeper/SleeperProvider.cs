@@ -57,12 +57,13 @@ public sealed class SleeperProvider : IFantasyProvider
             return new RosterDto(leagueId, []);
         }
 
-        // map user_id -> (owner display name, team name from metadata.team_name if present)
+        // map user_id -> (owner display name, username handle, team name from metadata.team_name)
         var usersById = users.ToDictionary(
             u => u.user_id,
             u => new
             {
                 OwnerName = u.display_name ?? u.username ?? u.user_id,
+                Username = u.username,
                 TeamName = u.metadata?.team_name,
             },
             StringComparer.Ordinal
@@ -77,7 +78,32 @@ public sealed class SleeperProvider : IFantasyProvider
                 var ownerName = info.OwnerName ?? "Unassigned";
                 var teamName = info.TeamName ?? $"Team {ownerName}";
 
-                var team = new TeamDto($"r{r.roster_id}", teamName, ownerName);
+                // Owner identity tokens: for the owner and each co-owner, surface BOTH the durable
+                // user_id and the (mutable) username, so a configured handle or id both match. The
+                // ownership service — not this provider — decides which team is the caller's.
+                var tokens = new List<string>();
+                foreach (
+                    var oid in new[] { r.owner_id }.Concat(
+                        r.co_owners ?? Enumerable.Empty<string>()
+                    )
+                )
+                {
+                    if (string.IsNullOrWhiteSpace(oid))
+                        continue;
+                    tokens.Add(oid); // user_id token
+                    if (
+                        usersById.TryGetValue(oid, out var ownerInfo)
+                        && !string.IsNullOrWhiteSpace(ownerInfo.Username)
+                    )
+                    {
+                        tokens.Add(ownerInfo.Username!); // username token
+                    }
+                }
+
+                var team = new TeamDto($"r{r.roster_id}", teamName, ownerName)
+                {
+                    OwnerIdentityTokens = tokens.Distinct(StringComparer.Ordinal).ToList(),
+                };
 
                 var playerDtos = new List<PlayerDto>();
                 foreach (var pid in r.players ?? Enumerable.Empty<string>())
