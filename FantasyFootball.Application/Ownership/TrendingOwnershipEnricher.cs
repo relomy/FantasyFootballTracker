@@ -38,17 +38,33 @@ public sealed class TrendingOwnershipEnricher(
         if (ids.Length == 0)
             return new Dictionary<string, OwnershipSummary>(StringComparer.Ordinal);
 
-        var configured = _leagues
-            .SelectMany(kvp =>
-                kvp.Value.Distinct(StringComparer.Ordinal)
-                    .Select(id => (Provider: kvp.Key.Trim(), LeagueId: id))
-            )
-            .ToList();
+        // Resolve each provider once and skip any that is unknown/misconfigured (matching
+        // PlayerOwnershipService: a bad provider in config is a safe skip, not a transient outage).
+        var fetches = new List<Task<LeagueOwnership?>>();
+        foreach (var kvp in _leagues)
+        {
+            var providerName = kvp.Key.Trim();
+            IFantasyProvider? provider;
+            try
+            {
+                provider = _resolver.Resolve(providerName);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                continue; // unknown provider in config, safely skip its leagues
+            }
+
+            if (provider is null)
+                continue;
+
+            foreach (var leagueId in kvp.Value.Distinct(StringComparer.Ordinal))
+            {
+                fetches.Add(FetchLeagueAsync(provider, providerName, leagueId, ct));
+            }
+        }
 
         // Fetch every configured league's rosters once, in parallel.
-        var leagues = await Task.WhenAll(
-            configured.Select(c => FetchLeagueAsync(c.Provider, c.LeagueId, ct))
-        );
+        var leagueOwnerships = await Task.WhenAll(fetches);
 
         var now = _clock.Now;
         var map = new Dictionary<string, OwnershipSummary>(ids.Length, StringComparer.Ordinal);
@@ -59,8 +75,9 @@ public sealed class TrendingOwnershipEnricher(
             var checkedLeagues = 0;
             var unavailable = 0;
             var ownedIn = new List<OwnedLeagueRef>();
+            var availableIn = new List<LeagueRef>();
 
-            foreach (var league in leagues)
+            foreach (var league in leagueOwnerships)
             {
                 if (league is null)
                 {
@@ -77,6 +94,7 @@ public sealed class TrendingOwnershipEnricher(
                 else if (league.DataComplete)
                 {
                     checkedLeagues++; // a trustworthy "not owned"
+                    availableIn.Add(new LeagueRef(league.Provider, league.LeagueId, league.LeagueName));
                 }
                 else
                 {
@@ -87,23 +105,23 @@ public sealed class TrendingOwnershipEnricher(
             }
 
             var asOf = checkedLeagues > 0 ? now : (DateTimeOffset?)null;
-            map[id] = OwnershipSummary.From(owned, checkedLeagues, unavailable, ownedIn, asOf);
+            map[id] = OwnershipSummary.From(owned, checkedLeagues, unavailable, ownedIn, availableIn, asOf);
         }
 
         return map;
     }
 
     private async Task<LeagueOwnership?> FetchLeagueAsync(
-        string provider,
+        IFantasyProvider provider,
+        string providerName,
         string leagueId,
         CancellationToken ct
     )
     {
         try
         {
-            var fantasyProvider = _resolver.Resolve(provider);
-            var rosterTask = fantasyProvider.GetRostersAsync(leagueId, ct);
-            var nameTask = SafeLeagueNameAsync(fantasyProvider, leagueId, ct);
+            var rosterTask = provider.GetRostersAsync(leagueId, ct);
+            var nameTask = SafeLeagueNameAsync(provider, leagueId, ct);
             await Task.WhenAll(rosterTask, nameTask);
 
             var roster = rosterTask.Result;
@@ -117,7 +135,7 @@ public sealed class TrendingOwnershipEnricher(
             }
 
             return new LeagueOwnership(
-                provider,
+                providerName,
                 leagueId,
                 nameTask.Result ?? leagueId,
                 owners,

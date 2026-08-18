@@ -59,7 +59,15 @@ public sealed class OwnershipEnrichingTrendingPlayersServiceTests
         new(new PlayerDetail(id, id, "RB", "SF"), count);
 
     private static OwnershipSummary Summary(string id, OwnershipAvailability availability) =>
-        new(availability, 0, 3, 0, Array.Empty<OwnedLeagueRef>(), DateTimeOffset.UnixEpoch);
+        new(
+            availability,
+            0,
+            3,
+            0,
+            Array.Empty<OwnedLeagueRef>(),
+            Array.Empty<LeagueRef>(),
+            DateTimeOffset.UnixEpoch
+        );
 
     private sealed class FakeTrending(
         IReadOnlyList<TrendingPlayerDto> adds,
