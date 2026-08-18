@@ -328,7 +328,12 @@ function WaiversSection({
                         {w.playerAdded && (
                           <div>
                             <span className="text-emerald-600">+</span>{" "}
-                            {w.playerAdded.fullName}{" "}
+                            <Link
+                              to={`/player?playerId=${encodeURIComponent(w.playerAdded.playerId)}`}
+                              className="hover:underline"
+                            >
+                              {w.playerAdded.fullName}
+                            </Link>{" "}
                             <span className="opacity-60">
                               ({w.playerAdded.position})
                             </span>
@@ -337,7 +342,12 @@ function WaiversSection({
                         {w.playerDropped && (
                           <div>
                             <span className="text-red-600">-</span>{" "}
-                            {w.playerDropped.fullName}{" "}
+                            <Link
+                              to={`/player?playerId=${encodeURIComponent(w.playerDropped.playerId)}`}
+                              className="hover:underline"
+                            >
+                              {w.playerDropped.fullName}
+                            </Link>{" "}
                             <span className="opacity-60">
                               ({w.playerDropped.position})
                             </span>
