@@ -1,3 +1,4 @@
+using FantasyFootball.Application.Ownership;
 using FantasyFootball.Application.Players;
 
 namespace FantasyFootball.Application.Trending;
@@ -35,7 +36,13 @@ public sealed record TrendingQuery(int LookbackHours = 24, int Limit = 25)
     }
 }
 
-public sealed record TrendingPlayerDto(PlayerDetail Player, int ActivityCount);
+// Ownership is null until the trending result is enriched across configured leagues; the enrichment
+// is layered on separately so trending caching and ownership freshness stay independent.
+public sealed record TrendingPlayerDto(
+    PlayerDetail Player,
+    int ActivityCount,
+    OwnershipSummary? Ownership = null
+);
 
 public sealed record TrendingSectionDto(
     string ActivityType,
