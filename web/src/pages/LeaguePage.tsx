@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useLeaguesQuery } from "@/queries/leagues";
 import { useLeagueQuery } from "@/queries/league";
 import { useRostersQuery } from "@/queries/roster";
@@ -235,12 +235,15 @@ function RostersSection({
                     <TableCell>
                       <div className="flex flex-wrap gap-2">
                         {t.players.slice(0, 8).map((p) => (
-                          <Badge
+                          <Link
                             key={p.playerId}
-                            className="bg-emerald-700 text-white hover:bg-emerald-800"
+                            to={`/player?playerId=${encodeURIComponent(p.playerId)}`}
+                            className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
-                            {p.fullName} · {p.position}
-                          </Badge>
+                            <Badge className="bg-emerald-700 text-white hover:bg-emerald-800">
+                              {p.fullName} · {p.position}
+                            </Badge>
+                          </Link>
                         ))}
                         {t.players.length > 8 && (
                           <span className="text-xs opacity-60">
