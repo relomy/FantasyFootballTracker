@@ -4,6 +4,7 @@ using System.Text.Json;
 using FantasyFootball.Api.Tests.TestLogging;
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Dtos;
+using FantasyFootball.Application.Ownership;
 using FantasyFootball.Application.Players;
 using FantasyFootball.Application.Trending;
 using FantasyFootball.Infrastructure.Players;
@@ -204,6 +205,14 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
         {
             LastQuery = query;
             var player = new PlayerDetail("p1", "Player One", "RB", "SF");
+            var ownership = new OwnershipSummary(
+                OwnershipAvailability.AvailableInSome,
+                OwnedLeagues: 1,
+                CheckedLeagues: 3,
+                UnavailableLeagues: 0,
+                OwnedIn: new[] { new OwnedLeagueRef("sleeper", "L1", "League One", "Team 9") },
+                AsOfUtc: DateTimeOffset.Parse("2026-08-17T11:59:00Z")
+            );
             return Task.FromResult(
                 new TrendingPlayersDto(
                     query,
@@ -211,7 +220,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
                         "add",
                         query.LookbackHours,
                         query.Limit,
-                        [new TrendingPlayerDto(player, 9)],
+                        [new TrendingPlayerDto(player, 9, ownership)],
                         DateTimeOffset.Parse("2026-08-17T12:00:00Z"),
                         false,
                         false,
