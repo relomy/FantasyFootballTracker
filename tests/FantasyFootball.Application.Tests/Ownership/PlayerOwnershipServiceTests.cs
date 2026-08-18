@@ -92,7 +92,7 @@ public sealed class PlayerOwnershipServiceTests
     {
         var leagues = new LeaguesOptions { ["sleeper"] = new List<string> { "L1" } };
         var snapshot = new PlayersSnapshot(
-            new Dictionary<string, PlayerLite>
+            new Dictionary<string, PlayerDetail>
             {
                 [PlayerId] = new(PlayerId, PlayerName, "TE", "DET"),
             }
@@ -125,7 +125,7 @@ public sealed class PlayerOwnershipServiceTests
     {
         var leagues = new LeaguesOptions { ["sleeper"] = new List<string> { "L1" } };
         var snapshot = new PlayersSnapshot(
-            new Dictionary<string, PlayerLite>
+            new Dictionary<string, PlayerDetail>
             {
                 [PlayerId] = new(PlayerId, PlayerName, "TE", "DET"),
             }
