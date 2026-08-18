@@ -5,6 +5,7 @@ using FantasyFootball.Api.ErrorHandling;
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Configuration;
 using FantasyFootball.Application.Dtos;
+using FantasyFootball.Application.Ownership;
 using FantasyFootball.Application.Players;
 using FantasyFootball.Application.Services;
 using FantasyFootball.Application.Trending;
@@ -49,6 +50,12 @@ builder.Services.AddHttpLogging(o =>
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
+    // Serialize enums as camelCase strings (e.g. ownership availability) for a stable JSON contract.
+    options.SerializerOptions.Converters.Add(
+        new System.Text.Json.Serialization.JsonStringEnumConverter(
+            System.Text.Json.JsonNamingPolicy.CamelCase
+        )
+    );
 });
 
 // ---------- Swagger/OpenAPI
@@ -242,12 +249,21 @@ builder.Services.AddTransient<IFantasyProvider, SleeperProvider>();
 builder.Services.AddTransient<SleeperProvider>();
 builder.Services.AddTransient<ITrendingSignalSource, SleeperTrendingSignalSource>();
 builder.Services.AddSingleton<ITrendingClock, SystemTrendingClock>();
-builder.Services.AddSingleton<ITrendingPlayersService>(sp =>
+// Cached Sleeper trending signal (holds the in-memory cache).
+builder.Services.AddSingleton<TrendingPlayersService>(sp =>
     new TrendingPlayersService(
         sp.GetRequiredService<ITrendingSignalSource>(),
         sp.GetRequiredService<IPlayersCatalog>(),
         sp.GetRequiredService<IOptions<TrendingCacheOptions>>().Value,
         sp.GetRequiredService<ITrendingClock>()
+    )
+);
+// Cross-league ownership enrichment, layered over the cached signal.
+builder.Services.AddSingleton<ITrendingOwnershipEnricher, TrendingOwnershipEnricher>();
+builder.Services.AddSingleton<ITrendingPlayersService>(sp =>
+    new OwnershipEnrichingTrendingPlayersService(
+        sp.GetRequiredService<TrendingPlayersService>(),
+        sp.GetRequiredService<ITrendingOwnershipEnricher>()
     )
 );
 

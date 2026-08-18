@@ -1,0 +1,66 @@
+using FantasyFootball.Application.Ownership;
+
+namespace FantasyFootball.Application.Trending;
+
+/// <summary>
+/// Decorates the cached trending service, attaching a cross-league ownership summary to each hydrated
+/// player. Ownership is computed off the trending cache so its freshness (<see
+/// cref="OwnershipSummary.AsOfUtc"/>) stays distinct from the Sleeper signal's freshness, and a
+/// failure to enrich never removes the trending result — items simply keep a null (Unknown) summary.
+/// </summary>
+public sealed class OwnershipEnrichingTrendingPlayersService(
+    ITrendingPlayersService inner,
+    ITrendingOwnershipEnricher enricher
+) : ITrendingPlayersService
+{
+    private readonly ITrendingPlayersService _inner = inner;
+    private readonly ITrendingOwnershipEnricher _enricher = enricher;
+
+    public async Task<TrendingPlayersDto> GetAsync(
+        TrendingQuery query,
+        CancellationToken ct = default
+    )
+    {
+        var dto = await _inner.GetAsync(query, ct);
+
+        var ids = dto
+            .Adds.Items.Concat(dto.Drops.Items)
+            .Select(item => item.Player.PlayerId)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+        if (ids.Length == 0)
+            return dto;
+
+        IReadOnlyDictionary<string, OwnershipSummary> summaries;
+        try
+        {
+            summaries = await _enricher.SummarizeAsync(ids, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return dto; // enrichment must never hide the trending result
+        }
+
+        return dto with
+        {
+            Adds = Enrich(dto.Adds, summaries),
+            Drops = Enrich(dto.Drops, summaries),
+        };
+    }
+
+    private static TrendingSectionDto Enrich(
+        TrendingSectionDto section,
+        IReadOnlyDictionary<string, OwnershipSummary> summaries
+    ) =>
+        section with
+        {
+            Items = section
+                .Items.Select(item =>
+                    summaries.TryGetValue(item.Player.PlayerId, out var summary)
+                        ? item with { Ownership = summary }
+                        : item
+                )
+                .ToList(),
+        };
+}

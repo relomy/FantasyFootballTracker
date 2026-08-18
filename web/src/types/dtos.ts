@@ -92,9 +92,38 @@ export type PlayerDetail = {
   yearsExperience?: number | null;
 };
 
+// Compact cross-league availability, scanned across all configured leagues.
+// Distinct from full ownership detail (league/team/owner) at GET /api/players/{id}/ownership.
+export type OwnershipAvailability =
+  | "available" // owned in 0 configured leagues
+  | "availableInSome" // owned in fewer than all
+  | "owned" // owned in every configured league checked
+  | "unknown"; // ownership data unavailable
+
+export type LeagueRef = {
+  provider: string;
+  leagueId: string;
+  leagueName: string;
+};
+
+export type OwnedLeagueRef = LeagueRef & {
+  teamName: string | null;
+};
+
+export type OwnershipSummary = {
+  availability: OwnershipAvailability;
+  ownedLeagues: number;
+  checkedLeagues: number;
+  unavailableLeagues: number;
+  ownedIn: OwnedLeagueRef[]; // leagues where rostered (with team) — powers the Owned tooltip
+  availableIn: LeagueRef[]; // leagues where free — powers the Available-in-some tooltip
+  asOfUtc: string | null; // ownership freshness, separate from trending freshness
+};
+
 export type TrendingPlayer = {
   player: PlayerDetail;
   activityCount: number;
+  ownership: OwnershipSummary | null;
 };
 
 export type TrendingSection = {
