@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useDebounce } from "use-debounce";
 import {
   Command,
@@ -32,10 +33,29 @@ type RecentItem = {
 const MAX_RECENTS = 5;
 
 export default function PlayerSearch() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlPlayerId = searchParams.get("playerId");
   const [query, setQuery] = useState("");
   const [debouncedQuery] = useDebounce(query, 300);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // URL wins over the last-viewed fallback so deep links resolve on first render.
+  const [selectedId, setSelectedId] = useState<string | null>(
+    () => urlPlayerId ?? localStorage.getItem(LastSelectedKey)
+  );
   const [recents, setRecents] = useState<RecentItem[]>([]);
+
+  // The URL is the source of truth for the selected player, so deep links and the
+  // "open player" link from a trending result load that player, not the last one viewed.
+  function selectPlayer(playerId: string) {
+    setSelectedId(playerId);
+    localStorage.setItem(LastSelectedKey, playerId);
+    setSearchParams(
+      (prev) => {
+        prev.set("playerId", playerId);
+        return prev;
+      },
+      { replace: true }
+    );
+  }
 
   const showRecents = recents.length > 0 && query.trim().length === 0;
 
@@ -91,11 +111,12 @@ export default function PlayerSearch() {
     }
   }, [ownership, loadingOwnership, ownershipError]);
 
+  // Follow later URL changes (back/forward, or clicking another trending link while mounted).
   useEffect(() => {
-    const saved = localStorage.getItem(LastSelectedKey);
-    if (saved) {
-      setSelectedId(saved);
-    }
+    if (urlPlayerId) setSelectedId(urlPlayerId);
+  }, [urlPlayerId]);
+
+  useEffect(() => {
     const raw = localStorage.getItem(RecentPlayersKey);
     if (raw) {
       try {
@@ -172,8 +193,7 @@ export default function PlayerSearch() {
                       value={r.fullName}
                       onSelect={() => {
                         setQuery(r.fullName);
-                        setSelectedId(r.playerId);
-                        localStorage.setItem(LastSelectedKey, r.playerId);
+                        selectPlayer(r.playerId);
                       }}
                     >
                       <div className="flex w-full items-center justify-between gap-4">
@@ -211,9 +231,8 @@ export default function PlayerSearch() {
                       "
                   value={s.fullName}
                   onSelect={() => {
-                    setSelectedId(s.playerId);
+                    selectPlayer(s.playerId);
                     setQuery(s.fullName);
-                    localStorage.setItem(LastSelectedKey, s.playerId);
                     saveRecent({
                       playerId: s.playerId,
                       fullName: s.fullName,
