@@ -67,6 +67,18 @@ others.
 for scanning a group of players. It is distinct from full ownership details, which identify the
 league, team, and owner for each configured league.
 
+**Availability** — the ownership summary's headline state, derived from the configured leagues whose
+ownership could actually be checked:
+
+- **Available** — owned in zero of the checked leagues.
+- **Available in some** — owned in some, but fewer than all, checked leagues.
+- **Owned** — owned in every checked league.
+- **Unknown** — no configured league's ownership could be determined.
+
+Leagues whose ownership could not be determined (a provider failure, or a roster with an unmapped
+remainder where the player is absent) are excluded from the denominator and reported separately as an
+unavailable count, so a partial answer is degraded honestly rather than hidden.
+
 **Sleeper trending signal** — a market-activity signal sourced from Sleeper and enriched with
 ownership information from the tracker's configured leagues, which may include other providers.
 
