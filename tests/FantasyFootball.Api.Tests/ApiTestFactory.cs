@@ -211,6 +211,11 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
                 CheckedLeagues: 3,
                 UnavailableLeagues: 0,
                 OwnedIn: new[] { new OwnedLeagueRef("sleeper", "L1", "League One", "Team 9") },
+                AvailableIn: new[]
+                {
+                    new LeagueRef("sleeper", "L2", "League Two"),
+                    new LeagueRef("sleeper", "L3", "League Three"),
+                },
                 AsOfUtc: DateTimeOffset.Parse("2026-08-17T11:59:00Z")
             );
             return Task.FromResult(

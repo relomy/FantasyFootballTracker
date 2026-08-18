@@ -37,6 +37,8 @@ public sealed class TrendingOwnershipEnricherTests
         var owned = Assert.Single(s.OwnedIn);
         Assert.Equal("L1", owned.LeagueId);
         Assert.Equal("Team 9", owned.TeamName);
+        var free = Assert.Single(s.AvailableIn); // L2, where the player is a free agent
+        Assert.Equal("L2", free.LeagueId);
     }
 
     [Fact]
@@ -86,7 +88,8 @@ public sealed class TrendingOwnershipEnricherTests
 
         var s = (await sut.SummarizeAsync(new[] { "p1" }))["p1"];
 
-        Assert.Equal(OwnershipAvailability.Owned, s.Availability); // owned in all *checked*
+        // Owned in the only checked league, but 1 league is unverified -> not a full "Owned".
+        Assert.Equal(OwnershipAvailability.AvailableInSome, s.Availability);
         Assert.Equal(1, s.OwnedLeagues);
         Assert.Equal(1, s.CheckedLeagues);
         Assert.Equal(1, s.UnavailableLeagues);
@@ -122,7 +125,8 @@ public sealed class TrendingOwnershipEnricherTests
 
         var s = (await sut.SummarizeAsync(new[] { "p1" }))["p1"];
 
-        Assert.Equal(OwnershipAvailability.Owned, s.Availability); // owned in the only checked league
+        // Owned in the only checked league, but L2 is indeterminate -> not a full "Owned".
+        Assert.Equal(OwnershipAvailability.AvailableInSome, s.Availability);
         Assert.Equal(1, s.OwnedLeagues);
         Assert.Equal(1, s.CheckedLeagues);
         Assert.Equal(1, s.UnavailableLeagues); // L2 indeterminate
