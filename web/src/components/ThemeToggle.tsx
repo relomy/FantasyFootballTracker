@@ -15,8 +15,8 @@ const STORAGE_KEY = "fft-theme";
 
 export default function ThemeToggle() {
   const [mode, setMode] = useState<Mode>(() => {
-    const saved =
-      (localStorage.getItem(STORAGE_KEY) as Mode | null) ?? "system";
+    // Dark-first: new visitors open in dark mode; a saved choice still wins.
+    const saved = (localStorage.getItem(STORAGE_KEY) as Mode | null) ?? "dark";
     return saved;
   });
 
