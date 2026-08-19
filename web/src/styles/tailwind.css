@@ -1,11 +1,16 @@
 /* TODO @config line should not be necessary? */
 @config "../../tailwind.config.js";
 @import "tailwindcss";
+@import "./tokens.css";
 
 @layer base {
   :root {
     /* Let the browser know we support both themes */
     color-scheme: light dark;
+  }
+
+  .dark {
+    color-scheme: dark;
   }
 
   html,
@@ -14,9 +19,13 @@
     height: 100%;
   }
 
-  /* App-wide background + text, matching what you already use */
+  /* App-wide surface + text pulled from the design system tokens. */
   body {
-    /* @apply bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100; */
-    @apply bg-zinc-50 dark:bg-zinc-900;
+    @apply bg-background text-foreground;
+  }
+
+  /* Consistent, visible focus for keyboard users across the product. */
+  :focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
   }
 }

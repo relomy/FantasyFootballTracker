@@ -4,8 +4,22 @@ import { AlertTriangle, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useTrendingPlayers } from "@/queries/trending";
-import type { OwnershipSummary, TrendingPlayer, TrendingSection } from "@/types/dtos";
+import type {
+  OwnershipAvailability,
+  OwnershipSummary,
+  TrendingPlayer,
+  TrendingSection,
+} from "@/types/dtos";
 
 const lookbacks = [
   { value: 4, label: "4 hours" },
@@ -13,10 +27,24 @@ const lookbacks = [
   { value: 168, label: "7 days" },
 ];
 
+// A null summary means enrichment did not attach ownership for this player, which
+// the glossary treats as Unknown. Kept in one place so the filter and the badge agree.
+const resolveAvailability = (ownership: OwnershipSummary | null): OwnershipAvailability =>
+  ownership?.availability ?? "unknown";
+
+const availabilityFilters: { value: OwnershipAvailability | "all"; label: string }[] = [
+  { value: "all", label: "All availability" },
+  { value: "available", label: "Available" },
+  { value: "availableInSome", label: "Available in some" },
+  { value: "owned", label: "Owned" },
+  { value: "unknown", label: "Unknown" },
+];
+
 export default function TrendingPlayersPage() {
   const [lookbackHours, setLookbackHours] = useState(24);
   const [query, setQuery] = useState("");
   const [position, setPosition] = useState("all");
+  const [availability, setAvailability] = useState<OwnershipAvailability | "all">("all");
   const trending = useTrendingPlayers(lookbackHours);
 
   const positions = useMemo(() => {
@@ -25,10 +53,12 @@ export default function TrendingPlayersPage() {
   }, [trending.data]);
 
   const filter = (section: TrendingSection) =>
-    section.items.filter(({ player }: TrendingPlayer) => {
+    section.items.filter(({ player, ownership }: TrendingPlayer) => {
       const matchesName = player.fullName.toLowerCase().includes(query.toLowerCase());
       const matchesPosition = position === "all" || player.position === position;
-      return matchesName && matchesPosition;
+      const matchesAvailability =
+        availability === "all" || resolveAvailability(ownership) === availability;
+      return matchesName && matchesPosition && matchesAvailability;
     });
 
   return (
@@ -44,35 +74,95 @@ export default function TrendingPlayersPage() {
             Explore the most active players across the configured market signal.
           </p>
         </div>
-        <label className="text-sm">
-          <span className="mb-1 block text-xs font-medium text-muted-foreground">Lookback</span>
-          <select
-            className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-            value={lookbackHours}
-            onChange={(event) => setLookbackHours(Number(event.target.value))}
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="lookback" className="text-xs font-medium text-muted-foreground">
+            Lookback
+          </Label>
+          <Select
+            value={String(lookbackHours)}
+            onValueChange={(value) => setLookbackHours(Number(value))}
           >
-            {lookbacks.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-          </select>
-        </label>
-      </div>
-
-      <div className="flex flex-wrap gap-3 rounded-lg border bg-card p-3">
-        <div className="relative min-w-64 flex-1">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a player..." className="pl-9" />
+            <SelectTrigger id="lookback" className="w-[160px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {lookbacks.map((option) => (
+                <SelectItem key={option.value} value={String(option.value)}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-        <select
-          className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-          value={position}
-          onChange={(event) => setPosition(event.target.value)}
-        >
-          <option value="all">All positions</option>
-          {positions.map((item) => <option key={item} value={item}>{item}</option>)}
-        </select>
       </div>
 
-      {trending.isPending && <p className="text-sm text-muted-foreground">Loading trending activity...</p>}
-      {trending.isError && <p className="rounded-md border border-destructive/50 p-4 text-sm text-destructive">Could not load trending activity.</p>}
+      <div className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-3">
+        <div className="min-w-64 flex-1">
+          <Label htmlFor="player-search" className="mb-1 block text-xs font-medium text-muted-foreground">
+            Search
+          </Label>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              id="player-search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Find a player..."
+              aria-label="Find a player"
+              className="pl-9"
+            />
+          </div>
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="position" className="text-xs font-medium text-muted-foreground">
+            Position
+          </Label>
+          <Select value={position} onValueChange={setPosition}>
+            <SelectTrigger id="position" className="w-[160px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All positions</SelectItem>
+              {positions.map((item) => (
+                <SelectItem key={item} value={item}>
+                  {item}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="availability" className="text-xs font-medium text-muted-foreground">
+            Availability
+          </Label>
+          <Select
+            value={availability}
+            onValueChange={(value) => setAvailability(value as OwnershipAvailability | "all")}
+          >
+            <SelectTrigger id="availability" className="w-[180px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {availabilityFilters.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {trending.isPending && <LoadingState />}
+      {trending.isError && (
+        <p
+          role="alert"
+          className="flex items-center gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive"
+        >
+          <AlertTriangle className="h-4 w-4" />
+          Could not load trending activity. Please try again.
+        </p>
+      )}
       {trending.data && (
         <div className="grid gap-4 lg:grid-cols-2">
           <SignalColumn section={trending.data.adds} items={filter(trending.data.adds)} />
@@ -83,13 +173,34 @@ export default function TrendingPlayersPage() {
   );
 }
 
+function LoadingState() {
+  return (
+    <div role="status" aria-live="polite" className="grid gap-4 lg:grid-cols-2">
+      <span className="sr-only">Loading trending activity…</span>
+      {[0, 1].map((column) => (
+        <section key={column} className="rounded-xl border border-border p-4">
+          <Skeleton className="mb-3 h-6 w-40" />
+          <div className="space-y-2">
+            {[0, 1, 2].map((row) => (
+              <Skeleton key={row} className="h-20 w-full rounded-lg" />
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 function SignalColumn({ section, items }: { section: TrendingSection; items: TrendingPlayer[] }) {
   const isAdd = section.activityType === "add";
+  const label = isAdd ? "Adds" : "Drops";
   return (
-    <section className="rounded-xl border p-4">
+    <section aria-label={label} className="rounded-xl border border-border p-4">
       <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Badge className={isAdd ? "bg-emerald-600 hover:bg-emerald-600" : "bg-rose-600 hover:bg-rose-600"}>{isAdd ? "ADD" : "DROP"}</Badge>
+          <Badge className={isAdd ? "bg-positive text-positive-foreground hover:bg-positive" : "bg-negative text-negative-foreground hover:bg-negative"}>
+            {isAdd ? "ADD" : "DROP"}
+          </Badge>
           <h2 className="font-semibold">{isAdd ? "Available targets" : "Roster watch"}</h2>
         </div>
         <div className="text-right text-xs text-muted-foreground">
@@ -99,24 +210,39 @@ function SignalColumn({ section, items }: { section: TrendingSection; items: Tre
       </div>
       {section.isUnavailable && <StatusMessage message={section.message ?? "Signal unavailable."} />}
       {section.isStale && <StatusMessage message={section.message ?? "Showing stale data."} stale />}
-      <div className="space-y-2">
-        {items.map(({ player, activityCount, ownership }) => (
-          <Card key={player.playerId} className="p-3">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <Link to={`/player?playerId=${encodeURIComponent(player.playerId)}`} className="font-semibold hover:underline">{player.fullName}</Link>
-                <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-                  <Badge variant="outline">{player.position}</Badge>
-                  <span>{player.nflTeam || "—"}</span>
+      {items.length === 0 && !section.isUnavailable ? (
+        <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+          No trending {isAdd ? "adds" : "drops"} match your filters.
+        </p>
+      ) : (
+        <div className="space-y-2">
+          {items.map(({ player, activityCount, ownership }) => (
+            <Card key={player.playerId} className="p-3">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <Link
+                    to={`/player?playerId=${encodeURIComponent(player.playerId)}`}
+                    className="font-semibold hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+                  >
+                    {player.fullName}
+                  </Link>
+                  <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                    <Badge variant="outline">{player.position}</Badge>
+                    <span>{player.nflTeam || "—"}</span>
+                  </div>
                 </div>
+                <span className="font-semibold tabular-nums">{activityCount}</span>
               </div>
-              <span className="font-semibold">{activityCount}</span>
-            </div>
-            <OwnershipRow ownership={ownership} />
-          </Card>
-        ))}
-      </div>
-      {section.isPartial && <p className="mt-3 text-xs text-muted-foreground">{section.omittedCount} result(s) omitted because canonical details were unavailable.</p>}
+              <OwnershipRow ownership={ownership} />
+            </Card>
+          ))}
+        </div>
+      )}
+      {section.isPartial && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          {section.omittedCount} result(s) omitted because canonical details were unavailable.
+        </p>
+      )}
     </section>
   );
 }
@@ -125,10 +251,10 @@ const availabilityStyles: Record<
   OwnershipSummary["availability"],
   { label: string; className: string }
 > = {
-  available: { label: "Available", className: "border-emerald-500/50 text-emerald-700 dark:text-emerald-300" },
-  availableInSome: { label: "Available in some", className: "border-amber-500/50 text-amber-700 dark:text-amber-300" },
-  owned: { label: "Owned", className: "border-muted text-muted-foreground" },
-  unknown: { label: "Unknown", className: "border-muted text-muted-foreground" },
+  available: { label: "Available", className: "border-positive/50 text-positive" },
+  availableInSome: { label: "Available in some", className: "border-attention/50 text-attention" },
+  owned: { label: "Owned", className: "border-border text-muted-foreground" },
+  unknown: { label: "Unknown", className: "border-border text-muted-foreground" },
 };
 
 function ownershipTooltip(ownership: OwnershipSummary | null): string | undefined {
@@ -147,8 +273,7 @@ function ownershipTooltip(ownership: OwnershipSummary | null): string | undefine
 }
 
 function OwnershipRow({ ownership }: { ownership: OwnershipSummary | null }) {
-  // A null summary means enrichment did not attach ownership for this player — treat as Unknown.
-  const availability = ownership?.availability ?? "unknown";
+  const availability = resolveAvailability(ownership);
   const style = availabilityStyles[availability];
   const showCounts = ownership !== null && availability !== "unknown";
   const tooltip = ownershipTooltip(ownership);
@@ -163,12 +288,12 @@ function OwnershipRow({ ownership }: { ownership: OwnershipSummary | null }) {
         {style.label}
       </Badge>
       {showCounts && (
-        <span>
+        <span className="tabular-nums">
           {ownership!.ownedLeagues}/{ownership!.checkedLeagues} leagues
         </span>
       )}
       {ownership && ownership.unavailableLeagues > 0 && (
-        <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300">
+        <span className="inline-flex items-center gap-1 text-attention">
           <AlertTriangle className="h-3 w-3" />
           {ownership.unavailableLeagues} unavailable
         </span>
@@ -188,5 +313,14 @@ function freshnessLabel(fetchedAtUtc: string | null) {
 }
 
 function StatusMessage({ message, stale = false }: { message: string; stale?: boolean }) {
-  return <div className={`mb-3 flex items-center gap-2 rounded-md border p-2 text-xs ${stale ? "border-amber-500/50 text-amber-700 dark:text-amber-300" : "border-muted text-muted-foreground"}`}><AlertTriangle className="h-3.5 w-3.5" />{message}</div>;
+  return (
+    <div
+      className={`mb-3 flex items-center gap-2 rounded-md border p-2 text-xs ${
+        stale ? "border-attention/50 text-attention" : "border-border text-muted-foreground"
+      }`}
+    >
+      <AlertTriangle className="h-3.5 w-3.5" />
+      {message}
+    </div>
+  );
 }
