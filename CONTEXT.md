@@ -51,6 +51,10 @@ faithful record of individual transactions.
 
 ## Trending and ownership
 
+**League roster snapshot** — the per-request, identity-agnostic indexed view of every configured
+league's rosters. It captures each league once in parallel, retains every team's owner identity
+tokens, indexes player ownership, and records whether each league's roster mapping is complete.
+
 **Trending player** — a canonical player returned by Sleeper's adds or drops activity signal for a
 chosen lookback window. Trending describes Sleeper-market activity, not ownership in any configured
 league.
