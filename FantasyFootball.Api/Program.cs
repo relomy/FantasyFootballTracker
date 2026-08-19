@@ -259,12 +259,13 @@ builder.Services.AddSingleton<TrendingPlayersService>(sp =>
         sp.GetRequiredService<ITrendingClock>()
     )
 );
-// Cross-league ownership enrichment, layered over the cached signal.
-builder.Services.AddSingleton<ITrendingOwnershipEnricher, TrendingOwnershipEnricher>();
+// Cross-league roster snapshot, shared by both ownership readers.
+builder.Services.AddTransient<ILeagueRosterSnapshots, LeagueRosterSnapshots>();
 builder.Services.AddSingleton<ITrendingPlayersService>(sp =>
     new OwnershipEnrichingTrendingPlayersService(
         sp.GetRequiredService<TrendingPlayersService>(),
-        sp.GetRequiredService<ITrendingOwnershipEnricher>()
+        sp.GetRequiredService<ILeagueRosterSnapshots>(),
+        sp.GetRequiredService<ITrendingClock>()
     )
 );
 

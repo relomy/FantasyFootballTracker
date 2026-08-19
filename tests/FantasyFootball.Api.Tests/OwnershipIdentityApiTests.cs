@@ -3,6 +3,7 @@ using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Configuration;
 using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Players;
+using FantasyFootball.Application.Ownership;
 using FantasyFootball.Application.Services;
 using FantasyFootball.Infrastructure.Configuration;
 using FantasyFootball.Infrastructure.Identity;
@@ -42,6 +43,7 @@ public class OwnershipIdentityApiTests
         // Fakes for the provider/catalog seams so the league set stays deterministic.
         builder.Services.AddSingleton<IProviderResolver>(new FakeResolver());
         builder.Services.AddSingleton<IPlayersCatalog>(new FakeCatalog());
+        builder.Services.AddTransient<ILeagueRosterSnapshots, LeagueRosterSnapshots>();
         builder.Services.AddTransient<IPlayerOwnershipService, PlayerOwnershipService>();
 
         var app = builder.Build();
