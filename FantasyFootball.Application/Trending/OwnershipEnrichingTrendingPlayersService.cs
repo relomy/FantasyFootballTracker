@@ -10,11 +10,13 @@ namespace FantasyFootball.Application.Trending;
 /// </summary>
 public sealed class OwnershipEnrichingTrendingPlayersService(
     ITrendingPlayersService inner,
-    ITrendingOwnershipEnricher enricher
+    ILeagueRosterSnapshots snapshots,
+    ITrendingClock clock
 ) : ITrendingPlayersService
 {
     private readonly ITrendingPlayersService _inner = inner;
-    private readonly ITrendingOwnershipEnricher _enricher = enricher;
+    private readonly ILeagueRosterSnapshots _snapshots = snapshots;
+    private readonly ITrendingClock _clock = clock;
 
     public async Task<TrendingPlayersDto> GetAsync(
         TrendingQuery query,
@@ -35,7 +37,8 @@ public sealed class OwnershipEnrichingTrendingPlayersService(
         IReadOnlyDictionary<string, OwnershipSummary> summaries;
         try
         {
-            summaries = await _enricher.SummarizeAsync(ids, ct);
+            var snapshot = await _snapshots.CaptureAsync(ct);
+            summaries = OwnershipSummaryAggregator.Summarize(snapshot, ids, _clock.Now);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
