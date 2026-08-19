@@ -6,6 +6,7 @@ using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Configuration;
 using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Players;
+using FantasyFootball.Application.Ownership;
 using FantasyFootball.Application.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -217,9 +218,8 @@ public sealed class PlayerOwnershipServiceTests
         );
 
         return new PlayerOwnershipService(
-            resolver,
             new FakeCatalog(snapshot),
-            Options.Create(leagues),
+            new LeagueRosterSnapshots(resolver, Options.Create(leagues)),
             fakeIdentity,
             NullLogger<PlayerOwnershipService>.Instance
         );
