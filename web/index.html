@@ -4,7 +4,28 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>web</title>
+    <meta name="theme-color" content="#0b0e1a" />
+    <title>Fantasy Football Tracker</title>
+    <script>
+      // Dark-first bootstrap: apply the resolved theme before first paint so the
+      // app opens in dark mode without a flash. Mirrors ThemeToggle's logic and
+      // storage key; ThemeToggle re-applies on mount to stay the source of truth.
+      (function () {
+        try {
+          var saved = localStorage.getItem("fft-theme") || "dark";
+          var prefersDark = window.matchMedia
+            ? window.matchMedia("(prefers-color-scheme: dark)").matches
+            : true;
+          var resolved =
+            saved === "system" ? (prefersDark ? "dark" : "light") : saved;
+          var root = document.documentElement;
+          root.dataset.theme = resolved;
+          if (resolved === "dark") root.classList.add("dark");
+        } catch (e) {
+          document.documentElement.classList.add("dark");
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

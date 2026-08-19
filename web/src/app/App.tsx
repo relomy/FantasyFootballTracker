@@ -1,25 +1,19 @@
-import { useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import ThemeToggle from "@/components/ThemeToggle";
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   [
     "text-sm font-medium transition-colors hover:text-primary",
-    isActive ? "text-primary" : "text-zinc-600 dark:text-zinc-400",
+    "rounded-sm px-1 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+    isActive ? "text-primary" : "text-muted-foreground",
   ].join(" ");
 
 export default function App() {
-  // mount-class to avoid FOUC
-  const [ready, setReady] = useState(false);
-  useEffect(() => setReady(true), []);
-
-  if (!ready) return null;
-
   return (
-    <div className="min-h-dvh bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-      <header className="border-b border-zinc-200 dark:border-zinc-800">
-        <div className="mx-auto max-w-6xl px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-6">
+    <div className="min-h-dvh bg-background text-foreground">
+      <header className="border-b border-border">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <span className="text-xl font-bold text-primary">
               Fantasy Football Tracker
             </span>
