@@ -1,0 +1,102 @@
+/*
+ * Fantasy Football Tracker design tokens — the single canonical source of colour,
+ * radius, and elevation values for the product. See docs/design-system.md for the
+ * rationale and the human-readable palette.
+ *
+ * Dark-first: the dark theme is the designed-for presentation. It lives on `.dark`
+ * so the existing ThemeToggle (which toggles the `.dark` class on <html>) keeps
+ * working, while `:root` carries the intentional light theme. The app defaults to
+ * dark (ThemeToggle + the index.html bootstrap), so it opens dark-first.
+ *
+ * Colours are stored as HSL channel triplets ("H S% L%") so Tailwind can compose
+ * them with alpha via `hsl(var(--token) / <alpha>)`. tailwind.config.js maps each
+ * triplet to a semantic Tailwind colour.
+ */
+
+@layer base {
+  /* ---- Light theme (intentional, secondary) --------------------------- */
+  :root {
+    /* Surfaces & text */
+    --background: 230 30% 98%;
+    --foreground: 230 25% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 230 25% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 230 25% 12%;
+
+    /* Brand — hot pink emphasis */
+    --primary: 330 81% 50%;
+    --primary-foreground: 0 0% 100%;
+
+    /* Supporting mauve / purple */
+    --secondary: 270 30% 94%;
+    --secondary-foreground: 270 30% 30%;
+
+    /* Neutral hover / subtle fills */
+    --muted: 230 22% 95%;
+    --muted-foreground: 230 12% 42%;
+    --accent: 230 22% 94%;
+    --accent-foreground: 230 25% 18%;
+
+    /* Structure */
+    --border: 230 16% 87%;
+    --input: 230 16% 85%;
+    --ring: 330 81% 55%;
+
+    /* Danger (system-level errors, not the Drops product state) */
+    --destructive: 0 72% 48%;
+    --destructive-foreground: 0 0% 100%;
+
+    /* Product status — distinct from brand; readable on both themes */
+    --positive: 152 58% 34%; /* Adds */
+    --positive-foreground: 0 0% 100%;
+    --negative: 353 72% 46%; /* Drops */
+    --negative-foreground: 0 0% 100%;
+    --attention: 33 92% 40%; /* Attention */
+    --attention-foreground: 0 0% 100%;
+
+    --radius: 0.625rem;
+  }
+
+  /* ---- Dark theme (canonical, dark-first) ----------------------------- */
+  .dark {
+    /* Near-black navy surfaces, white primary text */
+    --background: 230 33% 7%;
+    --foreground: 0 0% 98%;
+    --card: 230 26% 11%;
+    --card-foreground: 0 0% 98%;
+    --popover: 230 28% 10%;
+    --popover-foreground: 0 0% 98%;
+
+    /* Brand — hot pink emphasis */
+    --primary: 330 85% 62%;
+    --primary-foreground: 230 33% 7%;
+
+    /* Supporting mauve / purple */
+    --secondary: 270 24% 22%;
+    --secondary-foreground: 270 25% 90%;
+
+    /* Neutral hover / subtle fills */
+    --muted: 230 20% 16%;
+    --muted-foreground: 230 14% 66%;
+    --accent: 230 20% 18%;
+    --accent-foreground: 0 0% 98%;
+
+    /* Structure */
+    --border: 230 18% 20%;
+    --input: 230 18% 24%;
+    --ring: 330 85% 62%;
+
+    /* Danger (system-level errors, not the Drops product state) */
+    --destructive: 0 70% 56%;
+    --destructive-foreground: 0 0% 98%;
+
+    /* Product status — distinct from brand; readable on both themes */
+    --positive: 152 55% 48%; /* Adds */
+    --positive-foreground: 230 33% 7%;
+    --negative: 353 80% 62%; /* Drops */
+    --negative-foreground: 230 33% 7%;
+    --attention: 40 92% 58%; /* Attention */
+    --attention-foreground: 230 33% 7%;
+  }
+}
