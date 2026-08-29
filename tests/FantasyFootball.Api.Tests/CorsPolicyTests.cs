@@ -19,10 +19,7 @@ public class CorsPolicyTests : IClassFixture<ApiTestFactory>
         var res = await client.SendAsync(request);
 
         Assert.True(res.Headers.Contains("Access-Control-Allow-Origin"));
-        Assert.Equal(
-            allowedOrigin,
-            res.Headers.GetValues("Access-Control-Allow-Origin").Single()
-        );
+        Assert.Equal(allowedOrigin, res.Headers.GetValues("Access-Control-Allow-Origin").Single());
     }
 
     [Fact]

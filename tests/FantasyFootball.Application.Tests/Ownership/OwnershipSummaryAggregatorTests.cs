@@ -60,5 +60,8 @@ public sealed class OwnershipSummaryAggregatorTests
     }
 
     private static TeamWithPlayersDto Team(string id, string name, string playerId) =>
-        new(new TeamDto(id, name, "Owner"), new[] { new PlayerDto(playerId, playerId, "RB", "SF") });
+        new(
+            new TeamDto(id, name, "Owner"),
+            new[] { new PlayerDto(playerId, playerId, "RB", "SF") }
+        );
 }

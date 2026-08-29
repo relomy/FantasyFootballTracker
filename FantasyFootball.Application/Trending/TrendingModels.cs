@@ -32,7 +32,10 @@ public sealed record TrendingQuery(int LookbackHours = 24, int Limit = 25)
         if (query.LookbackHours is not (4 or 24 or 168))
             throw new ArgumentOutOfRangeException(nameof(query.LookbackHours));
 
-        return query with { Limit = Math.Clamp(query.Limit, 1, 100) };
+        return query with
+        {
+            Limit = Math.Clamp(query.Limit, 1, 100),
+        };
     }
 }
 

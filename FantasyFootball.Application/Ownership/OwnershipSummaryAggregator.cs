@@ -29,12 +29,21 @@ public static class OwnershipSummaryAggregator
                 {
                     owned++;
                     checkedLeagues++;
-                    ownedIn.Add(new OwnedLeagueRef(league.Provider, league.LeagueId, league.LeagueName, team.Team.Name));
+                    ownedIn.Add(
+                        new OwnedLeagueRef(
+                            league.Provider,
+                            league.LeagueId,
+                            league.LeagueName,
+                            team.Team.Name
+                        )
+                    );
                 }
                 else if (league.DataComplete)
                 {
                     checkedLeagues++;
-                    availableIn.Add(new LeagueRef(league.Provider, league.LeagueId, league.LeagueName));
+                    availableIn.Add(
+                        new LeagueRef(league.Provider, league.LeagueId, league.LeagueName)
+                    );
                 }
                 else
                 {
