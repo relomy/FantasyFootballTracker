@@ -40,3 +40,7 @@ csharp_style_namespace_declarations = file_scoped:suggestion
 # Use expression-bodied members when short
 csharp_style_expression_bodied_methods = true:silent
 csharp_style_expression_bodied_properties = true:silent
+
+#### Complexity floor (SonarAnalyzer.CSharp) ####
+# Threshold parameter lives in SonarLint.xml at the repo root.
+dotnet_diagnostic.S1541.severity = warning
