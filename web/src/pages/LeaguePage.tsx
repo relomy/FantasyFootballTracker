@@ -65,7 +65,9 @@ export default function LeaguePage() {
             leagues={leagues}
             loading={leaguesQuery.isPending}
             error={leaguesQuery.error?.message}
-            value={provider && leagueId ? refKey(provider, leagueId) : undefined}
+            value={
+              provider && leagueId ? refKey(provider, leagueId) : undefined
+            }
             onPick={onPick}
           />
         </div>
@@ -119,9 +121,7 @@ function LeaguePicker({
 
   if (leagues.length === 0) {
     return (
-      <p className="text-sm opacity-70">
-        No leagues configured on the server.
-      </p>
+      <p className="text-sm opacity-70">No leagues configured on the server.</p>
     );
   }
 
@@ -276,7 +276,7 @@ function WaiversSection({
     provider,
     leagueId,
     undefined,
-    true
+    true,
   );
 
   return (
@@ -369,7 +369,10 @@ function WaiversSection({
                       <TableCell className="text-sm">
                         {w.addedByTeamName ?? w.addedByTeamId ?? "—"}
                         {w.addedByTeamId ? (
-                          <span className="opacity-60"> ({w.addedByTeamId})</span>
+                          <span className="opacity-60">
+                            {" "}
+                            ({w.addedByTeamId})
+                          </span>
                         ) : null}
                       </TableCell>
                       <TableCell className="text-right">
