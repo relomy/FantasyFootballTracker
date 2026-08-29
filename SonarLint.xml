@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Parameters for SonarAnalyzer.CSharp rules (referenced by Directory.Build.props).
+  S1541 threshold 20 keeps the whole-codebase floor gate failing only on
+  complexity 21+, so existing lower-complexity methods stay allowed.
+-->
+<AnalysisInput>
+  <Rules>
+    <Rule>
+      <Key>S1541</Key>
+      <Parameters>
+        <Parameter>
+          <Key>maximumFunctionComplexityThreshold</Key>
+          <Value>20</Value>
+        </Parameter>
+      </Parameters>
+    </Rule>
+  </Rules>
+</AnalysisInput>

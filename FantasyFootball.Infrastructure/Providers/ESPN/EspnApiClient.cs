@@ -94,26 +94,8 @@ public sealed class EspnApiClient : IEspnClient
     {
         // load website metadata (owners + team abbrevs) from cache/disk/network
         var site = await GetLeagueWebsiteAsync(season, leagueId, ct);
-
-        // SWID -> display name
-        var espnMemberBySwid = (site?.Members ?? Array.Empty<EspnMember>())
-            .Where(m => !string.IsNullOrWhiteSpace(m.Id))
-            .GroupBy(m => m.Id!, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.FirstOrDefault(), StringComparer.OrdinalIgnoreCase);
-
-        // TeamId -> (Abbrev, Owners[])
-        var teamMeta = (site?.Teams ?? Array.Empty<EspnTeamStub>())
-            .Where(t => t.Id != 0)
-            .ToDictionary(
-                t => t.Id,
-                t => new
-                {
-                    Abbrev = string.IsNullOrWhiteSpace(t.Abbrev) ? $"Team {t.Id}" : t.Abbrev!,
-                    Owners = (t.Owners ?? Array.Empty<string>())
-                        .Where(o => !string.IsNullOrWhiteSpace(o))
-                        .ToArray(),
-                }
-            );
+        var espnMemberBySwid = BuildMemberLookup(site);
+        var teamMeta = BuildTeamMetaLookup(site);
 
         var url =
             $"https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/{season}/segments/0/leagues/{leagueId}?view=mRoster";
@@ -137,90 +119,117 @@ public sealed class EspnApiClient : IEspnClient
 
         foreach (var teamNode in teamsNode.EnumerateArray())
         {
-            var teamId = teamNode.TryGetProperty("id", out var idNode) ? idNode.GetInt32() : 0;
-            var rosterEntries =
-                teamNode.TryGetProperty("roster", out var rosterNode)
-                && rosterNode.TryGetProperty("entries", out var entriesNode)
-                    ? entriesNode.EnumerateArray()
-                    : default;
-
-            // look up team abbrev + owner SWIDs + first owner name from the website metadata
-            string teamName = $"Team {teamId}";
-            string ownerName = "";
-            string[] ownerSwids = Array.Empty<string>();
-            if (teamMeta.TryGetValue(teamId, out var meta))
-            {
-                teamName = meta.Abbrev;
-                ownerSwids = meta.Owners; // already filtered to non-blank SWIDs
-                if (
-                    meta.Owners.Length > 0
-                    && espnMemberBySwid.TryGetValue(meta.Owners[0], out var disp)
-                )
-                {
-                    ownerName = $"{disp?.FirstName} {disp?.LastName}" ?? disp?.DisplayName ?? "";
-                }
-            }
-
-            var team = new EspnTeamRoster
-            {
-                TeamId = teamId.ToString(),
-                TeamName = !string.IsNullOrWhiteSpace(teamName) ? teamName : $"Team {teamId}",
-                Owner = ownerName,
-                OwnerSwids = ownerSwids,
-            };
-
-            if (
-                teamNode.TryGetProperty("roster", out var rosterEl)
-                && rosterEl.TryGetProperty("entries", out var entriesEl)
-                && entriesEl.ValueKind == JsonValueKind.Array
-            )
-            {
-                foreach (var entryEl in entriesEl.EnumerateArray())
-                {
-                    if (!entryEl.TryGetProperty("playerPoolEntry", out var ppeEl))
-                    {
-                        continue;
-                    }
-
-                    if (!ppeEl.TryGetProperty("player", out var playerEl))
-                    {
-                        continue;
-                    }
-
-                    var espnId = playerEl.TryGetProperty("id", out var id2)
-                        ? id2.GetInt64().ToString()
-                        : "";
-                    var fullName = playerEl.TryGetProperty("fullName", out var fn)
-                        ? fn.GetString() ?? ""
-                        : "";
-                    var posId = playerEl.TryGetProperty("defaultPositionId", out var pos)
-                        ? pos.GetInt32()
-                        : 0;
-                    var teamIdNfl = playerEl.TryGetProperty("proTeamId", out var pt)
-                        ? pt.GetInt32()
-                        : -1;
-
-                    if (string.IsNullOrWhiteSpace(espnId))
-                    {
-                        continue;
-                    }
-
-                    team.Players.Add(
-                        new EspnRosterPlayer
-                        {
-                            EspnId = espnId,
-                            FullName = fullName,
-                            Position = MapEspnPosition(posId),
-                            ProTeam = MapEspnProTeam(teamIdNfl),
-                        }
-                    );
-                }
-            }
-
-            output.Add(team);
+            output.Add(ParseTeamRoster(teamNode, teamMeta, espnMemberBySwid));
         }
 
         return output;
+    }
+
+    private static Dictionary<string, EspnMember?> BuildMemberLookup(EspnLeagueWebsite? site) =>
+        (site?.Members ?? Array.Empty<EspnMember>())
+            .Where(m => !string.IsNullOrWhiteSpace(m.Id))
+            .GroupBy(m => m.Id!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.FirstOrDefault(), StringComparer.OrdinalIgnoreCase);
+
+    private static Dictionary<int, (string Abbrev, string[] Owners)> BuildTeamMetaLookup(
+        EspnLeagueWebsite? site
+    ) =>
+        (site?.Teams ?? Array.Empty<EspnTeamStub>())
+            .Where(t => t.Id != 0)
+            .ToDictionary(
+                t => t.Id,
+                t =>
+                (
+                    Abbrev: string.IsNullOrWhiteSpace(t.Abbrev) ? $"Team {t.Id}" : t.Abbrev!,
+                    Owners: (t.Owners ?? Array.Empty<string>())
+                        .Where(o => !string.IsNullOrWhiteSpace(o))
+                        .ToArray()
+                )
+            );
+
+    private static EspnTeamRoster ParseTeamRoster(
+        JsonElement teamNode,
+        Dictionary<int, (string Abbrev, string[] Owners)> teamMeta,
+        Dictionary<string, EspnMember?> espnMemberBySwid
+    )
+    {
+        var teamId = teamNode.TryGetProperty("id", out var idNode) ? idNode.GetInt32() : 0;
+
+        // look up team abbrev + owner SWIDs + first owner name from the website metadata
+        string teamName = $"Team {teamId}";
+        string ownerName = "";
+        string[] ownerSwids = Array.Empty<string>();
+        if (teamMeta.TryGetValue(teamId, out var meta))
+        {
+            teamName = meta.Abbrev;
+            ownerSwids = meta.Owners; // already filtered to non-blank SWIDs
+            if (
+                meta.Owners.Length > 0
+                && espnMemberBySwid.TryGetValue(meta.Owners[0], out var disp)
+            )
+            {
+                ownerName = $"{disp?.FirstName} {disp?.LastName}" ?? disp?.DisplayName ?? "";
+            }
+        }
+
+        var team = new EspnTeamRoster
+        {
+            TeamId = teamId.ToString(),
+            TeamName = !string.IsNullOrWhiteSpace(teamName) ? teamName : $"Team {teamId}",
+            Owner = ownerName,
+            OwnerSwids = ownerSwids,
+        };
+
+        if (
+            teamNode.TryGetProperty("roster", out var rosterEl)
+            && rosterEl.TryGetProperty("entries", out var entriesEl)
+            && entriesEl.ValueKind == JsonValueKind.Array
+        )
+        {
+            foreach (var entryEl in entriesEl.EnumerateArray())
+            {
+                var player = ParseRosterPlayer(entryEl);
+                if (player is not null)
+                {
+                    team.Players.Add(player);
+                }
+            }
+        }
+
+        return team;
+    }
+
+    private static EspnRosterPlayer? ParseRosterPlayer(JsonElement entryEl)
+    {
+        if (!entryEl.TryGetProperty("playerPoolEntry", out var ppeEl))
+        {
+            return null;
+        }
+
+        if (!ppeEl.TryGetProperty("player", out var playerEl))
+        {
+            return null;
+        }
+
+        var espnId = playerEl.TryGetProperty("id", out var id2) ? id2.GetInt64().ToString() : "";
+        if (string.IsNullOrWhiteSpace(espnId))
+        {
+            return null;
+        }
+
+        var fullName = playerEl.TryGetProperty("fullName", out var fn) ? fn.GetString() ?? "" : "";
+        var posId = playerEl.TryGetProperty("defaultPositionId", out var pos)
+            ? pos.GetInt32()
+            : 0;
+        var teamIdNfl = playerEl.TryGetProperty("proTeamId", out var pt) ? pt.GetInt32() : -1;
+
+        return new EspnRosterPlayer
+        {
+            EspnId = espnId,
+            FullName = fullName,
+            Position = MapEspnPosition(posId),
+            ProTeam = MapEspnProTeam(teamIdNfl),
+        };
     }
 
     // Minimal mappings (extend as needed)
@@ -239,44 +248,44 @@ public sealed class EspnApiClient : IEspnClient
             _ => "UNK",
         };
 
-    private static string MapEspnProTeam(int id) =>
-        id switch
-        {
-            1 => "ATL",
-            2 => "BUF",
-            3 => "CHI",
-            4 => "CIN",
-            5 => "CLE",
-            6 => "DAL",
-            7 => "DEN",
-            8 => "DET",
-            9 => "GB",
-            10 => "TEN", // (old HOU Oilers mapping in some old payloads)
-            11 => "IND",
-            12 => "KC",
-            13 => "LV", // Raiders
-            14 => "LAR",
-            15 => "MIA",
-            16 => "MIN",
-            17 => "NE",
-            18 => "NO",
-            19 => "NYG",
-            20 => "NYJ",
-            21 => "PHI",
-            22 => "ARI",
-            23 => "PIT",
-            24 => "LAC",
-            25 => "SF",
-            26 => "SEA",
-            27 => "TB",
-            28 => "WSH",
-            29 => "CAR",
-            30 => "JAX",
-            33 => "BAL",
-            34 => "HOU",
-            35 => "CLE", // sometimes used for CLE in certain feeds
-            _ => "FA",
-        };
+    private static readonly Dictionary<int, string> ProTeamAbbrevsById = new()
+    {
+        [1] = "ATL",
+        [2] = "BUF",
+        [3] = "CHI",
+        [4] = "CIN",
+        [5] = "CLE",
+        [6] = "DAL",
+        [7] = "DEN",
+        [8] = "DET",
+        [9] = "GB",
+        [10] = "TEN", // (old HOU Oilers mapping in some old payloads)
+        [11] = "IND",
+        [12] = "KC",
+        [13] = "LV", // Raiders
+        [14] = "LAR",
+        [15] = "MIA",
+        [16] = "MIN",
+        [17] = "NE",
+        [18] = "NO",
+        [19] = "NYG",
+        [20] = "NYJ",
+        [21] = "PHI",
+        [22] = "ARI",
+        [23] = "PIT",
+        [24] = "LAC",
+        [25] = "SF",
+        [26] = "SEA",
+        [27] = "TB",
+        [28] = "WSH",
+        [29] = "CAR",
+        [30] = "JAX",
+        [33] = "BAL",
+        [34] = "HOU",
+        [35] = "CLE", // sometimes used for CLE in certain feeds
+    };
+
+    private static string MapEspnProTeam(int id) => ProTeamAbbrevsById.GetValueOrDefault(id, "FA");
 
     private string CachePath(int season, string leagueId) =>
         Path.Combine(_cacheDir, $"{season}-{leagueId}-website.json");

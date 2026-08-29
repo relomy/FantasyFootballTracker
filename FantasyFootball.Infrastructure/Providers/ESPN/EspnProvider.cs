@@ -167,30 +167,64 @@ public sealed class EspnProvider(
         CancellationToken ct = default
     )
     {
-        List<EspnTransaction> txns;
-        EspnLeagueWebsite? site = null;
+        var txns = await FetchWaiverTransactionsAsync(leagueId, week, ct).ConfigureAwait(false);
+        if (txns is null)
+        {
+            return Array.Empty<WaiverEntryDto>();
+        }
 
+        var site = await FetchLeagueWebsiteSafeAsync(leagueId, ct).ConfigureAwait(false);
+        var teamMeta = BuildTeamMetaLookup(site);
+
+        // We only care about WAIVER and FREEAGENT (ignore ROSTER, TRADE_*, etc.)
+        var waiverLikeTransactions = txns.Where(t =>
+            string.Equals(t.Type, "WAIVER", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(t.Type, "FREEAGENT", StringComparison.OrdinalIgnoreCase)
+        );
+
+        var result = new List<WaiverEntryDto>();
+        foreach (var transaction in waiverLikeTransactions)
+        {
+            result.Add(
+                await BuildWaiverEntryAsync(transaction, teamMeta, ct).ConfigureAwait(false)
+            );
+        }
+
+        return result;
+    }
+
+    private async Task<List<EspnTransaction>?> FetchWaiverTransactionsAsync(
+        string leagueId,
+        int? week,
+        CancellationToken ct
+    )
+    {
         try
         {
             // scoringPeriodId is ESPN's native (playoff-inclusive) week numbering; it is
             // intentionally passed through unmapped rather than remapped to a unified
             // cross-provider "week" concept (see issue #15).
-            txns =
-                week is int requestedWeek
-                    ? await client
-                        .GetWaiversAsync(_opts.Season, leagueId, requestedWeek, ct)
-                        .ConfigureAwait(false)
-                    : await GetAllSeasonWaiversAsync(leagueId, ct).ConfigureAwait(false);
+            return week is int requestedWeek
+                ? await client
+                    .GetWaiversAsync(_opts.Season, leagueId, requestedWeek, ct)
+                    .ConfigureAwait(false)
+                : await GetAllSeasonWaiversAsync(leagueId, ct).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "ESPN GetTransactionsAsync failed for {LeagueId}", leagueId);
-            return Array.Empty<WaiverEntryDto>();
+            return null;
         }
+    }
 
+    private async Task<EspnLeagueWebsite?> FetchLeagueWebsiteSafeAsync(
+        string leagueId,
+        CancellationToken ct
+    )
+    {
         try
         {
-            site = await client
+            return await client
                 .GetLeagueWebsiteAsync(_opts.Season, leagueId, ct)
                 .ConfigureAwait(false);
         }
@@ -201,15 +235,21 @@ public sealed class EspnProvider(
                 "ESPN GetLeagueWebsiteAsync (waivers meta) failed for {LeagueId}",
                 leagueId
             );
+            return null;
         }
+    }
 
-        // --- Build team/owner lookups (same as before) ---
+    private static Dictionary<
+        int,
+        (string Abbrev, string? OwnerSwid, string? OwnerName)
+    > BuildTeamMetaLookup(EspnLeagueWebsite? site)
+    {
         var swidToMember = (site?.Members ?? Array.Empty<EspnMember>())
             .Where(m => !string.IsNullOrWhiteSpace(m.Id))
             .GroupBy(m => m.Id!, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
-        var teamMeta = (site?.Teams ?? Array.Empty<EspnTeamStub>()).ToDictionary(
+        return (site?.Teams ?? Array.Empty<EspnTeamStub>()).ToDictionary(
             t => t.Id, // int key this time
             t =>
             {
@@ -230,97 +270,83 @@ public sealed class EspnProvider(
                 return (Abbrev: abbrev, OwnerSwid: firstOwnerSwid, OwnerName: ownerName);
             }
         );
+    }
 
-        // --- Helper to normalize ESPN → our status ---
-        static string NormalizeStatus(EspnTransaction t)
-        {
-            if (string.Equals(t.Status, "EXECUTED", StringComparison.OrdinalIgnoreCase))
-                return "claimed";
+    // --- Normalize ESPN → our status ---
+    private static string NormalizeStatus(EspnTransaction t)
+    {
+        if (string.Equals(t.Status, "EXECUTED", StringComparison.OrdinalIgnoreCase))
+            return "claimed";
 
-            // Any ESPN failure code starts with "FAILED_"
-            if (t.Status?.StartsWith("FAILED_", StringComparison.OrdinalIgnoreCase) == true)
-                return "failed";
+        // Any ESPN failure code starts with "FAILED_"
+        if (t.Status?.StartsWith("FAILED_", StringComparison.OrdinalIgnoreCase) == true)
+            return "failed";
 
-            if (t.IsPending == true)
-                return "pending";
+        // default fallback (covers IsPending == true and unknown states alike)
+        return "pending";
+    }
 
-            // default fallback
-            return "pending";
-        }
+    private async Task<WaiverEntryDto> BuildWaiverEntryAsync(
+        EspnTransaction transaction,
+        Dictionary<int, (string Abbrev, string? OwnerSwid, string? OwnerName)> teamMeta,
+        CancellationToken ct
+    )
+    {
+        var items = transaction.Items ?? [];
 
-        // We only care about WAIVER and FREEAGENT (ignore ROSTER, TRADE_*, etc.)
-        var waiverLikeTransactions = txns.Where(t =>
-            string.Equals(t.Type, "WAIVER", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(t.Type, "FREEAGENT", StringComparison.OrdinalIgnoreCase)
+        // Pull at most one ADD and one DROP (if multiples appear, take first of each for our DTO)
+        var add = items.FirstOrDefault(i =>
+            string.Equals(i.Type, "ADD", StringComparison.OrdinalIgnoreCase)
+        );
+        var drop = items.FirstOrDefault(i =>
+            string.Equals(i.Type, "DROP", StringComparison.OrdinalIgnoreCase)
         );
 
-        var result = new List<WaiverEntryDto>();
+        // Determine the acting team: prefer the transaction-level teamId
+        var actingTeamId = transaction.TeamId;
+        var addedByTeamId = actingTeamId.HasValue ? $"t{actingTeamId.Value}" : null;
 
-        List<EspnTransactionItem> s_emptyItems = new();
+        string? addedByTeamName = null;
+        string? addedByOwnerId = null;
+        string? addedByOwnerName = null;
 
-        foreach (var transaction in waiverLikeTransactions)
+        if (actingTeamId.HasValue && teamMeta.TryGetValue(actingTeamId.Value, out var meta))
         {
-            var items = transaction.Items ?? s_emptyItems;
-
-            // Pull at most one ADD and one DROP (if multiples appear, take first of each for our DTO)
-            var add = items.FirstOrDefault(i =>
-                string.Equals(i.Type, "ADD", StringComparison.OrdinalIgnoreCase)
-            );
-            var drop = items.FirstOrDefault(i =>
-                string.Equals(i.Type, "DROP", StringComparison.OrdinalIgnoreCase)
-            );
-
-            // Determine the acting team: prefer the transaction-level teamId
-            var actingTeamId = transaction.TeamId;
-            var addedByTeamId = actingTeamId.HasValue ? $"t{actingTeamId.Value}" : null;
-
-            string? addedByTeamName = null;
-            string? addedByOwnerId = null;
-            string? addedByOwnerName = null;
-
-            if (actingTeamId.HasValue && teamMeta.TryGetValue(actingTeamId.Value, out var meta))
-            {
-                addedByTeamName = meta.Abbrev;
-                addedByOwnerId = meta.OwnerSwid;
-                addedByOwnerName = meta.OwnerName;
-            }
-
-            // Map players (nullable). Waivers carry an id alone, so name fallback cannot fire; the
-            // shared mapper still returns the same CrosswalkHit / Unmapped shape as the roster path.
-            var playerAdded = await MapWaiverPlayerAsync(add?.PlayerId).ConfigureAwait(false);
-            var playerDropped = await MapWaiverPlayerAsync(drop?.PlayerId).ConfigureAwait(false);
-
-            // Build entry
-            result.Add(
-                new WaiverEntryDto(
-                    PlayerAdded: playerAdded,
-                    PlayerDropped: playerDropped,
-                    Status: NormalizeStatus(transaction),
-                    AddedByTeamId: addedByTeamId,
-                    AddedByTeamName: addedByTeamName,
-                    AddedByOwnerId: addedByOwnerId,
-                    AddedByOwnerName: addedByOwnerName,
-                    BidAmount: transaction.BidAmount.HasValue
-                        ? Convert.ToDecimal(transaction.BidAmount.Value)
-                        : null
-                )
-            );
+            addedByTeamName = meta.Abbrev;
+            addedByOwnerId = meta.OwnerSwid;
+            addedByOwnerName = meta.OwnerName;
         }
 
-        async Task<PlayerDto?> MapWaiverPlayerAsync(long? espnPlayerId)
-        {
-            if (espnPlayerId is null)
-                return null;
+        // Map players (nullable). Waivers carry an id alone, so name fallback cannot fire; the
+        // shared mapper still returns the same CrosswalkHit / Unmapped shape as the roster path.
+        var playerAdded = await MapWaiverPlayerAsync(add?.PlayerId, ct).ConfigureAwait(false);
+        var playerDropped = await MapWaiverPlayerAsync(drop?.PlayerId, ct).ConfigureAwait(false);
 
-            // ESPN sometimes uses negative ids for placeholders; let the mapper decide.
-            // Id-only reference: no name, so the mapper can only hit the crosswalk.
-            var mapping = await mapper
-                .Map(new EspnPlayerRef(espnPlayerId.Value.ToString()), ct)
-                .ConfigureAwait(false);
-            return mapping.Player;
-        }
+        return new WaiverEntryDto(
+            PlayerAdded: playerAdded,
+            PlayerDropped: playerDropped,
+            Status: NormalizeStatus(transaction),
+            AddedByTeamId: addedByTeamId,
+            AddedByTeamName: addedByTeamName,
+            AddedByOwnerId: addedByOwnerId,
+            AddedByOwnerName: addedByOwnerName,
+            BidAmount: transaction.BidAmount.HasValue
+                ? Convert.ToDecimal(transaction.BidAmount.Value)
+                : null
+        );
+    }
 
-        return result;
+    private async Task<PlayerDto?> MapWaiverPlayerAsync(long? espnPlayerId, CancellationToken ct)
+    {
+        if (espnPlayerId is null)
+            return null;
+
+        // ESPN sometimes uses negative ids for placeholders; let the mapper decide.
+        // Id-only reference: no name, so the mapper can only hit the crosswalk.
+        var mapping = await mapper
+            .Map(new EspnPlayerRef(espnPlayerId.Value.ToString()), ct)
+            .ConfigureAwait(false);
+        return mapping.Player;
     }
 
     // ESPN's unfiltered mTransactions2 view only returns recent activity, not the full
