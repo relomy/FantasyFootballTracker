@@ -71,7 +71,10 @@ static Dictionary<string, int> BuildComplexityMap(
     string label
 )
 {
-    var worktreePath = Path.Combine(Path.GetTempPath(), $"complexity-ratchet-{label}-{Guid.NewGuid():N}");
+    var worktreePath = Path.Combine(
+        Path.GetTempPath(),
+        $"complexity-ratchet-{label}-{Guid.NewGuid():N}"
+    );
 
     try
     {
@@ -83,11 +86,7 @@ static Dictionary<string, int> BuildComplexityMap(
         if (File.Exists(sonarLintPath))
         {
             var xml = File.ReadAllText(sonarLintPath);
-            xml = xml.Replace(
-                "<Value>20</Value>",
-                "<Value>1</Value>",
-                StringComparison.Ordinal
-            );
+            xml = xml.Replace("<Value>20</Value>", "<Value>1</Value>", StringComparison.Ordinal);
             File.WriteAllText(sonarLintPath, xml);
         }
 
@@ -100,7 +99,10 @@ static Dictionary<string, int> BuildComplexityMap(
             return new Dictionary<string, int>();
         }
 
-        var buildOutput = RunDotnet(worktreePath, $"build \"{solutionFile}\" --configuration Release");
+        var buildOutput = RunDotnet(
+            worktreePath,
+            $"build \"{solutionFile}\" --configuration Release"
+        );
         var warnings = SonarWarningParser
             .Parse(buildOutput.Split('\n'))
             .Where(w => changedFiles.Contains(MakeRelative(worktreePath, w.FilePath)))
@@ -176,7 +178,8 @@ static string RunProcess(
         UseShellExecute = false,
     };
 
-    using var process = Process.Start(psi) ?? throw new InvalidOperationException($"Failed to start {fileName}");
+    using var process =
+        Process.Start(psi) ?? throw new InvalidOperationException($"Failed to start {fileName}");
     var stdout = process.StandardOutput.ReadToEnd();
     var stderr = process.StandardError.ReadToEnd();
     process.WaitForExit();

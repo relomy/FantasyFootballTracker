@@ -148,19 +148,19 @@ builder.Services.AddTransient<IFantasyProvider, SleeperProvider>();
 builder.Services.AddTransient<SleeperProvider>();
 builder.Services.AddTransient<ITrendingSignalSource, SleeperTrendingSignalSource>();
 builder.Services.AddSingleton<ITrendingClock, SystemTrendingClock>();
+
 // Cached Sleeper trending signal (holds the in-memory cache).
-builder.Services.AddSingleton<TrendingPlayersService>(sp =>
-    new TrendingPlayersService(
-        sp.GetRequiredService<ITrendingSignalSource>(),
-        sp.GetRequiredService<IPlayersCatalog>(),
-        sp.GetRequiredService<IOptions<TrendingCacheOptions>>().Value,
-        sp.GetRequiredService<ITrendingClock>()
-    )
-);
+builder.Services.AddSingleton<TrendingPlayersService>(sp => new TrendingPlayersService(
+    sp.GetRequiredService<ITrendingSignalSource>(),
+    sp.GetRequiredService<IPlayersCatalog>(),
+    sp.GetRequiredService<IOptions<TrendingCacheOptions>>().Value,
+    sp.GetRequiredService<ITrendingClock>()
+));
+
 // Cross-league roster snapshot, shared by both ownership readers.
 builder.Services.AddTransient<ILeagueRosterSnapshots, LeagueRosterSnapshots>();
-builder.Services.AddSingleton<ITrendingPlayersService>(sp =>
-    new OwnershipEnrichingTrendingPlayersService(
+builder.Services.AddSingleton<ITrendingPlayersService>(
+    sp => new OwnershipEnrichingTrendingPlayersService(
         sp.GetRequiredService<TrendingPlayersService>(),
         sp.GetRequiredService<ILeagueRosterSnapshots>(),
         sp.GetRequiredService<ITrendingClock>()
@@ -310,9 +310,7 @@ app.MapGet(
                     );
                 }
 
-                result.Add(
-                    new ConfiguredLeagueDto(league.Provider, league.LeagueId, name, season)
-                );
+                result.Add(new ConfiguredLeagueDto(league.Provider, league.LeagueId, name, season));
             }
 
             return Results.Ok(result);

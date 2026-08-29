@@ -1,5 +1,5 @@
-using FantasyFootball.Application.Ownership;
 using FantasyFootball.Application.Dtos;
+using FantasyFootball.Application.Ownership;
 using FantasyFootball.Application.Players;
 using FantasyFootball.Application.Trending;
 using Xunit;
@@ -26,7 +26,10 @@ public sealed class OwnershipEnrichingTrendingPlayersServiceTests
 
         Assert.Equal(OwnershipAvailability.Owned, dto.Adds.Items[0].Ownership!.Availability);
         Assert.Equal(OwnershipAvailability.Available, dto.Adds.Items[1].Ownership!.Availability);
-        Assert.Equal(OwnershipAvailability.AvailableInSome, dto.Drops.Items[0].Ownership!.Availability);
+        Assert.Equal(
+            OwnershipAvailability.AvailableInSome,
+            dto.Drops.Items[0].Ownership!.Availability
+        );
     }
 
     [Fact]
@@ -47,7 +50,10 @@ public sealed class OwnershipEnrichingTrendingPlayersServiceTests
     [Fact]
     public async Task Enricher_failure_returns_the_unenriched_trending_result()
     {
-        var inner = new FakeTrending(adds: new[] { Player("p1", 9) }, drops: Array.Empty<TrendingPlayerDto>());
+        var inner = new FakeTrending(
+            adds: new[] { Player("p1", 9) },
+            drops: Array.Empty<TrendingPlayerDto>()
+        );
         var sut = new OwnershipEnrichingTrendingPlayersService(
             inner,
             new ThrowingSnapshots(),
@@ -67,11 +73,7 @@ public sealed class OwnershipEnrichingTrendingPlayersServiceTests
     {
         var team = new TeamWithPlayersDto(
             new TeamDto("r1", "Team 1", "Owner"),
-            new[]
-            {
-                new PlayerDto("p1", "p1", "RB", "SF"),
-                new PlayerDto("p3", "p3", "RB", "SF"),
-            }
+            new[] { new PlayerDto("p1", "p1", "RB", "SF"), new PlayerDto("p3", "p3", "RB", "SF") }
         );
         var otherTeam = new TeamWithPlayersDto(
             new TeamDto("r2", "Team 2", "Owner"),
@@ -81,16 +83,20 @@ public sealed class OwnershipEnrichingTrendingPlayersServiceTests
             new[]
             {
                 new LeagueRosterSnapshotLeague(
-                    "sleeper", "L1", "League 1", new[] { team },
-                    new Dictionary<string, TeamWithPlayersDto>
-                    {
-                        ["p1"] = team,
-                        ["p3"] = team,
-                    }, true
+                    "sleeper",
+                    "L1",
+                    "League 1",
+                    new[] { team },
+                    new Dictionary<string, TeamWithPlayersDto> { ["p1"] = team, ["p3"] = team },
+                    true
                 ),
                 new LeagueRosterSnapshotLeague(
-                    "sleeper", "L2", "League 2", new[] { otherTeam },
-                    new Dictionary<string, TeamWithPlayersDto> { ["p1"] = otherTeam }, true
+                    "sleeper",
+                    "L2",
+                    "League 2",
+                    new[] { otherTeam },
+                    new Dictionary<string, TeamWithPlayersDto> { ["p1"] = otherTeam },
+                    true
                 ),
             }
         );
@@ -101,12 +107,37 @@ public sealed class OwnershipEnrichingTrendingPlayersServiceTests
         IReadOnlyList<TrendingPlayerDto> drops
     ) : ITrendingPlayersService
     {
-        public Task<TrendingPlayersDto> GetAsync(TrendingQuery query, CancellationToken ct = default) =>
+        public Task<TrendingPlayersDto> GetAsync(
+            TrendingQuery query,
+            CancellationToken ct = default
+        ) =>
             Task.FromResult(
                 new TrendingPlayersDto(
                     query,
-                    new TrendingSectionDto("add", 24, 25, adds, DateTimeOffset.UnixEpoch, false, false, false, 0, null),
-                    new TrendingSectionDto("drop", 24, 25, drops, DateTimeOffset.UnixEpoch, false, false, false, 0, null)
+                    new TrendingSectionDto(
+                        "add",
+                        24,
+                        25,
+                        adds,
+                        DateTimeOffset.UnixEpoch,
+                        false,
+                        false,
+                        false,
+                        0,
+                        null
+                    ),
+                    new TrendingSectionDto(
+                        "drop",
+                        24,
+                        25,
+                        drops,
+                        DateTimeOffset.UnixEpoch,
+                        false,
+                        false,
+                        false,
+                        0,
+                        null
+                    )
                 )
             );
     }
@@ -116,14 +147,11 @@ public sealed class OwnershipEnrichingTrendingPlayersServiceTests
         public DateTimeOffset Now => DateTimeOffset.UnixEpoch;
     }
 
-    private sealed class FakeSnapshots(LeagueRosterSnapshot snapshot)
-        : ILeagueRosterSnapshots
+    private sealed class FakeSnapshots(LeagueRosterSnapshot snapshot) : ILeagueRosterSnapshots
     {
         public int CaptureCalls { get; private set; }
 
-        public Task<LeagueRosterSnapshot> CaptureAsync(
-            CancellationToken ct = default
-        )
+        public Task<LeagueRosterSnapshot> CaptureAsync(CancellationToken ct = default)
         {
             CaptureCalls++;
             return Task.FromResult(snapshot);
@@ -132,8 +160,7 @@ public sealed class OwnershipEnrichingTrendingPlayersServiceTests
 
     private sealed class ThrowingSnapshots : ILeagueRosterSnapshots
     {
-        public Task<LeagueRosterSnapshot> CaptureAsync(
-            CancellationToken ct = default
-        ) => throw new InvalidOperationException("snapshot boom");
+        public Task<LeagueRosterSnapshot> CaptureAsync(CancellationToken ct = default) =>
+            throw new InvalidOperationException("snapshot boom");
     }
 }

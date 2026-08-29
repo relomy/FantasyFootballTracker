@@ -61,7 +61,10 @@ public sealed class OwnershipEnrichingTrendingPlayersService(
             Items = section
                 .Items.Select(item =>
                     summaries.TryGetValue(item.Player.PlayerId, out var summary)
-                        ? item with { Ownership = summary }
+                        ? item with
+                        {
+                            Ownership = summary,
+                        }
                         : item
                 )
                 .ToList(),

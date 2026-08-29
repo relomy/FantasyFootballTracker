@@ -27,7 +27,7 @@ public sealed class SleeperTrendingTests
         );
         using var http = new HttpClient(handler)
         {
-            BaseAddress = new Uri("https://api.sleeper.app/")
+            BaseAddress = new Uri("https://api.sleeper.app/"),
         };
         var sut = new SleeperApiClient(http, NullLogger<SleeperApiClient>.Instance);
 
@@ -59,7 +59,7 @@ public sealed class SleeperTrendingTests
         handler.AddJson("v1/players/nfl/trending/add?lookback_hours=24&limit=25", "null");
         using var http = new HttpClient(handler)
         {
-            BaseAddress = new Uri("https://api.sleeper.app/")
+            BaseAddress = new Uri("https://api.sleeper.app/"),
         };
         var sut = new SleeperApiClient(http, NullLogger<SleeperApiClient>.Instance);
 

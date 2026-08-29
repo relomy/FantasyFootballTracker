@@ -311,8 +311,10 @@ public sealed class EspnPlayerMapperTests
 
         public int NameCalls { get; private set; }
 
-        public Task<PlayerDto?> ResolveByInternalId(string playerId, CancellationToken ct = default) =>
-            Task.FromResult(_byId.TryGetValue(playerId, out var p) ? p : null);
+        public Task<PlayerDto?> ResolveByInternalId(
+            string playerId,
+            CancellationToken ct = default
+        ) => Task.FromResult(_byId.TryGetValue(playerId, out var p) ? p : null);
 
         public Task<NameMatch?> ResolveByNameAndMeta(
             string fullName,

@@ -91,6 +91,5 @@ public static class QualifiedNameResolver
         return string.Join('.', parts);
     }
 
-    private static string FileToken(string fileName) =>
-        Path.GetFileNameWithoutExtension(fileName);
+    private static string FileToken(string fileName) => Path.GetFileNameWithoutExtension(fileName);
 }

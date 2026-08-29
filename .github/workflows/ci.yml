@@ -25,6 +25,9 @@ jobs:
       - name: Restore dependencies
         run: dotnet restore FantasyFootballTracker.sln
 
+      - name: Restore tools
+        run: dotnet tool restore
+
       - name: Build
         run: dotnet build FantasyFootballTracker.sln --no-restore --configuration Release
 
@@ -39,6 +42,9 @@ jobs:
 
       - name: Complexity ratchet (touched code)
         run: dotnet run --project .github/ComplexityRatchet --configuration Release
+
+      - name: Format check
+        run: dotnet csharpier check .
 
   frontend:
     name: Frontend

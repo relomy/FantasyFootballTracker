@@ -12,7 +12,10 @@ public sealed class SleeperPlayerResolver(
 {
     private const int MinAcceptScore = 60;
 
-    public async Task<PlayerDto?> ResolveByInternalId(string playerId, CancellationToken ct = default)
+    public async Task<PlayerDto?> ResolveByInternalId(
+        string playerId,
+        CancellationToken ct = default
+    )
     {
         if (string.IsNullOrWhiteSpace(playerId))
         {
@@ -133,7 +136,12 @@ public sealed class SleeperPlayerResolver(
         {
             // Deterministic team-code lookup — unambiguous, safe to learn.
             return new NameMatch(
-                new PlayerDto(defById.PlayerId, defById.FullName, defById.Position, defById.NflTeam),
+                new PlayerDto(
+                    defById.PlayerId,
+                    defById.FullName,
+                    defById.Position,
+                    defById.NflTeam
+                ),
                 MatchConfidence.High
             );
         }
@@ -184,7 +192,9 @@ public sealed class SleeperPlayerResolver(
                 continue;
             }
 
-            scored.Add((p, baseScore + ScoreBoost(p, queryName, position, desiredTeam, isDstQuery)));
+            scored.Add(
+                (p, baseScore + ScoreBoost(p, queryName, position, desiredTeam, isDstQuery))
+            );
         }
 
         return scored;
@@ -275,7 +285,10 @@ public sealed class SleeperPlayerResolver(
     )
     {
         var last = ranker.ExtractLastName(cleanedName);
-        if (string.IsNullOrWhiteSpace(last) || last.Equals(cleanedName, StringComparison.OrdinalIgnoreCase))
+        if (
+            string.IsNullOrWhiteSpace(last)
+            || last.Equals(cleanedName, StringComparison.OrdinalIgnoreCase)
+        )
         {
             return null;
         }
