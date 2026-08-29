@@ -95,7 +95,7 @@ function buildComplexityMap(repoRoot, webDir, ratchetConfigPath, revision, chang
       }
 
       const [, name, complexityStr] = match
-      const qualifiedName = `${relativePath}:${message.line}::${name}`
+      const qualifiedName = `${relativePath}::${name}`
       complexities[qualifiedName] = Number(complexityStr)
     }
   }
