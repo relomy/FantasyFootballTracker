@@ -26,6 +26,9 @@ jobs:
       - name: Build
         run: dotnet build FantasyFootballTracker.sln --no-restore --configuration Release
 
+      - name: Complexity floor (cyclomatic complexity <= 20)
+        run: dotnet build FantasyFootballTracker.sln --no-restore --configuration Release -warnaserror:S1541
+
       - name: Test
         run: dotnet test FantasyFootballTracker.sln --no-build --configuration Release
 
