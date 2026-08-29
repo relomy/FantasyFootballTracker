@@ -1,0 +1,137 @@
+using System.Net;
+using FantasyFootball.Application.Abstractions;
+using FantasyFootball.Infrastructure.Configuration;
+using FantasyFootball.Infrastructure.Providers.Espn;
+using Microsoft.Extensions.Options;
+using Polly;
+using Polly.Extensions.Http;
+
+namespace FantasyFootball.Api.Composition;
+
+public static class EspnServiceCollectionExtensions
+{
+    /// <summary>
+    /// Registers the ESPN HTTP client (with cookies, HTTP/2, and Polly resilience) and the
+    /// ESPN-backed provider services. Only called when Providers:Espn:Enabled is true.
+    /// </summary>
+    public static IServiceCollection AddEspnProvider(
+        this IServiceCollection services,
+        IConfiguration configuration
+    )
+    {
+        services
+            .AddHttpClient("espn")
+            .ConfigureHttpClient(ConfigureEspnHttpClient)
+            .ConfigurePrimaryHttpMessageHandler(CreateEspnPrimaryHandler)
+            // Resilience: choose 10s per request via Polly (not HttpClient.Timeout)
+            .AddPolicyHandler(Policy.TimeoutAsync<HttpResponseMessage>(TimeSpan.FromSeconds(10)))
+            .AddPolicyHandler(
+                HttpPolicyExtensions
+                    .HandleTransientHttpError()
+                    .WaitAndRetryAsync(3, retry => TimeSpan.FromMilliseconds(200 * (retry + 1)))
+            )
+            .AddPolicyHandler(
+                HttpPolicyExtensions
+                    .HandleTransientHttpError()
+                    .CircuitBreakerAsync(5, TimeSpan.FromSeconds(30))
+            );
+
+        services.AddTransient<IEspnClient, EspnApiClient>(); // your HTTP client
+        services.AddTransient<IEspnPlayerMapper, EspnPlayerMapper>(); // ESPN ref -> internal
+        services.AddTransient<IFantasyProvider, EspnProvider>(); // the provider
+        services.AddTransient<EspnProvider>();
+
+        return services;
+    }
+
+    private static void ConfigureEspnHttpClient(HttpClient http)
+    {
+        // Prefer HTTP/2 where available
+        http.DefaultRequestVersion = HttpVersion.Version20;
+        http.DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrHigher;
+
+        // Default headers
+        http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+        if (!http.DefaultRequestHeaders.Contains("Accept-Encoding"))
+            http.DefaultRequestHeaders.TryAddWithoutValidation(
+                "Accept-Encoding",
+                "gzip, deflate, br"
+            );
+
+        // Let Polly control timeouts; prevent double timeouts
+        http.Timeout = Timeout.InfiniteTimeSpan;
+    }
+
+    private static HttpMessageHandler CreateEspnPrimaryHandler(IServiceProvider sp)
+    {
+        var opts = sp.GetRequiredService<IOptions<EspnOptions>>().Value;
+        var handler = new HttpClientHandler
+        {
+            AutomaticDecompression = DecompressionMethods.All,
+            CookieContainer = new CookieContainer(),
+        };
+
+        // we call lm-api-reads.fantasy.espn.com; scope cookies to ALL *.espn.com
+        const string cookieDomain = ".espn.com";
+        AddEspnCookie(handler.CookieContainer, cookieDomain, "espn_s2", opts.EspnS2);
+        AddEspnCookie(handler.CookieContainer, cookieDomain, "SWID", opts.Swid);
+
+        LogEspnCookieConfiguration(sp, opts, handler.CookieContainer);
+
+        return handler;
+    }
+
+    private static void AddEspnCookie(
+        CookieContainer container,
+        string domain,
+        string name,
+        string? value
+    )
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return;
+        }
+
+        container.Add(
+            new Cookie(name, value)
+            {
+                Domain = domain,
+                Path = "/",
+                HttpOnly = true,
+                Secure = true,
+            }
+        );
+    }
+
+    // ---- VERIFY: log what will be sent to the ACTUAL host (masked) ----
+    private static void LogEspnCookieConfiguration(
+        IServiceProvider sp,
+        EspnOptions opts,
+        CookieContainer cookies
+    )
+    {
+        try
+        {
+            var logger = sp.GetRequiredService<ILogger<Program>>();
+            var verifyUri = new Uri("https://lm-api-reads.fantasy.espn.com");
+            var header = cookies.GetCookieHeader(verifyUri);
+            var maskedS2 = MaskCookieValue(opts.EspnS2);
+            var maskedSwid = string.IsNullOrWhiteSpace(opts.Swid) ? "(null)" : "{…}";
+            logger.LogInformation(
+                "ESPN cookies configured: s2={S2}, swid={SWID}; header for {Host}: {Header}",
+                maskedS2,
+                maskedSwid,
+                verifyUri.Host,
+                string.IsNullOrEmpty(header) ? "(none)" : "(present)"
+            );
+        }
+        catch
+        {
+            /* ignore */
+        }
+    }
+
+    private static string MaskCookieValue(string? v) =>
+        string.IsNullOrEmpty(v) ? "(null)" : (v.Length <= 6 ? "***" : $"{v[..3]}…{v[^3..]}");
+}
