@@ -14,6 +14,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
@@ -32,6 +34,12 @@ jobs:
       - name: Test
         run: dotnet test FantasyFootballTracker.sln --no-build --configuration Release
 
+      - name: Complexity ratchet unit tests
+        run: dotnet test .github/ComplexityRatchet.Tests/ComplexityRatchet.Tests.csproj --configuration Release
+
+      - name: Complexity ratchet (touched code)
+        run: dotnet run --project .github/ComplexityRatchet --configuration Release
+
   frontend:
     name: Frontend
     runs-on: ubuntu-latest
@@ -41,6 +49,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -60,3 +70,11 @@ jobs:
 
       - name: Test
         run: npm run test:run
+
+      - name: Complexity ratchet unit tests
+        working-directory: .
+        run: node --test .github/complexity-ratchet-web/comparer.test.mjs
+
+      - name: Complexity ratchet (touched code)
+        working-directory: .
+        run: node .github/complexity-ratchet-web/ratchet.mjs

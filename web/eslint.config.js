@@ -19,5 +19,11 @@ export default defineConfig([
       ecmaVersion: 2020,
       globals: globals.browser,
     },
+    rules: {
+      // Whole-codebase complexity floor (radon-D-grade equivalent): fail only above 20,
+      // matching the backend's SonarAnalyzer S1541 threshold. See .github/complexity-ratchet-web
+      // for the touched-code ratchet, which holds new code to a stricter bar (<= 10).
+      complexity: ['error', 20],
+    },
   },
 ])
