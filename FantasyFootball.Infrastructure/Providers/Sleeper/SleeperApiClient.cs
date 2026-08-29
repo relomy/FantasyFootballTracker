@@ -155,9 +155,9 @@ public sealed class SleeperApiClient
             ct
         );
 
-        return entries?
-            .Select(entry => new TrendingSignalEntry(entry.PlayerId, entry.Count))
-            .ToList()
+        return entries
+                ?.Select(entry => new TrendingSignalEntry(entry.PlayerId, entry.Count))
+                .ToList()
             ?? [];
     }
 

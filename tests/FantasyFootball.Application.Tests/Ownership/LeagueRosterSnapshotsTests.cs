@@ -20,7 +20,13 @@ public sealed class LeagueRosterSnapshotsTests
             },
             delay: TimeSpan.FromMilliseconds(25)
         );
-        var sut = Build(provider, new LeaguesOptions { ["sleeper"] = new() { "L1", "L2" } });
+        var sut = Build(
+            provider,
+            new LeaguesOptions
+            {
+                ["sleeper"] = new() { "L1", "L2" },
+            }
+        );
 
         var snapshot = await sut.CaptureAsync();
 
@@ -33,7 +39,9 @@ public sealed class LeagueRosterSnapshotsTests
     [Fact]
     public async Task Skips_unknown_providers_and_falls_back_to_configured_league_id()
     {
-        var provider = new FakeProvider(new Dictionary<string, RosterDto> { ["L1"] = Roster("L1") });
+        var provider = new FakeProvider(
+            new Dictionary<string, RosterDto> { ["L1"] = Roster("L1") }
+        );
         var options = new LeaguesOptions
         {
             ["missing"] = new() { "bad" },
@@ -58,7 +66,10 @@ public sealed class LeagueRosterSnapshotsTests
         );
         var snapshot = await Build(
                 provider,
-                new LeaguesOptions { ["sleeper"] = new() { "incomplete", "empty" } }
+                new LeaguesOptions
+                {
+                    ["sleeper"] = new() { "incomplete", "empty" },
+                }
             )
             .CaptureAsync();
 
@@ -87,10 +98,8 @@ public sealed class LeagueRosterSnapshotsTests
             providerName == "sleeper" ? provider : throw new ArgumentException("unknown provider");
     }
 
-    private sealed class FakeProvider(
-        Dictionary<string, RosterDto> rosters,
-        TimeSpan? delay = null
-    ) : IFantasyProvider
+    private sealed class FakeProvider(Dictionary<string, RosterDto> rosters, TimeSpan? delay = null)
+        : IFantasyProvider
     {
         private int _activeRosterCalls;
         private readonly TimeSpan _delay = delay ?? TimeSpan.Zero;
@@ -98,14 +107,20 @@ public sealed class LeagueRosterSnapshotsTests
         public int RosterCalls { get; private set; }
         public int MaximumConcurrentRosterCalls { get; private set; }
 
-        public async Task<LeagueDto?> GetLeagueAsync(string leagueId, CancellationToken ct = default)
+        public async Task<LeagueDto?> GetLeagueAsync(
+            string leagueId,
+            CancellationToken ct = default
+        )
         {
             if (_delay > TimeSpan.Zero)
                 await Task.Delay(_delay, ct);
             return null;
         }
 
-        public async Task<RosterDto> GetRostersAsync(string leagueId, CancellationToken ct = default)
+        public async Task<RosterDto> GetRostersAsync(
+            string leagueId,
+            CancellationToken ct = default
+        )
         {
             RosterCalls++;
             var active = Interlocked.Increment(ref _activeRosterCalls);

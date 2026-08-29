@@ -1,5 +1,4 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -29,5 +28,4 @@
     <ProjectReference Include="..\..\FantasyFootball.Api\FantasyFootball.Api.csproj" />
     <ProjectReference Include="..\..\FantasyFootball.Application\FantasyFootball.Application.csproj" />
   </ItemGroup>
-
 </Project>

@@ -57,7 +57,14 @@ public sealed class TrendingPlayersService : ITrendingPlayersService
 
         if (cached is not null && now - cached.FetchedAtUtc <= _options.Freshness)
         {
-            return Hydrate(activityType, query, cached.Values, cached.FetchedAtUtc, false, snapshot);
+            return Hydrate(
+                activityType,
+                query,
+                cached.Values,
+                cached.FetchedAtUtc,
+                false,
+                snapshot
+            );
         }
 
         try
@@ -70,7 +77,8 @@ public sealed class TrendingPlayersService : ITrendingPlayersService
             }
             return Hydrate(activityType, query, values, now, false, snapshot);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        catch (Exception ex)
+            when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             if (cached is not null)
             {

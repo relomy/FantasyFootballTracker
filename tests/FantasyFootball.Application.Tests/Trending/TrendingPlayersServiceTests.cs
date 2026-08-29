@@ -10,11 +10,7 @@ public sealed class TrendingPlayersServiceTests
     {
         var source = new FakeSource
         {
-            Values =
-            [
-                new TrendingSignalEntry("known", 8),
-                new TrendingSignalEntry("missing", 7),
-            ]
+            Values = [new TrendingSignalEntry("known", 8), new TrendingSignalEntry("missing", 7)],
         };
         var clock = new FakeClock(DateTimeOffset.Parse("2026-08-17T12:00:00Z"));
         var sut = new TrendingPlayersService(
@@ -37,10 +33,7 @@ public sealed class TrendingPlayersServiceTests
     [Fact]
     public async Task GetAsync_uses_independent_cache_entries_and_stale_fallback()
     {
-        var source = new FakeSource
-        {
-            Values = [new TrendingSignalEntry("known", 8)]
-        };
+        var source = new FakeSource { Values = [new TrendingSignalEntry("known", 8)] };
         var clock = new FakeClock(DateTimeOffset.Parse("2026-08-17T12:00:00Z"));
         var sut = new TrendingPlayersService(
             source,
@@ -97,12 +90,7 @@ public sealed class TrendingPlayersServiceTests
         await sut.GetAsync(new TrendingQuery(168, 10));
 
         Assert.Equal(
-            [
-                ("add", 24, 25),
-                ("drop", 24, 25),
-                ("add", 168, 10),
-                ("drop", 168, 10),
-            ],
+            [("add", 24, 25), ("drop", 24, 25), ("add", 168, 10), ("drop", 168, 10)],
             source.Calls
         );
     }
@@ -133,19 +121,19 @@ public sealed class TrendingPlayersServiceTests
     private sealed class FakeCatalog(params string[] ids) : IPlayersCatalog
     {
         private readonly PlayersSnapshot _snapshot = new(
-            ids.ToDictionary(
-                id => id,
-                id => new PlayerDetail(id, $"Player {id}", "RB", "KC")
-            )
+            ids.ToDictionary(id => id, id => new PlayerDetail(id, $"Player {id}", "RB", "KC"))
         );
 
         public Task<PlayersSnapshot> GetSnapshotAsync(CancellationToken ct = default) =>
             Task.FromResult(_snapshot);
 
-        public Task<PlayerDetail?> GetPlayerAsync(string playerId, CancellationToken ct = default) =>
-            Task.FromResult(_snapshot.TryGetDetail(playerId, out var player) ? player : null);
+        public Task<PlayerDetail?> GetPlayerAsync(
+            string playerId,
+            CancellationToken ct = default
+        ) => Task.FromResult(_snapshot.TryGetDetail(playerId, out var player) ? player : null);
 
         public Task WarmAsync(CancellationToken ct = default) => Task.CompletedTask;
+
         public Task<PlayersCatalogStatus> GetStatusAsync(CancellationToken ct = default) =>
             Task.FromResult(new PlayersCatalogStatus(null, null, _snapshot.Count));
 

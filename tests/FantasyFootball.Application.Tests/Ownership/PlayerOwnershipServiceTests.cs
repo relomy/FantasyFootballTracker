@@ -5,8 +5,8 @@ using System.Threading.Tasks;
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Configuration;
 using FantasyFootball.Application.Dtos;
-using FantasyFootball.Application.Players;
 using FantasyFootball.Application.Ownership;
+using FantasyFootball.Application.Players;
 using FantasyFootball.Application.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -180,10 +180,7 @@ public sealed class PlayerOwnershipServiceTests
                     new List<TeamWithPlayersDto>
                     {
                         new(
-                            new TeamDto("r1", "Team 1", "Owner")
-                            {
-                                OwnerIdentityTokens = tokens,
-                            },
+                            new TeamDto("r1", "Team 1", "Owner") { OwnerIdentityTokens = tokens },
                             new List<PlayerDto> { new(PlayerId, PlayerName, "TE", "DET") }
                         ),
                     }
@@ -274,7 +271,8 @@ public sealed class PlayerOwnershipServiceTests
             tokensByProvider.TryGetValue(provider, out var t) ? t : null;
     }
 
-    private sealed class FakeResolver(Dictionary<string, IFantasyProvider> byName) : IProviderResolver
+    private sealed class FakeResolver(Dictionary<string, IFantasyProvider> byName)
+        : IProviderResolver
     {
         public IFantasyProvider Resolve(string provider) =>
             byName.TryGetValue(provider.Trim(), out var p)

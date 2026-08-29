@@ -139,12 +139,12 @@ public sealed class EspnApiClient : IEspnClient
             .ToDictionary(
                 t => t.Id,
                 t =>
-                (
-                    Abbrev: string.IsNullOrWhiteSpace(t.Abbrev) ? $"Team {t.Id}" : t.Abbrev!,
-                    Owners: (t.Owners ?? Array.Empty<string>())
-                        .Where(o => !string.IsNullOrWhiteSpace(o))
-                        .ToArray()
-                )
+                    (
+                        Abbrev: string.IsNullOrWhiteSpace(t.Abbrev) ? $"Team {t.Id}" : t.Abbrev!,
+                        Owners: (t.Owners ?? Array.Empty<string>())
+                            .Where(o => !string.IsNullOrWhiteSpace(o))
+                            .ToArray()
+                    )
             );
 
     private static EspnTeamRoster ParseTeamRoster(
@@ -238,9 +238,7 @@ public sealed class EspnApiClient : IEspnClient
         }
 
         var fullName = playerEl.TryGetProperty("fullName", out var fn) ? fn.GetString() ?? "" : "";
-        var posId = playerEl.TryGetProperty("defaultPositionId", out var pos)
-            ? pos.GetInt32()
-            : 0;
+        var posId = playerEl.TryGetProperty("defaultPositionId", out var pos) ? pos.GetInt32() : 0;
         var teamIdNfl = playerEl.TryGetProperty("proTeamId", out var pt) ? pt.GetInt32() : -1;
 
         return new EspnRosterPlayer

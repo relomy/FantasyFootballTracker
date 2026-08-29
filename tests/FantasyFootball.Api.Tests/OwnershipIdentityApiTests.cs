@@ -2,8 +2,8 @@ using System.Net.Http.Json;
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Configuration;
 using FantasyFootball.Application.Dtos;
-using FantasyFootball.Application.Players;
 using FantasyFootball.Application.Ownership;
+using FantasyFootball.Application.Players;
 using FantasyFootball.Application.Services;
 using FantasyFootball.Infrastructure.Configuration;
 using FantasyFootball.Infrastructure.Identity;
@@ -101,7 +101,9 @@ public class OwnershipIdentityApiTests
     private sealed class FakeSleeperProvider : IFantasyProvider
     {
         public Task<LeagueDto?> GetLeagueAsync(string leagueId, CancellationToken ct = default) =>
-            Task.FromResult<LeagueDto?>(new LeagueDto(leagueId, "Test League", 2025, "sleeper", "nfl"));
+            Task.FromResult<LeagueDto?>(
+                new LeagueDto(leagueId, "Test League", 2025, "sleeper", "nfl")
+            );
 
         public Task<RosterDto> GetRostersAsync(string leagueId, CancellationToken ct = default) =>
             Task.FromResult(
@@ -130,17 +132,16 @@ public class OwnershipIdentityApiTests
     private sealed class FakeCatalog : IPlayersCatalog
     {
         private readonly PlayersSnapshot _snapshot = new(
-            new Dictionary<string, PlayerDetail>
-            {
-                ["p1"] = new("p1", "Player One", "RB", "SF"),
-            }
+            new Dictionary<string, PlayerDetail> { ["p1"] = new("p1", "Player One", "RB", "SF") }
         );
 
         public Task<PlayersSnapshot> GetSnapshotAsync(CancellationToken ct = default) =>
             Task.FromResult(_snapshot);
 
-        public Task<PlayerDetail?> GetPlayerAsync(string playerId, CancellationToken ct = default) =>
-            Task.FromResult(_snapshot.TryGetDetail(playerId, out var d) ? d : null);
+        public Task<PlayerDetail?> GetPlayerAsync(
+            string playerId,
+            CancellationToken ct = default
+        ) => Task.FromResult(_snapshot.TryGetDetail(playerId, out var d) ? d : null);
 
         public Task WarmAsync(CancellationToken ct = default) => Task.CompletedTask;
 
