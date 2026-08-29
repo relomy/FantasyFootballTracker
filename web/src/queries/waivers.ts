@@ -7,7 +7,7 @@ export function useWaiversQuery(
   provider: string,
   leagueId: string,
   week?: number,
-  enabled = true
+  enabled = true,
 ) {
   return useQuery<WaiverEntry[], HttpError>({
     queryKey: ["waivers", provider, leagueId, week ?? "latest"],

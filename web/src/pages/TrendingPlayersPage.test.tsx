@@ -83,7 +83,11 @@ function makeData(
 }
 
 function mockResult(
-  result: Partial<{ data: TrendingPlayers; isPending: boolean; isError: boolean }>,
+  result: Partial<{
+    data: TrendingPlayers;
+    isPending: boolean;
+    isError: boolean;
+  }>,
 ) {
   useTrendingPlayers.mockReturnValue({
     data: undefined,
@@ -160,10 +164,7 @@ describe("TrendingPlayersPage", () => {
     renderPage();
 
     const link = screen.getByRole("link", { name: /link guy/i });
-    expect(link).toHaveAttribute(
-      "href",
-      "/player?playerId=abc%20123",
-    );
+    expect(link).toHaveAttribute("href", "/player?playerId=abc%20123");
   });
 
   it("filters by player name", async () => {
@@ -188,10 +189,18 @@ describe("TrendingPlayersPage", () => {
     const user = userEvent.setup();
     const adds = makeSection("add", [
       makeTrendingPlayer({
-        player: makePlayer({ playerId: "a1", fullName: "RB Guy", position: "RB" }),
+        player: makePlayer({
+          playerId: "a1",
+          fullName: "RB Guy",
+          position: "RB",
+        }),
       }),
       makeTrendingPlayer({
-        player: makePlayer({ playerId: "a2", fullName: "WR Guy", position: "WR" }),
+        player: makePlayer({
+          playerId: "a2",
+          fullName: "WR Guy",
+          position: "WR",
+        }),
       }),
     ]);
     mockResult({ data: makeData(adds, makeSection("drop", [])) });
@@ -232,7 +241,9 @@ describe("TrendingPlayersPage", () => {
 
   it("re-queries when the lookback window changes", async () => {
     const user = userEvent.setup();
-    mockResult({ data: makeData(makeSection("add", []), makeSection("drop", [])) });
+    mockResult({
+      data: makeData(makeSection("add", []), makeSection("drop", [])),
+    });
     renderPage();
 
     expect(useTrendingPlayers).toHaveBeenCalledWith(24);
@@ -244,7 +255,9 @@ describe("TrendingPlayersPage", () => {
   });
 
   it("shows an empty state when a section has no matching players", () => {
-    mockResult({ data: makeData(makeSection("add", []), makeSection("drop", [])) });
+    mockResult({
+      data: makeData(makeSection("add", []), makeSection("drop", [])),
+    });
     renderPage();
     expect(screen.getAllByText(/no trending/i).length).toBeGreaterThan(0);
   });

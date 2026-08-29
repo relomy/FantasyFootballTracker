@@ -19,5 +19,5 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
       {enableDevtools && <ReactQueryDevtools initialIsOpen={false} />}
       <Toaster richColors closeButton />
     </QueryClientProvider>
-  </React.StrictMode>
+  </React.StrictMode>,
 );

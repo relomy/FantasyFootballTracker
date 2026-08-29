@@ -13,7 +13,7 @@ import type {
 
 /** List configured leagues (picker source), enriched with name/season. */
 export async function getLeagues(
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<ConfiguredLeague[]> {
   return getJson<ConfiguredLeague[]>(`/api/leagues`, signal);
 }
@@ -21,13 +21,13 @@ export async function getLeagues(
 export async function getRosters(
   provider: string,
   leagueId: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<Roster> {
   return getJson<Roster>(
     `/api/leagues/${encodeURIComponent(provider)}/${encodeURIComponent(
-      leagueId
+      leagueId,
     )}/roster`,
-    signal
+    signal,
   );
 }
 
@@ -35,14 +35,14 @@ export async function getWaivers(
   provider: string,
   leagueId: string,
   week?: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<WaiverEntry[]> {
   const q = week ? `?week=${encodeURIComponent(week)}` : "";
   return getJson<WaiverEntry[]>(
     `/api/leagues/${encodeURIComponent(provider)}/${encodeURIComponent(
-      leagueId
+      leagueId,
     )}/waivers${q}`,
-    signal
+    signal,
   );
 }
 
@@ -58,7 +58,7 @@ function buildUrl(path: string): string {
 }
 
 async function parseProblem(
-  res: Response
+  res: Response,
 ): Promise<ProblemDetails | undefined> {
   // Accept both application/json and application/problem+json (or anything with "json")
   const ct = res.headers.get("content-type") || "";
@@ -105,13 +105,13 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
 export async function getLeague(
   provider: string,
   leagueId: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<League> {
   return getJson<League>(
     `/api/leagues/${encodeURIComponent(provider)}/${encodeURIComponent(
-      leagueId
+      leagueId,
     )}`,
-    signal
+    signal,
   );
 }
 
@@ -121,7 +121,7 @@ export type PlayerSuggest = Player; // same shape as your Player type
 export async function suggestPlayers(
   q: string,
   limit = 10,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<PlayerSuggest[]> {
   const qs = new URLSearchParams({ q, limit: String(limit) }).toString();
   return getJson<PlayerSuggest[]>(`/api/players/suggest?${qs}`, signal);
@@ -130,29 +130,29 @@ export async function suggestPlayers(
 /** full player detail by id (Tier-0 + Tier-1) */
 export async function getPlayer(
   playerId: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<PlayerDetail> {
   return getJson<PlayerDetail>(
     `/api/players/${encodeURIComponent(playerId)}`,
-    signal
+    signal,
   );
 }
 
 /** ownership across configured leagues/providers */
 export async function getOwnership(
   playerId: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<PlayerOwnership> {
   return getJson<PlayerOwnership>(
     `/api/players/${encodeURIComponent(playerId)}/ownership`,
-    signal
+    signal,
   );
 }
 
 export async function getTrendingPlayers(
   lookbackHours = 24,
   limit = 25,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<TrendingPlayers> {
   const query = new URLSearchParams({
     lookbackHours: String(lookbackHours),

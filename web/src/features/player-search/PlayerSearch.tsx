@@ -39,7 +39,7 @@ export default function PlayerSearch() {
   const [debouncedQuery] = useDebounce(query, 300);
   // URL wins over the last-viewed fallback so deep links resolve on first render.
   const [selectedId, setSelectedId] = useState<string | null>(
-    () => urlPlayerId ?? localStorage.getItem(LastSelectedKey)
+    () => urlPlayerId ?? localStorage.getItem(LastSelectedKey),
   );
   const [recents, setRecents] = useState<RecentItem[]>([]);
 
@@ -53,7 +53,7 @@ export default function PlayerSearch() {
         prev.set("playerId", playerId);
         return prev;
       },
-      { replace: true }
+      { replace: true },
     );
   }
 
@@ -106,7 +106,7 @@ export default function PlayerSearch() {
       const total = ownership.ownerships.length;
       toast.success(
         `${ownership.fullName}: owned in ${owned}/${total} leagues`,
-        { duration: 2500 }
+        { duration: 2500 },
       );
     }
   }, [ownership, loadingOwnership, ownershipError]);
@@ -340,11 +340,14 @@ function OwnershipResults({
 
 function groupBy<T, K extends string | number>(
   items: T[],
-  key: (t: T) => K
+  key: (t: T) => K,
 ): Record<K, T[]> {
-  return items.reduce((acc, item) => {
-    const k = key(item);
-    (acc[k] ||= []).push(item);
-    return acc;
-  }, {} as Record<K, T[]>);
+  return items.reduce(
+    (acc, item) => {
+      const k = key(item);
+      (acc[k] ||= []).push(item);
+      return acc;
+    },
+    {} as Record<K, T[]>,
+  );
 }
