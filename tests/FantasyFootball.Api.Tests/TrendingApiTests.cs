@@ -61,7 +61,9 @@ public sealed class TrendingApiTests : IClassFixture<ApiTestFactory>
     [Fact]
     public async Task Trending_endpoint_rejects_unsupported_lookback()
     {
-        var response = await _factory.CreateClient().GetAsync("/api/trending/players?lookbackHours=12");
+        var response = await _factory
+            .CreateClient()
+            .GetAsync("/api/trending/players?lookbackHours=12");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }

@@ -45,8 +45,12 @@ public sealed class EspnPlayerMapper(
     // reject/quarantine action lives here (ADR-0002 / #21). Tagged source={authoritative|learned};
     // provenance is not yet threaded through the crosswalk return, so a placeholder tag is used until
     // the provenance change lands.
-    private static readonly Counter<long> DriftHardCounter = Meter.CreateCounter<long>("drift.hard");
-    private static readonly Counter<long> DriftSoftCounter = Meter.CreateCounter<long>("drift.soft");
+    private static readonly Counter<long> DriftHardCounter = Meter.CreateCounter<long>(
+        "drift.hard"
+    );
+    private static readonly Counter<long> DriftSoftCounter = Meter.CreateCounter<long>(
+        "drift.soft"
+    );
     private const string DriftSourcePlaceholder = "unknown";
 
     public async Task<EspnMapping> Map(EspnPlayerRef reference, CancellationToken ct = default)

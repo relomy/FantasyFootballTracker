@@ -364,7 +364,8 @@ public sealed class EspnProvider(
         var league = await client.GetLeagueAsync(_opts.Season, leagueId, ct).ConfigureAwait(false);
 
         var first = league?.Status?.FirstScoringPeriod ?? 1;
-        var final = league?.Status?.FinalScoringPeriod ?? league?.Status?.LatestScoringPeriod ?? first;
+        var final =
+            league?.Status?.FinalScoringPeriod ?? league?.Status?.LatestScoringPeriod ?? first;
         if (final < first)
         {
             final = first;

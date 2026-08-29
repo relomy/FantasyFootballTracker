@@ -203,13 +203,7 @@ public sealed class EspnProviderTests
                 {
                     TeamId = "t1",
                     TeamName = "Alpha",
-                    Players =
-                    {
-                        Roster("111"),
-                        Roster("222"),
-                        Roster("333"),
-                        Roster("444"),
-                    },
+                    Players = { Roster("111"), Roster("222"), Roster("333"), Roster("444") },
                 },
             }
         );
@@ -259,7 +253,12 @@ public sealed class EspnProviderTests
             {
                 [5] = new List<EspnTransaction>
                 {
-                    new EspnTransaction { Id = "t1", Type = "WAIVER", Status = "EXECUTED" },
+                    new EspnTransaction
+                    {
+                        Id = "t1",
+                        Type = "WAIVER",
+                        Status = "EXECUTED",
+                    },
                 },
             }
         );
@@ -296,12 +295,22 @@ public sealed class EspnProviderTests
             {
                 [1] = new List<EspnTransaction>
                 {
-                    new EspnTransaction { Id = "t1", Type = "WAIVER", Status = "EXECUTED" },
+                    new EspnTransaction
+                    {
+                        Id = "t1",
+                        Type = "WAIVER",
+                        Status = "EXECUTED",
+                    },
                 },
                 [2] = new List<EspnTransaction>(), // no activity that period
                 [3] = new List<EspnTransaction>
                 {
-                    new EspnTransaction { Id = "t3", Type = "FREEAGENT", Status = "EXECUTED" },
+                    new EspnTransaction
+                    {
+                        Id = "t3",
+                        Type = "FREEAGENT",
+                        Status = "EXECUTED",
+                    },
                 },
             }
         );
@@ -386,7 +395,8 @@ public sealed class EspnProviderTests
             _leagueName = leagueName;
             _rosters = rosters ?? [];
             _status = status;
-            _transactionsByPeriod = transactionsByPeriod ?? new Dictionary<int, List<EspnTransaction>>();
+            _transactionsByPeriod =
+                transactionsByPeriod ?? new Dictionary<int, List<EspnTransaction>>();
         }
 
         public Task<EspnLeague> GetLeagueAsync(int season, string leagueId, CancellationToken ct) =>

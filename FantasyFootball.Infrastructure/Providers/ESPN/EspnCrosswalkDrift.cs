@@ -41,11 +41,13 @@ public static class EspnCrosswalkDrift
             return DriftKind.None;
         }
 
-        if (!string.Equals(
+        if (
+            !string.Equals(
                 NormalizePositionClass(referencePosition),
                 NormalizePositionClass(sleeperPosition),
                 StringComparison.Ordinal
-            ))
+            )
+        )
         {
             return DriftKind.Hard;
         }

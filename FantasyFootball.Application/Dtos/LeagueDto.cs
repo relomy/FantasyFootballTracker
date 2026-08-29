@@ -6,5 +6,5 @@ public sealed record LeagueDto(
     string Name,
     int Season,
     string Platform, // e.g., "sleeper"
-    string Sport     // e.g., "nfl"
+    string Sport // e.g., "nfl"
 );
