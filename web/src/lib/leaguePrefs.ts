@@ -9,7 +9,7 @@ export type LeagueRef = { provider: string; leagueId: string };
 /** Canonical route for a league; the single source of the URL shape. */
 export function leaguePath({ provider, leagueId }: LeagueRef): string {
   return `/league/${encodeURIComponent(provider)}/${encodeURIComponent(
-    leagueId
+    leagueId,
   )}`;
 }
 
@@ -37,14 +37,14 @@ export function writeLastLeague(ref: LeagueRef): void {
 
 /** Resolve the default league: last-selected (if still configured), else first. */
 export function resolveDefaultLeague(
-  leagues: ConfiguredLeague[]
+  leagues: ConfiguredLeague[],
 ): LeagueRef | null {
   if (leagues.length === 0) return null;
   const last = readLastLeague();
   const match =
     last &&
     leagues.find(
-      (l) => l.provider === last.provider && l.leagueId === last.leagueId
+      (l) => l.provider === last.provider && l.leagueId === last.leagueId,
     );
   if (match) return { provider: match.provider, leagueId: match.leagueId };
   return { provider: leagues[0].provider, leagueId: leagues[0].leagueId };

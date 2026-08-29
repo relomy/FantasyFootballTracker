@@ -6,7 +6,7 @@ import type { Roster } from "@/types/dtos";
 export function useRostersQuery(
   provider: string,
   leagueId: string,
-  enabled = true
+  enabled = true,
 ) {
   return useQuery<Roster, HttpError>({
     queryKey: ["roster", provider, leagueId],

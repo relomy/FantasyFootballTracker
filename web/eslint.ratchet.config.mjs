@@ -3,20 +3,20 @@
 // function's real complexity is reported, not just floor violations (mirrors the backend
 // ratchet's SonarLint.xml threshold override). Intentionally excludes every other rule so
 // the ratchet never fails on unrelated lint issues in historical revisions.
-import tseslint from 'typescript-eslint'
+import tseslint from "typescript-eslint";
 
 export default [
   {
-    files: ['**/*.{ts,tsx}'],
+    files: ["**/*.{ts,tsx}"],
     languageOptions: {
       parser: tseslint.parser,
       parserOptions: {
         ecmaFeatures: { jsx: true },
-        sourceType: 'module',
+        sourceType: "module",
       },
     },
     rules: {
-      complexity: ['warn', 1],
+      complexity: ["warn", 1],
     },
   },
-]
+];
