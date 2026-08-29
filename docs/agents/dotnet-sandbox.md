@@ -74,14 +74,28 @@ Good for a quick check with no CI access. Prefer the runner round-trip when you 
 `dotnet csharpier` itself, with no WASM boundary for behavior to drift across. Keep this package
 out of the repo's dependency tree — it's a sandbox workaround, not project tooling.
 
-## Complexity gates: no fallback
+## Complexity gates: no verified fallback
 
 The floor gate (`SonarAnalyzer.CSharp`, via `dotnet build -warnaserror:S1541`) and the touched-code
 ratchet (`.github/ComplexityRatchet`, which builds `base` and `head` in separate worktrees and
 diffs SonarAnalyzer's own warnings) both need a real `dotnet build` — the ratchet needs two. No
-WASM or JS equivalent exists. To validate from this sandbox, either push and let CI check it, or
-run the same runner round-trip with `dotnet build ... -warnaserror:S1541` / `dotnet run --project
-.github/ComplexityRatchet` in place of the CSharpier steps.
+WASM or JS build of either exists. To actually validate a change against these gates from this
+sandbox, either push and let CI check it, or run the same runner round-trip with `dotnet build
+... -warnaserror:S1541` / `dotnet run --project .github/ComplexityRatchet` in place of the
+CSharpier steps.
+
+### Rough estimate only: `lizard`
+
+`pip install lizard` gets you a real, independent cyclomatic-complexity calculator with a C#
+reader, runnable straight in this sandbox (`python3 -m lizard path/to/File.cs -l csharp`) — no
+.NET involved.
+
+Treat its numbers as a gut-check before pushing, never as a stand-in for the gate. It's a
+tokenizer, not a Roslyn-based parser, so it doesn't have S1541's semantic understanding of the
+code; on ordinary branching it should track closely, but nothing confirms it agrees with
+SonarAnalyzer on switch expressions, pattern-matching `when` clauses, or other modern C#. There is
+no known number it produces that CI is guaranteed to reproduce. Keep it out of the repo's
+dependency tree, same as the CSharpier WASM fallback.
 
 The frontend equivalents (ESLint's `complexity` rule, `.github/complexity-ratchet-web/`) run on
 plain Node — no workaround needed.
