@@ -154,23 +154,11 @@ public sealed class EspnApiClient : IEspnClient
     )
     {
         var teamId = teamNode.TryGetProperty("id", out var idNode) ? idNode.GetInt32() : 0;
-
-        // look up team abbrev + owner SWIDs + first owner name from the website metadata
-        string teamName = $"Team {teamId}";
-        string ownerName = "";
-        string[] ownerSwids = Array.Empty<string>();
-        if (teamMeta.TryGetValue(teamId, out var meta))
-        {
-            teamName = meta.Abbrev;
-            ownerSwids = meta.Owners; // already filtered to non-blank SWIDs
-            if (
-                meta.Owners.Length > 0
-                && espnMemberBySwid.TryGetValue(meta.Owners[0], out var disp)
-            )
-            {
-                ownerName = $"{disp?.FirstName} {disp?.LastName}" ?? disp?.DisplayName ?? "";
-            }
-        }
+        var (teamName, ownerName, ownerSwids) = ResolveTeamOwnerInfo(
+            teamId,
+            teamMeta,
+            espnMemberBySwid
+        );
 
         var team = new EspnTeamRoster
         {
@@ -180,23 +168,55 @@ public sealed class EspnApiClient : IEspnClient
             OwnerSwids = ownerSwids,
         };
 
+        team.Players.AddRange(ParseRosterPlayers(teamNode));
+
+        return team;
+    }
+
+    // look up team abbrev + owner SWIDs + first owner name from the website metadata
+    private static (string TeamName, string OwnerName, string[] OwnerSwids) ResolveTeamOwnerInfo(
+        int teamId,
+        Dictionary<int, (string Abbrev, string[] Owners)> teamMeta,
+        Dictionary<string, EspnMember?> espnMemberBySwid
+    )
+    {
+        if (!teamMeta.TryGetValue(teamId, out var meta))
+        {
+            return ($"Team {teamId}", "", Array.Empty<string>());
+        }
+
+        string ownerName = "";
+        if (meta.Owners.Length > 0 && espnMemberBySwid.TryGetValue(meta.Owners[0], out var disp))
+        {
+            ownerName = $"{disp?.FirstName} {disp?.LastName}" ?? disp?.DisplayName ?? "";
+        }
+
+        return (meta.Abbrev, ownerName, meta.Owners); // already filtered to non-blank SWIDs
+    }
+
+    private static List<EspnRosterPlayer> ParseRosterPlayers(JsonElement teamNode)
+    {
+        var players = new List<EspnRosterPlayer>();
+
         if (
-            teamNode.TryGetProperty("roster", out var rosterEl)
-            && rosterEl.TryGetProperty("entries", out var entriesEl)
-            && entriesEl.ValueKind == JsonValueKind.Array
+            !teamNode.TryGetProperty("roster", out var rosterEl)
+            || !rosterEl.TryGetProperty("entries", out var entriesEl)
+            || entriesEl.ValueKind != JsonValueKind.Array
         )
         {
-            foreach (var entryEl in entriesEl.EnumerateArray())
+            return players;
+        }
+
+        foreach (var entryEl in entriesEl.EnumerateArray())
+        {
+            var player = ParseRosterPlayer(entryEl);
+            if (player is not null)
             {
-                var player = ParseRosterPlayer(entryEl);
-                if (player is not null)
-                {
-                    team.Players.Add(player);
-                }
+                players.Add(player);
             }
         }
 
-        return team;
+        return players;
     }
 
     private static EspnRosterPlayer? ParseRosterPlayer(JsonElement entryEl)
