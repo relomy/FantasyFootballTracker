@@ -125,23 +125,7 @@ public sealed class SleeperProvider : IFantasyProvider
         CancellationToken ct = default
     )
     {
-        List<int> weeksToFetch;
-
-        if (week is int requestedWeek)
-        {
-            // Explicit week filter: fetch exactly that week, no windowing.
-            weeksToFetch = new List<int> { requestedWeek };
-        }
-        else
-        {
-            // Current week -> last 3 weeks (down to 0)
-            var state = await _api.GetNflStateAsync(ct);
-            var weekNow = state?.week ?? 1;
-
-            weeksToFetch = new List<int>(3);
-            for (int w = weekNow; w >= 0 && weeksToFetch.Count < 3; w--)
-                weeksToFetch.Add(w);
-        }
+        var weeksToFetch = await ResolveWeeksToFetch(week, ct);
 
         // Fetch in parallel
         var usersTask = _api.GetUsersAsync(leagueId, ct);
@@ -161,6 +145,56 @@ public sealed class SleeperProvider : IFantasyProvider
         var rosters = rostersTask.Result ?? new List<SleeperRoster>();
         var snapshot = snapshotTask.Result;
 
+        var teamInfoByRosterId = BuildTeamInfoByRosterId(users, rosters);
+
+        var result = new List<WaiverEntryDto>();
+        var seenTxnIds = new HashSet<string>(StringComparer.Ordinal);
+
+        // Newest -> oldest week
+        foreach (var (_, tTask) in txnPairs.OrderByDescending(p => p.week))
+        {
+            var txns = tTask.Result ?? Array.Empty<SleeperTransaction>();
+
+            foreach (
+                var t in txns.Where(x =>
+                    string.Equals(x.type, "waiver", StringComparison.OrdinalIgnoreCase)
+                )
+            )
+            {
+                // de-dupe by transaction id (defensive)
+                if (!string.IsNullOrEmpty(t.transaction_id) && !seenTxnIds.Add(t.transaction_id))
+                    continue;
+
+                AppendWaiverEntries(t, teamInfoByRosterId, snapshot, result);
+            }
+        }
+
+        return result;
+    }
+
+    private async Task<List<int>> ResolveWeeksToFetch(int? week, CancellationToken ct)
+    {
+        if (week is int requestedWeek)
+        {
+            // Explicit week filter: fetch exactly that week, no windowing.
+            return new List<int> { requestedWeek };
+        }
+
+        // Current week -> last 3 weeks (down to 0)
+        var state = await _api.GetNflStateAsync(ct);
+        var weekNow = state?.week ?? 1;
+
+        var weeksToFetch = new List<int>(3);
+        for (int w = weekNow; w >= 0 && weeksToFetch.Count < 3; w--)
+            weeksToFetch.Add(w);
+        return weeksToFetch;
+    }
+
+    private static Dictionary<
+        int,
+        (string? ownerId, string teamName, string ownerName)
+    > BuildTeamInfoByRosterId(List<SleeperUser> users, List<SleeperRoster> rosters)
+    {
         // user_id -> { OwnerName, TeamName }
         var usersById = users.ToDictionary(
             u => u.user_id,
@@ -195,135 +229,116 @@ public sealed class SleeperProvider : IFantasyProvider
             teamInfoByRosterId[r.roster_id] = (ownerId, teamName, ownerName);
         }
 
-        var result = new List<WaiverEntryDto>();
-        var seenTxnIds = new HashSet<string>(StringComparer.Ordinal);
+        return teamInfoByRosterId;
+    }
 
-        // Newest -> oldest week
-        foreach (var (_, tTask) in txnPairs.OrderByDescending(p => p.week))
+    /// <summary>
+    /// Emits, for a single waiver transaction: add+drop pairs (same roster) when possible,
+    /// add-only for remaining adds, then drop-only for remaining drops.
+    /// </summary>
+    private static void AppendWaiverEntries(
+        SleeperTransaction t,
+        Dictionary<int, (string? ownerId, string teamName, string ownerName)> teamInfoByRosterId,
+        PlayersSnapshot snapshot,
+        List<WaiverEntryDto> result
+    )
+    {
+        var adds = t.adds ?? new Dictionary<string, int>();
+        var drops = t.drops ?? new Dictionary<string, int>();
+        var status = string.Equals(t.status, "complete", StringComparison.OrdinalIgnoreCase)
+            ? "claimed"
+            : "pending";
+        decimal? bidAmount = t.settings?.WaiverBid is int bid ? Convert.ToDecimal(bid) : null;
+
+        // Build a multimap rosterId -> queue of dropped playerIds
+        var dropsByRoster = new Dictionary<int, Queue<string>>();
+        foreach (var (playerId, rosterId) in drops)
         {
-            var txns = tTask.Result ?? Array.Empty<SleeperTransaction>();
-
-            foreach (
-                var t in txns.Where(x =>
-                    string.Equals(x.type, "waiver", StringComparison.OrdinalIgnoreCase)
-                )
-            )
-            {
-                // de-dupe by transaction id (defensive)
-                if (!string.IsNullOrEmpty(t.transaction_id) && !seenTxnIds.Add(t.transaction_id))
-                    continue;
-
-                // Normalize maps (may be null)
-                var adds = t.adds ?? new Dictionary<string, int>();
-                var drops = t.drops ?? new Dictionary<string, int>();
-
-                // status: complete -> claimed, else pending
-                var status = string.Equals(t.status, "complete", StringComparison.OrdinalIgnoreCase)
-                    ? "claimed"
-                    : "pending";
-
-                // We want to emit:
-                // 1) add+drop pairs (same roster) when possible,
-                // 2) add-only for remaining adds,
-                // 3) drop-only for remaining drops.
-
-                // Build a multimap rosterId -> queue of dropped playerIds
-                var dropsByRoster = new Dictionary<int, Queue<string>>();
-                foreach (var (playerId, rosterId) in drops)
-                {
-                    if (!dropsByRoster.TryGetValue(rosterId, out var q))
-                        dropsByRoster[rosterId] = q = new Queue<string>();
-                    q.Enqueue(playerId);
-                }
-
-                // First, emit pairs for every add where a drop exists for that roster
-                var handledAdds = new HashSet<string>(StringComparer.Ordinal);
-                foreach (var (addedPlayerId, rosterId) in adds)
-                {
-                    var teamId = $"r{rosterId}";
-                    teamInfoByRosterId.TryGetValue(rosterId, out var info);
-
-                    PlayerDto? playerAdded = MapPlayerOrNull(addedPlayerId, snapshot);
-                    PlayerDto? playerDropped = null;
-
-                    if (dropsByRoster.TryGetValue(rosterId, out var q) && q.Count > 0)
-                    {
-                        var droppedPlayerId = q.Dequeue();
-                        playerDropped = MapPlayerOrNull(droppedPlayerId, snapshot);
-                    }
-
-                    result.Add(
-                        new WaiverEntryDto(
-                            PlayerAdded: playerAdded,
-                            PlayerDropped: playerDropped, // may be null (add-only)
-                            Status: status,
-                            AddedByTeamId: teamId,
-                            AddedByTeamName: info.teamName,
-                            AddedByOwnerId: info.ownerId,
-                            AddedByOwnerName: info.ownerName,
-                            BidAmount: t.settings?.WaiverBid is int bid
-                                ? Convert.ToDecimal(bid)
-                                : (decimal?)null
-                        )
-                    );
-
-                    handledAdds.Add(addedPlayerId);
-                }
-
-                // Add-only leftovers (unlikely, but in case we skipped something above)
-                foreach (
-                    var (addedPlayerId, rosterId) in adds.Where(kv => !handledAdds.Contains(kv.Key))
-                )
-                {
-                    var teamId = $"r{rosterId}";
-                    teamInfoByRosterId.TryGetValue(rosterId, out var info);
-
-                    result.Add(
-                        new WaiverEntryDto(
-                            PlayerAdded: MapPlayerOrNull(addedPlayerId, snapshot),
-                            PlayerDropped: null,
-                            Status: status,
-                            AddedByTeamId: teamId,
-                            AddedByTeamName: info.teamName,
-                            AddedByOwnerId: info.ownerId,
-                            AddedByOwnerName: info.ownerName,
-                            BidAmount: t.settings?.WaiverBid is int bid
-                                ? Convert.ToDecimal(bid)
-                                : (decimal?)null
-                        )
-                    );
-                }
-
-                // Drop-only leftovers (any remaining drops in any roster queue)
-                foreach (var (rosterId, q) in dropsByRoster)
-                {
-                    while (q.Count > 0)
-                    {
-                        var droppedPlayerId = q.Dequeue();
-                        var teamId = $"r{rosterId}";
-                        teamInfoByRosterId.TryGetValue(rosterId, out var info);
-
-                        result.Add(
-                            new WaiverEntryDto(
-                                PlayerAdded: null,
-                                PlayerDropped: MapPlayerOrNull(droppedPlayerId, snapshot),
-                                Status: status,
-                                AddedByTeamId: teamId,
-                                AddedByTeamName: info.teamName,
-                                AddedByOwnerId: info.ownerId,
-                                AddedByOwnerName: info.ownerName,
-                                BidAmount: t.settings?.WaiverBid is int bid
-                                    ? Convert.ToDecimal(bid)
-                                    : (decimal?)null
-                            )
-                        );
-                    }
-                }
-            }
+            if (!dropsByRoster.TryGetValue(rosterId, out var q))
+                dropsByRoster[rosterId] = q = new Queue<string>();
+            q.Enqueue(playerId);
         }
 
-        return result;
+        // First, emit pairs for every add where a drop exists for that roster
+        var handledAdds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (addedPlayerId, rosterId) in adds)
+        {
+            teamInfoByRosterId.TryGetValue(rosterId, out var info);
+
+            PlayerDto? playerDropped = null;
+            if (dropsByRoster.TryGetValue(rosterId, out var q) && q.Count > 0)
+            {
+                playerDropped = MapPlayerOrNull(q.Dequeue(), snapshot);
+            }
+
+            result.Add(
+                BuildWaiverEntry(
+                    MapPlayerOrNull(addedPlayerId, snapshot),
+                    playerDropped, // may be null (add-only)
+                    status,
+                    rosterId,
+                    info,
+                    bidAmount
+                )
+            );
+
+            handledAdds.Add(addedPlayerId);
+        }
+
+        // Add-only leftovers (unlikely, but in case we skipped something above)
+        foreach (var (addedPlayerId, rosterId) in adds.Where(kv => !handledAdds.Contains(kv.Key)))
+        {
+            teamInfoByRosterId.TryGetValue(rosterId, out var info);
+            result.Add(
+                BuildWaiverEntry(
+                    MapPlayerOrNull(addedPlayerId, snapshot),
+                    null,
+                    status,
+                    rosterId,
+                    info,
+                    bidAmount
+                )
+            );
+        }
+
+        // Drop-only leftovers (any remaining drops in any roster queue)
+        foreach (var (rosterId, q) in dropsByRoster)
+        {
+            teamInfoByRosterId.TryGetValue(rosterId, out var info);
+            while (q.Count > 0)
+            {
+                result.Add(
+                    BuildWaiverEntry(
+                        null,
+                        MapPlayerOrNull(q.Dequeue(), snapshot),
+                        status,
+                        rosterId,
+                        info,
+                        bidAmount
+                    )
+                );
+            }
+        }
     }
+
+    private static WaiverEntryDto BuildWaiverEntry(
+        PlayerDto? playerAdded,
+        PlayerDto? playerDropped,
+        string status,
+        int rosterId,
+        (string? ownerId, string teamName, string ownerName) info,
+        decimal? bidAmount
+    ) =>
+        new(
+            PlayerAdded: playerAdded,
+            PlayerDropped: playerDropped,
+            Status: status,
+            AddedByTeamId: $"r{rosterId}",
+            AddedByTeamName: info.teamName,
+            AddedByOwnerId: info.ownerId,
+            AddedByOwnerName: info.ownerName,
+            BidAmount: bidAmount
+        );
 
     private static PlayerDto MapPlayer(string playerId, PlayersSnapshot snapshot)
     {
