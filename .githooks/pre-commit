@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+
+# Keep the fast size gate ahead of any slower pre-commit checks.
+exec sh "$(git rev-parse --show-toplevel)/scripts/check-token-budget.sh"
