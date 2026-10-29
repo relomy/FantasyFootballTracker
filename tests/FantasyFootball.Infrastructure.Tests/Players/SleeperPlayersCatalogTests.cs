@@ -214,6 +214,49 @@ public class FileBackedPlayersCatalogTests
         Assert.Null(await cat.GetPlayerAsync("does-not-exist"));
     }
 
+    [Fact]
+    public async Task Search_preserves_ranked_projection_and_espn_mapping()
+    {
+        var (cat, stub, _) = Build(
+            opts: new SleeperStoreOptions
+            {
+                Directory = Path.Combine(
+                    Path.GetTempPath(),
+                    "fftracker-tests",
+                    Guid.NewGuid().ToString("N")
+                ),
+                FileName = "players-nfl.json.gz",
+                MetaFileName = "players-nfl.meta.json",
+                Compressed = true,
+                MaxAgeHours = 0,
+            }
+        );
+
+        stub.AddJson(
+            "v1/players/nfl",
+            """
+            {
+              "low-rank": { "full_name":"Player Alpha", "position":"WR", "team":"FA", "search_rank":80, "espn_id":"100" },
+              "high-rank": { "full_name":"Player Beta", "position":"RB", "team":"SF", "search_rank":2, "espn_id":"200" }
+            }
+            """,
+            HttpStatusCode.OK,
+            etag: "\"tag-ranked\""
+        );
+
+        await cat.WarmAsync();
+
+        var results = await cat.SearchByNameAsync("Player", limit: 1);
+
+        var player = Assert.Single(results);
+        Assert.Equal("high-rank", player.PlayerId);
+        Assert.Equal("Player Beta", player.FullName);
+        Assert.Equal("RB", player.Position);
+        Assert.Equal("SF", player.NflTeam);
+        Assert.True(cat.TryMapEspnToInternal("200", out var internalId));
+        Assert.Equal("high-rank", internalId);
+    }
+
     // --- helpers ---
 
     private sealed class FakeFactory(HttpClient http) : IHttpClientFactory
