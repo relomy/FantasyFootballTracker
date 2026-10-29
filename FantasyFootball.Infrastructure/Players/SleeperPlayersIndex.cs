@@ -20,6 +20,14 @@ internal sealed class SleeperPlayersIndex
 
     private readonly ILogger _log;
 
+    private sealed record ScoredCandidates(
+        PriorityQueue<(PlayerLite Player, int Score, int SearchRank), int> Heap,
+        int Count,
+        int Dropped
+    );
+
+    private sealed record FilteredCandidates(IReadOnlyList<PlayerLite> Players, int Floor);
+
     internal readonly record struct Row(
         int SearchRank,
         string PlayerId,
@@ -49,42 +57,61 @@ internal sealed class SleeperPlayersIndex
         if (string.IsNullOrWhiteSpace(qNorm) || qNorm.Length < Tuning.MinPrefixLen)
             return Array.Empty<PlayerLite>();
 
-        // candidate + scoring pools
         var maxCandidates = Math.Max(limit * 20, Tuning.MaxCandidatesPerSearch);
         var poolSize = Math.Max(limit * Tuning.PoolPerLimitMultiplier, Tuning.PoolMin);
-        var heap = new PriorityQueue<(PlayerLite Player, int Score, int SearchRank), int>();
+        var wanted = CollectCandidates(qNorm, maxCandidates);
+        var scored = ScoreCandidates(query, wanted, ranker, snapshot, poolSize);
+        if (scored.Heap.Count == 0)
+            return Array.Empty<PlayerLite>();
 
-        var tokens = qNorm.Split(
+        var ordered = OrderCandidates(scored.Heap);
+        var filtered = FilterCandidates(ordered, qNorm, limit);
+        LogSearch(query, limit, wanted.Count, poolSize, scored, ordered, filtered);
+        return filtered.Players;
+    }
+
+    private HashSet<int> CollectCandidates(string normalizedQuery, int maxCandidates)
+    {
+        var tokens = normalizedQuery.Split(
             ' ',
             StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
         );
-
-        // collect candidates from: whole query, first token, last token
         var wanted = new HashSet<int>();
-        void AddPrefix(string pfx)
-        {
-            if (string.IsNullOrWhiteSpace(pfx) || pfx.Length < Tuning.MinPrefixLen)
-                return;
-            foreach (var idx in GetOrCreatePrefixBucket(pfx))
-            {
-                if (wanted.Count >= maxCandidates)
-                    break;
-                wanted.Add(idx);
-            }
-        }
-
-        AddPrefix(qNorm);
+        AddPrefixCandidates(normalizedQuery, maxCandidates, wanted);
         if (tokens.Length > 1)
         {
-            AddPrefix(tokens[0]);
-            AddPrefix(tokens[^1]);
+            AddPrefixCandidates(tokens[0], maxCandidates, wanted);
+            AddPrefixCandidates(tokens[^1], maxCandidates, wanted);
         }
+        return wanted;
+    }
 
-        var total = wanted.Count;
-        int scored = 0,
-            dropped = 0;
+    private void AddPrefixCandidates(string prefix, int maxCandidates, HashSet<int> wanted)
+    {
+        if (string.IsNullOrWhiteSpace(prefix) || prefix.Length < Tuning.MinPrefixLen)
+            return;
 
-        foreach (var idx in wanted)
+        foreach (var idx in GetOrCreatePrefixBucket(prefix))
+        {
+            if (wanted.Count >= maxCandidates)
+                break;
+            wanted.Add(idx);
+        }
+    }
+
+    private ScoredCandidates ScoreCandidates(
+        string query,
+        IEnumerable<int> candidateIds,
+        IPlayerSearchRanker ranker,
+        PlayersSnapshot snapshot,
+        int poolSize
+    )
+    {
+        var heap = new PriorityQueue<(PlayerLite Player, int Score, int SearchRank), int>();
+        var count = 0;
+        var dropped = 0;
+
+        foreach (var idx in candidateIds)
         {
             ref readonly var row = ref _rows[idx];
             if (!snapshot.TryGet(row.PlayerId, out var lite))
@@ -95,7 +122,7 @@ internal sealed class SleeperPlayersIndex
                 continue;
 
             heap.Enqueue((lite, score, row.SearchRank), score);
-            scored++;
+            count++;
             if (heap.Count > poolSize)
             {
                 heap.Dequeue();
@@ -103,10 +130,13 @@ internal sealed class SleeperPlayersIndex
             }
         }
 
-        if (heap.Count == 0)
-            return Array.Empty<PlayerLite>();
+        return new ScoredCandidates(heap, count, dropped);
+    }
 
-        // drain + small sort
+    private static List<(PlayerLite P, int Score, int Sr)> OrderCandidates(
+        PriorityQueue<(PlayerLite Player, int Score, int SearchRank), int> heap
+    )
+    {
         var candidates = new List<(PlayerLite P, int Score, int Sr)>(heap.Count);
         while (heap.TryDequeue(out var elem, out var pri))
         {
@@ -121,21 +151,39 @@ internal sealed class SleeperPlayersIndex
             )
             .ThenBy(p => p.P.FullName, StringComparer.OrdinalIgnoreCase)
             .ToList();
+        return ordered;
+    }
 
+    private static FilteredCandidates FilterCandidates(
+        List<(PlayerLite P, int Score, int Sr)> ordered,
+        string normalizedQuery,
+        int limit
+    )
+    {
         var bestScore = ordered[0].Score;
-
-        // adaptive floor: stricter for very short queries
-        var isShort = qNorm.Length < 3;
+        var isShort = normalizedQuery.Length < 3;
         var baseline = isShort ? Tuning.HardFloorShort : Tuning.HardFloorNormal;
         var bandTop = isShort ? Tuning.NearBestBandShort : Tuning.NearBestBandNormal;
         var floor = Math.Max(baseline, bestScore - bandTop);
 
-        var filtered = ordered
+        var players = ordered
             .Where(p => p.Score >= floor)
             .Take(Math.Max(1, limit))
             .Select(p => p.P)
             .ToArray();
+        return new FilteredCandidates(players, floor);
+    }
 
+    private void LogSearch(
+        string query,
+        int limit,
+        int total,
+        int poolSize,
+        ScoredCandidates scored,
+        List<(PlayerLite P, int Score, int Sr)> ordered,
+        FilteredCandidates filtered
+    )
+    {
         if (_log.IsEnabled(LogLevel.Debug))
         {
             _log.LogDebug(
@@ -144,11 +192,11 @@ internal sealed class SleeperPlayersIndex
                 limit,
                 total,
                 poolSize,
-                scored,
-                dropped,
-                bestScore,
-                floor,
-                filtered.Length
+                scored.Count,
+                scored.Dropped,
+                ordered[0].Score,
+                filtered.Floor,
+                filtered.Players.Count
             );
         }
 
@@ -167,8 +215,6 @@ internal sealed class SleeperPlayersIndex
                 string.Join(" | ", preview)
             );
         }
-
-        return filtered;
     }
 
     private int[] GetOrCreatePrefixBucket(string prefix)
