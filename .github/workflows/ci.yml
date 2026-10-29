@@ -7,6 +7,19 @@ permissions:
   contents: read
 
 jobs:
+  token-budget:
+    name: Token budget
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Check every tracked file
+        run: sh scripts/check-token-budget.sh --tracked
+
+      - name: Test checker behavior
+        run: python3 -m unittest tests.token_budget_checker_tests
+
   backend:
     name: Backend
     runs-on: ubuntu-latest
