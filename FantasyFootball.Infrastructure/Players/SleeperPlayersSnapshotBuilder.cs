@@ -27,51 +27,82 @@ internal static class SleeperPlayersSnapshotBuilder
 
         foreach (var (id, p) in raw)
         {
-            var full = !string.IsNullOrWhiteSpace(p.full_name)
-                ? p.full_name!
-                : $"{p.first_name} {p.last_name}".Trim();
-
-            details[id] = new PlayerDetail(
-                PlayerId: id,
-                FullName: string.IsNullOrWhiteSpace(full) ? id : full,
-                Position: p.position ?? "UNK",
-                NflTeam: p.team ?? "FA",
-                // SearchRank stays null here (as before); the index below ranks separately.
-                SearchRank: null,
-                InjuryStatus: p.injury_status,
-                ByeWeek: null, // not in the bulk payload; see #36
-                Age: p.age,
-                YearsExperience: p.years_exp
-            );
-
-            if (!string.IsNullOrEmpty(p.espn_id))
-            {
-                espnMap[p.espn_id] = id;
-            }
-
-            // normalized forms for prefix index
-            var fullNorm = ranker.Normalize(full ?? string.Empty);
-            var last = ranker.ExtractLastName(full ?? string.Empty);
-            var lastNorm = ranker.Normalize(last ?? string.Empty);
-
-            // lower search_rank value means more popular; normalize null/0 → large number
-            var sr = (p.search_rank is > 0) ? p.search_rank!.Value : int.MaxValue / 2;
-
-            rows.Add(
-                new SleeperPlayersIndex.Row(
-                    SearchRank: sr,
-                    PlayerId: id,
-                    FullNameNorm: fullNorm,
-                    LastNameNorm: lastNorm,
-                    Position: p.position ?? "UNK",
-                    Team: p.team ?? "FA"
-                )
-            );
+            AddPlayer(id, p, ranker, details, rows, espnMap);
         }
 
         var snapshot = new PlayersSnapshot(details);
         var index = new SleeperPlayersIndex(rows, logger);
 
         return new SleeperPlayersCatalogBuildResult(snapshot, index, espnMap);
+    }
+
+    private static void AddPlayer(
+        string id,
+        SleeperPlayer player,
+        IPlayerSearchRanker ranker,
+        Dictionary<string, PlayerDetail> details,
+        List<SleeperPlayersIndex.Row> rows,
+        Dictionary<string, string> espnMap
+    )
+    {
+        var full = !string.IsNullOrWhiteSpace(player.full_name)
+            ? player.full_name!
+            : $"{player.first_name} {player.last_name}".Trim();
+        var fullName = string.IsNullOrWhiteSpace(full) ? id : full;
+
+        details[id] = CreateDetail(id, player, fullName);
+        AddEspnMapping(id, player, espnMap);
+        AddIndexRow(id, player, full, ranker, rows);
+    }
+
+    private static PlayerDetail CreateDetail(string id, SleeperPlayer player, string fullName) =>
+        new(
+            PlayerId: id,
+            FullName: fullName,
+            Position: player.position ?? "UNK",
+            NflTeam: player.team ?? "FA",
+            // SearchRank stays null here (as before); the index below ranks separately.
+            SearchRank: null,
+            InjuryStatus: player.injury_status,
+            ByeWeek: null, // not in the bulk payload; see #36
+            Age: player.age,
+            YearsExperience: player.years_exp
+        );
+
+    private static void AddEspnMapping(
+        string id,
+        SleeperPlayer player,
+        Dictionary<string, string> espnMap
+    )
+    {
+        if (!string.IsNullOrEmpty(player.espn_id))
+        {
+            espnMap[player.espn_id] = id;
+        }
+    }
+
+    private static void AddIndexRow(
+        string id,
+        SleeperPlayer player,
+        string full,
+        IPlayerSearchRanker ranker,
+        List<SleeperPlayersIndex.Row> rows
+    )
+    {
+        var fullNorm = ranker.Normalize(full ?? string.Empty);
+        var last = ranker.ExtractLastName(full ?? string.Empty);
+        var lastNorm = ranker.Normalize(last ?? string.Empty);
+        var rank = player.search_rank is > 0 ? player.search_rank.Value : int.MaxValue / 2;
+
+        rows.Add(
+            new SleeperPlayersIndex.Row(
+                SearchRank: rank,
+                PlayerId: id,
+                FullNameNorm: fullNorm,
+                LastNameNorm: lastNorm,
+                Position: player.position ?? "UNK",
+                Team: player.team ?? "FA"
+            )
+        );
     }
 }
