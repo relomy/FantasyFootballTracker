@@ -15,3 +15,7 @@ Single-context: one `CONTEXT.md` + `docs/adr/` at repo root. See `docs/agents/do
 ### No .NET SDK in the sandbox
 
 Some sessions can't run `dotnet` at all — blocks CSharpier and both complexity gates. See `docs/agents/dotnet-sandbox.md`.
+
+### Token budget
+
+Keep maintained text files within the shared token budget; see `docs/TESTING.md#token-budget` for the policy and checks.
