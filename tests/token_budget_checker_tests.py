@@ -150,6 +150,22 @@ class TokenBudgetCheckerTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("modified.txt: estimated 5001 tokens", result.stderr)
 
+    def test_staged_and_tracked_modes_check_paths_containing_newlines(self):
+        name = "docs/oversized\npage with spaces.md"
+        self.stage(name, b"x" * 20_001)
+
+        staged = self.check()
+
+        self.assertEqual(staged.returncode, 1)
+        self.assertIn(f"{name}: estimated 5001 tokens", staged.stderr)
+
+        self.commit()
+
+        tracked = self.check("--tracked")
+
+        self.assertEqual(tracked.returncode, 1)
+        self.assertIn(f"{name}: estimated 5001 tokens", tracked.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

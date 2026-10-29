@@ -13,8 +13,17 @@ repo_root=$(git rev-parse --show-toplevel 2>/dev/null) || {
 cd "$repo_root" || exit 2
 
 mode=paths
+check_one=0
 if [ "$#" -eq 0 ]; then
   mode=staged
+elif [ "$1" = "--check-path-staged" ] || [ "$1" = "--check-path-tracked" ]; then
+  if [ "$#" -ne 2 ]; then
+    echo "Usage: check-token-budget.sh --check-path-staged|--check-path-tracked repo-relative-path" >&2
+    exit 2
+  fi
+  mode=${1#--check-path-}
+  check_one=1
+  shift
 elif [ "$1" = "--tracked" ]; then
   if [ "$#" -ne 1 ]; then
     echo "Usage: check-token-budget.sh [--tracked | repo-relative-path ...]" >&2
@@ -24,15 +33,15 @@ elif [ "$1" = "--tracked" ]; then
   set --
 fi
 
-if [ "$mode" = staged ] || [ "$mode" = tracked ]; then
+if { [ "$mode" = staged ] || [ "$mode" = tracked ]; } && [ "$check_one" -eq 0 ]; then
   paths_file=${TMPDIR:-/tmp}/token-budget-paths-$$
   (umask 077 && : > "$paths_file") || exit 2
   trap 'rm -f "$paths_file"' 0 HUP INT TERM
   if [ "$mode" = staged ]; then
-    git diff --cached --name-only --diff-filter=ACMR \
+    git diff --cached --name-only -z --diff-filter=ACMR \
       --find-renames --find-copies --find-copies-harder > "$paths_file" || exit 2
   else
-    git ls-files > "$paths_file" || exit 2
+    git ls-files -z > "$paths_file" || exit 2
   fi
 fi
 
@@ -91,10 +100,14 @@ check_path() {
   failed=1
 }
 
-if [ "$mode" = staged ] || [ "$mode" = tracked ]; then
-  while IFS= read -r path || [ -n "$path" ]; do
-    check_path "$path"
-  done < "$paths_file"
+if { [ "$mode" = staged ] || [ "$mode" = tracked ]; } && [ "$check_one" -eq 0 ]; then
+  [ -s "$paths_file" ] || exit 0
+  xargs -0 -n 1 "$0" "--check-path-$mode" < "$paths_file"
+  status=$?
+  [ "$status" -ne 123 ] || exit 1
+  exit "$status"
+elif [ "$check_one" -eq 1 ]; then
+  check_path "$1"
 else
   for path do
     check_path "$path"
