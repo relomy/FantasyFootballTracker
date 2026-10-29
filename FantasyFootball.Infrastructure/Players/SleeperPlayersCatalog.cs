@@ -132,7 +132,7 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
             return Array.Empty<PlayerLite>();
         }
 
-        return index.Search(query, limit, _ranker, snapshot, _log);
+        return index.Search(query, limit, _ranker, snapshot);
     }
 
     public async Task RefreshAsync(CancellationToken ct = default) =>

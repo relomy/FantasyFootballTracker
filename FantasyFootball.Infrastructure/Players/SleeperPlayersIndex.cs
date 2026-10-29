@@ -39,8 +39,7 @@ internal sealed class SleeperPlayersIndex
         string query,
         int limit,
         IPlayerSearchRanker ranker,
-        PlayersSnapshot snapshot,
-        ILogger log
+        PlayersSnapshot snapshot
     )
     {
         if (_rows.Length == 0)
