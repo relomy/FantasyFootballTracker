@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { PositionPill } from "@/components/PositionPill";
 import { StatusPill } from "@/components/StatusPill";
+import { sectionLabel } from "@/components/sectionLabel";
 import { DERIVED_NOTE, type PlayerStatus } from "@/lib/crossReference";
 import { groupByPos, playerLink } from "@/lib/format";
 import type { Player } from "@/types/dtos";
@@ -16,7 +17,7 @@ const POS_LABEL: Record<string, string> = {
 
 function PlayerRow({ p, status }: { p: Player; status: PlayerStatus }) {
   return (
-    <li className="flex items-center gap-3 border-t border-border py-2 text-sm">
+    <li className="flex items-center gap-3 border-t border-border py-2 text-sm first:border-t-0">
       <Link
         to={playerLink(p.playerId)}
         className="min-w-0 flex-1 font-medium hover:underline"
@@ -33,7 +34,7 @@ function PlayerRow({ p, status }: { p: Player; status: PlayerStatus }) {
   );
 }
 
-/** The viewed team's roster grouped by position, with a derived status pill. */
+/** The viewed team's roster grouped by position, with a derived status. */
 export function RosterList({
   players,
   statusOf,
@@ -46,19 +47,19 @@ export function RosterList({
       aria-labelledby="roster-h"
       className="rounded-xl border border-border bg-card p-5"
     >
-      <h2 id="roster-h" className="mb-1 text-sm font-semibold">
+      <h2 id="roster-h" className={`mb-1 ${sectionLabel}`}>
         Your roster
       </h2>
-      <p className="mb-4 text-xs text-muted-foreground">
+      <p className="mb-4 text-[11px] text-muted-foreground">
         Status is derived: {DERIVED_NOTE}
       </p>
       <div className="space-y-5">
         {groupByPos(players).map(([pos, ps]) => (
           <div key={pos}>
-            <h3 className="mb-1 flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+            <h3 className="mb-1 flex items-center gap-2">
               <PositionPill position={pos} />
-              {POS_LABEL[pos] ?? pos}
-              <span>{ps.length}</span>
+              <span className={sectionLabel}>{POS_LABEL[pos] ?? pos}</span>
+              <span className="text-xs text-muted-foreground">{ps.length}</span>
             </h3>
             <ul>
               {ps.map((p) => (

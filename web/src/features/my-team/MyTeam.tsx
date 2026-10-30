@@ -9,6 +9,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { LeaguePulse } from "./LeaguePulse";
 import { OtherTeams } from "./OtherTeams";
 import { RosterList } from "./RosterList";
+import { StatCards } from "./StatCards";
 import { TeamPicker } from "./TeamPicker";
 import { WorthALook } from "./WorthALook";
 
@@ -27,15 +28,24 @@ export function MyTeam({ provider, leagueId }: Props) {
   const moves = useMemo(() => waivers.data ?? [], [waivers.data]);
   const adds = useMemo(() => trending.data?.adds.items ?? [], [trending.data]);
 
+  const drops = useMemo(
+    () => trending.data?.drops.items ?? [],
+    [trending.data],
+  );
+  const targets = useMemo(
+    () => worthALook(adds, { leagueId, limit: 5 }),
+    [adds, leagueId],
+  );
+
   const statusOf = useMemo(
     () =>
       buildStatusLookup({
-        drops: trending.data?.drops.items ?? [],
+        drops,
         adds,
         waivers: moves,
         teamId: viewing.teamId,
       }),
-    [trending.data, adds, moves, viewing.teamId],
+    [drops, adds, moves, viewing.teamId],
   );
 
   if (rosters.error) {
@@ -63,13 +73,16 @@ export function MyTeam({ provider, leagueId }: Props) {
           onChange={viewing.select}
         />
       </div>
+      {mine && (
+        <StatCards entry={mine} drops={drops} targets={targets.length} />
+      )}
       {mine ? (
         <div className="grid items-start gap-6 lg:grid-cols-5">
           <div className="lg:col-span-3">
             <RosterList players={mine.players} statusOf={statusOf} />
           </div>
           <div className="space-y-6 lg:col-span-2">
-            <WorthALook items={worthALook(adds, { leagueId, limit: 5 })} />
+            <WorthALook items={targets} />
             <LeaguePulse waivers={moves} viewingTeamId={viewing.teamId} />
           </div>
         </div>

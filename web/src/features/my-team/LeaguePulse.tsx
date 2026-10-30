@@ -1,3 +1,4 @@
+import { sectionLabel } from "@/components/sectionLabel";
 import { groupMovesByTeam } from "@/lib/crossReference";
 import type { WaiverEntry } from "@/types/dtos";
 
@@ -49,7 +50,7 @@ export function LeaguePulse({
       aria-labelledby="pulse-h"
       className="rounded-xl border border-border bg-card p-5"
     >
-      <h2 id="pulse-h" className="mb-3 text-sm font-semibold">
+      <h2 id="pulse-h" className={`mb-3 ${sectionLabel}`}>
         League pulse
       </h2>
       {groups.length === 0 && (

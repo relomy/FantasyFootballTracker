@@ -16,7 +16,7 @@ export function SearchBox({
         onChange={(e) => onChange(e.target.value)}
         placeholder="Search any NFL player"
         aria-label="Search players"
-        className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
+        className="min-w-0 flex-1 bg-transparent text-base outline-none focus-visible:ring-0 focus-visible:ring-offset-0 placeholder:text-muted-foreground"
       />
       {value && (
         <button

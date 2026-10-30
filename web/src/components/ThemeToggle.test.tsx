@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ThemeToggle from "./ThemeToggle";
 
@@ -74,15 +74,14 @@ describe("ThemeToggle", () => {
     expect(document.documentElement.classList.contains("dark")).toBe(false);
   });
 
-  it("persists and re-applies the new mode when the select changes", async () => {
+  it("persists and re-applies the new mode when a segment is chosen", async () => {
     localStorage.setItem(STORAGE_KEY, "light");
     const user = userEvent.setup();
 
     render(<ThemeToggle />);
     expect(document.documentElement.classList.contains("dark")).toBe(false);
 
-    await user.click(screen.getByRole("combobox", { name: /theme/i }));
-    await user.click(await screen.findByRole("option", { name: /dark/i }));
+    await user.click(screen.getByRole("radio", { name: "Dark" }));
 
     expect(localStorage.getItem(STORAGE_KEY)).toBe("dark");
     expect(document.documentElement.dataset.theme).toBe("dark");
@@ -113,8 +112,17 @@ describe("ThemeToggle", () => {
     render(<ThemeToggle />);
 
     expect(document.documentElement.dataset.theme).toBe("dark");
-    expect(screen.getByRole("combobox", { name: /theme/i })).toHaveTextContent(
-      /dark/i,
-    );
+    expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
+  });
+
+  it("offers Light, System and Dark in a labelled group with one checked", () => {
+    localStorage.setItem(STORAGE_KEY, "system");
+
+    render(<ThemeToggle />);
+
+    const group = screen.getByRole("radiogroup", { name: "Theme" });
+    expect(within(group).getAllByRole("radio")).toHaveLength(3);
+    expect(screen.getByRole("radio", { name: "System" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Light" })).not.toBeChecked();
   });
 });

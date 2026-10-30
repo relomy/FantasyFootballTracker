@@ -1,35 +1,37 @@
 import { NavLink } from "react-router-dom";
+import { Activity, Search, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
-  { to: "/league", label: "My team" },
-  { to: "/trending", label: "Market" },
-  { to: "/player", label: "Players" },
+  { to: "/league", label: "My team", Icon: Users },
+  { to: "/trending", label: "Market", Icon: Activity },
+  { to: "/player", label: "Players", Icon: Search },
 ] as const;
 
 export const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
-/** Primary destinations: a 3-up row on mobile, a vertical list in the sidebar. */
+/** Primary destinations: an icon + label row on mobile, a vertical list in the sidebar. */
 export default function PrimaryNav() {
   return (
     <nav aria-label="Primary">
-      <ul className="grid grid-cols-3 gap-1 md:grid-cols-1">
-        {ITEMS.map((item) => (
-          <li key={item.to}>
+      <ul className="flex gap-1 md:flex-col">
+        {ITEMS.map(({ to, label, Icon }) => (
+          <li key={to} className="flex-1 md:flex-none">
             <NavLink
-              to={item.to}
+              to={to}
               className={({ isActive }) =>
                 cn(
-                  "block rounded-md px-3 py-2 text-center text-sm font-medium transition-colors md:text-left",
+                  "flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors md:justify-start",
                   focusRing,
                   isActive
-                    ? "bg-accent text-primary"
+                    ? "bg-secondary text-secondary-foreground"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )
               }
             >
-              {item.label}
+              <Icon aria-hidden="true" className="size-4 shrink-0" />
+              {label}
             </NavLink>
           </li>
         ))}

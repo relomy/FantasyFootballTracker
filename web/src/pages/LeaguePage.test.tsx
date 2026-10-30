@@ -109,6 +109,29 @@ describe("LeaguePage (My team)", () => {
     expect(within(roster).getByText(/derived/i)).toBeInTheDocument();
   });
 
+  it("summarises the viewed team in stat cards derived from roster and trending", async () => {
+    setup(two());
+    expect(screen.queryByLabelText("Team summary")).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
+    const summary = screen.getByLabelText("Team summary");
+    const card = (k: string) => within(summary).getByText(k).parentElement;
+    expect(card("Players")).toHaveTextContent("3");
+    expect(card("Dropped widely")).toHaveTextContent("1");
+    expect(card("Targets")).toHaveTextContent("0");
+  });
+
+  it("shows only notable statuses as pills and keeps Active as plain text", async () => {
+    setup(two());
+    await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
+    const roster = screen.getByRole("region", { name: "Your roster" });
+    expect(within(roster).getByText("Quarter Back")).toBeInTheDocument();
+    const active = within(roster).getByText("Active");
+    expect(active).not.toHaveClass("rounded-full");
+    expect(within(roster).getByText("Dropped widely")).toHaveClass(
+      "rounded-full",
+    );
+  });
+
   it("collapses other teams until expanded", async () => {
     setup(two());
     await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");

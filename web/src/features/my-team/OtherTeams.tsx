@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { ChevronDown } from "lucide-react";
 import { PositionPill } from "@/components/PositionPill";
+import { sectionLabel } from "@/components/sectionLabel";
+import { cn } from "@/lib/utils";
 import { groupByPos, playerLink } from "@/lib/format";
 import type { TeamWithPlayers } from "@/types/dtos";
 
@@ -48,9 +51,13 @@ function TeamRow({
         aria-expanded={open}
         className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/40"
       >
-        <span aria-hidden="true" className="text-muted-foreground">
-          {open ? "▾" : "▸"}
-        </span>
+        <ChevronDown
+          aria-hidden="true"
+          className={cn(
+            "size-4 shrink-0 text-muted-foreground transition-transform",
+            !open && "-rotate-90",
+          )}
+        />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">
             {team.name}
@@ -98,7 +105,7 @@ export function OtherTeams({
     });
   return (
     <section aria-label={title}>
-      <h2 className="mb-3 text-sm font-semibold">
+      <h2 className={`mb-3 ${sectionLabel}`}>
         {title} · {teams.length}
       </h2>
       <ul className="overflow-hidden rounded-xl border border-border bg-card">
