@@ -31,6 +31,35 @@ export const rosteredEverywhere = (adds: TrendingPlayer[]): TrendingPlayer[] =>
     (t) => t.ownership?.availability === "owned" && !isFreeSomewhere(t),
   );
 
+export type AddsSplit = {
+  worthALook: TrendingPlayer[];
+  onTheMove: TrendingPlayer[];
+  rostered: TrendingPlayer[];
+};
+
+const rosteredIn = (t: TrendingPlayer, leagueId?: string): boolean =>
+  leagueId
+    ? (t.ownership?.ownedIn.some((o) => o.leagueId === leagueId) ?? false)
+    : rosteredEverywhere([t]).length > 0;
+
+/**
+ * Partition trending adds for the Market: free (in one league, or any), rostered
+ * (in that league, or in every checked league) and the rest, whose ownership is
+ * unknown or mixed, which stay visible as "on the move".
+ */
+export function splitAdds(
+  adds: TrendingPlayer[],
+  leagueId?: string,
+): AddsSplit {
+  const worth = new Set(worthALook(adds, { leagueId }));
+  const rest = adds.filter((t) => !worth.has(t));
+  return {
+    worthALook: adds.filter((t) => worth.has(t)),
+    rostered: rest.filter((t) => rosteredIn(t, leagueId)),
+    onTheMove: rest.filter((t) => !rosteredIn(t, leagueId)),
+  };
+}
+
 export function freeInLabel(o: OwnershipSummary | null): string | null {
   if (!o) return null;
   return `Free in ${o.availableIn.length} of ${o.checkedLeagues}`;
