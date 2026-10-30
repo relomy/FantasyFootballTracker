@@ -1,0 +1,93 @@
+import { useMemo } from "react";
+import { useViewingAs } from "@/hooks/useViewingAs";
+import { buildStatusLookup, worthALook } from "@/lib/crossReference";
+import { useRostersQuery } from "@/queries/roster";
+import { useTrendingPlayers } from "@/queries/trending";
+import { useWaiversQuery } from "@/queries/waivers";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { LeaguePulse } from "./LeaguePulse";
+import { OtherTeams } from "./OtherTeams";
+import { RosterList } from "./RosterList";
+import { TeamPicker } from "./TeamPicker";
+import { WorthALook } from "./WorthALook";
+
+type Props = { provider: string; leagueId: string };
+
+/** My team body: needs an explicit "Viewing as" team; never guesses one (#46). */
+export function MyTeam({ provider, leagueId }: Props) {
+  const rosters = useRostersQuery(provider, leagueId, true);
+  const waivers = useWaiversQuery(provider, leagueId, undefined, true);
+  const trending = useTrendingPlayers(24);
+  const entries = useMemo(() => rosters.data?.teams ?? [], [rosters.data]);
+  const teams = useMemo(() => entries.map((e) => e.team), [entries]);
+  const flagged = teams
+    .filter((t) => t.ownedByMe === true)
+    .map((t) => t.teamId);
+  const viewing = useViewingAs({ provider, leagueId }, teams, flagged);
+  const mine = entries.find((e) => e.team.teamId === viewing.teamId) ?? null;
+  const moves = useMemo(() => waivers.data ?? [], [waivers.data]);
+  const adds = useMemo(() => trending.data?.adds.items ?? [], [trending.data]);
+
+  const statusOf = useMemo(
+    () =>
+      buildStatusLookup({
+        drops: trending.data?.drops.items ?? [],
+        adds,
+        waivers: moves,
+        teamId: viewing.teamId,
+      }),
+    [trending.data, adds, moves, viewing.teamId],
+  );
+
+  if (rosters.error) {
+    return (
+      <Alert variant="destructive">
+        <AlertDescription>
+          {rosters.error.message ?? "Failed to load rosters"}
+        </AlertDescription>
+      </Alert>
+    );
+  }
+  if (!rosters.data) {
+    return <p className="text-sm text-muted-foreground">Loading rosters…</p>;
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h2 className="text-2xl font-semibold tracking-tight">
+          {mine?.team.name ?? "My team"}
+        </h2>
+        <TeamPicker
+          teams={teams}
+          value={viewing.teamId}
+          onChange={viewing.select}
+        />
+      </div>
+      {mine ? (
+        <div className="grid items-start gap-6 lg:grid-cols-5">
+          <div className="lg:col-span-3">
+            <RosterList players={mine.players} statusOf={statusOf} />
+          </div>
+          <div className="space-y-6 lg:col-span-2">
+            <WorthALook items={worthALook(adds, { leagueId, limit: 5 })} />
+            <LeaguePulse waivers={moves} viewingTeamId={viewing.teamId} />
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          <p className="rounded-xl border border-dashed border-border p-6 text-sm text-muted-foreground">
+            Pick your team above to see your roster. We do not guess which team
+            is yours.
+          </p>
+          <LeaguePulse waivers={moves} viewingTeamId={null} />
+        </div>
+      )}
+      <OtherTeams
+        title={mine ? "Other teams" : "Teams"}
+        teams={entries.filter((e) => e.team.teamId !== viewing.teamId)}
+        onView={viewing.select}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,145 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Route, Routes } from "react-router-dom";
+import LeaguePage from "./LeaguePage";
+import { renderWithProviders } from "@/test/renderWithProviders";
+import type { Player, TeamWithPlayers, WaiverEntry } from "@/types/dtos";
+
+const league = vi.fn();
+const rosters = vi.fn();
+const waivers = vi.fn();
+const trending = vi.fn();
+vi.mock("@/queries/league", () => ({ useLeagueQuery: () => league() }));
+vi.mock("@/queries/roster", () => ({ useRostersQuery: () => rosters() }));
+vi.mock("@/queries/waivers", () => ({ useWaiversQuery: () => waivers() }));
+vi.mock("@/queries/trending", () => ({ useTrendingPlayers: () => trending() }));
+
+const player = (id: string, name: string, position: string): Player => ({
+  playerId: id,
+  fullName: name,
+  position,
+  nflTeam: "SF",
+});
+const team = (
+  id: string,
+  name: string,
+  players: Player[],
+  ownedByMe?: boolean,
+): TeamWithPlayers => ({
+  team: { teamId: id, name, owner: `${name} owner`, ownedByMe },
+  players,
+});
+
+function setup(teams: TeamWithPlayers[], moves: WaiverEntry[] = []) {
+  league.mockReturnValue({
+    data: { leagueId: "L1", name: "Alpha League", season: 2025 },
+  });
+  rosters.mockReturnValue({ data: { leagueId: "L1", teams } });
+  waivers.mockReturnValue({ data: moves });
+  trending.mockReturnValue({
+    data: {
+      adds: {
+        items: [{ player: player("p2", "Walker", "RB"), activityCount: 5 }],
+      },
+      drops: {
+        items: [{ player: player("p3", "Kicker Guy", "K"), activityCount: 5 }],
+      },
+    },
+  });
+  return renderWithProviders(
+    <Routes>
+      <Route path="league/:provider/:leagueId" element={<LeaguePage />} />
+    </Routes>,
+    "/league/sleeper/L1",
+  );
+}
+
+const two = () => [
+  team("t1", "Team One", [
+    player("p1", "Quarter Back", "QB"),
+    player("p2", "Walker", "RB"),
+    player("p3", "Kicker Guy", "K"),
+  ]),
+  team("t2", "Team Two", [player("p9", "Other Guy", "WR")]),
+];
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.clearAllMocks();
+});
+
+describe("LeaguePage (My team)", () => {
+  it("asks the user to pick a team and never guesses the first one", () => {
+    setup(two());
+    expect(screen.getByText(/pick your team above/i)).toBeInTheDocument();
+    const picker = screen.getByLabelText("Viewing as") as HTMLSelectElement;
+    expect(picker.value).toBe("");
+    expect(screen.queryByText("Quarter Back")).not.toBeInTheDocument();
+    expect(screen.queryByText("Your roster")).not.toBeInTheDocument();
+  });
+
+  it("treats ownedByMe=false as neutral (still unselected)", () => {
+    setup([
+      team("t1", "Team One", [], false),
+      team("t2", "Team Two", [], false),
+    ]);
+    expect(screen.getByText(/pick your team above/i)).toBeInTheDocument();
+  });
+
+  it("preselects the single ownedByMe team", () => {
+    setup([
+      team("t1", "Team One", [player("p1", "Quarter Back", "QB")]),
+      team("t2", "Team Two", [], true),
+    ]);
+    const picker = screen.getByLabelText("Viewing as") as HTMLSelectElement;
+    expect(picker.value).toBe("t2");
+    expect(screen.getByText("Your roster")).toBeInTheDocument();
+  });
+
+  it("shows a position-grouped roster with NFL team and a labelled derived status", async () => {
+    setup(two());
+    await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
+    const roster = screen.getByRole("region", { name: "Your roster" });
+    expect(within(roster).getByText("Quarter Back")).toBeInTheDocument();
+    expect(within(roster).getByText("Running backs")).toBeInTheDocument();
+    expect(within(roster).getAllByText("SF").length).toBe(3);
+    expect(within(roster).getByText("Trending up")).toBeInTheDocument();
+    expect(within(roster).getByText("Dropped widely")).toBeInTheDocument();
+    expect(within(roster).getByText(/derived/i)).toBeInTheDocument();
+  });
+
+  it("collapses other teams until expanded", async () => {
+    setup(two());
+    await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
+    expect(screen.queryByText("Other Guy")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Team One/ })).toBeNull();
+    const toggle = screen.getByRole("button", { name: /Team Two/ });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Other Guy")).toBeInTheDocument();
+  });
+
+  it("groups league pulse by team and skips empty moves", () => {
+    const mv = (id: string, name: string): WaiverEntry => ({
+      playerAdded: player(id, name, "WR"),
+      playerDropped: null,
+      status: "claimed",
+      addedByTeamId: "t2",
+      addedByTeamName: "Team Two",
+    });
+    const empty: WaiverEntry = {
+      playerAdded: null,
+      playerDropped: null,
+      status: "claimed",
+      addedByTeamId: "t2",
+      addedByTeamName: "Team Two",
+    };
+    setup(two(), [mv("a", "Added A"), empty, mv("b", "Added B")]);
+    const pulse = screen.getByRole("region", { name: "League pulse" });
+    expect(within(pulse).getAllByText("Team Two")).toHaveLength(1);
+    expect(within(pulse).getByText(/Added A/)).toBeInTheDocument();
+    expect(within(pulse).getByText(/Added B/)).toBeInTheDocument();
+  });
+});
