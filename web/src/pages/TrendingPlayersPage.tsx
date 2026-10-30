@@ -96,7 +96,7 @@ function MarketBody({
   );
 }
 
-export default function TrendingPlayersPage() {
+export default function MarketPage() {
   const [hours, setHours] = useState(24);
   const [tab, setTab] = useState<Tab>("adds");
   const [selected, setSelected] = useState<string | null>(null);
