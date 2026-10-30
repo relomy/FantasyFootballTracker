@@ -7,6 +7,12 @@ export type ResolvedTheme = "light" | "dark";
 
 export const THEME_STORAGE_KEY = "fft-theme";
 const DEFAULT_MODE: ThemeMode = "dark";
+// Browser-chrome colours: the --background token of each theme (see tokens.css).
+// index.html carries the same two values in its bootstrap script.
+export const THEME_COLORS: Record<ResolvedTheme, string> = {
+  light: "#f3f5ef",
+  dark: "#0b100d",
+};
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 export function isThemeMode(value: unknown): value is ThemeMode {
@@ -45,6 +51,9 @@ export function applyMode(mode: ThemeMode): void {
   root.dataset.theme = resolved;
   root.classList.toggle("dark", resolved === "dark");
   root.style.colorScheme = resolved;
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute("content", THEME_COLORS[resolved]);
 }
 
 /** Re-applies the theme when the OS preference changes while in system mode. */
