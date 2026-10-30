@@ -1,20 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useDebounce } from "use-debounce";
-import { toast } from "sonner";
 import { addRecent, clearRecents, readRecents } from "@/lib/recents";
-import { usePlayerSuggest } from "@/queries/playerSearch";
 import { useTrendingPlayers } from "@/queries/trending";
 import type { Player } from "@/types/dtos";
-import { EmptyState } from "./EmptyState";
-import { NoResults } from "./NoResults";
 import { PlayerDetail } from "./PlayerDetail";
-import { ResultsList } from "./ResultsList";
+import { SearchBody } from "./SearchBody";
 import { SearchBox } from "./SearchBox";
 import { buildDeltas } from "./deltas";
 import { useLeagueContext } from "./useLeagueContext";
-
-const MIN_QUERY = 2;
+import { useSuggestions } from "./useSuggestions";
 
 /** Search text mirrored to the `q` URL param; the open player lives in `playerId`. */
 function useSearchText() {
@@ -47,21 +41,12 @@ function useSearchText() {
 
 export default function PlayerSearch() {
   const { text, change, selectedId, closeDetail } = useSearchText();
-  const [debounced] = useDebounce(text, 300);
   const { leagues, meta } = useLeagueContext();
   const trending = useTrendingPlayers(24).data;
   const deltas = useMemo(() => buildDeltas(trending), [trending]);
   const [recents, setRecents] = useState(readRecents);
 
-  const searching = text.trim().length >= MIN_QUERY;
-  const suggest = usePlayerSuggest(debounced);
-  const hits = searching ? (suggest.data ?? []) : [];
-  const settled = debounced === text && !suggest.isFetching;
-  const noResults = searching && settled && hits.length === 0;
-
-  useEffect(() => {
-    if (suggest.error) toast.error("Failed to search players");
-  }, [suggest.error]);
+  const found = useSuggestions(text);
 
   const open = (p: Player) => setRecents(addRecent(p));
 
@@ -80,31 +65,19 @@ export default function PlayerSearch() {
           className={`space-y-4 ${selectedId ? "hidden lg:col-span-2 lg:block" : ""}`}
         >
           <SearchBox value={text} onChange={change} />
-          {searching && hits.length > 0 && (
-            <ResultsList
-              hits={hits}
-              query={text}
-              selectedId={selectedId}
-              leagues={leagues}
-              meta={meta}
-              deltas={deltas}
-              onOpen={open}
-            />
-          )}
-          {searching && !noResults && hits.length === 0 && (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              Searching…
-            </p>
-          )}
-          {noResults && <NoResults query={text} onClear={() => change("")} />}
-          {!searching && (
-            <EmptyState
-              trending={trending}
-              meta={meta}
-              recents={recents}
-              onClearRecents={() => setRecents(clearRecents())}
-            />
-          )}
+          <SearchBody
+            text={text}
+            {...found}
+            selectedId={selectedId}
+            leagues={leagues}
+            meta={meta}
+            deltas={deltas}
+            trending={trending}
+            recents={recents}
+            onOpen={open}
+            onClearText={() => change("")}
+            onClearRecents={() => setRecents(clearRecents())}
+          />
         </div>
         {selectedId && (
           <div className="lg:col-span-3">
