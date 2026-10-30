@@ -70,6 +70,10 @@ export type PlayerOwnershipEntry = {
   teamId?: string | null;
   teamName?: string | null;
   ownerName?: string | null;
+  // True only when a configured identity matches the owning team. False is neutral, never "not yours".
+  ownedByMe: boolean;
+  // True when a "not owned" result is untrustworthy (unmapped roster remainder).
+  dataIncomplete: boolean;
 };
 
 export type PlayerOwnership = {
