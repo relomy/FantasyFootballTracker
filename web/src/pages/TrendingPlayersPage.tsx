@@ -1,4 +1,3 @@
-import { useMemo, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FallingPanel } from "@/features/market/FallingPanel";
@@ -9,23 +8,19 @@ import { RisingView } from "@/features/market/RisingView";
 import { SegmentedControl } from "@/features/market/SegmentedControl";
 import { SignalNotices } from "@/features/market/SignalNotices";
 import {
-  NO_POSITION,
   applyFilter,
   lookbackLabel,
-  positionsOf,
   type MarketFilter,
 } from "@/features/market/filters";
-import { buildLeagueMeta, leagueKey } from "@/lib/leagueMeta";
-import { useLeaguesQuery } from "@/queries/leagues";
-import { useTrendingPlayers } from "@/queries/trending";
+import type { MarketKind } from "@/features/market/MarketRow";
+import { useMarketState } from "@/features/market/useMarketState";
+import type { LeagueMetaMap } from "@/lib/leagueMeta";
 import type { ConfiguredLeague, TrendingPlayers } from "@/types/dtos";
 
-type Tab = "adds" | "drops";
-
 const TABS = [
-  { value: "adds" as Tab, label: "Rising" },
-  { value: "drops" as Tab, label: "Falling" },
-];
+  { value: "add", label: "Rising" },
+  { value: "drop", label: "Falling" },
+] satisfies { value: MarketKind; label: string }[];
 const LOOKBACKS = [
   { value: 4, label: "4h" },
   { value: 24, label: "24h" },
@@ -63,23 +58,18 @@ function MarketBody({
   meta,
 }: {
   data: TrendingPlayers;
-  tab: Tab;
+  tab: MarketKind;
   filter: MarketFilter;
   league: ConfiguredLeague | null;
-  meta: ReturnType<typeof buildLeagueMeta>;
+  meta: LeagueMetaMap;
 }) {
-  const section = tab === "adds" ? data.adds : data.drops;
+  const section = tab === "add" ? data.adds : data.drops;
   const items = applyFilter(section.items, filter);
   return (
     <>
       <SignalNotices section={section} />
-      {tab === "adds" ? (
-        <RisingView
-          adds={items}
-          meta={meta}
-          leagueId={league?.leagueId}
-          leagueName={league?.name}
-        />
+      {tab === "add" ? (
+        <RisingView adds={items} meta={meta} league={league} />
       ) : league ? (
         <FallingPanel league={league} drops={items} meta={meta} />
       ) : (
@@ -96,25 +86,63 @@ function MarketBody({
   );
 }
 
-export default function MarketPage() {
-  const [hours, setHours] = useState(24);
-  const [tab, setTab] = useState<Tab>("adds");
-  const [selected, setSelected] = useState<string | null>(null);
-  const [filter, setFilter] = useState<MarketFilter>({
-    query: "",
-    position: NO_POSITION,
-  });
-  const trending = useTrendingPlayers(hours);
-  const leaguesData = useLeaguesQuery().data;
-  const leagues = useMemo(() => leaguesData ?? [], [leaguesData]);
-  const meta = useMemo(() => buildLeagueMeta(leagues), [leagues]);
-  const league =
-    leagues.find((l) => leagueKey(l.provider, l.leagueId) === selected) ?? null;
-  const positions = positionsOf([
-    ...(trending.data?.adds.items ?? []),
-    ...(trending.data?.drops.items ?? []),
-  ]);
+function MarketResults({
+  state,
+}: {
+  state: ReturnType<typeof useMarketState>;
+}) {
+  const { trending, tab, filter, league, meta } = state;
+  if (trending.isPending) return <LoadingState />;
+  if (trending.isError) return <ErrorState />;
+  return (
+    <MarketBody
+      data={trending.data}
+      tab={tab}
+      filter={filter}
+      league={league}
+      meta={meta}
+    />
+  );
+}
 
+function MarketControls({
+  state,
+}: {
+  state: ReturnType<typeof useMarketState>;
+}) {
+  return (
+    <>
+      <LeagueChips
+        leagues={state.leagues}
+        meta={state.meta}
+        selected={state.selected}
+        onSelect={state.setSelected}
+      />
+      <div className="mt-5 flex items-center justify-between gap-3">
+        <SegmentedControl
+          label="Direction"
+          options={TABS}
+          value={state.tab}
+          onChange={state.setTab}
+        />
+        <SegmentedControl
+          label="Lookback"
+          options={LOOKBACKS}
+          value={state.hours}
+          onChange={state.setHours}
+        />
+      </div>
+      <MarketFilters
+        filter={state.filter}
+        positions={state.positions}
+        onChange={state.setFilter}
+      />
+    </>
+  );
+}
+
+export default function TrendingPlayersPage() {
+  const state = useMarketState();
   return (
     <div className="mx-auto max-w-3xl pb-12">
       <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
@@ -126,44 +154,10 @@ export default function MarketPage() {
       </p>
       <p className="mt-1 text-xs text-muted-foreground">
         Trending covers only the top 25 players by activity over the last{" "}
-        {lookbackLabel(hours)}, not every player.
+        {lookbackLabel(state.hours)}, not every player.
       </p>
-      <LeagueChips
-        leagues={leagues}
-        meta={meta}
-        selected={selected}
-        onSelect={setSelected}
-      />
-      <div className="mt-5 flex items-center justify-between gap-3">
-        <SegmentedControl
-          label="Direction"
-          options={TABS}
-          value={tab}
-          onChange={setTab}
-        />
-        <SegmentedControl
-          label="Lookback"
-          options={LOOKBACKS}
-          value={hours}
-          onChange={setHours}
-        />
-      </div>
-      <MarketFilters
-        filter={filter}
-        positions={positions}
-        onChange={setFilter}
-      />
-      {trending.isPending && <LoadingState />}
-      {trending.isError && <ErrorState />}
-      {trending.data && (
-        <MarketBody
-          data={trending.data}
-          tab={tab}
-          filter={filter}
-          league={league}
-          meta={meta}
-        />
-      )}
+      <MarketControls state={state} />
+      <MarketResults state={state} />
     </div>
   );
 }

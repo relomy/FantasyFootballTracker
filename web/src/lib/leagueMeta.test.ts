@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildLeagueMeta, leagueKey } from "./leagueMeta";
+import { buildLeagueMeta, hueColor, leagueKey } from "./leagueMeta";
 import type { ConfiguredLeague } from "@/types/dtos";
 
 const lg = (leagueId: string, name: string): ConfiguredLeague => ({
@@ -45,5 +45,12 @@ describe("buildLeagueMeta", () => {
 
   it("keys by provider so equal ids on different providers do not collide", () => {
     expect(leagueKey("espn", "1")).not.toBe(leagueKey("sleeper", "1"));
+  });
+});
+
+describe("hueColor", () => {
+  it("is the one hue formula, with an optional alpha", () => {
+    expect(hueColor(150)).toBe("hsl(150 65% 48%)");
+    expect(hueColor(150, 0.18)).toBe("hsl(150 65% 48% / 0.18)");
   });
 });

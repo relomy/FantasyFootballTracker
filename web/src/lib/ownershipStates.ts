@@ -1,5 +1,5 @@
 // Per-league state of one player, derived from the ownership endpoint.
-import type { PlayerOwnership, PlayerOwnershipEntry } from "@/types/dtos";
+import type { PlayerOwnership, PlayerOwnershipEntry, Team } from "@/types/dtos";
 
 export type LeagueState = {
   provider: string;
@@ -8,6 +8,14 @@ export type LeagueState = {
   team?: string;
   owner?: string;
 };
+
+/** Whether an ownership/team record says it is mine; false and absent are neutral. */
+export const isMine = (e: { ownedByMe?: boolean }): boolean =>
+  e.ownedByMe === true;
+
+/** Ids of the teams flagged as mine (several are possible; callers must not guess). */
+export const mineTeamIds = (teams: Team[]): string[] =>
+  teams.filter(isMine).map((t) => t.teamId);
 
 type Ref = { provider: string; leagueId: string };
 
@@ -24,7 +32,7 @@ function stateOf(
   return {
     ...base,
     // ownedByMe=false is neutral: the player is owned, not "not mine".
-    state: entry.ownedByMe ? "mine" : "owned",
+    state: isMine(entry) ? "mine" : "owned",
     team: entry.teamName ?? undefined,
     owner: entry.ownerName ?? undefined,
   };

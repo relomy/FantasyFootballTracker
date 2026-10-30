@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useViewingAs } from "@/hooks/useViewingAs";
 import { buildStatusLookup, worthALook } from "@/lib/crossReference";
+import { mineTeamIds } from "@/lib/ownershipStates";
 import { useRostersQuery } from "@/queries/roster";
 import { useTrendingPlayers } from "@/queries/trending";
 import { useWaiversQuery } from "@/queries/waivers";
@@ -20,9 +21,7 @@ export function MyTeam({ provider, leagueId }: Props) {
   const trending = useTrendingPlayers(24);
   const entries = useMemo(() => rosters.data?.teams ?? [], [rosters.data]);
   const teams = useMemo(() => entries.map((e) => e.team), [entries]);
-  const flagged = teams
-    .filter((t) => t.ownedByMe === true)
-    .map((t) => t.teamId);
+  const flagged = mineTeamIds(teams);
   const viewing = useViewingAs({ provider, leagueId }, teams, flagged);
   const mine = entries.find((e) => e.team.teamId === viewing.teamId) ?? null;
   const moves = useMemo(() => waivers.data ?? [], [waivers.data]);

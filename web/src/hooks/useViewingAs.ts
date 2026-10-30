@@ -17,31 +17,30 @@ export function useViewingAs(
   teams: { teamId: string }[],
   ownedByMeTeamIds?: string[],
 ) {
-  const id = `${league.provider}:${league.leagueId}`;
+  const { provider, leagueId } = league;
+  const id = `${provider}:${leagueId}`;
   const [state, setState] = useState(() => ({
     id,
-    stored: readViewingAs(league),
+    stored: readViewingAs({ provider, leagueId }),
   }));
   // Re-read storage when the league changes (derived-state reset during render).
   let stored = state.stored;
   if (state.id !== id) {
-    stored = readViewingAs(league);
+    stored = readViewingAs({ provider, leagueId });
     setState({ id, stored });
   }
 
   const select = useCallback(
     (teamId: string) => {
-      writeViewingAs(league, teamId);
-      setState({ id, stored: teamId });
+      writeViewingAs({ provider, leagueId }, teamId);
+      setState({ id: `${provider}:${leagueId}`, stored: teamId });
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [id],
+    [provider, leagueId],
   );
   const clear = useCallback(() => {
-    clearViewingAs(league);
-    setState({ id, stored: null });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+    clearViewingAs({ provider, leagueId });
+    setState({ id: `${provider}:${leagueId}`, stored: null });
+  }, [provider, leagueId]);
 
   const teamId = resolveViewingAs({ teams, stored, ownedByMeTeamIds });
   return { teamId, select, clear };

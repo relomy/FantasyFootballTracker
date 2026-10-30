@@ -44,8 +44,8 @@ const rosteredIn = (t: TrendingPlayer, leagueId?: string): boolean =>
 
 /**
  * Partition trending adds for the Market: free (in one league, or any), rostered
- * (in that league, or in every checked league) and the rest, whose ownership is
- * unknown or mixed, which stay visible as "on the move".
+ * (in that league, or in every checked league) and the rest: not known to be free
+ * or rostered (missing, unavailable or partial ownership), kept visible as "on the move".
  */
 export function splitAdds(
   adds: TrendingPlayer[],

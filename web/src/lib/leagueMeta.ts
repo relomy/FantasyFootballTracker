@@ -38,4 +38,5 @@ export function buildLeagueMeta(leagues: ConfiguredLeague[]): LeagueMetaMap {
 }
 
 /** Inline colour for a league hue; works in light and dark without new tokens. */
-export const hueColor = (hue: number): string => `hsl(${hue} 65% 48%)`;
+export const hueColor = (hue: number, alpha?: number): string =>
+  `hsl(${hue} 65% 48%${alpha === undefined ? "" : ` / ${alpha}`})`;
