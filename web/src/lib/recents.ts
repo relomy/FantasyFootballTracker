@@ -9,10 +9,22 @@ export type Recent = {
 const KEY = "fft:recentPlayers";
 const MAX = 5;
 
+const optionalText = (v: object, key: string): boolean => {
+  const value: unknown = Reflect.get(v, key);
+  return value === undefined || typeof value === "string";
+};
+
+function isRecent(v: unknown): v is Recent {
+  if (typeof v !== "object" || v === null) return false;
+  if (!("playerId" in v) || typeof v.playerId !== "string") return false;
+  if (!("fullName" in v) || typeof v.fullName !== "string") return false;
+  return optionalText(v, "position") && optionalText(v, "nflTeam");
+}
+
 export function readRecents(): Recent[] {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-    return Array.isArray(parsed) ? (parsed as Recent[]).slice(0, MAX) : [];
+    return Array.isArray(parsed) ? parsed.filter(isRecent).slice(0, MAX) : [];
   } catch {
     return [];
   }
