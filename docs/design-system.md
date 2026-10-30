@@ -7,11 +7,12 @@ resolution: the values here win.
 
 ## Principles
 
-- **Dark-first.** The dark theme is the designed-for presentation: near-black
-  navy surfaces, white primary text, a hot-pink brand accent, and supporting
-  mauve/purple tones. The app opens in dark mode.
-- **Light is intentional, not an afterthought.** A usable light theme is a
-  first-class option; it is derived to keep contrast and semantic meaning intact.
+- **Direction D palette.** Green-tinted neutrals with a forest-green (light) /
+  mint (dark) accent, ported from prototype D as token values.
+- **Dark is designed, not inverted.** It has its own tinted surfaces, a brighter
+  accent and lifted status hues. Both themes are contrast-checked against WCAG AA
+  (4.5:1) by `src/styles/tokens.test.ts`. The app opens in dark unless the user
+  chose otherwise.
 - **Semantic over palette.** Components consume semantic tokens (`bg-card`,
   `text-muted-foreground`, `text-positive`) rather than hardcoded palette
   utilities (`bg-zinc-900`, `text-emerald-600`). Palette values live in exactly
@@ -30,11 +31,13 @@ resolution: the values here win.
   semantic Tailwind colour (`background`, `foreground`, `card`, `primary`,
   `positive`, …). Existing utility-based components migrate incrementally; no
   component references a raw hex or palette shade for a themed surface.
-- **Theme switching** — `ThemeToggle` toggles the `.dark` class and a
-  `data-theme` attribute on `<html>`, and persists the choice under the
-  `fft-theme` localStorage key (`dark` | `light` | `system`, default `dark`). An
-  inline bootstrap in `index.html` applies the resolved theme before first paint
-  to avoid a flash.
+- **Theme switching** — `ThemeToggle` (logic in `src/lib/theme.ts`) toggles the
+  `.dark` class, `data-theme` and `color-scheme` on `<html>`, and persists the
+  choice under the `fft-theme` localStorage key (`dark` | `light` | `system`,
+  default `dark`; invalid values fall back to `dark`). In `system` mode it follows
+  live OS preference changes. An inline bootstrap in `index.html` duplicates the
+  read/resolve/apply logic to set the theme before first paint (no flash); keep
+  the two in sync.
 - **No starter styles.** The Vite starter globals (default body layout, link and
   button colours, automatic `color-scheme`) have been removed. `index.css` is
   gone; `color-scheme` is set deliberately per theme.
@@ -46,8 +49,8 @@ resolution: the values here win.
 | `background` / `foreground` | App surface and primary text |
 | `card` / `card-foreground` | Raised surfaces (player cards, panels) |
 | `popover` / `popover-foreground` | Menus, selects, dialogs |
-| `primary` / `primary-foreground` | Brand emphasis — hot pink |
-| `secondary` / `secondary-foreground` | Supporting mauve/purple |
+| `primary` / `primary-foreground` | Brand emphasis — green |
+| `secondary` / `secondary-foreground` | Soft accent fill (selected, pills) |
 | `muted` / `muted-foreground` | Subtle fills and secondary text |
 | `accent` / `accent-foreground` | Hover/active surfaces |
 | `border` / `input` / `ring` | Structure and focus ring |
@@ -68,10 +71,12 @@ Drops product state.
   `text-3xl font-bold tracking-tight`; section titles `font-semibold`; supporting
   copy `text-sm`/`text-xs text-muted-foreground`. Numeric counts use
   `tabular-nums` so figures align.
-- **Radii** — driven by `--radius` (`0.625rem`): `rounded-sm/md/lg` derive from
-  it; cards use `rounded-xl`.
-- **Spacing** — 4px base scale (Tailwind default). Page sections stack with
-  `space-y-6`; card internals use `p-3`/`gap-2`.
+- **Radii** — `--radius` (`0.625rem`) drives `rounded-sm/md/lg`; `--radius-card`
+  (`0.875rem`) backs `rounded-card`.
+- **Spacing** — 4px base scale: `--space-1..6` and `--space-card` (`p-card`) in
+  `tokens.css`. Page sections stack with `space-y-6`.
+- **Type tokens** — `--text-xs..xl` back Tailwind's `text-*` sizes and
+  `--font-sans` backs `font-sans`.
 - **Shadows** — restrained. Cards rely on border + surface contrast; elevation is
   reserved for popovers and dialogs.
 - **Motion** — short `transition-colors` on interactive elements only. No

@@ -1,102 +1,110 @@
 /*
  * Fantasy Football Tracker design tokens — the single canonical source of colour,
- * radius, and elevation values for the product. See docs/design-system.md for the
- * rationale and the human-readable palette.
+ * radius, spacing, and type values. See docs/design-system.md.
  *
- * Dark-first: the dark theme is the designed-for presentation. It lives on `.dark`
- * so the existing ThemeToggle (which toggles the `.dark` class on <html>) keeps
- * working, while `:root` carries the intentional light theme. The app defaults to
- * dark (ThemeToggle + the index.html bootstrap), so it opens dark-first.
+ * Direction D: a green-tinted palette designed separately for light and dark
+ * (values from prototype D `.proto-d`; dark is its own palette with a brighter
+ * accent and lifted status hues, not an inversion). Light lives on `:root`, dark
+ * on `.dark`, which lib/theme.ts toggles on <html>. Both pairs are contrast-
+ * checked by tokens.test.ts (WCAG AA).
  *
- * Colours are stored as HSL channel triplets ("H S% L%") so Tailwind can compose
- * them with alpha via `hsl(var(--token) / <alpha>)`. tailwind.config.js maps each
- * triplet to a semantic Tailwind colour.
+ * Colours are HSL channel triplets ("H S% L%") so Tailwind can compose alpha via
+ * `hsl(var(--token) / <alpha>)`. tailwind.config.js maps them to semantic colours.
  */
 
 @layer base {
-  /* ---- Light theme (intentional, secondary) --------------------------- */
   :root {
     /* Surfaces & text */
-    --background: 230 30% 98%;
-    --foreground: 230 25% 12%;
+    --background: 84 22% 95%;
+    --foreground: 147 16% 11%;
     --card: 0 0% 100%;
-    --card-foreground: 230 25% 12%;
+    --card-foreground: 147 16% 11%;
     --popover: 0 0% 100%;
-    --popover-foreground: 230 25% 12%;
+    --popover-foreground: 147 16% 11%;
 
-    /* Brand — hot pink emphasis */
-    --primary: 330 81% 50%;
+    /* Brand — forest green */
+    --primary: 143 64% 24%;
     --primary-foreground: 0 0% 100%;
 
-    /* Supporting mauve / purple */
-    --secondary: 270 30% 94%;
-    --secondary-foreground: 270 30% 30%;
+    /* Soft accent fill */
+    --secondary: 139 42% 90%;
+    --secondary-foreground: 144 61% 20%;
 
-    /* Neutral hover / subtle fills */
-    --muted: 230 22% 95%;
-    --muted-foreground: 230 12% 42%;
-    --accent: 230 22% 94%;
-    --accent-foreground: 230 25% 18%;
+    /* Sunken fills / hover */
+    --muted: 82 21% 93%;
+    --muted-foreground: 143 6% 41%;
+    --accent: 82 21% 93%;
+    --accent-foreground: 147 16% 11%;
 
     /* Structure */
-    --border: 230 16% 87%;
-    --input: 230 16% 85%;
-    --ring: 330 81% 55%;
+    --border: 96 15% 87%;
+    --input: 96 12% 78%;
+    --ring: 143 64% 24%;
 
     /* Danger (system-level errors, not the Drops product state) */
-    --destructive: 0 72% 48%;
+    --destructive: 345 83% 41%;
     --destructive-foreground: 0 0% 100%;
 
-    /* Product status — distinct from brand; readable on both themes */
-    --positive: 152 58% 34%; /* Adds */
+    /* Product status: Adds / Drops / Attention */
+    --positive: 142 72% 29%;
     --positive-foreground: 0 0% 100%;
-    --negative: 353 72% 46%; /* Drops */
+    --negative: 345 83% 41%;
     --negative-foreground: 0 0% 100%;
-    --attention: 33 92% 40%; /* Attention */
+    --attention: 29 92% 33%;
     --attention-foreground: 0 0% 100%;
 
+    /* Radius */
     --radius: 0.625rem;
+    --radius-card: 0.875rem;
+
+    /* Spacing scale (4px base) */
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-6: 1.5rem;
+    --space-card: 1rem;
+
+    /* Type scale and family */
+    --text-xs: 0.75rem;
+    --text-sm: 0.875rem;
+    --text-base: 1rem;
+    --text-lg: 1.125rem;
+    --text-xl: 1.25rem;
+    --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
   }
 
-  /* ---- Dark theme (canonical, dark-first) ----------------------------- */
   .dark {
-    /* Near-black navy surfaces, white primary text */
-    --background: 230 33% 7%;
-    --foreground: 0 0% 98%;
-    --card: 230 26% 11%;
-    --card-foreground: 0 0% 98%;
-    --popover: 230 28% 10%;
-    --popover-foreground: 0 0% 98%;
+    --background: 144 19% 5%;
+    --foreground: 135 17% 91%;
+    --card: 137 16% 9%;
+    --card-foreground: 135 17% 91%;
+    --popover: 137 16% 9%;
+    --popover-foreground: 135 17% 91%;
 
-    /* Brand — hot pink emphasis */
-    --primary: 330 85% 62%;
-    --primary-foreground: 230 33% 7%;
+    --primary: 144 53% 55%;
+    --primary-foreground: 140 69% 8%;
 
-    /* Supporting mauve / purple */
-    --secondary: 270 24% 22%;
-    --secondary-foreground: 270 25% 90%;
+    --secondary: 139 35% 14%;
+    --secondary-foreground: 143 58% 71%;
 
-    /* Neutral hover / subtle fills */
-    --muted: 230 20% 16%;
-    --muted-foreground: 230 14% 66%;
-    --accent: 230 20% 18%;
-    --accent-foreground: 0 0% 98%;
+    --muted: 140 14% 12%;
+    --muted-foreground: 141 8% 58%;
+    --accent: 140 14% 14%;
+    --accent-foreground: 135 17% 91%;
 
-    /* Structure */
-    --border: 230 18% 20%;
-    --input: 230 18% 24%;
-    --ring: 330 85% 62%;
+    --border: 140 14% 16%;
+    --input: 140 14% 22%;
+    --ring: 144 53% 55%;
 
-    /* Danger (system-level errors, not the Drops product state) */
-    --destructive: 0 70% 56%;
-    --destructive-foreground: 0 0% 98%;
+    --destructive: 347 79% 73%;
+    --destructive-foreground: 144 19% 5%;
 
-    /* Product status — distinct from brand; readable on both themes */
-    --positive: 152 55% 48%; /* Adds */
-    --positive-foreground: 230 33% 7%;
-    --negative: 353 80% 62%; /* Drops */
-    --negative-foreground: 230 33% 7%;
-    --attention: 40 92% 58%; /* Attention */
-    --attention-foreground: 230 33% 7%;
+    --positive: 145 61% 59%;
+    --positive-foreground: 144 19% 5%;
+    --negative: 347 79% 73%;
+    --negative-foreground: 144 19% 5%;
+    --attention: 40 75% 59%;
+    --attention-foreground: 144 19% 5%;
   }
 }
