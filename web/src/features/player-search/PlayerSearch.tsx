@@ -1,13 +1,12 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { addRecent, clearRecents, readRecents } from "@/lib/recents";
 import { useTrendingPlayers } from "@/queries/trending";
-import type { Player } from "@/types/dtos";
 import { PlayerDetail } from "./PlayerDetail";
 import { SearchBody } from "./SearchBody";
 import { SearchBox } from "./SearchBox";
 import { buildDeltas } from "./deltas";
 import { useLeagueContext } from "./useLeagueContext";
+import { useRecents } from "./useRecents";
 import { useSuggestions } from "./useSuggestions";
 
 /** Search text mirrored to the `q` URL param; the open player lives in `playerId`. */
@@ -44,11 +43,9 @@ export default function PlayerSearch() {
   const { leagues, meta } = useLeagueContext();
   const trending = useTrendingPlayers(24).data;
   const deltas = useMemo(() => buildDeltas(trending), [trending]);
-  const [recents, setRecents] = useState(readRecents);
+  const { recents, open, clear } = useRecents(selectedId);
 
   const found = useSuggestions(text);
-
-  const open = (p: Player) => setRecents(addRecent(p));
 
   return (
     <section className={`mx-auto ${selectedId ? "max-w-6xl" : "max-w-3xl"}`}>
@@ -76,7 +73,7 @@ export default function PlayerSearch() {
             recents={recents}
             onOpen={open}
             onClearText={() => change("")}
-            onClearRecents={() => setRecents(clearRecents())}
+            onClearRecents={clear}
           />
         </div>
         {selectedId && (

@@ -1,6 +1,8 @@
 import { MarketList } from "./MarketList";
 import { droppedOnRoster } from "@/lib/crossReference";
 import type { LeagueMetaMap } from "@/lib/leagueMeta";
+import { mineTeamIds } from "@/lib/ownershipStates";
+import { TeamPicker } from "@/features/my-team/TeamPicker";
 import { useViewingAs } from "@/hooks/useViewingAs";
 import { useRostersQuery } from "@/queries/roster";
 import type { ConfiguredLeague, TrendingPlayer } from "@/types/dtos";
@@ -20,31 +22,19 @@ export function FallingPanel({
 }) {
   const roster = useRostersQuery(league.provider, league.leagueId);
   const teams = roster.data?.teams ?? [];
-  const viewing = useViewingAs(
-    league,
-    teams.map((t) => t.team),
-  );
+  const teamList = teams.map((t) => t.team);
+  const viewing = useViewingAs(league, teamList, mineTeamIds(teamList));
   const mine = teams.find((t) => t.team.teamId === viewing.teamId);
   const ids = new Set(mine?.players.map((p) => p.playerId));
   return (
     <>
-      <label className="mt-5 flex items-center gap-2 text-sm">
-        <span className="text-muted-foreground">Viewing as</span>
-        <select
-          value={viewing.teamId ?? ""}
-          onChange={(e) =>
-            e.target.value ? viewing.select(e.target.value) : viewing.clear()
-          }
-          className="rounded-md border border-input bg-card px-2 py-1.5 text-sm"
-        >
-          <option value="">Select a team</option>
-          {teams.map(({ team }) => (
-            <option key={team.teamId} value={team.teamId}>
-              {team.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="mt-5 flex">
+        <TeamPicker
+          teams={teamList}
+          value={viewing.teamId}
+          onChange={viewing.select}
+        />
+      </div>
       {mine ? (
         <MarketList
           title="On your roster"

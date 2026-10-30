@@ -1,3 +1,5 @@
+import { hueColor } from "@/lib/leagueMeta";
+
 const HUE: Record<string, number> = {
   QB: 350,
   RB: 150,
@@ -14,7 +16,7 @@ export function PositionPill({ position }: { position: string }) {
   return (
     <span
       className="inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-semibold text-foreground"
-      style={{ backgroundColor: `hsl(${hue} 65% 50% / 0.18)` }}
+      style={{ backgroundColor: hueColor(hue, 0.18) }}
     >
       {position}
     </span>

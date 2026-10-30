@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import * as api from "@/lib/apiClient";
 import {
@@ -75,7 +75,7 @@ describe("Players: empty state", () => {
     expect(within(section).queryByText("Player d2")).not.toBeInTheDocument();
   });
 
-  it("says so when none of your players are being dropped", async () => {
+  it("does not claim 'none' when nobody is identified as me", async () => {
     mocked.getTrendingPlayers.mockResolvedValue(
       trending([], [trendingItem("d2", 2000, { ownedIn: freeIn("L1") })]),
     );
@@ -83,9 +83,27 @@ describe("Players: empty state", () => {
       ownership(id, { L1: owned("Other Team") }),
     );
     renderPlayers();
+    const note = await screen.findByText(/we can.t tell which/i);
+    expect(note).toHaveTextContent(/no team identity/i);
+    expect(screen.queryByText(/none of your players/i)).not.toBeInTheDocument();
+  });
+
+  it("says it can't tell when ownership requests fail", async () => {
+    mocked.getTrendingPlayers.mockResolvedValue(
+      trending([], [trendingItem("d2", 2000, { ownedIn: freeIn("L1") })]),
+    );
+    mocked.getOwnership.mockRejectedValue(new Error("boom"));
+    renderPlayers();
     expect(
-      await screen.findByText(/none of your players/i),
-    ).toBeInTheDocument();
+      await screen.findByText(/could not check your rosters/i),
+    ).toHaveTextContent(/can.t tell/i);
+    expect(screen.queryByText(/none of your players/i)).not.toBeInTheDocument();
+  });
+
+  it("states that only the first ten rostered drops are checked", async () => {
+    mocked.getTrendingPlayers.mockResolvedValue(trending([], []));
+    renderPlayers();
+    expect(await screen.findByText(/top 10 most-dropped/i)).toBeInTheDocument();
   });
 
   it("shows recents and clears them", async () => {
@@ -128,6 +146,18 @@ describe("Players: results", () => {
       screen.getByRole("button", { name: /clear search/i }),
     );
     expect(await screen.findByText("Recent")).toBeInTheDocument();
+  });
+});
+
+describe("Players: deep link", () => {
+  it("remembers a player opened straight from a link", async () => {
+    mocked.getPlayer.mockResolvedValue(
+      player("s9", { fullName: "Linked Larry" }),
+    );
+    renderPlayers("/player?playerId=s9");
+    await waitFor(() =>
+      expect(localStorage.getItem("fft:recentPlayers")).toContain("s9"),
+    );
   });
 });
 

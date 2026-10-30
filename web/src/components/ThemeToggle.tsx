@@ -15,7 +15,6 @@ import {
   writeMode,
   type ThemeMode,
 } from "@/lib/theme";
-import { Separator } from "@/components/ui/separator";
 
 export default function ThemeToggle() {
   const [mode, setMode] = useState<ThemeMode>(readMode);
@@ -56,7 +55,6 @@ export default function ThemeToggle() {
           </SelectItem>
         </SelectContent>
       </Select>
-      <Separator orientation="vertical" className="mx-1 h-6" />
     </div>
   );
 }

@@ -16,12 +16,18 @@
           if (saved !== "light" && saved !== "system") saved = "dark";
           var prefersDark = window.matchMedia
             ? window.matchMedia("(prefers-color-scheme: dark)").matches
-            : true;
+            : false;
           var resolved =
             saved === "system" ? (prefersDark ? "dark" : "light") : saved;
           var root = document.documentElement;
           root.dataset.theme = resolved;
           root.style.colorScheme = resolved;
+          var chrome = document.querySelector('meta[name="theme-color"]');
+          if (chrome)
+            chrome.setAttribute(
+              "content",
+              resolved === "dark" ? "#0b100d" : "#f3f5ef",
+            );
           if (resolved === "dark") root.classList.add("dark");
         } catch (e) {
           document.documentElement.classList.add("dark");

@@ -12,6 +12,7 @@ import {
   ownedIn,
   freeIn,
 } from "@/test/marketFixtures";
+import type { Roster } from "@/types/dtos";
 
 // Mock the query seam to drive visible states directly; assert user-visible behaviour.
 const useTrendingPlayers = vi.fn();
@@ -238,7 +239,7 @@ describe("TrendingPlayersPage falling", () => {
         player: makePlayer({ playerId: "d2", fullName: "Other Guy" }),
       }),
     ]);
-  const roster = {
+  const roster: { data: Roster } = {
     data: {
       leagueId: "L1",
       teams: [
@@ -274,7 +275,7 @@ describe("TrendingPlayersPage falling", () => {
   it("asks to pick a team in a league and never assumes the first team", async () => {
     await openFalling(/alpha league/i);
     expect(screen.getByLabelText(/viewing as/i)).toHaveValue("");
-    expect(screen.getByText(/pick your team/i)).toBeInTheDocument();
+    expect(screen.getByText(/pick your team in alpha/i)).toBeInTheDocument();
     expect(screen.queryByText("Other Guy")).not.toBeInTheDocument();
     expect(screen.queryByText("Mine Guy")).not.toBeInTheDocument();
   });
@@ -284,5 +285,79 @@ describe("TrendingPlayersPage falling", () => {
     await userEvent.selectOptions(screen.getByLabelText(/viewing as/i), "t2");
     expect(screen.getByText("Mine Guy")).toBeInTheDocument();
     expect(screen.queryByText("Other Guy")).not.toBeInTheDocument();
+  });
+
+  it("uses the team flagged ownedByMe without asking", async () => {
+    const flagged = structuredClone(roster);
+    flagged.data.teams[1].team = {
+      ...flagged.data.teams[1].team,
+      ownedByMe: true,
+    };
+    mockTrending({ data: makeData(makeSection("add", []), drops()) });
+    useRostersQuery.mockReturnValue(flagged);
+    renderPage();
+    await userEvent.click(
+      screen.getByRole("button", { name: /alpha league/i }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: /falling/i }));
+    expect(screen.getByLabelText(/viewing as/i)).toHaveValue("t2");
+    expect(screen.getByText("Mine Guy")).toBeInTheDocument();
+    expect(screen.queryByText("Other Guy")).not.toBeInTheDocument();
+  });
+
+  it("does not guess when two teams are flagged ownedByMe", async () => {
+    const both = structuredClone(roster);
+    both.data.teams.forEach((t) => (t.team = { ...t.team, ownedByMe: true }));
+    mockTrending({ data: makeData(makeSection("add", []), drops()) });
+    useRostersQuery.mockReturnValue(both);
+    renderPage();
+    await userEvent.click(
+      screen.getByRole("button", { name: /alpha league/i }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: /falling/i }));
+    expect(screen.getByLabelText(/viewing as/i)).toHaveValue("");
+  });
+
+  it("says nothing is trending down on the chosen roster", async () => {
+    mockTrending({
+      data: makeData(
+        makeSection("add", []),
+        makeSection("drop", [
+          makeTrendingPlayer({
+            player: makePlayer({ playerId: "d1", fullName: "Mine Guy" }),
+          }),
+        ]),
+      ),
+    });
+    useRostersQuery.mockReturnValue(roster);
+    renderPage();
+    await userEvent.click(
+      screen.getByRole("button", { name: /alpha league/i }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: /falling/i }));
+    await userEvent.selectOptions(screen.getByLabelText(/viewing as/i), "t1");
+    expect(
+      screen.getByText(/none of your players are trending down/i),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("TrendingPlayersPage on the move", () => {
+  it("describes the group as ownership we could not confirm", () => {
+    mockTrending({
+      data: makeData(
+        makeSection("add", [
+          makeTrendingPlayer({
+            player: makePlayer({ fullName: "Mystery" }),
+            ownership: null,
+          }),
+        ]),
+        noDrops(),
+      ),
+    });
+    renderPage();
+    expect(
+      screen.getByText(/could not confirm whether they are free or rostered/i),
+    ).toBeInTheDocument();
   });
 });

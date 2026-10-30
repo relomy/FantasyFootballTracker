@@ -2,29 +2,27 @@ import { MarketList } from "./MarketList";
 import { RosteredEverywhere } from "./RosteredEverywhere";
 import { splitAdds } from "@/lib/crossReference";
 import type { LeagueMetaMap } from "@/lib/leagueMeta";
-import type { TrendingPlayer } from "@/types/dtos";
+import type { ConfiguredLeague, TrendingPlayer } from "@/types/dtos";
 
-/** Trending adds cross-referenced to the leagues: worth a look, on the move, rostered. */
+/** Trending adds cross-referenced to the leagues: worth a look, on the move (ownership unconfirmed), rostered. */
 export function RisingView({
   adds,
   meta,
-  leagueId,
-  leagueName,
+  league,
 }: {
   adds: TrendingPlayer[];
   meta: LeagueMetaMap;
-  leagueId?: string;
-  leagueName?: string;
+  league: ConfiguredLeague | null;
 }) {
-  const split = splitAdds(adds, leagueId);
+  const split = splitAdds(adds, league?.leagueId);
   const moveStart = split.worthALook.length + 1;
   return (
     <>
       <MarketList
         title="Worth a look"
         hint={
-          leagueName
-            ? `Trending up and free in ${leagueName}.`
+          league
+            ? `Trending up and free in ${league.name}.`
             : "Trending up and free in at least one of your leagues."
         }
         items={split.worthALook}
@@ -35,7 +33,7 @@ export function RisingView({
       {split.onTheMove.length > 0 && (
         <MarketList
           title="On the move"
-          hint="Trending up, but free or rostered status is unknown or mixed."
+          hint="Trending up, but we could not confirm whether they are free or rostered."
           items={split.onTheMove}
           kind="add"
           meta={meta}
@@ -47,7 +45,7 @@ export function RisingView({
         items={split.rostered}
         meta={meta}
         startRank={moveStart + split.onTheMove.length}
-        scope={leagueName ?? "every league"}
+        scope={league?.name ?? "every league"}
       />
     </>
   );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { freeCount, leagueStates } from "./ownershipStates";
+import { freeCount, isMine, leagueStates } from "./ownershipStates";
 import type { PlayerOwnership, PlayerOwnershipEntry } from "@/types/dtos";
 
 const entry = (
@@ -67,5 +67,13 @@ describe("freeCount", () => {
   it("counts only free leagues", () => {
     const states = leagueStates(refs, ownership([entry("a", { teamId: "t" })]));
     expect(freeCount(states)).toBe(3);
+  });
+});
+
+describe("isMine", () => {
+  it("is true only for an explicit ownedByMe true", () => {
+    expect(isMine({ ownedByMe: true })).toBe(true);
+    expect(isMine({ ownedByMe: false })).toBe(false);
+    expect(isMine({})).toBe(false);
   });
 });
