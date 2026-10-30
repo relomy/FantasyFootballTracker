@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Sun, Moon, Monitor } from "lucide-react";
 import {
   Select,
@@ -8,29 +8,33 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
+import {
+  applyMode,
+  readMode,
+  watchSystemTheme,
+  writeMode,
+  type ThemeMode,
+} from "@/lib/theme";
 import { Separator } from "@/components/ui/separator";
 
-type Mode = "light" | "dark" | "system";
-const STORAGE_KEY = "fft-theme";
-
 export default function ThemeToggle() {
-  const [mode, setMode] = useState<Mode>(() => {
-    // Dark-first: new visitors open in dark mode; a saved choice still wins.
-    const saved = (localStorage.getItem(STORAGE_KEY) as Mode | null) ?? "dark";
-    return saved;
-  });
+  const [mode, setMode] = useState<ThemeMode>(readMode);
+  const modeRef = useRef(mode);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, mode);
+    modeRef.current = mode;
+    writeMode(mode);
     applyMode(mode);
   }, [mode]);
+
+  useEffect(() => watchSystemTheme(() => modeRef.current), []);
 
   return (
     <div className="flex items-center gap-2">
       <Label htmlFor="theme" className="text-xs opacity-70">
         Theme
       </Label>
-      <Select value={mode} onValueChange={(v: Mode) => setMode(v)}>
+      <Select value={mode} onValueChange={(v: ThemeMode) => setMode(v)}>
         <SelectTrigger id="theme" className="w-[160px]">
           <SelectValue placeholder="Select theme" />
         </SelectTrigger>
@@ -55,19 +59,4 @@ export default function ThemeToggle() {
       <Separator orientation="vertical" className="mx-1 h-6" />
     </div>
   );
-}
-
-function applyMode(mode: Mode) {
-  const root = document.documentElement;
-  const prefersDark =
-    window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
-
-  // Tailwind v4: manage color-scheme via data attribute on <html>
-  const resolved = mode === "system" ? (prefersDark ? "dark" : "light") : mode;
-  root.dataset.theme = resolved; // optional, for your own selectors
-  if (resolved === "dark") {
-    root.classList.add("dark");
-  } else {
-    root.classList.remove("dark");
-  }
 }

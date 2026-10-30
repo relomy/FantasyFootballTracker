@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ThemeToggle from "./ThemeToggle";
 
@@ -87,5 +87,34 @@ describe("ThemeToggle", () => {
     expect(localStorage.getItem(STORAGE_KEY)).toBe("dark");
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(document.documentElement.classList.contains("dark")).toBe(true);
+  });
+
+  it("follows live system preference changes while in system mode", () => {
+    localStorage.setItem(STORAGE_KEY, "system");
+    let handler: (() => void) | undefined;
+    const mql = {
+      matches: false,
+      addEventListener: (_: string, cb: () => void) => (handler = cb),
+      removeEventListener: vi.fn(),
+    };
+    vi.stubGlobal("matchMedia", vi.fn().mockReturnValue(mql));
+
+    render(<ThemeToggle />);
+    expect(document.documentElement.dataset.theme).toBe("light");
+
+    mql.matches = true;
+    act(() => handler?.());
+    expect(document.documentElement.dataset.theme).toBe("dark");
+  });
+
+  it("treats an invalid stored value as the dark default", () => {
+    localStorage.setItem(STORAGE_KEY, "bogus");
+
+    render(<ThemeToggle />);
+
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(screen.getByRole("combobox", { name: /theme/i })).toHaveTextContent(
+      /dark/i,
+    );
   });
 });

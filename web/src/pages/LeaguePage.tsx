@@ -147,7 +147,7 @@ function LeaguePicker({
 function LeagueCard({ league }: { league: League }) {
   return (
     <Card className="p-4 text-sm">
-      <div className="mb-2 font-semibold text-emerald-600">{league.name}</div>
+      <div className="mb-2 font-semibold text-primary">{league.name}</div>
       <div className="opacity-80 grid grid-cols-1 sm:grid-cols-2 gap-y-1">
         <div>
           <span className="opacity-70">LeagueId:</span> {league.leagueId}
@@ -191,7 +191,7 @@ function RostersSection({
 
   return (
     <section className="space-y-3">
-      <h3 className="font-semibold text-emerald-600">Rosters</h3>
+      <h3 className="font-semibold text-primary">Rosters</h3>
 
       {isFetching && !data && (
         <Card className="p-4 text-sm opacity-70">Loading rosters…</Card>
@@ -209,15 +209,13 @@ function RostersSection({
         <Card className="p-0 overflow-hidden">
           <div className="max-h-[520px] overflow-auto">
             <Table className="w-full">
-              <TableHeader className="bg-emerald-50 dark:bg-emerald-950">
+              <TableHeader className="bg-muted">
                 <TableRow className="border-b">
-                  <TableHead className="w-40 text-emerald-900 dark:text-emerald-200">
+                  <TableHead className="w-40 text-muted-foreground">
                     Team
                   </TableHead>
-                  <TableHead className="text-emerald-900 dark:text-emerald-200">
-                    Owner
-                  </TableHead>
-                  <TableHead className="text-emerald-900 dark:text-emerald-200">
+                  <TableHead className="text-muted-foreground">Owner</TableHead>
+                  <TableHead className="text-muted-foreground">
                     Players (first 8)
                   </TableHead>
                 </TableRow>
@@ -240,7 +238,7 @@ function RostersSection({
                             to={`/player?playerId=${encodeURIComponent(p.playerId)}`}
                             className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
-                            <Badge className="bg-emerald-700 text-white hover:bg-emerald-800">
+                            <Badge className="bg-primary text-primary-foreground hover:bg-primary/90">
                               {p.fullName} · {p.position}
                             </Badge>
                           </Link>
@@ -281,7 +279,7 @@ function WaiversSection({
 
   return (
     <section className="space-y-3">
-      <h3 className="font-semibold text-emerald-600">Waivers (latest)</h3>
+      <h3 className="font-semibold text-primary">Waivers (latest)</h3>
 
       {isFetching && !data && (
         <Card className="p-4 text-sm opacity-70">Loading waivers…</Card>
@@ -302,18 +300,18 @@ function WaiversSection({
           ) : (
             <div className="max-h-[520px] overflow-auto">
               <Table className="w-full">
-                <TableHeader className="bg-emerald-50 dark:bg-emerald-950">
+                <TableHeader className="bg-muted">
                   <TableRow className="border-b">
-                    <TableHead className="text-emerald-900 dark:text-emerald-200">
+                    <TableHead className="text-muted-foreground">
                       Player
                     </TableHead>
-                    <TableHead className="text-emerald-900 dark:text-emerald-200">
+                    <TableHead className="text-muted-foreground">
                       Status
                     </TableHead>
-                    <TableHead className="text-emerald-900 dark:text-emerald-200">
+                    <TableHead className="text-muted-foreground">
                       Team
                     </TableHead>
-                    <TableHead className="w-24 text-right text-emerald-900 dark:text-emerald-200">
+                    <TableHead className="w-24 text-right text-muted-foreground">
                       Bid
                     </TableHead>
                   </TableRow>
@@ -327,7 +325,7 @@ function WaiversSection({
                       <TableCell className="font-medium">
                         {w.playerAdded && (
                           <div>
-                            <span className="text-emerald-600">+</span>{" "}
+                            <span className="text-positive">+</span>{" "}
                             <Link
                               to={`/player?playerId=${encodeURIComponent(w.playerAdded.playerId)}`}
                               className="hover:underline"
@@ -341,7 +339,7 @@ function WaiversSection({
                         )}
                         {w.playerDropped && (
                           <div>
-                            <span className="text-red-600">-</span>{" "}
+                            <span className="text-negative">-</span>{" "}
                             <Link
                               to={`/player?playerId=${encodeURIComponent(w.playerDropped.playerId)}`}
                               className="hover:underline"
@@ -359,8 +357,8 @@ function WaiversSection({
                         <span
                           className={
                             w.status === "claimed"
-                              ? "text-emerald-600"
-                              : "text-yellow-600"
+                              ? "text-positive"
+                              : "text-attention"
                           }
                         >
                           {w.status}

@@ -160,9 +160,9 @@ export default function PlayerSearch() {
           <CommandList className="max-h-72">
             {loadingSuggest && (
               <div className="p-3 space-y-2">
-                <div className="h-6 w-2/3 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
-                <div className="h-6 w-1/2 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
-                <div className="h-6 w-3/4 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
+                <div className="h-6 w-2/3 animate-pulse rounded bg-muted" />
+                <div className="h-6 w-1/2 animate-pulse rounded bg-muted" />
+                <div className="h-6 w-3/4 animate-pulse rounded bg-muted" />
               </div>
             )}
             <CommandEmpty>No results</CommandEmpty>
@@ -187,7 +187,7 @@ export default function PlayerSearch() {
                     <CommandItem
                       key={`recent-${r.playerId}`}
                       className="
-                        hover:bg-emerald-500/15
+                        hover:bg-accent
                         [&[aria-selected=true]]:bg-transparent [&[aria-selected=true]]:text-inherit
                       "
                       value={r.fullName}
@@ -226,7 +226,7 @@ export default function PlayerSearch() {
                 <CommandItem
                   key={s.playerId}
                   className="
-                        hover:bg-emerald-500/15
+                        hover:bg-accent
                         [&[aria-selected=true]]:bg-transparent [&[aria-selected=true]]:text-inherit
                       "
                   value={s.fullName}
@@ -290,8 +290,7 @@ function OwnershipResults({
   return (
     <Card className="p-4">
       <div className="mb-3 font-semibold">
-        Ownership for{" "}
-        <span className="text-emerald-600">{ownership.fullName}</span>
+        Ownership for <span className="text-primary">{ownership.fullName}</span>
       </div>
       <div className="space-y-3">
         {Object.entries(groups).map(([provider, entries]) => (
@@ -320,7 +319,7 @@ function OwnershipResults({
                     )}
                   </div>
                   {e.teamId ? (
-                    <Badge className="bg-emerald-600 text-white hover:bg-emerald-600/90 text-xs px-3 py-1">
+                    <Badge className="bg-primary text-primary-foreground hover:bg-primary/90 text-xs px-3 py-1">
                       Owned
                     </Badge>
                   ) : (
