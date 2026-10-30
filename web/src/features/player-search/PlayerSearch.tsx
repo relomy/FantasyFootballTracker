@@ -77,7 +77,7 @@ export default function PlayerSearch() {
           />
         </div>
         {selectedId && (
-          <div className="lg:col-span-3">
+          <div className="min-w-0 lg:col-span-3">
             <PlayerDetail
               playerId={selectedId}
               delta={deltas.get(selectedId)}

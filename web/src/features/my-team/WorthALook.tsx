@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { PositionPill } from "@/components/PositionPill";
+import { sectionLabel } from "@/components/sectionLabel";
 import { compact, playerLink } from "@/lib/format";
 import type { TrendingPlayer } from "@/types/dtos";
 
@@ -10,7 +11,7 @@ export function WorthALook({ items }: { items: TrendingPlayer[] }) {
       aria-labelledby="worth-h"
       className="rounded-xl border border-border bg-card p-5"
     >
-      <h2 id="worth-h" className="mb-3 text-sm font-semibold">
+      <h2 id="worth-h" className={`mb-3 ${sectionLabel}`}>
         Worth a look
       </h2>
       {items.length === 0 && (
