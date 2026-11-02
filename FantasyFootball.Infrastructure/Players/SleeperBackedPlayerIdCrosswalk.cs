@@ -27,18 +27,29 @@ public sealed class SleeperBackedPlayerIdCrosswalk : IPlayerIdCrosswalk
         Directory.CreateDirectory(dir);
         _sidecarPath = Path.Combine(dir, "espn-xwalk.json");
 
-        // Best effort load of learned mappings
+        LoadLearnedMappings();
+    }
+
+    // Best effort load of learned mappings
+    private void LoadLearnedMappings()
+    {
         try
         {
-            if (File.Exists(_sidecarPath))
+            if (!File.Exists(_sidecarPath))
             {
-                var json = File.ReadAllText(_sidecarPath);
-                var disk = JsonSerializer.Deserialize<Dictionary<string, string>>(json);
-                if (disk is not null)
-                {
-                    foreach (var entry in disk)
-                        _learned[entry.Key] = entry.Value;
-                }
+                return;
+            }
+
+            var json = File.ReadAllText(_sidecarPath);
+            var disk = JsonSerializer.Deserialize<Dictionary<string, string>>(json);
+            if (disk is null)
+            {
+                return;
+            }
+
+            foreach (var entry in disk)
+            {
+                _learned[entry.Key] = entry.Value;
             }
         }
         catch (Exception ex)

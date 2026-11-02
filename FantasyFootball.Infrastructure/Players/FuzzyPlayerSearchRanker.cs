@@ -83,6 +83,16 @@ public sealed class FuzzyPlayerSearchRanker : IPlayerSearchRanker
         return sb.ToString().Normalize(NormalizationForm.FormC).Trim();
     }
 
+    private string ResolveLast(string? lastName, string name, string[] tokens)
+    {
+        if (lastName is { Length: > 0 })
+        {
+            return Normalize(lastName);
+        }
+
+        return tokens.Length > 0 ? tokens[^1] : name;
+    }
+
     private int ScoreInternal(
         string normalizedQuery,
         string fullName,
@@ -105,11 +115,7 @@ public sealed class FuzzyPlayerSearchRanker : IPlayerSearchRanker
 
         var lastName = ExtractLastName(fullName);
 
-        var last = lastName is { Length: > 0 } ? Normalize(lastName) : name;
-        if (lastName is not { Length: > 0 } && tokens.Length > 0)
-        {
-            last = tokens[^1];
-        }
+        var last = ResolveLast(lastName, name, tokens);
 
         // ---- Name match buckets
         int score = 0;

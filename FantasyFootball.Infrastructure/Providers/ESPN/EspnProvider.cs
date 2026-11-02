@@ -239,10 +239,7 @@ public sealed class EspnProvider(
         }
     }
 
-    private static Dictionary<
-        int,
-        (string Abbrev, string? OwnerSwid, string? OwnerName)
-    > BuildTeamMetaLookup(EspnLeagueWebsite? site)
+    private static Dictionary<string, EspnMember> BuildMemberLookup(EspnLeagueWebsite? site)
     {
         var swidToMember = new Dictionary<string, EspnMember>(StringComparer.OrdinalIgnoreCase);
         foreach (var member in site?.Members ?? Array.Empty<EspnMember>())
@@ -252,6 +249,16 @@ public sealed class EspnProvider(
                 swidToMember.TryAdd(id, member);
             }
         }
+
+        return swidToMember;
+    }
+
+    private static Dictionary<
+        int,
+        (string Abbrev, string? OwnerSwid, string? OwnerName)
+    > BuildTeamMetaLookup(EspnLeagueWebsite? site)
+    {
+        var swidToMember = BuildMemberLookup(site);
 
         return (site?.Teams ?? Array.Empty<EspnTeamStub>()).ToDictionary(
             t => t.Id, // int key this time
