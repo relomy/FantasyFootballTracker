@@ -12,7 +12,7 @@ public sealed class SleeperBackedPlayerIdCrosswalk : IPlayerIdCrosswalk
     // Learned mappings are stored here (ESPN id -> internal id)
     private readonly string _sidecarPath;
     private readonly object _gate = new();
-    private Dictionary<string, string> _learned = new(StringComparer.Ordinal); // in-memory cache
+    private readonly Dictionary<string, string> _learned = new(StringComparer.Ordinal); // in-memory cache
 
     public SleeperBackedPlayerIdCrosswalk(
         SleeperPlayersCatalog catalog,
@@ -27,17 +27,29 @@ public sealed class SleeperBackedPlayerIdCrosswalk : IPlayerIdCrosswalk
         Directory.CreateDirectory(dir);
         _sidecarPath = Path.Combine(dir, "espn-xwalk.json");
 
-        // Best effort load of learned mappings
+        LoadLearnedMappings();
+    }
+
+    // Best effort load of learned mappings
+    private void LoadLearnedMappings()
+    {
         try
         {
-            if (File.Exists(_sidecarPath))
+            if (!File.Exists(_sidecarPath))
             {
-                var json = File.ReadAllText(_sidecarPath);
-                var disk = JsonSerializer.Deserialize<Dictionary<string, string>>(json);
-                if (disk is not null)
-                {
-                    _learned = new Dictionary<string, string>(disk, StringComparer.Ordinal);
-                }
+                return;
+            }
+
+            var json = File.ReadAllText(_sidecarPath);
+            var disk = JsonSerializer.Deserialize<Dictionary<string, string>>(json);
+            if (disk is null)
+            {
+                return;
+            }
+
+            foreach (var entry in disk)
+            {
+                _learned[entry.Key] = entry.Value;
             }
         }
         catch (Exception ex)

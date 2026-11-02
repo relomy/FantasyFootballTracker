@@ -114,7 +114,7 @@ public static class EspnServiceCollectionExtensions
         try
         {
             var logger = sp.GetRequiredService<ILogger<Program>>();
-            var verifyUri = new Uri("https://lm-api-reads.fantasy.espn.com");
+            var verifyUri = new UriBuilder(Uri.UriSchemeHttps, "lm-api-reads.fantasy.espn.com").Uri;
             var header = cookies.GetCookieHeader(verifyUri);
             var maskedS2 = MaskCookieValue(opts.EspnS2);
             var maskedSwid = string.IsNullOrWhiteSpace(opts.Swid) ? "(null)" : "{…}";
@@ -126,12 +126,19 @@ public static class EspnServiceCollectionExtensions
                 string.IsNullOrEmpty(header) ? "(none)" : "(present)"
             );
         }
-        catch
+        catch (Exception ex)
         {
-            /* ignore */
+            sp.GetRequiredService<ILogger<Program>>().LogDebug(ex, "Unable to verify ESPN cookies");
         }
     }
 
-    private static string MaskCookieValue(string? v) =>
-        string.IsNullOrEmpty(v) ? "(null)" : (v.Length <= 6 ? "***" : $"{v[..3]}…{v[^3..]}");
+    private static string MaskCookieValue(string? v)
+    {
+        if (string.IsNullOrEmpty(v))
+        {
+            return "(null)";
+        }
+
+        return v.Length <= 6 ? "***" : $"{v[..3]}…{v[^3..]}";
+    }
 }

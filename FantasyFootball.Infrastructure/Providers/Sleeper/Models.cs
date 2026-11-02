@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
-using FantasyFootball.Infrastructure.Providers.Sleeper;
+
+namespace FantasyFootball.Infrastructure.Providers.Sleeper;
 
 internal sealed record SleeperLeague(string league_id, string name, int season, string sport);
 

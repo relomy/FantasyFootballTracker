@@ -96,7 +96,7 @@ public sealed class SleeperProvider : IFantasyProvider
                         && !string.IsNullOrWhiteSpace(ownerInfo.Username)
                     )
                     {
-                        tokens.Add(ownerInfo.Username!); // username token
+                        tokens.Add(ownerInfo.Username); // username token
                     }
                 }
 

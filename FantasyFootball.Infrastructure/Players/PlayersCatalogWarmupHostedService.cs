@@ -16,7 +16,10 @@ public sealed class PlayersCatalogWarmupHostedService(
             await catalog.WarmAsync(cancellationToken);
             log.LogInformation("players catalog warmup complete");
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException ex)
+        {
+            log.LogDebug(ex, "players catalog warmup was canceled");
+        }
         catch (Exception ex)
         {
             log.LogWarning(ex, "players catalog warmup failed; will lazy-load on demand");
