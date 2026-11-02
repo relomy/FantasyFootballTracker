@@ -43,8 +43,6 @@ builder.Services.AddHttpLogging(o =>
         | HttpLoggingFields.Duration;
 
     // By default, sensitive headers (Authorization) are redacted. We keep defaults.
-    // If you need to include extra headers later, add them carefully:
-    // o.RequestHeaders.Add("X-Correlation-Id");
 });
 
 // ---------- JSON options (camelCase)
@@ -537,4 +535,7 @@ static IAsyncPolicy<HttpResponseMessage> GetCircuitBreakerPolicy()
         .CircuitBreakerAsync(5, TimeSpan.FromSeconds(30));
 }
 
-public partial class Program { }
+public partial class Program
+{
+    protected Program() { }
+}
