@@ -280,7 +280,7 @@ app.MapGet(
         {
             var result = new List<ConfiguredLeagueDto>();
 
-            foreach (var league in leaguesOptions.Value.All)
+            foreach (var league in leaguesOptions.Value.GetAll())
             {
                 // Enrich each configured league via the provider's GetLeague. One bad
                 // provider/league must not blank the whole response: on any failure the

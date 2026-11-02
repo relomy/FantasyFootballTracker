@@ -15,7 +15,7 @@ public sealed class LeaguesOptions : Dictionary<string, List<string>>
     /// <summary>
     /// Returns a flattened list of league definitions across all providers.
     /// </summary>
-    public IReadOnlyList<LeagueConfig> All =>
+    public IReadOnlyList<LeagueConfig> GetAll() =>
         this.SelectMany(kvp =>
                 kvp.Value.Select(id => new LeagueConfig
                 {
