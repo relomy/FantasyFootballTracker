@@ -114,7 +114,7 @@ public static class EspnServiceCollectionExtensions
         try
         {
             var logger = sp.GetRequiredService<ILogger<Program>>();
-            var verifyUri = new Uri("https://lm-api-reads.fantasy.espn.com");
+            var verifyUri = new UriBuilder(Uri.UriSchemeHttps, "lm-api-reads.fantasy.espn.com").Uri;
             var header = cookies.GetCookieHeader(verifyUri);
             var maskedS2 = MaskCookieValue(opts.EspnS2);
             var maskedSwid = string.IsNullOrWhiteSpace(opts.Swid) ? "(null)" : "{…}";

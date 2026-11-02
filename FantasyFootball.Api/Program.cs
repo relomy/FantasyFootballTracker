@@ -112,7 +112,7 @@ builder
         "Sleeper",
         client =>
         {
-            client.BaseAddress = new Uri("https://api.sleeper.app/");
+            client.BaseAddress = new UriBuilder(Uri.UriSchemeHttps, "api.sleeper.app").Uri;
             client.Timeout = TimeSpan.FromSeconds(10); // hard cap per request
             client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
         }
