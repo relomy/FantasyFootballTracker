@@ -46,7 +46,7 @@ internal static class SleeperPlayersSnapshotBuilder
     )
     {
         var full = !string.IsNullOrWhiteSpace(player.full_name)
-            ? player.full_name!
+            ? player.full_name
             : $"{player.first_name} {player.last_name}".Trim();
         var fullName = string.IsNullOrWhiteSpace(full) ? id : full;
 
