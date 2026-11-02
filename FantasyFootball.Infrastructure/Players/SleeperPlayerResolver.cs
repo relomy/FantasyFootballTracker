@@ -4,6 +4,8 @@ using FantasyFootball.Application.Players;
 using FantasyFootball.Infrastructure.Players;
 using Microsoft.Extensions.Logging;
 
+namespace FantasyFootball.Infrastructure.Players;
+
 public sealed class SleeperPlayerResolver(
     SleeperPlayersCatalog catalog,
     IPlayerSearchRanker ranker,
@@ -60,7 +62,7 @@ public sealed class SleeperPlayerResolver(
 
         // Normalize ESPN inputs
         string cleanedName = StripSuffixes(fullName);
-        string desiredTeam = string.IsNullOrWhiteSpace(nflTeam) ? "" : nflTeam!.ToUpperInvariant();
+        string desiredTeam = string.IsNullOrWhiteSpace(nflTeam) ? "" : nflTeam.ToUpperInvariant();
         bool isDstQuery = IsDstOrDef(position);
 
         var dstMatch = TryResolveDstFastPath(snapshot, position, nflTeam);
@@ -126,7 +128,7 @@ public sealed class SleeperPlayerResolver(
             return null;
         }
 
-        var code = nflTeam!.ToUpperInvariant();
+        var code = nflTeam.ToUpperInvariant();
 
         // 1) exact by player_id == team code (how Sleeper stores DEF)
         if (

@@ -1,6 +1,8 @@
 // In FantasyFootball.Api
 using FantasyFootball.Application.Abstractions;
 
+namespace FantasyFootball.Api.Composition;
+
 public sealed class WebHostDataPathProvider : IAppDataPathProvider
 {
     private readonly IWebHostEnvironment _env;
