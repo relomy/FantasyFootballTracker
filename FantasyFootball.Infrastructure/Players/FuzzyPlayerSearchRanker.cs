@@ -57,14 +57,14 @@ public sealed class FuzzyPlayerSearchRanker : IPlayerSearchRanker
     }
 
     /// <summary>Normalize for comparisons: lowercase, strip diacritics, keep letters/numbers/spaces only.</summary>
-    public string Normalize(string s)
+    public string Normalize(string text)
     {
-        if (string.IsNullOrEmpty(s))
+        if (string.IsNullOrEmpty(text))
         {
             return string.Empty;
         }
 
-        var formD = s.Normalize(NormalizationForm.FormD);
+        var formD = text.Normalize(NormalizationForm.FormD);
         var sb = new StringBuilder(formD.Length);
         foreach (var ch in formD)
         {
@@ -105,9 +105,11 @@ public sealed class FuzzyPlayerSearchRanker : IPlayerSearchRanker
 
         var lastName = ExtractLastName(fullName);
 
-        var last = lastName is { Length: > 0 }
-            ? Normalize(lastName)
-            : (tokens.Length > 0 ? tokens[^1] : name);
+        var last = lastName is { Length: > 0 } ? Normalize(lastName) : name;
+        if (lastName is not { Length: > 0 } && tokens.Length > 0)
+        {
+            last = tokens[^1];
+        }
 
         // ---- Name match buckets
         int score = 0;
