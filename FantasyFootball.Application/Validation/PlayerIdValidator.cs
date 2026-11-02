@@ -9,7 +9,11 @@ namespace FantasyFootball.Application.Validation;
 /// </summary>
 public sealed class PlayerIdValidator : IPlayerIdValidator
 {
-    private static readonly Regex Allowed = new(@"^[A-Za-z0-9\-_]+$", RegexOptions.Compiled);
+    private static readonly Regex Allowed = new(
+        @"^[A-Za-z0-9\-_]+$",
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1)
+    );
 
     public void ValidatePlayerId(string playerId)
     {

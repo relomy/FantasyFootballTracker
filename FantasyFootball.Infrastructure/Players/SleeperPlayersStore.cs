@@ -23,7 +23,7 @@ internal sealed class SleeperPlayersStore
         return (payloadPath, metaPath);
     }
 
-    internal async Task<Dictionary<string, SleeperPlayer>> ReadPlayersAsync(
+    internal static async Task<Dictionary<string, SleeperPlayer>> ReadPlayersAsync(
         Stream src,
         bool gzipped,
         CancellationToken ct
@@ -52,7 +52,7 @@ internal sealed class SleeperPlayersStore
             ) ?? new Dictionary<string, SleeperPlayer>();
     }
 
-    internal async Task WritePayloadAsync(
+    internal static async Task WritePayloadAsync(
         string payloadPath,
         Stream contentStream,
         bool compress,
@@ -78,7 +78,7 @@ internal sealed class SleeperPlayersStore
         File.Move(tmp, payloadPath);
     }
 
-    internal async Task WriteMetaAsync(
+    internal static async Task WriteMetaAsync(
         string metaPath,
         string? etag,
         DateTimeOffset when,
@@ -93,7 +93,7 @@ internal sealed class SleeperPlayersStore
         await File.WriteAllTextAsync(metaPath, json, ct);
     }
 
-    internal async Task<CatalogMeta> ReadMetaAsync(string metaPath, CancellationToken ct)
+    internal static async Task<CatalogMeta> ReadMetaAsync(string metaPath, CancellationToken ct)
     {
         var json = await File.ReadAllTextAsync(metaPath, ct);
         return JsonSerializer.Deserialize<CatalogMeta>(json)

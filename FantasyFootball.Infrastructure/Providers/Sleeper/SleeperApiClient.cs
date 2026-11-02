@@ -22,7 +22,7 @@ public sealed class SleeperApiClient
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
     private readonly HttpClient _http;
     private readonly ILogger<SleeperApiClient> _logger;
-    private JsonSerializerOptions _jsonOptions;
+    private readonly JsonSerializerOptions _jsonOptions;
 
     // --- League, Users, Rosters -------------------------------------------------
 
@@ -42,8 +42,7 @@ public sealed class SleeperApiClient
         }
         catch (HttpRequestException ex)
         {
-            _logger.LogError(ex, "Error fetching Sleeper league {LeagueId}", leagueId);
-            throw;
+            throw new HttpRequestException($"Error fetching Sleeper league {leagueId}.", ex);
         }
     }
 
@@ -86,8 +85,10 @@ public sealed class SleeperApiClient
         }
         catch (HttpRequestException ex)
         {
-            _logger.LogError(ex, "Error fetching Sleeper rosters for league {LeagueId}", leagueId);
-            throw;
+            throw new HttpRequestException(
+                $"Error fetching Sleeper rosters for league {leagueId}.",
+                ex
+            );
         }
     }
 
@@ -126,13 +127,10 @@ public sealed class SleeperApiClient
         }
         catch (HttpRequestException ex)
         {
-            _logger.LogError(
-                ex,
-                "Error fetching Sleeper transactions for league {LeagueId}, week {Week}",
-                leagueId,
-                week
+            throw new HttpRequestException(
+                $"Error fetching Sleeper transactions for league {leagueId}, week {week}.",
+                ex
             );
-            throw;
         }
     }
 

@@ -53,7 +53,7 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
         // If file exists and is fresh enough, just load it to memory
         if (File.Exists(payloadPath) && File.Exists(metaPath))
         {
-            var meta = await _store.ReadMetaAsync(metaPath, ct);
+            var meta = await SleeperPlayersStore.ReadMetaAsync(metaPath, ct);
             _etag = meta.Etag;
 
             var age = DateTimeOffset.UtcNow - meta.LastUpdatedUtc;
@@ -111,7 +111,7 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
         DateTimeOffset? lastUpdated = null;
         if (File.Exists(metaPath))
         {
-            var meta = await _store.ReadMetaAsync(metaPath, ct);
+            var meta = await SleeperPlayersStore.ReadMetaAsync(metaPath, ct);
             etag = meta.Etag;
             lastUpdated = meta.LastUpdatedUtc;
         }
@@ -173,7 +173,12 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
             if (res.StatusCode == System.Net.HttpStatusCode.NotModified)
             {
                 _log.LogInformation("players catalog not modified (etag={Etag})", _etag);
-                await _store.WriteMetaAsync(metaPath, _etag, DateTimeOffset.UtcNow, ct);
+                await SleeperPlayersStore.WriteMetaAsync(
+                    metaPath,
+                    _etag,
+                    DateTimeOffset.UtcNow,
+                    ct
+                );
                 return;
             }
 
@@ -181,8 +186,8 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
             var newEtag = res.Headers.ETag?.Tag;
 
             await using var src = await res.Content.ReadAsStreamAsync(ct);
-            await _store.WritePayloadAsync(payloadPath, src, _opts.Compressed, ct);
-            await _store.WriteMetaAsync(metaPath, newEtag, DateTimeOffset.UtcNow, ct);
+            await SleeperPlayersStore.WritePayloadAsync(payloadPath, src, _opts.Compressed, ct);
+            await SleeperPlayersStore.WriteMetaAsync(metaPath, newEtag, DateTimeOffset.UtcNow, ct);
 
             _etag = newEtag;
 
@@ -199,7 +204,7 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
     private async Task LoadSnapshotAsync(string payloadPath, CancellationToken ct)
     {
         await using var fs = File.OpenRead(payloadPath);
-        var raw = await _store.ReadPlayersAsync(fs, _opts.Compressed, ct);
+        var raw = await SleeperPlayersStore.ReadPlayersAsync(fs, _opts.Compressed, ct);
 
         // Build new snapshot + index into locals, then swap atomically
         var (snapshot, index, espnMap) = SleeperPlayersSnapshotBuilder.Build(raw, _ranker, _log);

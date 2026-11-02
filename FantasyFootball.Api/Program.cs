@@ -43,8 +43,6 @@ builder.Services.AddHttpLogging(o =>
         | HttpLoggingFields.Duration;
 
     // By default, sensitive headers (Authorization) are redacted. We keep defaults.
-    // If you need to include extra headers later, add them carefully:
-    // o.RequestHeaders.Add("X-Correlation-Id");
 });
 
 // ---------- JSON options (camelCase)
@@ -112,7 +110,7 @@ builder
         "Sleeper",
         client =>
         {
-            client.BaseAddress = new Uri("https://api.sleeper.app/");
+            client.BaseAddress = new UriBuilder(Uri.UriSchemeHttps, "api.sleeper.app").Uri;
             client.Timeout = TimeSpan.FromSeconds(10); // hard cap per request
             client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
         }
@@ -280,7 +278,7 @@ app.MapGet(
         {
             var result = new List<ConfiguredLeagueDto>();
 
-            foreach (var league in leaguesOptions.Value.All)
+            foreach (var league in leaguesOptions.Value.GetAll())
             {
                 // Enrich each configured league via the provider's GetLeague. One bad
                 // provider/league must not blank the whole response: on any failure the
@@ -501,7 +499,7 @@ app.MapGet(
     .WithSummary("Lightweight player search from cached catalog")
     .Produces<IReadOnlyList<PlayerLite>>(StatusCodes.Status200OK);
 
-app.Run();
+await app.RunAsync();
 
 static IResult NotFoundProblem(string detail, string errorType) =>
     Results.Problem(
@@ -537,4 +535,7 @@ static IAsyncPolicy<HttpResponseMessage> GetCircuitBreakerPolicy()
         .CircuitBreakerAsync(5, TimeSpan.FromSeconds(30));
 }
 
-public partial class Program { }
+public partial class Program
+{
+    protected Program() { }
+}
