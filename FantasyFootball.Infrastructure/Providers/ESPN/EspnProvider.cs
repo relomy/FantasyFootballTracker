@@ -126,7 +126,7 @@ public sealed class EspnProvider(
                 TeamId: t.TeamId ?? string.Empty,
                 Name: string.IsNullOrWhiteSpace(t.TeamName)
                     ? $"Team {t.TeamId ?? "?"}"
-                    : t.TeamName!,
+                    : t.TeamName,
                 Owner: t.Owner ?? string.Empty
             )
             {
@@ -244,16 +244,20 @@ public sealed class EspnProvider(
         (string Abbrev, string? OwnerSwid, string? OwnerName)
     > BuildTeamMetaLookup(EspnLeagueWebsite? site)
     {
-        var swidToMember = (site?.Members ?? Array.Empty<EspnMember>())
-            .Where(m => !string.IsNullOrWhiteSpace(m.Id))
-            .GroupBy(m => m.Id!, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        var swidToMember = new Dictionary<string, EspnMember>(StringComparer.OrdinalIgnoreCase);
+        foreach (var member in site?.Members ?? Array.Empty<EspnMember>())
+        {
+            if (member.Id is { } id && !string.IsNullOrWhiteSpace(id))
+            {
+                swidToMember.TryAdd(id, member);
+            }
+        }
 
         return (site?.Teams ?? Array.Empty<EspnTeamStub>()).ToDictionary(
             t => t.Id, // int key this time
             t =>
             {
-                var abbrev = string.IsNullOrWhiteSpace(t.Abbrev) ? $"Team {t.Id}" : t.Abbrev!;
+                var abbrev = string.IsNullOrWhiteSpace(t.Abbrev) ? $"Team {t.Id}" : t.Abbrev;
                 var firstOwnerSwid = (t.Owners ?? Array.Empty<string>()).FirstOrDefault();
                 string? ownerName = null;
 
@@ -394,12 +398,11 @@ public sealed class EspnProvider(
                 continue;
             }
 
-            foreach (var t in periodTxns)
+            foreach (
+                var t in periodTxns.Where(t => string.IsNullOrEmpty(t.Id) || seenIds.Add(t.Id))
+            )
             {
-                if (string.IsNullOrEmpty(t.Id) || seenIds.Add(t.Id))
-                {
-                    all.Add(t);
-                }
+                all.Add(t);
             }
         }
 

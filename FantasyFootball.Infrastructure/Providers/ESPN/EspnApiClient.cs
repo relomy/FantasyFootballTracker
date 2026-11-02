@@ -4,32 +4,25 @@ using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Infrastructure.Configuration;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace FantasyFootball.Infrastructure.Providers.Espn;
 
 public sealed class EspnApiClient : IEspnClient
 {
     private readonly HttpClient _http;
-    private readonly EspnOptions _opts;
     private readonly IMemoryCache _cache;
-    private readonly ILogger<EspnApiClient> _logger;
     private readonly string _cacheDir;
     private readonly JsonSerializerOptions? _jsonOptions;
 
     public EspnApiClient(
         IHttpClientFactory httpFactory,
-        IOptions<EspnOptions> options,
         IMemoryCache cache,
         IAppDataPathProvider paths,
-        ILogger<EspnApiClient> logger,
         JsonSerializerOptions? json = null
     )
     {
         _http = httpFactory.CreateClient("espn");
-        _opts = options.Value;
         _cache = cache;
-        _logger = logger;
 
         var baseDir = Path.Combine(paths.GetDataDirectory(), "espn", "leagues");
         Directory.CreateDirectory(baseDir);
@@ -140,8 +133,9 @@ public sealed class EspnApiClient : IEspnClient
                 t => t.Id,
                 t =>
                     (
-                        Abbrev: string.IsNullOrWhiteSpace(t.Abbrev) ? $"Team {t.Id}" : t.Abbrev!,
+                        Abbrev: string.IsNullOrWhiteSpace(t.Abbrev) ? $"Team {t.Id}" : t.Abbrev,
                         Owners: (t.Owners ?? Array.Empty<string>())
+                            .OfType<string>()
                             .Where(o => !string.IsNullOrWhiteSpace(o))
                             .ToArray()
                     )
@@ -433,12 +427,13 @@ public sealed class EspnApiClient : IEspnClient
         // SWID → DisplayName
         if (site.Members is { Length: > 0 })
         {
-            foreach (var m in site.Members)
+            foreach (
+                var m in site.Members.Where(m =>
+                    !string.IsNullOrWhiteSpace(m.Id) && !string.IsNullOrWhiteSpace(m.DisplayName)
+                )
+            )
             {
-                if (!string.IsNullOrWhiteSpace(m.Id) && !string.IsNullOrWhiteSpace(m.DisplayName))
-                {
-                    cache.SwidToEspnMember[m.Id!] = m!;
-                }
+                cache.SwidToEspnMember[m.Id!] = m;
             }
         }
 
@@ -448,18 +443,11 @@ public sealed class EspnApiClient : IEspnClient
             foreach (var t in site.Teams)
             {
                 var owners = (t.Owners ?? Array.Empty<string>())
+                    .OfType<string>()
                     .Where(o => !string.IsNullOrWhiteSpace(o))
                     .ToArray();
 
-                var ownerNames = owners
-                    .Select(swid =>
-                        cache.SwidToEspnMember.TryGetValue(swid, out var espnMember)
-                            ? !string.IsNullOrEmpty(espnMember?.LastName)
-                                ? $"{espnMember?.FirstName} {espnMember?.LastName}"
-                                : espnMember?.DisplayName
-                            : swid
-                    )
-                    .ToArray();
+                var ownerNames = owners.Select(swid => ResolveOwnerName(cache, swid)).ToArray();
 
                 cache.TeamMeta[t.Id.ToString()] = new TeamMeta
                 {
@@ -471,6 +459,18 @@ public sealed class EspnApiClient : IEspnClient
         }
 
         return cache;
+    }
+
+    private static string ResolveOwnerName(EspnLeagueWebsiteCache cache, string swid)
+    {
+        if (!cache.SwidToEspnMember.TryGetValue(swid, out var member))
+        {
+            return swid;
+        }
+
+        return !string.IsNullOrEmpty(member.LastName)
+            ? $"{member.FirstName} {member.LastName}"
+            : member.DisplayName ?? swid;
     }
 
     // What you write/read to disk

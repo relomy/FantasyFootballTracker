@@ -499,7 +499,7 @@ app.MapGet(
     .WithSummary("Lightweight player search from cached catalog")
     .Produces<IReadOnlyList<PlayerLite>>(StatusCodes.Status200OK);
 
-app.Run();
+await app.RunAsync();
 
 static IResult NotFoundProblem(string detail, string errorType) =>
     Results.Problem(
