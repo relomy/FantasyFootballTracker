@@ -9,7 +9,7 @@ namespace FantasyFootball.Infrastructure.Tests.Http;
 /// <summary>Returns predefined JSON bodies for request paths.</summary>
 internal sealed class StubHttpMessageHandler : HttpMessageHandler
 {
-    private readonly Dictionary<string, HttpResponseMessage> _map = new();
+    private readonly Dictionary<string, Func<HttpResponseMessage>> _map = new();
 
     public List<string> RequestedPaths { get; } = [];
 
@@ -20,22 +20,29 @@ internal sealed class StubHttpMessageHandler : HttpMessageHandler
         string? etag = null
     )
     {
-        var msg = new HttpResponseMessage(status)
+        // Fresh message per request so a route can be hit more than once.
+        _map[path] = () =>
         {
-            Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json"),
+            var msg = new HttpResponseMessage(status)
+            {
+                Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json"),
+            };
+            if (!string.IsNullOrWhiteSpace(etag))
+            {
+                msg.Headers.ETag = new System.Net.Http.Headers.EntityTagHeaderValue(etag);
+            }
+            return msg;
         };
-        if (!string.IsNullOrWhiteSpace(etag))
-        {
-            msg.Headers.ETag = new System.Net.Http.Headers.EntityTagHeaderValue(etag);
-        }
-        _map[path] = msg;
     }
 
     public void AddNotModified(string path, string etag)
     {
-        var msg = new HttpResponseMessage(HttpStatusCode.NotModified);
-        msg.Headers.ETag = new System.Net.Http.Headers.EntityTagHeaderValue(etag);
-        _map[path] = msg;
+        _map[path] = () =>
+        {
+            var msg = new HttpResponseMessage(HttpStatusCode.NotModified);
+            msg.Headers.ETag = new System.Net.Http.Headers.EntityTagHeaderValue(etag);
+            return msg;
+        };
     }
 
     protected override Task<HttpResponseMessage> SendAsync(
@@ -47,13 +54,13 @@ internal sealed class StubHttpMessageHandler : HttpMessageHandler
         RequestedPaths.Add(key);
         if (_map.TryGetValue(key, out var resp))
         {
-            return Task.FromResult(resp);
+            return Task.FromResult(resp());
         }
 
         var pathOnly = request.RequestUri.AbsolutePath.TrimStart('/');
         if (_map.TryGetValue(pathOnly, out resp))
         {
-            return Task.FromResult(resp);
+            return Task.FromResult(resp());
         }
         return Task.FromResult(
             new HttpResponseMessage(HttpStatusCode.NotFound)
