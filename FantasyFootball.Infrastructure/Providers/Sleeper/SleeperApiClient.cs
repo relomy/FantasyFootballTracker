@@ -92,6 +92,22 @@ public sealed class SleeperApiClient
         }
     }
 
+    /// <summary>Leagues a user belongs to for a season; empty when Sleeper returns 404.</summary>
+    internal async Task<List<SleeperLeague>> GetUserLeaguesAsync(
+        string userId,
+        int season,
+        CancellationToken ct
+    )
+    {
+        var resp = await _http.GetAsync($"v1/user/{userId}/leagues/nfl/{season}", ct);
+        if (resp.StatusCode == HttpStatusCode.NotFound)
+            return [];
+        resp.EnsureSuccessStatusCode();
+        await using var stream = await resp.Content.ReadAsStreamAsync(ct);
+        return await JsonSerializer.DeserializeAsync<List<SleeperLeague>>(stream, _jsonOptions, ct)
+            ?? [];
+    }
+
     internal async Task<SleeperState?> GetNflStateAsync(CancellationToken ct) =>
         await _http.GetFromJsonAsync<SleeperState>("v1/state/nfl", JsonOpts, ct);
 
