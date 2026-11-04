@@ -2,7 +2,13 @@ using System.Text.Json.Serialization;
 
 namespace FantasyFootball.Infrastructure.Providers.Sleeper;
 
-internal sealed record SleeperLeague(string league_id, string name, int season, string sport);
+internal sealed record SleeperLeague(
+    string league_id,
+    string name,
+    int season,
+    string sport,
+    string? previous_league_id = null
+);
 
 internal sealed record SleeperUser(
     string user_id,
@@ -20,7 +26,7 @@ internal sealed record SleeperRoster(
     List<string>? co_owners = null
 );
 
-internal sealed record SleeperState(string season_type, int? week);
+internal sealed record SleeperState(string season_type, int? week, string? league_season = null);
 
 public sealed record SleeperTransaction(
     string status,

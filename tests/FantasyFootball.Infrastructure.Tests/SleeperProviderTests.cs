@@ -324,4 +324,45 @@ public class SleeperProviderTests
         var w = Assert.Single(waivers);
         Assert.Equal("Sam LaPorta", w.PlayerAdded?.FullName);
     }
+
+    [Fact]
+    public async Task GetRostersAsync_Rolls_Stale_Prior_Season_League_Forward_To_Current_Season()
+    {
+        // Regression: configured id is last season's (frozen) league; the player is only on a
+        // roster in the current-season successor, which Sleeper exposes via a member's leagues.
+        var (sut, _) = BuildProviderWithStub(
+            new Dictionary<string, string>
+            {
+                ["v1/state/nfl"] = """
+                { "season_type":"regular", "week": 9, "league_season":"2026" }
+                """,
+                ["v1/league/old-25"] = """
+                { "league_id":"old-25", "name":"L", "season":2025, "sport":"nfl" }
+                """,
+                ["v1/league/old-25/users"] = """[ { "user_id":"u1", "display_name":"Alice" } ]""",
+                ["v1/league/old-25/rosters"] =
+                    """[ { "roster_id":1, "owner_id":"u1", "players": [] } ]""",
+                ["v1/user/u1/leagues/nfl/2026"] = """
+                [ { "league_id":"new-26", "name":"L", "season":2026, "sport":"nfl", "previous_league_id":"old-25" } ]
+                """,
+                ["v1/league/new-26"] = """
+                { "league_id":"new-26", "name":"L", "season":2026, "sport":"nfl", "previous_league_id":"old-25" }
+                """,
+                ["v1/league/new-26/users"] = """[ { "user_id":"u1", "display_name":"Alice" } ]""",
+                ["v1/league/new-26/rosters"] = """
+                [ { "roster_id":1, "owner_id":"u1", "players": ["p-101"] } ]
+                """,
+            }
+        );
+
+        var roster = await sut.GetRostersAsync("old-25");
+        var league = await sut.GetLeagueAsync("old-25");
+
+        Assert.Equal("old-25", roster.LeagueId); // configured id is preserved for callers
+        Assert.Equal(
+            "Christian McCaffrey",
+            Assert.Single(Assert.Single(roster.Teams).Players).FullName
+        );
+        Assert.Equal(2026, league!.Season);
+    }
 }
