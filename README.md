@@ -38,8 +38,9 @@ npm run dev
 ```
 
 - Serves on **http://localhost:5173**.
-- `web/.env.local` already points the app at the API via `VITE_API_BASE=http://localhost:5231`, and the
-  API's CORS allows `http://localhost:5173`. If you change the API port, update **both** of those.
+- No `web/.env.local` needed: Vite proxies `/api` to `http://localhost:5231` (`web/vite.config.ts`). If you
+  change the API port, update the proxy target. (Setting `VITE_API_BASE` bypasses the proxy and then needs
+  the API's CORS to allow `http://localhost:5173`.)
 
 Open http://localhost:5173.
 
@@ -112,8 +113,8 @@ npm run lint
 
 ## Troubleshooting
 
-- **Web shows no data / CORS errors** — confirm the API is running on `:5231` and that `VITE_API_BASE`
-  (`web/.env.local`) and CORS `AllowedOrigins` (`appsettings.Development.json`) agree with your ports.
+- **Web shows no data / CORS errors** — confirm the API is running on `:5231` and matches the Vite proxy target in `web/vite.config.ts`
+  (if you set `VITE_API_BASE`, CORS `AllowedOrigins` in `appsettings.Development.json` must allow your web port).
 - **ESPN leagues empty or 401** — cookies missing or expired. Re-pull `espn_s2` / `SWID` and re-set the
   user-secrets. Check the masked startup log line confirming cookies were configured.
 - **Player names missing / mapping gaps** — the Sleeper players cache may be cold or stale. It auto-downloads
