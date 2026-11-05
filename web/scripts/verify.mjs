@@ -1,6 +1,7 @@
 // Single source of truth for frontend verification. CI's Frontend job and local runs both call
 // `npm run verify`. Steps run in CI order and stop at the first failure. A step that cannot run
-// is reported by name as SKIPPED, never passed silently.
+// is reported by name as SKIPPED locally. In CI (when `CI` is set) it fails instead, so a gate
+// is never dropped silently.
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -35,6 +36,10 @@ const steps = [
 const skipped = [];
 for (const step of steps) {
   if (step.skipIf) {
+    if (process.env.CI) {
+      console.error(`\nFAILED: ${step.name} cannot run in CI (${step.skipIf})`);
+      process.exit(1);
+    }
     console.log(`\n== SKIPPED: ${step.name} (${step.skipIf})`);
     skipped.push(step.name);
     continue;
