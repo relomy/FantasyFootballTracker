@@ -4,22 +4,33 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0b0e1a" />
+    <meta name="theme-color" content="#0b100d" />
     <title>Fantasy Football Tracker</title>
     <script>
-      // Dark-first bootstrap: apply the resolved theme before first paint so the
-      // app opens in dark mode without a flash. Mirrors ThemeToggle's logic and
-      // storage key; ThemeToggle re-applies on mount to stay the source of truth.
+      // No-flash bootstrap: apply the resolved theme before first paint. Unset or
+      // invalid storage means System (follow the OS). Mirrors theme.ts and its
+      // storage key; never writes storage (only an explicit pick does).
       (function () {
         try {
-          var saved = localStorage.getItem("fft-theme") || "dark";
+          var saved = null;
+          try {
+            saved = localStorage.getItem("fft-theme");
+          } catch (e) {}
+          if (saved !== "light" && saved !== "dark") saved = "system";
           var prefersDark = window.matchMedia
             ? window.matchMedia("(prefers-color-scheme: dark)").matches
-            : true;
+            : false;
           var resolved =
             saved === "system" ? (prefersDark ? "dark" : "light") : saved;
           var root = document.documentElement;
           root.dataset.theme = resolved;
+          root.style.colorScheme = resolved;
+          var chrome = document.querySelector('meta[name="theme-color"]');
+          if (chrome)
+            chrome.setAttribute(
+              "content",
+              resolved === "dark" ? "#0b100d" : "#f3f5ef",
+            );
           if (resolved === "dark") root.classList.add("dark");
         } catch (e) {
           document.documentElement.classList.add("dark");

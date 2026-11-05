@@ -44,6 +44,20 @@ npm run dev
 
 Open http://localhost:5173.
 
+#### Serving the built app
+
+```bash
+cd web
+VITE_API_BASE= npm run build
+npm run preview
+```
+
+`vite preview` serves `web/dist` on http://localhost:4173 and, like the dev server, proxies `/api` to
+the backend at `http://localhost:5231` (`server.proxy` in `web/vite.config.ts`, inherited by preview).
+The proxy is only active when `VITE_API_BASE` is empty, and the value is baked in at build time, so
+build with it empty (`VITE_API_BASE= npm run build`) if `web/.env.local` sets it. Add
+`http://localhost:4173` to the API's CORS `AllowedOrigins` if you use `VITE_API_BASE` instead.
+
 ## Configuration
 
 Non-secret config lives in [`FantasyFootball.Api/appsettings.Development.json`](FantasyFootball.Api/appsettings.Development.json):
