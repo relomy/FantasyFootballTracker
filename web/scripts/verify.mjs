@@ -33,26 +33,42 @@ const steps = [
   },
 ];
 
+// GitHub Actions workflow commands: group each step's output and annotate failures.
+const inActions = process.env.GITHUB_ACTIONS === "true";
+
 const skipped = [];
 for (const step of steps) {
   if (step.skipIf) {
     if (process.env.CI) {
       console.error(`\nFAILED: ${step.name} cannot run in CI (${step.skipIf})`);
+      if (inActions) {
+        console.log(
+          `::error title=Verify: ${step.name} cannot run in CI::${step.skipIf}`,
+        );
+      }
       process.exit(1);
     }
     console.log(`\n== SKIPPED: ${step.name} (${step.skipIf})`);
     skipped.push(step.name);
     continue;
   }
+  if (inActions) console.log(`::group::${step.name}`);
   console.log(`\n== ${step.name}: ${step.cmd.join(" ")}`);
   const [bin, ...args] = step.cmd;
   const result = spawnSync(bin, args, {
     cwd: step.cwd ?? webDir,
     stdio: "inherit",
   });
+  if (inActions) console.log("::endgroup::");
   if (result.status !== 0) {
+    const code = result.status ?? 1;
     console.error(`\nverify FAILED at: ${step.name}`);
-    process.exit(result.status ?? 1);
+    if (inActions) {
+      console.log(
+        `::error title=Verify: ${step.name} failed::${step.cmd.join(" ")} exited ${code}`,
+      );
+    }
+    process.exit(code);
   }
 }
 
