@@ -18,6 +18,10 @@ Single-context: one `CONTEXT.md` + `docs/adr/` at repo root. See `docs/agents/do
 
 Some sessions can't run `dotnet` at all — blocks CSharpier and both complexity gates. See `docs/agents/dotnet-sandbox.md`.
 
+### Live checkout
+
+To deploy, or before touching the primary clone that launchd serves, read `docs/agents/local-hosting.md` and run `scripts/deploy-local.sh`.
+
 ### Token budget
 
 Keep maintained text files within the shared token budget; see `docs/TESTING.md#token-budget` for the policy and checks.
