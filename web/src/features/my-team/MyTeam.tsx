@@ -15,6 +15,9 @@ import { WorthALook } from "./WorthALook";
 
 type Props = { provider: string; leagueId: string };
 
+// Display limit for the Worth a look list only; the Targets count is never capped.
+const WORTH_A_LOOK_ROWS = 5;
+
 /** My team body: needs an explicit "Viewing as" team; never guesses one (#46). */
 export function MyTeam({ provider, leagueId }: Props) {
   const rosters = useRostersQuery(provider, leagueId, true);
@@ -33,7 +36,7 @@ export function MyTeam({ provider, leagueId }: Props) {
     [trending.data],
   );
   const targets = useMemo(
-    () => worthALook(adds, { leagueId, limit: 5 }),
+    () => worthALook(adds, { leagueId }),
     [adds, leagueId],
   );
 
@@ -82,7 +85,7 @@ export function MyTeam({ provider, leagueId }: Props) {
             <RosterList players={mine.players} statusOf={statusOf} />
           </div>
           <div className="space-y-6 lg:col-span-2">
-            <WorthALook items={targets} />
+            <WorthALook items={targets.slice(0, WORTH_A_LOOK_ROWS)} />
             <LeaguePulse waivers={moves} viewingTeamId={viewing.teamId} />
           </div>
         </div>

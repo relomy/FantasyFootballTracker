@@ -31,7 +31,15 @@ const team = (
   players,
 });
 
-function setup(teams: TeamWithPlayers[], moves: WaiverEntry[] = []) {
+const DEFAULT_ADDS = [
+  { player: player("p2", "Walker", "RB"), activityCount: 5 },
+];
+
+function setup(
+  teams: TeamWithPlayers[],
+  moves: WaiverEntry[] = [],
+  adds: unknown[] = DEFAULT_ADDS,
+) {
   league.mockReturnValue({
     data: { leagueId: "L1", name: "Alpha League", season: 2025 },
   });
@@ -39,9 +47,7 @@ function setup(teams: TeamWithPlayers[], moves: WaiverEntry[] = []) {
   waivers.mockReturnValue({ data: moves });
   trending.mockReturnValue({
     data: {
-      adds: {
-        items: [{ player: player("p2", "Walker", "RB"), activityCount: 5 }],
-      },
+      adds: { items: adds },
       drops: {
         items: [{ player: player("p3", "Kicker Guy", "K"), activityCount: 5 }],
       },
@@ -118,6 +124,23 @@ describe("LeaguePage (My team)", () => {
     expect(card("Players")).toHaveTextContent("3");
     expect(card("Dropped widely")).toHaveTextContent("1");
     expect(card("Targets")).toHaveTextContent("0");
+  });
+
+  it("counts every free target even when the list is limited", async () => {
+    const free = { availableIn: [{ provider: "sleeper", leagueId: "L1" }] };
+    const adds = [1, 2, 3, 4, 5, 6, 7].map((n) => ({
+      player: player(`f${n}`, `Free Agent ${n}`, "WR"),
+      activityCount: n,
+      ownership: free,
+    }));
+    setup(two(), [], adds);
+    await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
+    const summary = screen.getByLabelText("Team summary");
+    expect(within(summary).getByText("Targets").parentElement).toHaveTextContent(
+      "7",
+    );
+    const worth = screen.getByRole("region", { name: "Worth a look" });
+    expect(within(worth).getAllByRole("listitem").length).toBe(5);
   });
 
   it("shows only notable statuses as pills and keeps Active as plain text", async () => {

@@ -1,7 +1,7 @@
 import { freeInLabel, worthALook } from "@/lib/crossReference";
 import { leagueKey, type LeagueMetaMap } from "@/lib/leagueMeta";
 import type { Recent } from "@/lib/recents";
-import type { TrendingPlayers } from "@/types/dtos";
+import type { ConfiguredLeague, TrendingPlayers } from "@/types/dtos";
 import { BeingDropped } from "./BeingDropped";
 import { Recents } from "./Recents";
 import { StateChip } from "./StateChip";
@@ -10,6 +10,7 @@ import { TrendingList, type TrendingRow } from "./TrendingList";
 type Props = {
   trending: TrendingPlayers | undefined;
   meta: LeagueMetaMap;
+  leagues: ConfiguredLeague[];
   recents: Recent[];
   onClearRecents: () => void;
 };
@@ -38,7 +39,13 @@ function worthRows(t: TrendingPlayers | undefined, meta: LeagueMetaMap) {
 }
 
 /** Players page before any search: recents, what to pick up, who is being cut. */
-export function EmptyState({ trending, meta, recents, onClearRecents }: Props) {
+export function EmptyState({
+  trending,
+  meta,
+  leagues,
+  recents,
+  onClearRecents,
+}: Props) {
   return (
     <>
       <Recents recents={recents} onClear={onClearRecents} />
@@ -48,7 +55,11 @@ export function EmptyState({ trending, meta, recents, onClearRecents }: Props) {
         rows={worthRows(trending, meta)}
         empty="Nothing trending is free right now."
       />
-      <BeingDropped drops={trending?.drops.items ?? []} meta={meta} />
+      <BeingDropped
+        drops={trending?.drops.items ?? []}
+        meta={meta}
+        leagues={leagues}
+      />
     </>
   );
 }

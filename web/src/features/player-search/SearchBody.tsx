@@ -29,6 +29,7 @@ export function SearchBody(p: Props) {
       <EmptyState
         trending={p.trending}
         meta={p.meta}
+        leagues={p.leagues}
         recents={p.recents}
         onClearRecents={p.onClearRecents}
       />

@@ -75,6 +75,32 @@ describe("Players: empty state", () => {
     expect(within(section).queryByText("Player d2")).not.toBeInTheDocument();
   });
 
+  it("uses the Viewing as team pick to find your dropped players", async () => {
+    localStorage.setItem("fft-viewing-as:sleeper:L1", "t-mine");
+    const ownedIn = freeIn("L1");
+    mocked.getTrendingPlayers.mockResolvedValue(
+      trending(
+        [],
+        [
+          trendingItem("d1", 3000, { ownedIn }),
+          trendingItem("d2", 2000, { ownedIn }),
+        ],
+      ),
+    );
+    mocked.getOwnership.mockImplementation(async (id) =>
+      ownership(id, {
+        L1: { ...owned("Mine"), teamId: id === "d1" ? "t-mine" : "t-other" },
+      }),
+    );
+    renderPlayers();
+    const section = (await screen.findByText("Being dropped")).closest(
+      "section",
+    )!;
+    expect(await within(section).findByText("Player d1")).toBeInTheDocument();
+    expect(within(section).queryByText("Player d2")).not.toBeInTheDocument();
+    expect(screen.queryByText(/no team identity/i)).not.toBeInTheDocument();
+  });
+
   it("does not claim 'none' when nobody is identified as me", async () => {
     mocked.getTrendingPlayers.mockResolvedValue(
       trending([], [trendingItem("d2", 2000, { ownedIn: freeIn("L1") })]),
