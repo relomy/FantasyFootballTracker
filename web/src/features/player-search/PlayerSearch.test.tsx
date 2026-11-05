@@ -114,6 +114,21 @@ describe("Players: empty state", () => {
     expect(screen.queryByText(/none of your players/i)).not.toBeInTheDocument();
   });
 
+  it("says none are being dropped when a team is picked but nothing matches", async () => {
+    localStorage.setItem("fft-viewing-as:sleeper:L1", "t-mine");
+    mocked.getTrendingPlayers.mockResolvedValue(
+      trending([], [trendingItem("d2", 2000, { ownedIn: freeIn("L1") })]),
+    );
+    mocked.getOwnership.mockImplementation(async (id) =>
+      ownership(id, { L1: { ...owned("Other"), teamId: "t-other" } }),
+    );
+    renderPlayers();
+    expect(
+      await screen.findByText("None of your players are being dropped."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/we can.t tell/i)).not.toBeInTheDocument();
+  });
+
   it("says it can't tell when ownership requests fail", async () => {
     mocked.getTrendingPlayers.mockResolvedValue(
       trending([], [trendingItem("d2", 2000, { ownedIn: freeIn("L1") })]),
