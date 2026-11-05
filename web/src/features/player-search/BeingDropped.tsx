@@ -43,14 +43,20 @@ function mineChips(o: PlayerOwnership, meta: LeagueMetaMap, mine: MineTest) {
     });
 }
 
-type Checks = { loading: boolean; failed: boolean; checked: number };
+type Checks = {
+  loading: boolean;
+  failed: boolean;
+  checked: number;
+  picked: boolean;
+};
 
 /** Honest empty copy: an empty result is only "none" when we could actually tell. */
-function emptyCopy({ loading, failed, checked }: Checks): string {
+function emptyCopy({ loading, failed, checked, picked }: Checks): string {
   if (loading) return "Checking your rosters…";
   if (failed)
     return "Could not check your rosters, so we can't tell which dropped players are yours.";
   if (checked === 0) return "No rostered players are being dropped right now.";
+  if (picked) return "None of your players are being dropped.";
   return "None of these matched your rosters. If you haven't picked a team under Viewing as (and no team identity is configured), we can't tell which players are yours.";
 }
 
@@ -86,6 +92,7 @@ export function BeingDropped({
     loading: owns.some((q) => q.isLoading),
     failed: owns.some((q) => q.isError),
     checked: candidates.length,
+    picked: leagues.some((l) => readViewingAs(l) !== null),
   };
   return (
     <TrendingList
