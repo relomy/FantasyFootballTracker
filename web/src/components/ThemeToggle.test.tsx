@@ -106,13 +106,48 @@ describe("ThemeToggle", () => {
     expect(document.documentElement.dataset.theme).toBe("dark");
   });
 
-  it("treats an invalid stored value as the dark default", () => {
+  it("treats an invalid stored value as System", () => {
     localStorage.setItem(STORAGE_KEY, "bogus");
 
     render(<ThemeToggle />);
 
-    expect(document.documentElement.dataset.theme).toBe("dark");
-    expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(screen.getByRole("radio", { name: "System" })).toBeChecked();
+  });
+
+  it.each([
+    [false, "light"],
+    [true, "dark"],
+  ])(
+    "with nothing stored follows the OS (prefersDark %s -> %s) and writes nothing",
+    (prefersDark, expected) => {
+      mockMatchMedia(prefersDark);
+
+      render(<ThemeToggle />);
+
+      expect(document.documentElement.dataset.theme).toBe(expected);
+      expect(screen.getByRole("radio", { name: "System" })).toBeChecked();
+      expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+    },
+  );
+
+  it("gives every option a 44px mobile hit area", () => {
+    render(<ThemeToggle />);
+
+    for (const r of screen.getAllByRole("radio")) {
+      expect(r).toHaveClass("h-11", "w-11");
+    }
+  });
+
+  it("persists System only once the user explicitly picks it", async () => {
+    const user = userEvent.setup();
+
+    render(<ThemeToggle />);
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+
+    await user.click(screen.getByRole("radio", { name: "System" }));
+
+    expect(localStorage.getItem(STORAGE_KEY)).toBe("system");
   });
 
   it("offers Light, System and Dark in a labelled group with one checked", () => {

@@ -31,11 +31,14 @@ describe("theme", () => {
     delete document.documentElement.dataset.theme;
     stubMatchMedia(false);
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   describe("readMode", () => {
-    it("defaults to dark when nothing is stored", () => {
-      expect(readMode()).toBe("dark");
+    it("defaults to system when nothing is stored", () => {
+      expect(readMode()).toBe("system");
     });
 
     it.each(["light", "dark", "system"] as const)("returns stored %s", (m) => {
@@ -43,9 +46,16 @@ describe("theme", () => {
       expect(readMode()).toBe(m);
     });
 
-    it("falls back to dark for an invalid stored value", () => {
+    it("falls back to system for an invalid stored value", () => {
       localStorage.setItem(THEME_STORAGE_KEY, "purple");
-      expect(readMode()).toBe("dark");
+      expect(readMode()).toBe("system");
+    });
+
+    it("falls back to system when storage is unavailable", () => {
+      vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+        throw new Error("blocked");
+      });
+      expect(readMode()).toBe("system");
     });
   });
 

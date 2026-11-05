@@ -54,4 +54,35 @@ describe("index.html theme bootstrap agrees with theme.ts", () => {
       });
     }
   }
+
+  it("follows the OS with nothing stored and writes nothing", () => {
+    reset(false, null);
+    new Function(inline)();
+    expect(snapshot()).toMatchObject({ theme: "light", dark: false });
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
+
+    reset(true, null);
+    new Function(inline)();
+    expect(snapshot()).toMatchObject({ theme: "dark", dark: true });
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
+  });
+
+  it.each([true, false])(
+    "matches theme.ts when storage throws (prefersDark %s)",
+    (prefersDark) => {
+      reset(prefersDark, null);
+      const getItem = vi
+        .spyOn(Storage.prototype, "getItem")
+        .mockImplementation(() => {
+          throw new Error("blocked");
+        });
+      new Function(inline)();
+      const fromScript = snapshot();
+
+      reset(prefersDark, null);
+      applyMode(readMode());
+      getItem.mockRestore();
+      expect(fromScript).toEqual(snapshot());
+    },
+  );
 });
