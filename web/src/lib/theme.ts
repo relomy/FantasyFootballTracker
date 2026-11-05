@@ -6,7 +6,7 @@ export type ThemeMode = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
 
 export const THEME_STORAGE_KEY = "fft-theme";
-const DEFAULT_MODE: ThemeMode = "dark";
+const DEFAULT_MODE: ThemeMode = "system";
 // Browser-chrome colours: the --background token of each theme (see tokens.css).
 // index.html carries the same two values in its bootstrap script.
 export const THEME_COLORS: Record<ResolvedTheme, string> = {

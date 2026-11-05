@@ -22,7 +22,6 @@ export default function ThemeToggle() {
 
   useEffect(() => {
     modeRef.current = mode;
-    writeMode(mode);
     applyMode(mode);
   }, [mode]);
 
@@ -42,9 +41,12 @@ export default function ThemeToggle() {
           aria-checked={mode === o.mode}
           aria-label={o.label}
           title={o.label}
-          onClick={() => setMode(o.mode)}
+          onClick={() => {
+            writeMode(o.mode);
+            setMode(o.mode);
+          }}
           className={cn(
-            "inline-flex h-7 w-7 items-center justify-center gap-1.5 rounded-md text-xs font-medium md:w-auto md:flex-1 md:px-2",
+            "inline-flex h-11 w-11 items-center justify-center gap-1.5 rounded-md text-xs font-medium md:h-7 md:w-auto md:flex-1 md:px-2",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             mode === o.mode
               ? "bg-card text-primary shadow-sm"

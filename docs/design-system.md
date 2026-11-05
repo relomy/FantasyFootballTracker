@@ -34,7 +34,8 @@ resolution: the values here win.
 - **Theme switching** — `ThemeToggle` (logic in `src/lib/theme.ts`) toggles the
   `.dark` class, `data-theme` and `color-scheme` on `<html>`, and persists the
   choice under the `fft-theme` localStorage key (`dark` | `light` | `system`,
-  default `dark`; invalid values fall back to `dark`). In `system` mode it follows
+  default `system` when unset; invalid values fall back to `system`, and nothing is
+  written until the user explicitly picks a mode). In `system` mode it follows
   live OS preference changes. An inline bootstrap in `index.html` duplicates the
   read/resolve/apply logic to set the theme before first paint (no flash); keep
   the two in sync.
