@@ -19,3 +19,7 @@ Some sessions can't run `dotnet` at all — blocks CSharpier and both complexity
 ### Token budget
 
 Keep maintained text files within the shared token budget; see `docs/TESTING.md#token-budget` for the policy and checks.
+
+### UI screenshots
+
+To run the web UI and capture screenshots, use the `run-ui` skill: `.agents/skills/run-ui/SKILL.md`.
