@@ -1,16 +1,39 @@
 import { leagueKey, type LeagueMetaMap } from "@/lib/leagueMeta";
 import { isMine } from "@/lib/ownershipStates";
+import { readViewingAs } from "@/lib/viewingAs";
 import { useOwnershipFor } from "@/queries/playerSearch";
-import type { PlayerOwnership, TrendingPlayer } from "@/types/dtos";
+import type {
+  ConfiguredLeague,
+  PlayerOwnership,
+  PlayerOwnershipEntry,
+  TrendingPlayer,
+} from "@/types/dtos";
 import { StateChip } from "./StateChip";
 import { TrendingList, type TrendingRow } from "./TrendingList";
 
 const MAX_CHECKED = 10;
 
-/** Chips for the leagues where the ownership endpoint says the player is on my roster. */
-function mineChips(o: PlayerOwnership, meta: LeagueMetaMap) {
+type MineTest = (e: PlayerOwnershipEntry) => boolean;
+
+/**
+ * Mine in a league = the team picked under Viewing as (shared with My team and
+ * Market). With nothing picked, only the endpoint's own ownedByMe flag counts; no
+ * team is ever guessed (#46).
+ */
+function mineTest(leagues: ConfiguredLeague[]): MineTest {
+  const picked = new Map(
+    leagues.map((l) => [leagueKey(l.provider, l.leagueId), readViewingAs(l)]),
+  );
+  return (e) => {
+    const sel = picked.get(leagueKey(e.provider, e.leagueId));
+    return sel ? e.teamId === sel : isMine(e);
+  };
+}
+
+/** Chips for the leagues where the player is on my roster. */
+function mineChips(o: PlayerOwnership, meta: LeagueMetaMap, mine: MineTest) {
   return o.ownerships
-    .filter((e) => e.teamId && isMine(e))
+    .filter((e) => e.teamId && mine(e))
     .map((e) => {
       const m = meta[leagueKey(e.provider, e.leagueId)];
       const state = { ...e, state: "mine" as const };
@@ -28,7 +51,7 @@ function emptyCopy({ loading, failed, checked }: Checks): string {
   if (failed)
     return "Could not check your rosters, so we can't tell which dropped players are yours.";
   if (checked === 0) return "No rostered players are being dropped right now.";
-  return "None of these matched your rosters. If no team identity is configured, we can't tell which players are yours.";
+  return "None of these matched your rosters. If you haven't picked a team under Viewing as (and no team identity is configured), we can't tell which players are yours.";
 }
 
 /**
@@ -38,10 +61,13 @@ function emptyCopy({ loading, failed, checked }: Checks): string {
 export function BeingDropped({
   drops,
   meta,
+  leagues,
 }: {
   drops: TrendingPlayer[];
   meta: LeagueMetaMap;
+  leagues: ConfiguredLeague[];
 }) {
+  const mine = mineTest(leagues);
   const candidates = drops
     .filter((d) => (d.ownership?.ownedIn.length ?? 0) > 0)
     .slice(0, MAX_CHECKED);
@@ -49,11 +75,11 @@ export function BeingDropped({
   const rows: TrendingRow[] = [];
   candidates.forEach((c, i) => {
     const data = owns[i]?.data;
-    if (data?.ownerships.some(isMine))
+    if (data?.ownerships.some((e) => e.teamId && mine(e)))
       rows.push({
         player: c.player,
         delta: { count: c.activityCount, dir: "drop" },
-        chips: mineChips(data, meta),
+        chips: mineChips(data, meta, mine),
       });
   });
   const checks = {
