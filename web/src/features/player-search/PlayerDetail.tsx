@@ -1,0 +1,115 @@
+import { ArrowLeft } from "lucide-react";
+import { PositionPill } from "@/components/PositionPill";
+import type { LeagueMetaMap } from "@/lib/leagueMeta";
+import { freeCount, leagueStates } from "@/lib/ownershipStates";
+import { useGetOwnership, useGetPlayer } from "@/queries/playerSearch";
+import type { ConfiguredLeague, PlayerDetail as Detail } from "@/types/dtos";
+import { DeltaTag, type Delta } from "./StateChip";
+import { LeagueRows } from "./LeagueRows";
+
+function experience(years: number | null | undefined): string {
+  if (years == null) return "—";
+  if (years === 0) return "Rookie";
+  return `${years} yr${years === 1 ? "" : "s"}`;
+}
+
+const text = (v: string | number | null | undefined, none = "—") =>
+  v == null ? none : String(v);
+
+function Field({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        {label}
+      </dt>
+      <dd className="mt-0.5 text-sm font-medium">{value}</dd>
+    </div>
+  );
+}
+
+function Identity({ p, delta }: { p?: Detail; delta?: Delta }) {
+  return (
+    <div className="flex items-start justify-between gap-4">
+      <div className="min-w-0">
+        <div className="flex items-center gap-2">
+          {p && <PositionPill position={p.position} />}
+          <span className="text-sm text-muted-foreground">{p?.nflTeam}</span>
+        </div>
+        <h2 className="mt-1.5 text-2xl font-semibold tracking-tight">
+          {p?.fullName ?? "…"}
+        </h2>
+      </div>
+      <DeltaTag delta={delta} />
+    </div>
+  );
+}
+
+type Props = {
+  playerId: string;
+  delta?: Delta;
+  leagues: ConfiguredLeague[];
+  meta: LeagueMetaMap;
+  onBack: () => void;
+};
+
+export function PlayerDetail({
+  playerId,
+  delta,
+  leagues,
+  meta,
+  onBack,
+}: Props) {
+  const { data: p } = useGetPlayer(playerId);
+  const own = useGetOwnership(playerId);
+  const states = leagueStates(leagues, own.data);
+  const free = freeCount(states);
+  const mine = states.filter((s) => s.state === "mine").length;
+  return (
+    <div className="space-y-4">
+      <button
+        onClick={onBack}
+        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:underline lg:hidden"
+      >
+        <ArrowLeft size={16} /> Back to search
+      </button>
+
+      <section className="rounded-xl border border-border bg-card p-5">
+        <Identity p={p} delta={delta} />
+        <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-border pt-4 sm:grid-cols-4">
+          <Field
+            label="Injury"
+            value={text(p?.injuryStatus, "None reported")}
+          />
+          <Field label="Bye week" value={text(p?.byeWeek)} />
+          <Field label="Age" value={text(p?.age)} />
+          <Field label="Experience" value={experience(p?.yearsExperience)} />
+        </dl>
+      </section>
+
+      <section className="rounded-xl border border-border bg-card p-5">
+        <div className="mb-1 flex items-baseline justify-between gap-3">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            In your leagues
+          </h3>
+          {own.data && (
+            <span className="text-xs text-muted-foreground">
+              {mine > 0 ? `On your roster in ${mine} · ` : ""}
+              {free > 0
+                ? `Free in ${free} of ${leagues.length}`
+                : "Not free in any league"}
+            </span>
+          )}
+        </div>
+        <LeagueRows
+          leagues={leagues}
+          states={states}
+          meta={meta}
+          loading={own.isLoading}
+        />
+        {own.isError && (
+          <p className="text-sm text-negative">Could not load ownership.</p>
+        )}
+      </section>
+    </div>
+  );
+}
