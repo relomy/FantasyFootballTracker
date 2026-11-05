@@ -1,3 +1,5 @@
+Before committing web changes, run `npm run verify` in `web/`; CI's Frontend job runs the same command.
+
 ## Agent skills
 
 ### Issue tracker

@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "verify": "node scripts/verify.mjs",
     "tailwind:init": "tailwindcss init -p",
     "capture:ui": "node scripts/capture-ui.mjs"
   },

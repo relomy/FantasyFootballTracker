@@ -1,5 +1,12 @@
 # Testing and local checks
 
+## Frontend verification
+
+Run `npm run verify` in `web/`. `web/scripts/verify.mjs` is the step list, and CI's Frontend job
+calls the same command, so change steps there only. It stops at the first failure and names any
+step it skips (the touched-code ratchet skips without an `origin/main` ref). It has no `dotnet`
+steps; backend checks live in CI's Backend job (see `docs/agents/dotnet-sandbox.md`).
+
 ## Token budget
 
 Every maintained text file has a maximum of **5,000 estimated tokens**. The estimate is the
