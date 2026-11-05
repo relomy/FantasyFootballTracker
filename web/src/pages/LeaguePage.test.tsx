@@ -136,9 +136,9 @@ describe("LeaguePage (My team)", () => {
     setup(two(), [], adds);
     await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
     const summary = screen.getByLabelText("Team summary");
-    expect(within(summary).getByText("Targets").parentElement).toHaveTextContent(
-      "7",
-    );
+    expect(
+      within(summary).getByText("Targets").parentElement,
+    ).toHaveTextContent("7");
     const worth = screen.getByRole("region", { name: "Worth a look" });
     expect(within(worth).getAllByRole("listitem").length).toBe(5);
   });
