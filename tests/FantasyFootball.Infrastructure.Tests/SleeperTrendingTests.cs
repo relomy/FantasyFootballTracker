@@ -15,7 +15,7 @@ public sealed class SleeperTrendingTests
         int limit
     )
     {
-        var handler = new StubHttpMessageHandler();
+        using var handler = new StubHttpMessageHandler();
         handler.AddJson(
             $"v1/players/nfl/trending/{activityType}?lookback_hours={lookbackHours}&limit={limit}",
             """
@@ -55,7 +55,7 @@ public sealed class SleeperTrendingTests
     [Fact]
     public async Task GetTrendingAsync_Returns_empty_for_empty_response()
     {
-        var handler = new StubHttpMessageHandler();
+        using var handler = new StubHttpMessageHandler();
         handler.AddJson("v1/players/nfl/trending/add?lookback_hours=24&limit=25", "null");
         using var http = new HttpClient(handler)
         {

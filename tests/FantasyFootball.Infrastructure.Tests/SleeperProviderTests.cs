@@ -66,9 +66,11 @@ file sealed class FakePlayersCatalog(Dictionary<string, PlayerLite> seed) : IPla
 
 public class SleeperProviderTests
 {
-    private static (SleeperProvider sut, StubHttpMessageHandler stub) BuildProviderWithStub(
-        Dictionary<string, string> routes
-    )
+    private static (
+        SleeperProvider sut,
+        StubHttpMessageHandler stub,
+        HttpClient http
+    ) BuildProviderWithStub(Dictionary<string, string> routes)
     {
         var handler = new StubHttpMessageHandler();
         foreach (var kvp in routes)
@@ -115,13 +117,13 @@ public class SleeperProviderTests
         );
 
         var sut = new SleeperProvider(api, catalog, NullLogger<SleeperProvider>.Instance);
-        return (sut, handler);
+        return (sut, handler, http);
     }
 
     [Fact]
     public async Task GetLeagueAsync_Maps_Basic_Fields()
     {
-        var (sut, _) = BuildProviderWithStub(
+        var (sut, _, http) = BuildProviderWithStub(
             new Dictionary<string, string>
             {
                 ["v1/league/demo-league"] = """
@@ -129,6 +131,7 @@ public class SleeperProviderTests
                 """,
             }
         );
+        using var ownedHttp = http;
 
         var dto = await sut.GetLeagueAsync("demo-league");
 
@@ -143,7 +146,7 @@ public class SleeperProviderTests
     [Fact]
     public async Task GetRostersAsync_Enriches_Player_Metadata_From_Cache()
     {
-        var (sut, _) = BuildProviderWithStub(
+        var (sut, _, http) = BuildProviderWithStub(
             new Dictionary<string, string>
             {
                 ["v1/league/demo-league/users"] = """
@@ -160,6 +163,7 @@ public class SleeperProviderTests
                 """,
             }
         );
+        using var ownedHttp = http;
 
         var roster = await sut.GetRostersAsync("demo-league");
 
@@ -178,7 +182,7 @@ public class SleeperProviderTests
     [Fact]
     public async Task GetRostersAsync_Surfaces_Owner_Identity_Tokens_Including_CoOwners_And_Usernames()
     {
-        var (sut, _) = BuildProviderWithStub(
+        var (sut, _, http) = BuildProviderWithStub(
             new Dictionary<string, string>
             {
                 ["v1/league/demo-league/users"] = """
@@ -194,6 +198,7 @@ public class SleeperProviderTests
                 """,
             }
         );
+        using var ownedHttp = http;
 
         var roster = await sut.GetRostersAsync("demo-league");
         var team = Assert.Single(roster.Teams);
@@ -208,7 +213,7 @@ public class SleeperProviderTests
     [Fact]
     public async Task GetWaiversAsync_Maps_Waiver_Transactions()
     {
-        var (sut, _) = BuildProviderWithStub(
+        var (sut, _, http) = BuildProviderWithStub(
             new Dictionary<string, string>
             {
                 ["v1/league/demo-league/rosters"] = """
@@ -232,6 +237,7 @@ public class SleeperProviderTests
                 """,
             }
         );
+        using var ownedHttp = http;
 
         // Act
         var waivers = await sut.GetWaiversAsync("demo-league");
@@ -262,7 +268,7 @@ public class SleeperProviderTests
     [Fact]
     public async Task GetWaiversAsync_WithWeekFilter_FetchesOnlyThatWeek()
     {
-        var (sut, _) = BuildProviderWithStub(
+        var (sut, _, http) = BuildProviderWithStub(
             new Dictionary<string, string>
             {
                 ["v1/league/demo-league/rosters"] = """
@@ -289,6 +295,7 @@ public class SleeperProviderTests
                 """,
             }
         );
+        using var ownedHttp = http;
 
         var waivers = await sut.GetWaiversAsync("demo-league", week: 3);
 
@@ -299,7 +306,7 @@ public class SleeperProviderTests
     [Fact]
     public async Task GetWaiversAsync_WithWeekZero_FetchesPreseasonActivity()
     {
-        var (sut, _) = BuildProviderWithStub(
+        var (sut, _, http) = BuildProviderWithStub(
             new Dictionary<string, string>
             {
                 ["v1/league/demo-league/rosters"] = """
@@ -318,6 +325,7 @@ public class SleeperProviderTests
                 """,
             }
         );
+        using var ownedHttp = http;
 
         var waivers = await sut.GetWaiversAsync("demo-league", week: 0);
 
@@ -330,7 +338,7 @@ public class SleeperProviderTests
     {
         // Regression: configured id is last season's (frozen) league; the player is only on a
         // roster in the current-season successor, which Sleeper exposes via a member's leagues.
-        var (sut, _) = BuildProviderWithStub(
+        var (sut, _, http) = BuildProviderWithStub(
             new Dictionary<string, string>
             {
                 ["v1/state/nfl"] = """
@@ -354,6 +362,7 @@ public class SleeperProviderTests
                 """,
             }
         );
+        using var ownedHttp = http;
 
         var roster = await sut.GetRostersAsync("old-25");
         var league = await sut.GetLeagueAsync("old-25");

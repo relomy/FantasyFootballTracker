@@ -7,6 +7,43 @@ calls the same command, so change steps there only. It stops at the first failur
 step it skips (the touched-code ratchet skips without an `origin/main` ref). It has no `dotnet`
 steps; backend checks live in CI's Backend job (see `docs/agents/dotnet-sandbox.md`).
 
+## Backend correctness checks
+
+Run the same Release builds and tests used by CI:
+
+```sh
+dotnet build FantasyFootballTracker.sln --configuration Release
+dotnet test FantasyFootballTracker.sln --no-build --configuration Release
+dotnet test .github/ComplexityRatchet.Tests/ComplexityRatchet.Tests.csproj --configuration Release
+```
+
+`Directory.Build.props` applies nullable analysis, the .NET 10.0 analysis wave, and the pinned
+SonarAnalyzer package to every project, including tests and complexity tooling. Nullable warnings
+fail builds. `.editorconfig` additionally enforces these correctness diagnostics as errors:
+
+| Diagnostic | Defect checked |
+| --- | --- |
+| CA2000 | Owned disposable resources left undisposed |
+| CA2012 | Incorrect consumption of `ValueTask` |
+| CA2200 | Rethrowing an exception in a way that loses stack information |
+| S2259 | Null dereferences |
+| S2190 | Unconditional recursion |
+| S1862 | Duplicate conditions in an `if`/`else if` chain |
+
+Other enabled diagnostics retain their existing severities; naming and style findings are advisory.
+Fix resource ownership at the test or fixture lifetime rather than suppressing disposal checks.
+No project category is exempt from the shared policy.
+
+S1541 stays a warning because the touched-code ratchet parses its warning output. CI separately
+enforces the whole-solution complexity floor with
+`dotnet build FantasyFootballTracker.sln --configuration Release -warnaserror:S1541` and runs
+`dotnet run --project .github/ComplexityRatchet --configuration Release` for the production-code
+ratchet. CSharpier remains the formatter: run `dotnet tool restore` and `dotnet csharpier check .`.
+
+To verify enforcement after changing this policy, temporarily introduce a nullable dereference and
+a caught-exception `throw exception;` in each project category. Each build must fail with CS8602
+and CA2200, respectively. Remove the probes and repeat the builds; no probe belongs in a commit.
+
 ## Token budget
 
 Every maintained text file has a maximum of **5,000 estimated tokens**. The estimate is the
