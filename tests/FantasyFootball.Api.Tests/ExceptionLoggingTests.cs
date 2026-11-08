@@ -26,9 +26,10 @@ public class ExceptionLoggingTests
     )
     {
         // Arrange: spin up a test server with our middleware
-        var loggerProvider = new InMemoryLoggerProvider();
+        using var loggerProvider = new InMemoryLoggerProvider();
 
-        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        await using var baseFactory = new WebApplicationFactory<Program>();
+        await using var factory = baseFactory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureLogging(lb =>
             {

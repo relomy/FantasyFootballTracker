@@ -51,8 +51,6 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
             }
         );
 
-        var loggerProvider = new InMemoryLoggerProvider();
-
         builder.ConfigureLogging(lb =>
         {
             lb.ClearProviders(); // drop console/debug providers in tests
