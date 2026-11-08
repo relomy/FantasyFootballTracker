@@ -1,0 +1,38 @@
+#!/bin/sh
+# Shared local/CI backend checks. Run with: sh scripts/verify-backend.sh
+set -eu
+
+CDPATH= cd "$(dirname "$0")/.."
+
+if ! git rev-parse --verify --quiet origin/main >/dev/null; then
+    printf '%s\n' 'Backend verification requires origin/main; run git fetch origin first.' >&2
+    exit 1
+fi
+
+run_step() {
+    step_name=$1
+    shift
+    printf '\n== %s\n' "$step_name"
+    if "$@"; then
+        return 0
+    else
+        step_status=$?
+        printf '\nBackend verification FAILED at: %s\n' "$step_name" >&2
+        return "$step_status"
+    fi
+}
+
+run_step 'SDK selected by global.json' dotnet --version
+run_step 'Restore dependencies' dotnet restore FantasyFootballTracker.sln
+run_step 'Restore tools' dotnet tool restore
+run_step 'Build' dotnet build FantasyFootballTracker.sln --no-restore --configuration Release
+run_step 'Complexity floor (cyclomatic complexity <= 20)' \
+    dotnet build FantasyFootballTracker.sln --no-restore --configuration Release -warnaserror:S1541
+run_step 'Test' dotnet test FantasyFootballTracker.sln --no-build --configuration Release
+run_step 'Complexity ratchet unit tests' \
+    dotnet test .github/ComplexityRatchet.Tests/ComplexityRatchet.Tests.csproj --configuration Release
+run_step 'Complexity ratchet (touched code)' \
+    dotnet run --project .github/ComplexityRatchet --configuration Release
+run_step 'Format check' dotnet csharpier check .
+
+printf '\nBackend verification passed: all steps ran.\n'

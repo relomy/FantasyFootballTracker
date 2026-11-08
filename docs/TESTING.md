@@ -9,13 +9,22 @@ steps; backend checks live in CI's Backend job (see `docs/agents/dotnet-sandbox.
 
 ## Backend correctness checks
 
-Run the same Release builds and tests used by CI:
+Run the same backend verification command used by CI, from the repository root:
 
 ```sh
-dotnet build FantasyFootballTracker.sln --configuration Release
-dotnet test FantasyFootballTracker.sln --no-build --configuration Release
-dotnet test .github/ComplexityRatchet.Tests/ComplexityRatchet.Tests.csproj --configuration Release
+sh scripts/verify-backend.sh
 ```
+
+`scripts/verify-backend.sh` owns the step list: dependency/tool restore, Release build, complexity
+floor, solution tests, complexity-tooling tests, touched-code ratchet, and CSharpier check. It stops
+at the first failure and names the failed step; it never skips a gate. Fetch `origin/main` first if
+the clone lacks that ref. Full verification is explicit; the pre-commit hook remains the fast
+staged token-budget check.
+
+`global.json` declares the SDK baseline used locally and installed by CI's .NET setup step. It
+allows newer stable patches within the same feature band, but excludes previews and newer feature
+bands. Update the baseline there when upgrading; keep CI reading that file rather than declaring
+another version.
 
 `Directory.Build.props` applies nullable analysis, the .NET 10.0 analysis wave, and the pinned
 SonarAnalyzer package to every project, including tests and complexity tooling. Nullable warnings
