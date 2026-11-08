@@ -11,8 +11,13 @@ public class LeaguesApiTests
     // Override the configured Leagues with a deterministic set:
     //  - two "sleeper" leagues (the FakeResolver enriches these via GetLeagueAsync)
     //  - one "espn" league (the FakeResolver rejects "espn", exercising graceful degrade)
-    private static WebApplicationFactory<Program> FactoryWithLeagues() =>
-        new ApiTestFactory().WithWebHostBuilder(b =>
+    private static (
+        ApiTestFactory BaseFactory,
+        WebApplicationFactory<Program> Factory
+    ) FactoryWithLeagues()
+    {
+        var baseFactory = new ApiTestFactory();
+        var factory = baseFactory.WithWebHostBuilder(b =>
             b.ConfigureAppConfiguration(
                 (_, cfg) =>
                     cfg.AddInMemoryCollection(
@@ -25,11 +30,15 @@ public class LeaguesApiTests
                     )
             )
         );
+        return (baseFactory, factory);
+    }
 
     [Fact]
     public async Task GetLeagues_returns_configured_set_enriched()
     {
-        using var factory = FactoryWithLeagues();
+        var (baseFactory, factory) = FactoryWithLeagues();
+        using var ownedBaseFactory = baseFactory;
+        using var ownedFactory = factory;
         var client = factory.CreateClient();
 
         var leagues = await client.GetFromJsonAsync<List<ConfiguredLeagueDto>>("/api/leagues");
@@ -54,7 +63,9 @@ public class LeaguesApiTests
     [Fact]
     public async Task GetLeagues_degrades_gracefully_when_provider_lookup_fails()
     {
-        using var factory = FactoryWithLeagues();
+        var (baseFactory, factory) = FactoryWithLeagues();
+        using var ownedBaseFactory = baseFactory;
+        using var ownedFactory = factory;
         var client = factory.CreateClient();
 
         var leagues = await client.GetFromJsonAsync<List<ConfiguredLeagueDto>>("/api/leagues");

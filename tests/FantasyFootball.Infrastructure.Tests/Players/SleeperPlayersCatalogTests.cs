@@ -13,10 +13,12 @@ namespace FantasyFootball.Infrastructure.Tests.Players;
 
 public class FileBackedPlayersCatalogTests
 {
-    private static (SleeperPlayersCatalog Catalog, StubHttpMessageHandler Stub, string Dir) Build(
-        Action<StubHttpMessageHandler>? seed = null,
-        SleeperStoreOptions? opts = null
-    )
+    private static (
+        SleeperPlayersCatalog Catalog,
+        StubHttpMessageHandler Stub,
+        string Dir,
+        HttpClient Http
+    ) Build(Action<StubHttpMessageHandler>? seed = null, SleeperStoreOptions? opts = null)
     {
         var dir = System.IO.Path.Combine(
             System.IO.Path.GetTempPath(),
@@ -63,13 +65,14 @@ public class FileBackedPlayersCatalogTests
             NullLogger<SleeperPlayersCatalog>.Instance,
             ranker
         );
-        return (catalog, handler, dir);
+        return (catalog, handler, dir, http);
     }
 
     [Fact]
     public async Task Cold_start_downloads_and_builds_snapshot()
     {
-        var (cat, _, dir) = Build();
+        var (cat, _, dir, http) = Build();
+        using var ownedHttp = http;
         await cat.WarmAsync();
 
         var snap = await cat.GetSnapshotAsync();
@@ -83,7 +86,8 @@ public class FileBackedPlayersCatalogTests
     [Fact]
     public async Task Stale_file_not_modified_keeps_existing()
     {
-        var (cat, stub, dir) = Build();
+        var (cat, stub, dir, http) = Build();
+        using var ownedHttp = http;
         await cat.WarmAsync();
 
         // mark files older than 1 day to force refresh
@@ -102,7 +106,7 @@ public class FileBackedPlayersCatalogTests
     [Fact]
     public async Task Stale_file_modified_replaces_snapshot()
     {
-        var (cat, stub, dir) = Build(
+        var (cat, stub, dir, http) = Build(
             opts: new SleeperStoreOptions
             {
                 // Keep defaults you rely on:
@@ -118,6 +122,7 @@ public class FileBackedPlayersCatalogTests
                 MaxAgeHours = 0,
             }
         );
+        using var ownedHttp = http;
         await cat.WarmAsync();
 
         // respond 200 with new player
@@ -144,7 +149,7 @@ public class FileBackedPlayersCatalogTests
     [Fact]
     public async Task Detail_projection_parses_tier1_fields_from_payload()
     {
-        var (cat, stub, _) = Build(
+        var (cat, stub, _, http) = Build(
             opts: new SleeperStoreOptions
             {
                 Directory = Path.Combine(
@@ -158,6 +163,7 @@ public class FileBackedPlayersCatalogTests
                 MaxAgeHours = 0, // force refresh so the seeded payload is used
             }
         );
+        using var ownedHttp = http;
 
         stub.AddJson(
             "v1/players/nfl",
@@ -208,7 +214,8 @@ public class FileBackedPlayersCatalogTests
     [Fact]
     public async Task GetPlayerAsync_unknown_id_returns_null()
     {
-        var (cat, _, _) = Build();
+        var (cat, _, _, http) = Build();
+        using var ownedHttp = http;
         await cat.WarmAsync();
 
         Assert.Null(await cat.GetPlayerAsync("does-not-exist"));
@@ -217,7 +224,7 @@ public class FileBackedPlayersCatalogTests
     [Fact]
     public async Task Search_preserves_ranked_projection_and_espn_mapping()
     {
-        var (cat, stub, _) = Build(
+        var (cat, stub, _, http) = Build(
             opts: new SleeperStoreOptions
             {
                 Directory = Path.Combine(
@@ -231,6 +238,7 @@ public class FileBackedPlayersCatalogTests
                 MaxAgeHours = 0,
             }
         );
+        using var ownedHttp = http;
 
         stub.AddJson(
             "v1/players/nfl",

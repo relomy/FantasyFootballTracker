@@ -41,6 +41,17 @@ csharp_style_namespace_declarations = file_scoped:suggestion
 csharp_style_expression_bodied_methods = true:silent
 csharp_style_expression_bodied_properties = true:silent
 
+#### Correctness checks (SDK analyzers and SonarAnalyzer.CSharp) ####
+# Dispose owned resources, consume ValueTask safely, and preserve rethrow stack traces.
+dotnet_diagnostic.CA2000.severity = error
+dotnet_diagnostic.CA2012.severity = error
+dotnet_diagnostic.CA2200.severity = error
+# Null dereferences, unconditional recursion, and duplicate if/else-if conditions.
+dotnet_diagnostic.S2259.severity = error
+dotnet_diagnostic.S2190.severity = error
+dotnet_diagnostic.S1862.severity = error
+
 #### Complexity floor (SonarAnalyzer.CSharp) ####
+# Keep this a warning: the touched-code ratchet parses S1541 warnings from builds.
 # Threshold parameter lives in SonarLint.xml at the repo root.
 dotnet_diagnostic.S1541.severity = warning
