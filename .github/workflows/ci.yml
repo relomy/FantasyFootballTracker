@@ -32,31 +32,10 @@ jobs:
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          global-json-file: global.json
 
-      - name: Restore dependencies
-        run: dotnet restore FantasyFootballTracker.sln
-
-      - name: Restore tools
-        run: dotnet tool restore
-
-      - name: Build
-        run: dotnet build FantasyFootballTracker.sln --no-restore --configuration Release
-
-      - name: Complexity floor (cyclomatic complexity <= 20)
-        run: dotnet build FantasyFootballTracker.sln --no-restore --configuration Release -warnaserror:S1541
-
-      - name: Test
-        run: dotnet test FantasyFootballTracker.sln --no-build --configuration Release
-
-      - name: Complexity ratchet unit tests
-        run: dotnet test .github/ComplexityRatchet.Tests/ComplexityRatchet.Tests.csproj --configuration Release
-
-      - name: Complexity ratchet (touched code)
-        run: dotnet run --project .github/ComplexityRatchet --configuration Release
-
-      - name: Format check
-        run: dotnet csharpier check .
+      - name: Verify backend
+        run: sh scripts/verify-backend.sh
 
   frontend:
     name: Frontend
