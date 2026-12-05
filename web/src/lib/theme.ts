@@ -10,7 +10,9 @@ const DEFAULT_MODE: ThemeMode = "system";
 // Browser-chrome colours: the --background token of each theme (see tokens.css).
 // index.html carries the same two values in its bootstrap script.
 export const THEME_COLORS: Record<ResolvedTheme, string> = {
+  // eslint-disable-next-line local/no-raw-colour -- the one place palette values live; browser chrome cannot read CSS tokens
   light: "#f3f5ef",
+  // eslint-disable-next-line local/no-raw-colour -- the one place palette values live; browser chrome cannot read CSS tokens
   dark: "#0b100d",
 };
 const DARK_QUERY = "(prefers-color-scheme: dark)";

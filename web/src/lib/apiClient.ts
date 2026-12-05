@@ -64,14 +64,16 @@ async function parseProblem(
   const ct = res.headers.get("content-type") || "";
   if (ct.includes("json")) {
     try {
-      return (await res.json()) as ProblemDetails;
+      const body: ProblemDetails = await res.json();
+      return body;
     } catch {
       // ignore invalid JSON
     }
   } else {
     // Some proxies strip content-type on errors; try anyway without crashing
     try {
-      return (await res.clone().json()) as ProblemDetails;
+      const body: ProblemDetails = await res.clone().json();
+      return body;
     } catch {
       // ignore
     }
@@ -98,7 +100,8 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
     throw err;
   }
 
-  return (await res.json()) as T;
+  const body: T = await res.json();
+  return body;
 }
 
 /** Fetch league details */
