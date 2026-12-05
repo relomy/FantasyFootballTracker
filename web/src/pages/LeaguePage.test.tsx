@@ -25,7 +25,7 @@ const team = (
   id: string,
   name: string,
   players: Player[],
-  ownedByMe?: boolean,
+  ownedByMe = false,
 ): TeamWithPlayers => ({
   team: { teamId: id, name, owner: `${name} owner`, ownedByMe },
   players,

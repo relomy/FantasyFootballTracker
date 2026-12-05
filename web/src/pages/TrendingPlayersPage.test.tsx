@@ -244,11 +244,21 @@ describe("TrendingPlayersPage falling", () => {
       leagueId: "L1",
       teams: [
         {
-          team: { teamId: "t1", name: "First Team", owner: "A" },
+          team: {
+            teamId: "t1",
+            name: "First Team",
+            owner: "A",
+            ownedByMe: false,
+          },
           players: [makePlayer({ playerId: "d2", fullName: "Other Guy" })],
         },
         {
-          team: { teamId: "t2", name: "Second Team", owner: "B" },
+          team: {
+            teamId: "t2",
+            name: "Second Team",
+            owner: "B",
+            ownedByMe: false,
+          },
           players: [makePlayer({ playerId: "d1", fullName: "Mine Guy" })],
         },
       ],

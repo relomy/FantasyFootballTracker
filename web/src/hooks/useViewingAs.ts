@@ -1,47 +1,72 @@
+// "Viewing as": which team is mine in a league. The one rule, for one league or many:
+// an explicit stored pick wins only while that team exists in the league; otherwise the
+// single team the server marks owned-by-me; otherwise none. Never the first team (#46).
+// A stale pick is ignored, not deleted: it applies again if the team comes back.
 import { useCallback, useState } from "react";
-import {
-  clearViewingAs,
-  readViewingAs,
-  resolveViewingAs,
-  writeViewingAs,
-} from "@/lib/viewingAs";
+import { isMine } from "@/lib/ownershipStates";
 
 type LeagueRef = { provider: string; leagueId: string };
+type TeamRef = { teamId: string; ownedByMe: boolean };
 
-/**
- * Selected "Viewing as" team for a league. Null until the user picks one (or a
- * single `ownedByMe` team is supplied); never defaults to the first team.
- */
-export function useViewingAs(
+const key = (l: LeagueRef) =>
+  `fft-viewing-as:${encodeURIComponent(l.provider)}:${encodeURIComponent(l.leagueId)}`;
+
+function readPick(league: LeagueRef): string | null {
+  try {
+    return localStorage.getItem(key(league)) || null;
+  } catch {
+    return null;
+  }
+}
+
+function writePick(league: LeagueRef, teamId: string | null): void {
+  try {
+    if (teamId) localStorage.setItem(key(league), teamId);
+    else localStorage.removeItem(key(league));
+  } catch {
+    // ignore storage failures (private mode, etc.)
+  }
+}
+
+// Not "resolve": GLOSSARY.md reserves that verb for player id → player detail.
+function chooseTeam(teams: TeamRef[], pick: string | null): string | null {
+  if (pick && teams.some((t) => t.teamId === pick)) return pick;
+  const mine = teams.filter(isMine);
+  return mine.length === 1 ? mine[0].teamId : null;
+}
+
+/** The Viewing-as team id in a league with these teams, or null when no team applies. */
+export function viewingAsTeam(
   league: LeagueRef,
-  teams: { teamId: string }[],
-  ownedByMeTeamIds?: string[],
-) {
+  teams: TeamRef[],
+): string | null {
+  return chooseTeam(teams, readPick(league));
+}
+
+/** The Viewing-as team for one league, with the user's pick and clear actions. */
+export function useViewingAs(league: LeagueRef, teams: TeamRef[]) {
   const { provider, leagueId } = league;
   const id = `${provider}:${leagueId}`;
   const [state, setState] = useState(() => ({
     id,
-    stored: readViewingAs({ provider, leagueId }),
+    pick: readPick({ provider, leagueId }),
   }));
   // Re-read storage when the league changes (derived-state reset during render).
-  let stored = state.stored;
+  let pick = state.pick;
   if (state.id !== id) {
-    stored = readViewingAs({ provider, leagueId });
-    setState({ id, stored });
+    pick = readPick({ provider, leagueId });
+    setState({ id, pick });
   }
 
-  const select = useCallback(
-    (teamId: string) => {
-      writeViewingAs({ provider, leagueId }, teamId);
-      setState({ id: `${provider}:${leagueId}`, stored: teamId });
+  const setPick = useCallback(
+    (teamId: string | null) => {
+      writePick({ provider, leagueId }, teamId);
+      setState({ id, pick: teamId });
     },
-    [provider, leagueId],
+    [id, provider, leagueId],
   );
-  const clear = useCallback(() => {
-    clearViewingAs({ provider, leagueId });
-    setState({ id: `${provider}:${leagueId}`, stored: null });
-  }, [provider, leagueId]);
+  const select = useCallback((teamId: string) => setPick(teamId), [setPick]);
+  const clear = useCallback(() => setPick(null), [setPick]);
 
-  const teamId = resolveViewingAs({ teams, stored, ownedByMeTeamIds });
-  return { teamId, select, clear };
+  return { teamId: chooseTeam(teams, pick), select, clear };
 }

@@ -7,6 +7,7 @@ import type {
   PlayerDetail,
   PlayerOwnership,
   PlayerOwnershipEntry,
+  Roster,
   TrendingPlayer,
   TrendingPlayers,
   TrendingSection,
@@ -52,6 +53,19 @@ export const owned = (teamName: string, mine = false): Entry => ({
   teamId: "t",
   teamName,
   ownedByMe: mine,
+});
+
+/** A league roster with no players; `mine` names the team the server marks owned-by-me. */
+export const roster = (
+  leagueId: string,
+  teamIds: string[],
+  mine?: string,
+): Roster => ({
+  leagueId,
+  teams: teamIds.map((teamId) => ({
+    team: { teamId, name: teamId, owner: teamId, ownedByMe: teamId === mine },
+    players: [],
+  })),
 });
 
 const section = (
