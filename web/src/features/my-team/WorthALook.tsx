@@ -30,7 +30,7 @@ export function WorthALook({ items }: { items: TrendingPlayer[] }) {
             <NameWithInjury injuryStatus={player.injuryStatus}>
               <Link
                 to={playerLink(player.playerId)}
-                className="min-w-0 truncate font-medium hover:underline"
+                className="min-w-0 font-medium hover:underline"
               >
                 {player.fullName}
               </Link>

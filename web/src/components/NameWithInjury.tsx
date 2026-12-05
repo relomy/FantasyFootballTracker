@@ -2,8 +2,9 @@ import type { ReactNode } from "react";
 import { InjuryBadge } from "./InjuryBadge";
 
 /**
- * A player's name followed by their injury badge. The name truncates and the badge never
- * shrinks, so it stays visible in narrow rows. `inline` suits names in running text.
+ * A player's name followed by their injury badge. The badge never shrinks, so it stays
+ * visible in narrow rows; the caller's name element decides whether to wrap or truncate.
+ * `inline` suits names in running text.
  */
 export function NameWithInjury({
   injuryStatus,
