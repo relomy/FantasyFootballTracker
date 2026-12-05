@@ -24,6 +24,9 @@ public sealed class SleeperPlayerResolver(
     // - TeamMatchBoost + PositionMatchBoost < MatchConfidencePolicy.MinMargin <= that sum plus
     //   ExactNameBoost: namesakes separated by metadata alone stay Low (#21); a suffix-exact name
     //   backed by both team and position is confident.
+    // - Activity does not outrank a position match (#120): ESPN's position is explicit metadata,
+    //   while activity is inferred from team and only breaks exact ties. A position-label mismatch
+    //   can therefore pick an inactive namesake, but only as Low, so it is shown and not learned.
     // NamesakeBase exceeds any non-namesake score (FuzzyPlayerSearchRanker.MaxScore plus every
     // boost below).
     internal const int NamesakeBase = 200;
