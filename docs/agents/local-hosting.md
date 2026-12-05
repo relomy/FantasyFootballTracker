@@ -43,16 +43,16 @@ The API keeps its state in `FantasyFootball.Api/data/` in the live checkout (git
 | `espn/espn-xwalk.json` | Learned ESPN→Sleeper crosswalk: ESPN id → internal id |
 | `espn/leagues/<season>-<leagueId>-website.json` | Cached ESPN league responses |
 
-Agents may read all of these. Do not edit them, with one exception: remove a wrong learned
-crosswalk entry with `scripts/xwalk-remove.sh <espnId>`, which backs the file up next to itself.
-The API holds the crosswalk in memory and rewrites the file whole on its next learned mapping, so
-stop the API agent first; the script refuses while it is loaded. From the live checkout:
+Agents may read these, with care:
 
-```sh
-launchctl bootout gui/$(id -u)/com.relomy.fantasyfootball-api
-scripts/xwalk-remove.sh <espnId>
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.relomy.fantasyfootball-api.plist
-```
+- `players-nfl.json.gz` is a large gzip snapshot: query it with `gzip -dc ... | jq`, never open
+  it whole. A refresh deletes it and moves a `.tmp` file into place, so it can briefly be missing.
+- The other files are rewritten in place while the API runs, so a read can catch a partial write;
+  retry before treating invalid JSON as corruption.
+
+Do not edit them, with one exception: remove a wrong learned crosswalk entry with
+`scripts/xwalk-remove.sh <espnId>` from the live checkout. It needs jq; `--help` lists when it
+refuses and how to stop and restart the API around it.
 
 ## Deploying
 
