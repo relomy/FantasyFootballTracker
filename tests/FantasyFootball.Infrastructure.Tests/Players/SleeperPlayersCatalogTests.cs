@@ -316,11 +316,6 @@ public class FileBackedPlayersCatalogTests
         }
     }
 
-    private sealed class FakeFactory(HttpClient http) : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => http;
-    }
-
     private sealed class StubRanker : IPlayerSearchRanker
     {
         public string ExtractLastName(string fullName)
