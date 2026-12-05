@@ -186,7 +186,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
                         new TeamWithPlayersDto(
                             new TeamDto("r1", "Team 1", "Alice")
                             {
-                                OwnerIdentityTokens = new[] { "u-alice", "alice" },
+                                OwnerIdentityTokens = new[] { "1000000000000000001", "u-alice" },
                             },
                             new[] { new PlayerDto("p1", "Player One", "RB", "SF") }
                         ),

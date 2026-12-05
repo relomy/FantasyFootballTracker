@@ -42,6 +42,8 @@ public sealed class PlayerOwnershipService(
 
         foreach (var league in rosterSnapshot.Leagues)
         {
+            // Resolved once per league, then judged synchronously across its teams.
+            var me = await _matcher.ForAsync(league.Provider, ct);
             var availability = league.AvailabilityOf(playerId);
 
             // An Unavailable league loaded no teams to judge identity against.
@@ -52,9 +54,9 @@ public sealed class PlayerOwnershipService(
                     Reason: LeagueAvailability.UnknownReason.UnavailableLeague
                 }
             )
-                LogIdentityMismatch(league);
+                LogIdentityMismatch(league, me);
 
-            entries.Add(Project(league, availability));
+            entries.Add(Project(league, availability, me));
         }
 
         return new PlayerOwnershipDto(playerId, fullName, entries);
@@ -62,9 +64,10 @@ public sealed class PlayerOwnershipService(
 
     // One detail entry per verdict, sent as leagueAvailability. Only Owned names a team; Unknown
     // carries its reason and is never a trustworthy "not owned" (docs/adr/0004).
-    private PlayerOwnershipEntryDto Project(
+    private static PlayerOwnershipEntryDto Project(
         LeagueRosterSnapshotLeague league,
-        LeagueAvailability availability
+        LeagueAvailability availability,
+        MyIdentity me
     ) =>
         availability switch
         {
@@ -78,7 +81,7 @@ public sealed class PlayerOwnershipService(
                 LeagueAvailability: LeagueAvailabilityDto.Owned
             )
             {
-                OwnedByMe = _matcher.IsOwnedByMe(league.Provider, team),
+                OwnedByMe = me.Owns(team),
                 OwnerIdentityTokens = team.OwnerIdentityTokens,
             },
             LeagueAvailability.Free => TeamlessEntry(league, LeagueAvailabilityDto.Free),
@@ -92,12 +95,9 @@ public sealed class PlayerOwnershipService(
 
     // A configured identity that matches no team in this league is a normal neutral outcome (a
     // typo or a stale handle), logged for diagnosis — never an error.
-    private void LogIdentityMismatch(LeagueRosterSnapshotLeague league)
+    private void LogIdentityMismatch(LeagueRosterSnapshotLeague league, MyIdentity me)
     {
-        if (
-            !_matcher.HasIdentity(league.Provider)
-            || league.Teams.Any(t => _matcher.IsOwnedByMe(league.Provider, t.Team))
-        )
+        if (!me.IsConfigured || league.Teams.Any(t => me.Owns(t.Team)))
             return;
 
         _logger.LogInformation(
