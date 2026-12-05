@@ -165,7 +165,7 @@ public sealed class SleeperPlayerResolverTests : IAsyncLifetime
         var suffixed = $"{BaseName} {suffix}";
         var espnName = espnSuffixed ? suffixed : BaseName;
         var otherName = espnSuffixed ? BaseName : suffixed;
-        await LoadAsync(Payload((Target, espnName, "RB", "KC"), (Decoy, otherName, "WR", "BUF")));
+        StubPlayers(Payload((Target, espnName, "RB", "KC"), (Decoy, otherName, "WR", "BUF")));
 
         var match = await _resolver.ResolveByNameAndMeta(espnName, "RB", "KC");
 
@@ -177,7 +177,7 @@ public sealed class SleeperPlayerResolverTests : IAsyncLifetime
     [Fact]
     public async Task Suffixed_espn_name_resolves_to_suffixed_player_not_suffixless_namesake()
     {
-        await LoadAsync(KennethWalkerPayload);
+        StubPlayers(KennethWalkerPayload);
 
         var match = await _resolver.ResolveByNameAndMeta("Kenneth Walker III", "RB", "KC");
 
@@ -189,7 +189,7 @@ public sealed class SleeperPlayerResolverTests : IAsyncLifetime
     [Fact]
     public async Task Suffixless_espn_name_breaks_same_name_tie_by_position_and_team()
     {
-        await LoadAsync(KennethWalkerPayload);
+        StubPlayers(KennethWalkerPayload);
 
         var match = await _resolver.ResolveByNameAndMeta("Kenneth Walker", "RB", "KC");
 
@@ -202,7 +202,7 @@ public sealed class SleeperPlayerResolverTests : IAsyncLifetime
     [Fact]
     public async Task Same_name_collision_still_resolves_suffixless_player_by_its_meta()
     {
-        await LoadAsync(KennethWalkerPayload);
+        StubPlayers(KennethWalkerPayload);
 
         var match = await _resolver.ResolveByNameAndMeta("Kenneth Walker", "WR", null);
 
@@ -225,7 +225,7 @@ public sealed class SleeperPlayerResolverTests : IAsyncLifetime
         var otherName = espnSuffixed ? BaseName : suffixed;
         // The decoy carries ESPN's exact name but misses one metadata hint the target matches.
         var (decoyPos, decoyTeam) = positionSeparates ? ("WR", "KC") : ("RB", "BUF");
-        await LoadAsync(
+        StubPlayers(
             Payload((Target, otherName, "RB", "KC"), (Decoy, espnName, decoyPos, decoyTeam))
         );
 
@@ -250,7 +250,7 @@ public sealed class SleeperPlayerResolverTests : IAsyncLifetime
     )
     {
         var decoyName = targetName == BaseName ? $"{BaseName} III" : BaseName;
-        await LoadAsync(Payload((Target, targetName, "RB", "KC"), (Decoy, decoyName, "RB", "KC")));
+        StubPlayers(Payload((Target, targetName, "RB", "KC"), (Decoy, decoyName, "RB", "KC")));
 
         var match = await _resolver.ResolveByNameAndMeta(espnName, "RB", "KC");
 
@@ -266,7 +266,7 @@ public sealed class SleeperPlayerResolverTests : IAsyncLifetime
     )
     {
         // #103 shape for every suffix: an active roster player outranks a free-agent namesake.
-        await LoadAsync(
+        StubPlayers(
             Payload((Target, $"{BaseName} {suffix}", "RB", "KC"), (Decoy, BaseName, "WR", null))
         );
 
@@ -277,13 +277,9 @@ public sealed class SleeperPlayerResolverTests : IAsyncLifetime
         Assert.Equal(MatchConfidence.Low, match.Confidence);
     }
 
-    // Warm explicitly: production warms via PlayersCatalogWarmupHostedService, and a cold
-    // GetSnapshotAsync re-enters the catalog's non-reentrant gate through WarmAsync.
-    private Task LoadAsync(string payload)
-    {
+    // The resolver's first lookup loads the cold catalog from this stub.
+    private void StubPlayers(string payload) =>
         _handler.AddJson("v1/players/nfl", payload, etag: "\"tag-103\"");
-        return _catalog.WarmAsync();
-    }
 
     private static string Payload(
         params (string Id, string Name, string Position, string? Team)[] players

@@ -13,6 +13,9 @@ internal sealed class StubHttpMessageHandler : HttpMessageHandler
 
     public List<string> RequestedPaths { get; } = [];
 
+    /// <summary>When set, every response waits for this task, so a test can hold a request in flight.</summary>
+    public Task? ResponseGate { get; set; }
+
     public void AddJson(
         string path,
         string json,
@@ -45,28 +48,35 @@ internal sealed class StubHttpMessageHandler : HttpMessageHandler
         };
     }
 
-    protected override Task<HttpResponseMessage> SendAsync(
+    protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request,
         CancellationToken cancellationToken
     )
     {
         var key = request.RequestUri!.PathAndQuery.TrimStart('/');
-        RequestedPaths.Add(key);
+        lock (RequestedPaths)
+        {
+            RequestedPaths.Add(key);
+        }
+
+        if (ResponseGate is { } gate)
+        {
+            await gate.WaitAsync(cancellationToken);
+        }
+
         if (_map.TryGetValue(key, out var resp))
         {
-            return Task.FromResult(resp());
+            return resp();
         }
 
         var pathOnly = request.RequestUri.AbsolutePath.TrimStart('/');
         if (_map.TryGetValue(pathOnly, out resp))
         {
-            return Task.FromResult(resp());
+            return resp();
         }
-        return Task.FromResult(
-            new HttpResponseMessage(HttpStatusCode.NotFound)
-            {
-                Content = new StringContent($"No stubbed response for {key}"),
-            }
-        );
+        return new HttpResponseMessage(HttpStatusCode.NotFound)
+        {
+            Content = new StringContent($"No stubbed response for {key}"),
+        };
     }
 }
