@@ -28,7 +28,7 @@ public sealed record PlayerOwnershipEntryDto(
     /// <summary>
     /// True only when a configured identity matches an owner identity token of the owning team.
     /// False in every other case (no team, another owner, or no identity configured). A false value
-    /// renders <b>neutral</b> — never as an assertion that the team is "not yours". See docs/adr/0003.
+    /// renders <b>neutral</b> — never as an assertion that the team is "not yours". See docs/adr/0005.
     /// </summary>
     public bool OwnedByMe { get; init; }
 

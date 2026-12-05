@@ -2,7 +2,7 @@ namespace FantasyFootball.Application.Abstractions;
 
 /// <summary>
 /// Resolves the caller's own owner identity token for a provider, when one is configured or can be
-/// derived. This is the single place the Sleeper/ESPN asymmetry lives (see docs/adr/0003): Sleeper
+/// derived. This is the single place the Sleeper/ESPN asymmetry lives (see docs/adr/0005): Sleeper
 /// identity is <b>configured</b> (<c>MyTeams.sleeper</c>); ESPN identity is <b>derived</b> from the
 /// existing <c>Espn.Swid</c> credential.
 ///

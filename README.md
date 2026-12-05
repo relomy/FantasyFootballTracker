@@ -81,7 +81,7 @@ Non-secret config lives in [`FantasyFootball.Api/appsettings.Development.json`](
   ```
   The Sleeper value matches either your `username` (readable, but editable) or your numeric `user_id`
   (durable). ESPN identity is derived automatically from the `Espn:Swid` credential you already
-  supply, so there is no `MyTeams:espn` entry. See [`docs/adr/0003`](docs/adr/0003-identity-aware-ownership.md).
+  supply, so there is no `MyTeams:espn` entry. See [`docs/adr/0005`](docs/adr/0005-identity-aware-ownership.md).
 
 ### ESPN secrets (private leagues)
 

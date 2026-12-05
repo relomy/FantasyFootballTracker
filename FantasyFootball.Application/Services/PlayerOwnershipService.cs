@@ -11,7 +11,7 @@ using FantasyFootball.Application.Players;
 /// <summary>
 /// Aggregates per-league ownership for a given player across configured providers/leagues.
 ///
-/// This is the single decision seam for "is this team mine?" (see docs/adr/0003): providers only
+/// This is the single decision seam for "is this team mine?" (see docs/adr/0005): providers only
 /// surface each team's owner identity tokens; the match against the caller's configured/derived
 /// identity happens here and nowhere else.
 /// </summary>
@@ -112,7 +112,7 @@ public sealed class PlayerOwnershipService(
         );
 
     // Token containment is case-insensitive: forgiving of ESPN SWID casing and a mistyped Sleeper
-    // handle. Pathological id/handle collisions are astronomically unlikely (see docs/adr/0003).
+    // handle. Pathological id/handle collisions are astronomically unlikely (see docs/adr/0005).
     private static bool Contains(IReadOnlyList<string> tokens, string token) =>
         tokens.Any(t => string.Equals(t, token, StringComparison.OrdinalIgnoreCase));
 }

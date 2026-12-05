@@ -1,4 +1,4 @@
-# 3. Identity-aware ownership — provider-native identifiers, one decision seam
+# 5. Identity-aware ownership — provider-native identifiers, one decision seam
 
 Date: 2026-08-16
 
