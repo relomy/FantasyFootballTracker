@@ -48,7 +48,7 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
         await _gate.WaitAsync(ct);
         try
         {
-            await WarmCoreAsync(ct);
+            await WarmUnderGateAsync(ct);
         }
         finally
         {
@@ -67,7 +67,7 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
             if (_snapshot is not null)
                 return _snapshot;
 
-            await WarmCoreAsync(ct);
+            await WarmUnderGateAsync(ct);
             return _snapshot ?? new PlayersSnapshot(new Dictionary<string, PlayerDetail>());
         }
         finally
@@ -125,7 +125,7 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
         await _gate.WaitAsync(ct);
         try
         {
-            await RefreshCoreAsync(force: true, ct);
+            await RefreshUnderGateAsync(force: true, ct);
         }
         finally
         {
@@ -148,10 +148,10 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
     }
 
     // ------------ internal mechanics ------------
-    // *CoreAsync methods assume the caller holds _gate; they never take it, because
+    // *UnderGateAsync methods require the caller to hold _gate; they never take it, because
     // SemaphoreSlim is not reentrant (#110).
 
-    private async Task WarmCoreAsync(CancellationToken ct)
+    private async Task WarmUnderGateAsync(CancellationToken ct)
     {
         Directory.CreateDirectory(_opts.Directory);
 
@@ -175,10 +175,10 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
             }
         }
 
-        await RefreshCoreAsync(force: false, ct);
+        await RefreshUnderGateAsync(force: false, ct);
     }
 
-    private async Task RefreshCoreAsync(bool force, CancellationToken ct)
+    private async Task RefreshUnderGateAsync(bool force, CancellationToken ct)
     {
         var (payloadPath, metaPath) = _store.Paths();
         var http = _httpFactory.CreateClient("Sleeper");
@@ -195,6 +195,11 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
         {
             _log.LogInformation("players catalog not modified (etag={Etag})", _etag);
             await SleeperPlayersStore.WriteMetaAsync(metaPath, _etag, DateTimeOffset.UtcNow, ct);
+            // Cold start with a stale file: the disk payload is current but not yet in memory.
+            if (_snapshot is null)
+            {
+                await LoadSnapshotAsync(payloadPath, ct);
+            }
             return;
         }
 

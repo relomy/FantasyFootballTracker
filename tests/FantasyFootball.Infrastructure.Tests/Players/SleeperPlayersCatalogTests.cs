@@ -13,6 +13,24 @@ namespace FantasyFootball.Infrastructure.Tests.Players;
 
 public class FileBackedPlayersCatalogTests
 {
+    // #110: a cold GetSnapshotAsync must not re-enter the catalog's gate through WarmAsync.
+    private static readonly TimeSpan ColdLoadBound = TimeSpan.FromSeconds(10);
+
+    // Fresh temp directory; MaxAgeHours = 0 makes anything on disk stale.
+    private static SleeperStoreOptions StaleOptions() =>
+        new()
+        {
+            Directory = Path.Combine(
+                Path.GetTempPath(),
+                "fftracker-tests",
+                Guid.NewGuid().ToString("N")
+            ),
+            FileName = "players-nfl.json.gz",
+            MetaFileName = "players-nfl.meta.json",
+            Compressed = true,
+            MaxAgeHours = 0,
+        };
+
     private static (
         SleeperPlayersCatalog Catalog,
         StubHttpMessageHandler Stub,
@@ -83,9 +101,6 @@ public class FileBackedPlayersCatalogTests
         Assert.True(File.Exists(Path.Combine(dir, "players-nfl.meta.json")));
     }
 
-    // #110: a cold GetSnapshotAsync must not re-enter the catalog's gate through WarmAsync.
-    private static readonly TimeSpan ColdLoadBound = TimeSpan.FromSeconds(10);
-
     [Fact]
     public async Task Cold_snapshot_with_missing_file_downloads_without_warm()
     {
@@ -100,23 +115,8 @@ public class FileBackedPlayersCatalogTests
     [Fact]
     public async Task Cold_snapshot_with_stale_file_refreshes_without_warm()
     {
-        var opts = new SleeperStoreOptions
-        {
-            Directory = Path.Combine(
-                Path.GetTempPath(),
-                "fftracker-tests",
-                Guid.NewGuid().ToString("N")
-            ),
-            FileName = "players-nfl.json.gz",
-            MetaFileName = "players-nfl.meta.json",
-            Compressed = true,
-            MaxAgeHours = 0, // anything on disk is stale
-        };
-        var (seeder, _, _, seederHttp) = Build(opts: opts);
-        using (seederHttp)
-        {
-            await seeder.WarmAsync();
-        }
+        var opts = StaleOptions();
+        await SeedDiskAsync(opts);
 
         var (cat, _, _, http) = Build(opts: opts);
         using var ownedHttp = http;
@@ -124,6 +124,41 @@ public class FileBackedPlayersCatalogTests
         var snap = await cat.GetSnapshotAsync().WaitAsync(ColdLoadBound);
 
         Assert.True(snap.TryGet("p1", out _));
+    }
+
+    // API restart with a stale file and a stored etag: the 304 must still load the disk file.
+    [Fact]
+    public async Task Cold_snapshot_with_stale_file_not_modified_loads_from_disk()
+    {
+        var opts = StaleOptions();
+        await SeedDiskAsync(opts);
+
+        var (cat, stub, _, http) = Build(opts: opts);
+        using var ownedHttp = http;
+        stub.AddNotModified("v1/players/nfl", "\"tag-1\"");
+
+        var snap = await cat.GetSnapshotAsync().WaitAsync(ColdLoadBound);
+
+        Assert.Single(stub.RequestedPaths);
+        Assert.True(snap.TryGet("p1", out _));
+        Assert.True(snap.TryGet("p2", out _));
+    }
+
+    [Fact]
+    public async Task Concurrent_cold_snapshots_fetch_once()
+    {
+        var (cat, stub, _, http) = Build();
+        using var ownedHttp = http;
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        stub.ResponseGate = release.Task;
+
+        var first = cat.GetSnapshotAsync();
+        var second = cat.GetSnapshotAsync();
+        release.SetResult();
+        var snaps = await Task.WhenAll(first, second).WaitAsync(ColdLoadBound);
+
+        Assert.Single(stub.RequestedPaths);
+        Assert.All(snaps, s => Assert.True(s.TryGet("p1", out _)));
     }
 
     [Fact]
@@ -149,22 +184,8 @@ public class FileBackedPlayersCatalogTests
     [Fact]
     public async Task Stale_file_modified_replaces_snapshot()
     {
-        var (cat, stub, dir, http) = Build(
-            opts: new SleeperStoreOptions
-            {
-                // Keep defaults you rely on:
-                Directory = Path.Combine(
-                    Path.GetTempPath(),
-                    "fftracker-tests",
-                    Guid.NewGuid().ToString("N")
-                ),
-                FileName = "players-nfl.json.gz",
-                MetaFileName = "players-nfl.meta.json",
-                Compressed = true,
-                // Force refresh on every WarmAsync() call:
-                MaxAgeHours = 0,
-            }
-        );
+        // Stale options force a refresh on every WarmAsync() call.
+        var (cat, stub, _, http) = Build(opts: StaleOptions());
         using var ownedHttp = http;
         await cat.WarmAsync();
 
@@ -192,20 +213,8 @@ public class FileBackedPlayersCatalogTests
     [Fact]
     public async Task Detail_projection_parses_tier1_fields_from_payload()
     {
-        var (cat, stub, _, http) = Build(
-            opts: new SleeperStoreOptions
-            {
-                Directory = Path.Combine(
-                    Path.GetTempPath(),
-                    "fftracker-tests",
-                    Guid.NewGuid().ToString("N")
-                ),
-                FileName = "players-nfl.json.gz",
-                MetaFileName = "players-nfl.meta.json",
-                Compressed = true,
-                MaxAgeHours = 0, // force refresh so the seeded payload is used
-            }
-        );
+        // Stale options force a refresh so the seeded payload is used.
+        var (cat, stub, _, http) = Build(opts: StaleOptions());
         using var ownedHttp = http;
 
         stub.AddJson(
@@ -267,20 +276,7 @@ public class FileBackedPlayersCatalogTests
     [Fact]
     public async Task Search_preserves_ranked_projection_and_espn_mapping()
     {
-        var (cat, stub, _, http) = Build(
-            opts: new SleeperStoreOptions
-            {
-                Directory = Path.Combine(
-                    Path.GetTempPath(),
-                    "fftracker-tests",
-                    Guid.NewGuid().ToString("N")
-                ),
-                FileName = "players-nfl.json.gz",
-                MetaFileName = "players-nfl.meta.json",
-                Compressed = true,
-                MaxAgeHours = 0,
-            }
-        );
+        var (cat, stub, _, http) = Build(opts: StaleOptions());
         using var ownedHttp = http;
 
         stub.AddJson(
@@ -309,6 +305,16 @@ public class FileBackedPlayersCatalogTests
     }
 
     // --- helpers ---
+
+    // Writes the default payload and its meta (etag "tag-1") to opts.Directory, as a previous run would.
+    private static async Task SeedDiskAsync(SleeperStoreOptions opts)
+    {
+        var (seeder, _, _, seederHttp) = Build(opts: opts);
+        using (seederHttp)
+        {
+            await seeder.WarmAsync();
+        }
+    }
 
     private sealed class FakeFactory(HttpClient http) : IHttpClientFactory
     {
