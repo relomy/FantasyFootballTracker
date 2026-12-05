@@ -19,7 +19,7 @@ Drift is a signal the crosswalk entry may be wrong. Two distinct failures wear t
   authoritative crosswalk is rebuilt from Sleeper every snapshot, so this is rare and self-healing —
   and not fixable locally beyond declining the hit.
 - **Poisoned learned entry.** A prior name-match stuck the wrong same-named player into the learned
-  sidecar (see the "Learned crosswalk" provisional entry in `CONTEXT.md`). It is sticky and never
+  sidecar (see the "Learned crosswalk" provisional entry in `GLOSSARY.md`). It is sticky and never
   self-corrects — the more dangerous case, owned by issue #21.
 
 **The signal is not trustworthy as written.** ESPN maps team defenses to position `"DST"`
