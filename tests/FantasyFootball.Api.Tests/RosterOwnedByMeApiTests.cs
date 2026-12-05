@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 
 // Roster teams carry owned-by-me from the server (docs/adr/0005), decided by the same matcher as
-// the ownership endpoint. The fake Sleeper team r1 carries the tokens {u-alice, alice}.
+// the ownership endpoint. The fake Sleeper team r1 carries the tokens {1000000000000000001, u-alice}.
 public sealed class RosterOwnedByMeApiTests
 {
     private static async Task<JsonElement> RosterTeamAsync(string? sleeperIdentity)
@@ -29,7 +29,7 @@ public sealed class RosterOwnedByMeApiTests
     [Fact]
     public async Task Roster_team_is_owned_by_me_when_identity_matches_a_token()
     {
-        var team = await RosterTeamAsync(sleeperIdentity: "alice");
+        var team = await RosterTeamAsync(sleeperIdentity: "1000000000000000001");
 
         Assert.Equal("r1", team.GetProperty("teamId").GetString());
         Assert.True(team.GetProperty("ownedByMe").GetBoolean());
