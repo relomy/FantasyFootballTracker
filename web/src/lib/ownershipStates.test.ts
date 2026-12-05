@@ -110,6 +110,13 @@ describe("leagueStates", () => {
 });
 
 describe("ownedByViewingAsTeam", () => {
+  it("counts an owned verdict only on that league's Viewing-as team", () => {
+    const e = ownedBy("a", "t1");
+    expect(ownedByViewingAsTeam(e, viewingAs({ a: "t1" }))).toBe(true);
+    expect(ownedByViewingAsTeam(e, viewingAs({ a: "t2" }))).toBe(false);
+    expect(ownedByViewingAsTeam(e, NONE)).toBe(false);
+  });
+
   it("never counts a team id without an owned verdict", () => {
     const e = entry("a", {
       teamId: "t1",

@@ -79,8 +79,8 @@ league, team, and owner for each configured league.
 **League roster snapshot**. It is one league's answer; the headline **Availability** summarizes them
 across leagues. It takes one of three forms:
 
-- **Owned** — the player is on the league's roster. Carries the owning team only; whether that team
-  is **Owned-by-me** is decided separately, from the caller's identity.
+- **Owned** — the player is on the league's roster. Carries the owning team. Whether that team is
+  **Owned-by-me** is a separate answer, decided from the caller's identity and given alongside.
 - **Free** — the league's roster is complete and the player is not on it.
 - **Unknown** — the league's ownership cannot be determined, with a reason: an **Unavailable league**
   or an **Incomplete roster**.

@@ -8,7 +8,7 @@ type LeagueRef = { provider: string; leagueId: string };
 type TeamRef = { teamId: string; ownedByMe: boolean };
 
 /** Whether a team record says it is mine; false reads neutral, never "not mine". */
-const isMine = (t: TeamRef): boolean => t.ownedByMe === true;
+const isMine = (t: TeamRef): boolean => t.ownedByMe;
 
 const key = (l: LeagueRef) =>
   `fft-viewing-as:${encodeURIComponent(l.provider)}:${encodeURIComponent(l.leagueId)}`;
