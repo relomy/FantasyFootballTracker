@@ -389,8 +389,8 @@ describe("TrendingPlayersPage injury badges", () => {
     renderPage();
     const badges = (name: string) =>
       within(screen.getByText(name).closest("li")!)
-        .queryAllByRole("img", { name: /^Injury:/ })
-        .map((b) => b.getAttribute("aria-label"));
+        .queryAllByText(/^Injury: /)
+        .map((b) => b.textContent);
     expect(badges("Hurt Hal")).toEqual(["Injury: Doubtful"]);
     expect(badges("Fit Fred")).toEqual([]);
   });

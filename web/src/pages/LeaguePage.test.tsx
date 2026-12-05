@@ -206,8 +206,8 @@ describe("LeaguePage injury badges", () => {
   ];
   const badges = (el: HTMLElement) =>
     within(el)
-      .queryAllByRole("img", { name: /^Injury:/ })
-      .map((b) => b.getAttribute("aria-label"));
+      .queryAllByText(/^Injury: /)
+      .map((b) => b.textContent);
 
   it("badges injured players on my roster and leaves healthy ones bare", async () => {
     setup(injured());

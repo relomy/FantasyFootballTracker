@@ -380,8 +380,8 @@ describe("Players: injury badges", () => {
     player(id, { injuryStatus });
   const badges = (el: HTMLElement) =>
     within(el)
-      .queryAllByRole("img", { name: /^Injury:/ })
-      .map((b) => b.getAttribute("aria-label"));
+      .queryAllByText(/^Injury: /)
+      .map((b) => b.textContent);
   const rowOf = async (name: string) =>
     (await screen.findByText(name)).closest("li")!;
 

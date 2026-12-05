@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { InjuryBadge } from "./InjuryBadge";
 
-// Expected labels come from the agreed vocabulary (GLOSSARY.md "Injury status").
+// Labels for every code are pinned by lib/injury.test.ts against the shared fixture.
 describe("InjuryBadge", () => {
   it("renders nothing for a healthy player", () => {
     const { container } = render(<InjuryBadge status={null} />);
@@ -14,21 +14,15 @@ describe("InjuryBadge", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it.each([
-    ["Q", "Questionable"],
-    ["D", "Doubtful"],
-    ["O", "Out"],
-    ["IR", "Injured reserve"],
-    ["PUP", "Physically unable to perform"],
-    ["SUS", "Suspended"],
-    ["NA", "Not active"],
-    ["DNR", "Did not report"],
-    ["COV", "COVID-19 list"],
-  ])("shows %s with the full status as its label and title", (code, label) => {
-    render(<InjuryBadge status={code} />);
-    const badge = screen.getByRole("img", { name: `Injury: ${label}` });
-    expect(badge).toHaveTextContent(code);
-    expect(badge).toHaveAttribute("title", label);
+  it("shows the code, with the full status as hover title and screen-reader text", () => {
+    render(<InjuryBadge status="IR" />);
+    const spoken = screen.getByText("Injury: Injured reserve");
+    expect(spoken).toHaveClass("sr-only");
+    const badge = spoken.parentElement!;
+    expect(badge).toHaveAttribute("title", "Injured reserve");
+    expect(screen.getByText("IR")).toBeVisible();
+    expect(badge).not.toHaveAttribute("role");
+    expect(badge).not.toHaveAttribute("aria-label");
   });
 
   it("gives warn and serious statuses different tones", () => {
@@ -41,7 +35,7 @@ describe("InjuryBadge", () => {
       </>,
     );
     const tone = (label: string) =>
-      screen.getByRole("img", { name: `Injury: ${label}` }).className;
+      screen.getByText(`Injury: ${label}`).parentElement!.className;
     expect(tone("Questionable")).toBe(tone("Doubtful"));
     expect(tone("Out")).toBe(tone("Injured reserve"));
     expect(tone("Questionable")).not.toBe(tone("Out"));
