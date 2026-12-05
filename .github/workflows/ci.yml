@@ -23,6 +23,16 @@ jobs:
       - name: Test checker behavior
         run: python3 -m unittest tests.token_budget_checker_tests
 
+  deploy-script:
+    name: Deploy script
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Test deploy script against fake tools
+        run: python3 -m unittest tests.deploy_local_tests
+
   backend:
     name: Backend
     runs-on: ubuntu-latest
