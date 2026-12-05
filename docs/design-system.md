@@ -11,8 +11,8 @@ resolution: the values here win.
   mint (dark) accent, ported from prototype D as token values.
 - **Dark is designed, not inverted.** It has its own tinted surfaces, a brighter
   accent and lifted status hues. Both themes are contrast-checked against WCAG AA
-  (4.5:1) by `src/styles/tokens.test.ts`. The app opens in dark unless the user
-  chose otherwise.
+  (4.5:1) by `src/styles/tokens.test.ts`. The app follows the OS theme (System)
+  unless the user chose otherwise.
 - **Semantic over palette.** Components consume semantic tokens (`bg-card`,
   `text-muted-foreground`, `text-positive`) rather than hardcoded palette
   utilities (`bg-zinc-900`, `text-emerald-600`). Palette values live in exactly

@@ -14,6 +14,10 @@ Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 
 Single-context: one `GLOSSARY.md` + `docs/adr/` at repo root. See `docs/agents/domain.md`.
 
+### Code review
+
+Reviewers apply the judgement rules in `CODING_STANDARDS.md` to every diff.
+
 ### No .NET SDK in the sandbox
 
 Some sessions can't run `dotnet` at all — blocks CSharpier and both complexity gates. See `docs/agents/dotnet-sandbox.md`.
