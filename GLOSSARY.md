@@ -55,6 +55,10 @@ faithful record of individual transactions.
 league's rosters. It captures each league once in parallel, retains every team's owner identity
 tokens, indexes player ownership, and records whether each league's roster mapping is complete.
 
+**Unavailable league** — a configured league whose roster fetch failed, so the snapshot holds no
+teams for it. Distinct from a league that loaded with no teams: its ownership is unknown, never "not
+owned". See `docs/adr/0004`.
+
 **Trending player** — a canonical player returned by Sleeper's adds or drops activity signal for a
 chosen lookback window. Trending describes Sleeper-market activity, not ownership in any configured
 league.
