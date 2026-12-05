@@ -12,8 +12,10 @@ namespace FantasyFootball.Infrastructure.Players;
 public static class MatchConfidencePolicy
 {
     /// <summary>
-    /// Minimum lead over the runner-up to call a match unambiguous. Meta boosts alone (team +8,
-    /// pos +6) cannot clear this, so a match separated only by metadata is treated as Low.
+    /// Minimum lead over the runner-up to call a match unambiguous. Meta boosts alone
+    /// (<see cref="SleeperPlayerResolver.TeamMatchBoost"/> +
+    /// <see cref="SleeperPlayerResolver.PositionMatchBoost"/>) cannot clear this, so a match
+    /// separated only by metadata is treated as Low.
     /// </summary>
     public const int MinMargin = 20;
 
