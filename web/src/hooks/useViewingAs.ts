@@ -28,18 +28,19 @@ function writePick(league: LeagueRef, teamId: string | null): void {
   }
 }
 
-function resolve(teams: TeamRef[], pick: string | null): string | null {
+// Not "resolve": GLOSSARY.md reserves that verb for player id → player detail.
+function chooseTeam(teams: TeamRef[], pick: string | null): string | null {
   if (pick && teams.some((t) => t.teamId === pick)) return pick;
   const mine = teams.filter(isMine);
   return mine.length === 1 ? mine[0].teamId : null;
 }
 
-/** The Viewing-as team id in a league with these teams, or null when none resolves. */
+/** The Viewing-as team id in a league with these teams, or null when no team applies. */
 export function viewingAsTeam(
   league: LeagueRef,
   teams: TeamRef[],
 ): string | null {
-  return resolve(teams, readPick(league));
+  return chooseTeam(teams, readPick(league));
 }
 
 /** The Viewing-as team for one league, with the user's pick and clear actions. */
@@ -60,12 +61,12 @@ export function useViewingAs(league: LeagueRef, teams: TeamRef[]) {
   const setPick = useCallback(
     (teamId: string | null) => {
       writePick({ provider, leagueId }, teamId);
-      setState({ id: `${provider}:${leagueId}`, pick: teamId });
+      setState({ id, pick: teamId });
     },
-    [provider, leagueId],
+    [id, provider, leagueId],
   );
   const select = useCallback((teamId: string) => setPick(teamId), [setPick]);
   const clear = useCallback(() => setPick(null), [setPick]);
 
-  return { teamId: resolve(teams, pick), select, clear };
+  return { teamId: chooseTeam(teams, pick), select, clear };
 }

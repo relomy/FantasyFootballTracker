@@ -56,16 +56,21 @@ type Checks = {
   loading: boolean;
   failed: boolean;
   checked: number;
-  identified: boolean;
+  hasViewingAsTeam: boolean;
 };
 
 /** Honest empty copy: an empty result is only "none" when we could actually tell. */
-function emptyCopy({ loading, failed, checked, identified }: Checks): string {
+function emptyCopy({
+  loading,
+  failed,
+  checked,
+  hasViewingAsTeam,
+}: Checks): string {
   if (checked === 0) return "No rostered players are being dropped right now.";
   if (loading) return "Checking your rosters…";
   if (failed)
     return "Could not check your rosters, so we can't tell which dropped players are yours.";
-  if (identified) return "None of your players are being dropped.";
+  if (hasViewingAsTeam) return "None of your players are being dropped.";
   return "None of these matched your rosters. If you haven't picked a team under Viewing as (and no team identity is configured), we can't tell which players are yours.";
 }
 
@@ -103,7 +108,7 @@ export function BeingDropped({
     loading: [...owns, ...rosters].some((q) => q.isLoading),
     failed: [...owns, ...rosters].some((q) => q.isError),
     checked: candidates.length,
-    identified: [...teams.values()].some((id) => id !== null),
+    hasViewingAsTeam: [...teams.values()].some((id) => id !== null),
   };
   return (
     <TrendingList
