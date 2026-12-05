@@ -92,6 +92,26 @@ public sealed class SleeperApiClient
         }
     }
 
+    /// <summary>
+    /// The numeric <c>user_id</c> for a username (<c>GET /v1/user/{handle}</c>); null when Sleeper
+    /// has no such user (404, or a 200 with a null body) or returns no user_id.
+    /// </summary>
+    internal async Task<string?> GetUserIdAsync(string handle, CancellationToken ct)
+    {
+        var resp = await _http.GetAsync($"v1/user/{Uri.EscapeDataString(handle)}", ct);
+        if (resp.StatusCode == HttpStatusCode.NotFound)
+            return null;
+
+        resp.EnsureSuccessStatusCode();
+        await using var stream = await resp.Content.ReadAsStreamAsync(ct);
+        var user = await JsonSerializer.DeserializeAsync<SleeperUserLookup>(
+            stream,
+            _jsonOptions,
+            ct
+        );
+        return string.IsNullOrWhiteSpace(user?.user_id) ? null : user.user_id;
+    }
+
     /// <summary>Leagues a user belongs to for a season; empty when Sleeper returns 404.</summary>
     internal async Task<List<SleeperLeague>> GetUserLeaguesAsync(
         string userId,

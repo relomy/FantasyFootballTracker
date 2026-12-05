@@ -176,6 +176,7 @@ builder.Services.Configure<LeaguesOptions>(builder.Configuration.GetSection("Lea
 
 // Identity-aware ownership: MyTeams config (Sleeper handle/id; ESPN identity derives from Espn.Swid).
 builder.Services.Configure<MyTeamsOptions>(builder.Configuration.GetSection("MyTeams"));
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IMyTeamIdentity, MyTeamIdentity>();
 builder.Services.AddSingleton<OwnedByMeMatcher>();
 
@@ -375,10 +376,8 @@ app.MapGet(
             providerValidator.ValidateProvider(provider);
 
             var fantasyProvider = providerResolver.Resolve(provider);
-            var roster = matcher.WithOwnedByMe(
-                provider,
-                await fantasyProvider.GetRostersAsync(leagueId, ct)
-            );
+            var me = await matcher.ForAsync(provider, ct);
+            var roster = me.WithOwnedByMe(await fantasyProvider.GetRostersAsync(leagueId, ct));
 
             if (roster.Teams.Count == 0)
             {
