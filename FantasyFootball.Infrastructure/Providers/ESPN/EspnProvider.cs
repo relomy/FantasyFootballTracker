@@ -33,7 +33,7 @@ public sealed class EspnProvider(
         {
             raw = await client.GetLeagueAsync(_opts.Season, leagueId, ct).ConfigureAwait(false);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "ESPN GetLeagueAsync failed for {LeagueId}", leagueId);
         }
@@ -216,7 +216,7 @@ public sealed class EspnProvider(
                     .ConfigureAwait(false)
                 : await GetAllSeasonWaiversAsync(leagueId, ct).ConfigureAwait(false);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "ESPN GetTransactionsAsync failed for {LeagueId}", leagueId);
             return null;
@@ -234,7 +234,7 @@ public sealed class EspnProvider(
                 .GetLeagueWebsiteAsync(_opts.Season, leagueId, ct)
                 .ConfigureAwait(false);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(
                 ex,
@@ -400,7 +400,7 @@ public sealed class EspnProvider(
                     .GetWaiversAsync(_opts.Season, leagueId, period, ct)
                     .ConfigureAwait(false);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 logger.LogWarning(
                     ex,
