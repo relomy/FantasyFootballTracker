@@ -14,11 +14,21 @@ public sealed class SleeperPlayerResolver(
 {
     private const int MinAcceptScore = 60;
 
-    // Name-equality boosts. Suffixes (Jr./III) are ignored on both sides, so "Kenneth Walker" and
-    // "Kenneth Walker III" are one same-name collision for position/team to break (#103). A
-    // smaller extra boost rewards a suffix-exact match without letting it override position/team.
-    private const int SameNameBoost = 100;
-    private const int ExactNameBoost = 15;
+    // Namesakes are candidates whose name equals the query once Jr./Sr./II-V are stripped from both
+    // sides, so "Kenneth Walker" and "Kenneth Walker III" collide (#103). They score NamesakeBase
+    // instead of the ranker score, whose activity and name-prefix context would outweigh the
+    // metadata ESPN supplies; the ranker score only breaks exact ties. Invariants, pinned by
+    // SleeperPlayerResolverTests:
+    // - ExactNameBoost < min(TeamMatchBoost, PositionMatchBoost): any matching team or position
+    //   beats suffix-exactness, which only decides between otherwise-equal namesakes.
+    // - TeamMatchBoost + PositionMatchBoost < MatchConfidencePolicy.MinMargin <= that sum plus
+    //   ExactNameBoost: namesakes separated by metadata alone stay Low (#21); a suffix-exact name
+    //   backed by both team and position is confident.
+    // NamesakeBase exceeds any non-namesake score (ranker max 128 plus every boost below).
+    private const int NamesakeBase = 200;
+    internal const int ExactNameBoost = 5;
+    internal const int TeamMatchBoost = 8;
+    internal const int PositionMatchBoost = 7;
 
     public async Task<PlayerDto?> ResolveByInternalId(
         string playerId,
@@ -77,7 +87,13 @@ public sealed class SleeperPlayerResolver(
             return dstMatch;
         }
 
-        var query = new NameQuery(cleanedName, fullName.Trim(), position, desiredTeam, isDstQuery);
+        var query = new NameQuery(
+            cleanedName,
+            WithoutDots(fullName.Trim()),
+            position,
+            desiredTeam,
+            isDstQuery
+        );
         var scored = ScoreCandidates(snapshot.All, query);
         if (scored.Count == 0)
         {
@@ -167,31 +183,29 @@ public sealed class SleeperPlayerResolver(
     }
 
     /// <summary>
-    /// Scores every candidate against <paramref name="queryName"/>, boosting for team/position
-    /// matches, DST/DEF cross-mapping, and exact-name equality. Used for both the primary query
-    /// and the last-name-only retry.
+    /// Scores every candidate against the query name: namesakes on <see cref="NamesakeBase"/>,
+    /// others on the ranker score, then boosts for team/position matches and DST/DEF
+    /// cross-mapping. Used for both the primary query and the last-name-only retry.
     /// </summary>
-    private List<(PlayerLite P, int Score)> ScoreCandidates(
-        IEnumerable<PlayerLite> candidates,
-        NameQuery query
-    )
+    private List<Scored> ScoreCandidates(IEnumerable<PlayerLite> candidates, NameQuery query)
     {
-        var scored = new List<(PlayerLite P, int Score)>();
+        var scored = new List<Scored>();
 
         foreach (var p in candidates)
         {
-            var baseScore = ranker.Score(
+            var rankerScore = ranker.Score(
                 query.Name,
                 p.FullName,
                 p.Position ?? "UNK",
                 p.NflTeam ?? string.Empty
             );
-            if (baseScore == int.MinValue)
+            if (rankerScore == int.MinValue)
             {
                 continue;
             }
 
-            scored.Add((p, baseScore + ScoreBoost(p, query)));
+            var nameScore = NamesakeScore(p, query) ?? rankerScore;
+            scored.Add(new Scored(p, nameScore + ScoreBoost(p, query), rankerScore));
         }
 
         return scored;
@@ -205,7 +219,7 @@ public sealed class SleeperPlayerResolver(
         // prefer team match if provided
         if (MatchesTeam(p, desiredTeam))
         {
-            boost += 8;
+            boost += TeamMatchBoost;
         }
 
         // prefer same position
@@ -214,7 +228,7 @@ public sealed class SleeperPlayerResolver(
             && string.Equals(p.Position, position, StringComparison.OrdinalIgnoreCase)
         )
         {
-            boost += 6;
+            boost += PositionMatchBoost;
         }
 
         // DST/DEF handling: if query is DST/DEF, prefer DEF strongly and require team to mean more.
@@ -230,10 +244,14 @@ public sealed class SleeperPlayerResolver(
             }
         }
 
-        return boost + NameBoost(p, query);
+        return boost;
     }
 
-    private static int NameBoost(PlayerLite p, NameQuery query)
+    /// <summary>
+    /// Name score for a namesake of the query, or null when <paramref name="p"/> is not one.
+    /// A suffix-exact namesake (same written suffix, ignoring dots) gets <see cref="ExactNameBoost"/>.
+    /// </summary>
+    private static int? NamesakeScore(PlayerLite p, NameQuery query)
     {
         // Cheap prefix gate first: suffix stripping allocates, and this runs per candidate.
         if (
@@ -246,13 +264,20 @@ public sealed class SleeperPlayerResolver(
             )
         )
         {
-            return 0;
+            return null;
         }
 
-        return string.Equals(p.FullName, query.RawName, StringComparison.OrdinalIgnoreCase)
-            ? SameNameBoost + ExactNameBoost
-            : SameNameBoost;
+        return string.Equals(
+            WithoutDots(p.FullName),
+            query.ExactKey,
+            StringComparison.OrdinalIgnoreCase
+        )
+            ? NamesakeBase + ExactNameBoost
+            : NamesakeBase;
     }
+
+    private static string WithoutDots(string name) =>
+        name.Replace(".", string.Empty, StringComparison.Ordinal);
 
     private static bool MatchesTeam(PlayerLite p, string desiredTeam) =>
         !string.IsNullOrWhiteSpace(desiredTeam)
@@ -266,12 +291,11 @@ public sealed class SleeperPlayerResolver(
     /// Picks the highest-scoring candidate. Also returns the runner-up score so the confidence
     /// policy can tell a unique match from an ambiguous same-name pair.
     /// </summary>
-    private static ((PlayerLite P, int Score) Best, int RunnerUpScore) PickBest(
-        List<(PlayerLite P, int Score)> scored
-    )
+    private static (Scored Best, int RunnerUpScore) PickBest(List<Scored> scored)
     {
         var ordered = scored
             .OrderByDescending(s => s.Score)
+            .ThenByDescending(s => s.RankerScore)
             .ThenBy(s => s.P.FullName, StringComparer.OrdinalIgnoreCase)
             .ToList();
         int runnerUpScore = ordered.Count > 1 ? ordered[1].Score : int.MinValue;
@@ -282,7 +306,7 @@ public sealed class SleeperPlayerResolver(
     /// Last-name-only retry often fixes suffix mismatches (Jr./III). Only adopted if it scores
     /// higher than the original best match.
     /// </summary>
-    private ((PlayerLite P, int Score) Best, int RunnerUpScore)? RetryWithLastName(
+    private (Scored Best, int RunnerUpScore)? RetryWithLastName(
         PlayersSnapshot snapshot,
         NameQuery query,
         int currentBestScore
@@ -347,12 +371,15 @@ public sealed class SleeperPlayerResolver(
     }
 
     /// <param name="Name">Suffix-stripped query name scored against candidates.</param>
-    /// <param name="RawName">The ESPN name as given, for the suffix-exact boost.</param>
+    /// <param name="ExactKey">The ESPN name as given, minus dots, for the suffix-exact boost.</param>
     private sealed record NameQuery(
         string Name,
-        string RawName,
+        string ExactKey,
         string? Position,
         string DesiredTeam,
         bool IsDstQuery
     );
+
+    /// <param name="RankerScore">The fuzzy ranker's score, kept to break exact score ties.</param>
+    private readonly record struct Scored(PlayerLite P, int Score, int RankerScore);
 }
