@@ -65,12 +65,15 @@ class DeployLocalBuildRecordTests(DeployLocalHarness):
         self.assertEqual(self.build_record().read_text().strip(), self.head())
 
     def test_unknown_recorded_commit_builds_the_api(self):
-        self.build_record().write_text("0123456789abcdef0123456789abcdef01234567\n")
+        unknown = "0123456789abcdef0123456789abcdef01234567"
+        self.build_record().write_text(unknown + "\n")
         self.fake("curl", stdout="200")
 
         result = self.deploy()
 
         self.assertEqual(result.returncode, 0, result.stderr)
+        message = f"Commit {unknown} is not in this checkout: treating as changed"
+        self.assertIn(message, result.stdout)
         self.assertEqual(self.calls("dotnet"), [["dotnet", "build", "FantasyFootball.Api"]])
 
     def test_failed_api_build_is_not_recorded_so_the_next_deploy_builds_again(self):

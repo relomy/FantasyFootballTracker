@@ -174,6 +174,10 @@ changed() {
   local base=$1
   shift
   if [ "$base" = "$new_head" ]; then return 1; fi
+  if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+    echo "Commit ${base} is not in this checkout: treating as changed"
+    return 0
+  fi
   ! git diff --quiet "$base" "$new_head" -- "$@"
 }
 
