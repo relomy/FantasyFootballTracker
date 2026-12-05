@@ -92,6 +92,31 @@ public class QualifiedNameResolverTests
         Assert.Equal("Program.$TopLevelStatements", result);
     }
 
+    [Fact]
+    public void DeclaredNamesListEveryMemberUnderTheNameResolveGivesIt()
+    {
+        // Complexity-1 members draw no S1541 warning; the ratchet still needs to know they exist.
+        var declared = QualifiedNameResolver.DeclaredNames(Source, "Outer.cs");
+
+        Assert.Equal(
+            [
+                "My.App.Outer.Inner.InnerMethod",
+                "My.App.Outer.MethodWithLocalFunction",
+                "My.App.Outer.MethodWithLocalFunction.LocalHelper",
+                "My.App.Outer.TopMethod",
+            ],
+            declared.Order(StringComparer.Ordinal)
+        );
+    }
+
+    [Fact]
+    public void DeclaredNamesIncludeTopLevelStatementsSentinel()
+    {
+        var declared = QualifiedNameResolver.DeclaredNames("var x = 1;", "Program.cs");
+
+        Assert.Equal(["Program.$TopLevelStatements"], declared);
+    }
+
     private static (int Line, int Column) FindIdentifier(
         string source,
         string identifier,

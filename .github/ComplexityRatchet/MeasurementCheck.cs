@@ -21,6 +21,28 @@ public static class MeasurementCheck
     }
 
     /// <summary>
+    /// A failed build can still emit S1541 warnings for the projects it compiled; comparing
+    /// that partial output would pass or fail on incomplete data.
+    /// </summary>
+    public static void EnsureBuildSucceeded(int exitCode, string output, string label)
+    {
+        if (exitCode == 0)
+        {
+            return;
+        }
+
+        var errors = output
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(line => line.Contains(": error ", StringComparison.Ordinal))
+            .Distinct(StringComparer.Ordinal)
+            .Take(20);
+        throw new InvalidOperationException(
+            $"[{label}] the build failed with exit code {exitCode}, so its complexity "
+                + $"measurements are incomplete:\n{string.Join('\n', errors)}"
+        );
+    }
+
+    /// <summary>
     /// Changed files with no measured symbol, so the log names what the ratchet could not see:
     /// files of complexity-1 members only, interfaces, records, or deleted files.
     /// </summary>

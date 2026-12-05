@@ -2,24 +2,31 @@ using System.Diagnostics;
 
 namespace ComplexityRatchet;
 
-/// <summary>Runs a child process to completion and returns its standard output.</summary>
+public sealed record ProcessResult(int ExitCode, string Stdout, string Stderr);
+
+/// <summary>Runs child processes; the one wrapper for both git and dotnet.</summary>
 public static class ProcessRunner
 {
-    public static string Run(
+    /// <summary>Runs to completion and returns the exit code and output, failed or not.</summary>
+    public static ProcessResult Run(
         string workingDirectory,
         string fileName,
-        string arguments,
-        bool allowNonZeroExit = false,
+        IEnumerable<string> arguments,
         IReadOnlyDictionary<string, string>? environment = null
     )
     {
-        var psi = new ProcessStartInfo(fileName, arguments)
+        var psi = new ProcessStartInfo(fileName)
         {
             WorkingDirectory = workingDirectory,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
         };
+        foreach (var argument in arguments)
+        {
+            psi.ArgumentList.Add(argument);
+        }
+
         foreach (var (name, value) in environment ?? new Dictionary<string, string>())
         {
             psi.Environment[name] = value;
@@ -32,14 +39,28 @@ public static class ProcessRunner
         var stdout = process.StandardOutput.ReadToEnd();
         var stderr = stderrTask.GetAwaiter().GetResult();
         process.WaitForExit();
+        return new ProcessResult(process.ExitCode, stdout, stderr);
+    }
 
-        if (process.ExitCode != 0 && !allowNonZeroExit)
+    /// <summary>Runs git and returns its standard output; throws when git fails.</summary>
+    public static string Git(string workingDirectory, params string[] arguments) =>
+        GitWithEnvironment(workingDirectory, environment: null, arguments);
+
+    public static string GitWithEnvironment(
+        string workingDirectory,
+        IReadOnlyDictionary<string, string>? environment,
+        params string[] arguments
+    )
+    {
+        var result = Run(workingDirectory, "git", arguments, environment);
+        if (result.ExitCode != 0)
         {
             throw new InvalidOperationException(
-                $"{fileName} {arguments} failed with exit code {process.ExitCode}:\n{stdout}\n{stderr}"
+                $"git {string.Join(' ', arguments)} failed with exit code {result.ExitCode}: "
+                    + result.Stderr.Trim()
             );
         }
 
-        return stdout;
+        return result.Stdout;
     }
 }

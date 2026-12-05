@@ -22,6 +22,31 @@ public class MeasurementCheckTests
     }
 
     [Fact]
+    public void FailedBuild_FailsAndNamesTheErrors()
+    {
+        // A build with compile errors can still emit some S1541 warnings; measuring that
+        // partial output would compare incomplete maps.
+        const string output = """
+            Foo.cs(3,9): warning S1541: The Cyclomatic Complexity of this method is 2 which is greater than 1 authorized.
+            Foo.cs(7,5): error CS1002: ; expected
+            """;
+
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            MeasurementCheck.EnsureBuildSucceeded(exitCode: 1, output, label: "head")
+        );
+
+        Assert.Contains("[head]", error.Message, StringComparison.Ordinal);
+        Assert.Contains("CS1002", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("S1541", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SucceededBuild_Passes()
+    {
+        MeasurementCheck.EnsureBuildSucceeded(exitCode: 0, output: string.Empty, label: "head");
+    }
+
+    [Fact]
     public void ChangedFileWithoutMeasuredSymbols_IsNamed()
     {
         var changed = new[] { "Api/Measured.cs", "Api/Interface.cs" };

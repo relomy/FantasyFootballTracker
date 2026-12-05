@@ -13,8 +13,9 @@ public static class WorkingTreeSnapshot
     /// </summary>
     public static string Create(string repoRoot)
     {
-        var head = Git(repoRoot, "rev-parse HEAD");
-        if (Git(repoRoot, "status --porcelain --untracked-files=all").Length == 0)
+        var head = ProcessRunner.Git(repoRoot, "rev-parse", "HEAD").Trim();
+        var status = ProcessRunner.Git(repoRoot, "status", "--porcelain", "--untracked-files=all");
+        if (status.Length == 0)
         {
             return head;
         }
@@ -34,24 +35,26 @@ public static class WorkingTreeSnapshot
 
         try
         {
-            Git(repoRoot, "read-tree HEAD", environment);
-            Git(repoRoot, "add --all", environment);
-            var tree = Git(repoRoot, "write-tree", environment);
+            Git("read-tree", "HEAD");
+            Git("add", "--all");
+            var tree = Git("write-tree");
             return Git(
-                repoRoot,
-                $"-c commit.gpgsign=false commit-tree {tree} -p {head} -m \"complexity ratchet working-tree snapshot\"",
-                environment
+                "-c",
+                "commit.gpgsign=false",
+                "commit-tree",
+                tree,
+                "-p",
+                head,
+                "-m",
+                "complexity ratchet working-tree snapshot"
             );
         }
         finally
         {
             File.Delete(indexFile);
         }
-    }
 
-    private static string Git(
-        string repoRoot,
-        string arguments,
-        IReadOnlyDictionary<string, string>? environment = null
-    ) => ProcessRunner.Run(repoRoot, "git", arguments, environment: environment).Trim();
+        string Git(params string[] arguments) =>
+            ProcessRunner.GitWithEnvironment(repoRoot, environment, arguments).Trim();
+    }
 }

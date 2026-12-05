@@ -2,68 +2,52 @@ namespace ComplexityRatchet.Tests;
 
 public sealed class WorkingTreeSnapshotTests : IDisposable
 {
-    private readonly string _repo = Directory
-        .CreateTempSubdirectory("working-tree-snapshot-")
-        .FullName;
+    private readonly TempGitRepo _repo = new();
 
-    public WorkingTreeSnapshotTests()
-    {
-        Git("init --quiet");
-        File.WriteAllText(Path.Combine(_repo, "a.txt"), "one");
-        Git("add a.txt");
-        Git(
-            "-c user.name=test -c user.email=test@example.com -c commit.gpgsign=false "
-                + "commit --quiet --no-verify -m base"
-        );
-    }
-
-    public void Dispose() => Directory.Delete(_repo, recursive: true);
+    public void Dispose() => _repo.Dispose();
 
     [Fact]
     public void CleanTree_ReturnsHead()
     {
-        Assert.Equal(Git("rev-parse HEAD"), WorkingTreeSnapshot.Create(_repo));
+        Assert.Equal(_repo.Git("rev-parse", "HEAD"), WorkingTreeSnapshot.Create(_repo.Root));
     }
 
     [Fact]
     public void DirtyTree_SnapshotHoldsUncommittedAndUntrackedFiles()
     {
         // #111: the ratchet compared committed history only, so uncommitted edits passed.
-        File.WriteAllText(Path.Combine(_repo, "a.txt"), "two");
-        File.WriteAllText(Path.Combine(_repo, "b.txt"), "new");
+        _repo.Write("a.txt", "two");
+        _repo.Write("b.txt", "new");
 
-        var snapshot = WorkingTreeSnapshot.Create(_repo);
+        var snapshot = WorkingTreeSnapshot.Create(_repo.Root);
 
-        Assert.Equal("two", Git($"show {snapshot}:a.txt"));
-        Assert.Equal("new", Git($"show {snapshot}:b.txt"));
-        Assert.Equal(Git("rev-parse HEAD"), Git($"rev-parse {snapshot}^"));
+        Assert.Equal("two", _repo.Git("show", $"{snapshot}:a.txt"));
+        Assert.Equal("new", _repo.Git("show", $"{snapshot}:b.txt"));
+        Assert.Equal(_repo.Git("rev-parse", "HEAD"), _repo.Git("rev-parse", $"{snapshot}^"));
     }
 
     [Fact]
     public void DirtyTree_SnapshotOmitsDeletedFiles()
     {
-        File.Delete(Path.Combine(_repo, "a.txt"));
-        File.WriteAllText(Path.Combine(_repo, "c.txt"), "added");
+        File.Delete(Path.Combine(_repo.Root, "a.txt"));
+        _repo.Write("c.txt", "added");
 
-        var snapshot = WorkingTreeSnapshot.Create(_repo);
+        var snapshot = WorkingTreeSnapshot.Create(_repo.Root);
 
-        Assert.Equal("c.txt", Git($"ls-tree --name-only {snapshot}"));
+        Assert.Equal("c.txt", _repo.Git("ls-tree", "--name-only", snapshot));
     }
 
     [Fact]
     public void DirtyTree_LeavesIndexAndBranchUntouched()
     {
-        File.WriteAllText(Path.Combine(_repo, "a.txt"), "two");
-        File.WriteAllText(Path.Combine(_repo, "b.txt"), "new");
-        var headBefore = Git("rev-parse HEAD");
-        var statusBefore = Git("status --porcelain");
+        _repo.Write("a.txt", "two");
+        _repo.Write("b.txt", "new");
+        var headBefore = _repo.Git("rev-parse", "HEAD");
+        var statusBefore = _repo.Git("status", "--porcelain");
 
-        WorkingTreeSnapshot.Create(_repo);
+        WorkingTreeSnapshot.Create(_repo.Root);
 
-        Assert.Equal(headBefore, Git("rev-parse HEAD"));
-        Assert.Equal(statusBefore, Git("status --porcelain"));
+        Assert.Equal(headBefore, _repo.Git("rev-parse", "HEAD"));
+        Assert.Equal(statusBefore, _repo.Git("status", "--porcelain"));
     }
-
-    private string Git(string arguments) =>
-        ProcessRunner.Run(_repo, "git", arguments).TrimEnd('\n');
 }
