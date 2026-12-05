@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Template for the API launchd job. scripts/deploy-local.sh fills the @...@ placeholders;
+     @HOST_ENV@ becomes the host config file's values. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>@LABEL@</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>@DOTNET@</string>
+    <string>run</string>
+    <string>--project</string>
+    <string>@CHECKOUT@/FantasyFootball.Api</string>
+    <string>--no-build</string>
+    <string>--urls</string>
+    <string>http://127.0.0.1:5231</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>@CHECKOUT@</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>ASPNETCORE_ENVIRONMENT</key>
+    <string>Development</string>
+    @HOST_ENV@
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>@LOG@</string>
+  <key>StandardErrorPath</key>
+  <string>@LOG@</string>
+</dict>
+</plist>

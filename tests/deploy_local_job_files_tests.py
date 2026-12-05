@@ -1,0 +1,238 @@
+"""Deploy tests for the launchd job files and log files (#133); see tests/deploy_local_tests.py."""
+
+import os
+import shutil
+import unittest
+from pathlib import Path
+
+from tests.deploy_local_harness import (
+    API_LABEL,
+    HEALTH,
+    HOST_CONFIG,
+    JOB_GONE,
+    JOB_TEMPLATES,
+    SITE,
+    WEB_LABEL,
+    DeployLocalHarness,
+)
+
+LOG_LIMIT = 10 * 1024 * 1024
+
+
+class DeployLocalJobFilesTests(DeployLocalHarness):
+    def push_api_template_change(self):
+        template = (JOB_TEMPLATES / "api.plist.in").read_text()
+        return self.push_change({"scripts/launchd/api.plist.in": template + "<!-- v2 -->\n"}, "job")
+    def test_deploy_writes_both_job_files_from_the_templates_with_host_paths(self):
+        # Every deploy rewrites both files, whatever is there.
+        self.plist(API_LABEL).unlink()
+        self.plist(WEB_LABEL).write_text("hand edit\n")
+        self.fake("curl", stdout="200")
+
+        result = self.deploy()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        jobs = {label: self.job_file(label) for label in (API_LABEL, WEB_LABEL)}
+        for label, job in jobs.items():
+            self.assertNotIn("/dev/null", self.plist(label).read_text())
+            self.assertEqual(job["Label"], label)
+            self.assertIs(job["RunAtLoad"], True)
+            self.assertIs(job["KeepAlive"], True)
+        api, web = jobs[API_LABEL], jobs[WEB_LABEL]
+        self.assertEqual(
+            api["ProgramArguments"],
+            [
+                str(self.fakes / "dotnet"),
+                *("run", "--project", str(self.live / "FantasyFootball.Api"), "--no-build"),
+                *("--urls", "http://127.0.0.1:5231"),
+            ],
+        )
+        self.assertEqual(api["WorkingDirectory"], str(self.live))
+        self.assertEqual(api["StandardOutPath"], str(self.log("api.log")))
+        self.assertEqual(api["StandardErrorPath"], str(self.log("api.log")))
+        self.assertEqual(
+            web["ProgramArguments"],
+            [
+                str(self.fakes / "node"),
+                str(self.live / "web/node_modules/vite/bin/vite.js"),
+                *("--host", "127.0.0.1"),
+            ],
+        )
+        self.assertEqual(web["WorkingDirectory"], str(self.live / "web"))
+        self.assertEqual(web["StandardOutPath"], str(self.log("web.log")))
+        self.assertEqual(web["StandardErrorPath"], str(self.log("web.log")))
+
+    def test_host_config_values_become_environment_variables_of_both_jobs(self):
+        self.fake("curl", stdout="200")
+
+        result = self.deploy()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        host = {"WEB_ALLOWED_HOSTS": "host.example.ts.net", "MyTeams__sleeper": "example_handle"}
+        self.assertEqual(
+            self.job_file(API_LABEL)["EnvironmentVariables"],
+            {"ASPNETCORE_ENVIRONMENT": "Development", **host},
+        )
+        self.assertEqual(self.job_file(WEB_LABEL)["EnvironmentVariables"], host)
+
+    def test_host_config_values_are_xml_escaped_and_empty_values_left_unset(self):
+        (self.live / HOST_CONFIG).write_text("WEB_ALLOWED_HOSTS=a&b<c>\nMyTeams__sleeper=\n")
+        self.fake("curl", stdout="200")
+
+        result = self.deploy()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            self.job_file(WEB_LABEL)["EnvironmentVariables"], {"WEB_ALLOWED_HOSTS": "a&b<c>"}
+        )
+
+    def test_changed_api_job_file_restarts_the_api_without_a_build(self):
+        self.push_api_template_change()
+        self.fake("curl", stdout="200")
+
+        result = self.deploy()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        wrote = f"Wrote {self.plist(API_LABEL)} from scripts/launchd/api.plist.in (changed)"
+        self.assertIn(wrote, result.stdout)
+        self.assertIn("API job file changed: restarting the API without a build", result.stdout)
+        self.assertEqual(
+            self.calls("launchctl", "npm", "dotnet"),
+            [*self.restart_calls(API_LABEL), *self.restart_calls(WEB_LABEL)],
+        )
+
+    def test_dry_run_shows_a_changed_job_file_and_its_restart_without_writing_it(self):
+        head = self.head()
+        before = self.plist(API_LABEL).read_text()
+        upstream = self.push_api_template_change()
+        self.git(self.live, "fetch", "-q")
+
+        result = self.deploy("--dry-run")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            result.stdout.splitlines(),
+            [
+                f"[dry-run] git pull --ff-only (comparing {head[:7]} with upstream {upstream[:7]})",
+                "web/package-lock.json unchanged: skipping npm ci",
+                *self.dry_run_write_jobs("changed", "unchanged"),
+                "API job file changed: restarting the API without a build",
+                *self.dry_run_restart(API_LABEL),
+                *self.dry_run_restart(WEB_LABEL),
+                f"[dry-run] smoke check {SITE} and {HEALTH}",
+            ],
+        )
+        self.assertEqual(self.plist(API_LABEL).read_text(), before)
+        self.assertEqual(self.calls(), [])
+
+    def test_failed_smoke_check_shows_the_tail_of_the_jobs_log_file(self):
+        # launchd reports the paths the generated job file set; the job has written its log.
+        job = self.job_file(WEB_LABEL)
+        log = Path(job["StandardOutPath"])
+        log.write_text("".join(f"web {n}\n" for n in range(1, 26)))
+        state = (
+            f"{WEB_LABEL} = {{\n\tstate = running\n\tstdout path = {job['StandardOutPath']}\n"
+            f"\tstderr path = {job['StandardErrorPath']}\n\tlast exit code = 1\n}}\n"
+        )
+        self.fake_in_turn("launchctl print", JOB_GONE, {"stdout": state})
+        self.fake("curl", stdout="502")
+
+        result = self.deploy()
+
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(
+            result.stderr.splitlines()[2:],
+            [
+                "  state = running",
+                "  last exit code = 1",
+                "  properties = (not reported)",
+                f"  log: last 20 lines of {self.log('web.log')}:",
+                *(f"    web {n}" for n in range(6, 26)),
+                "Likely fix: find the cause in the log above, fix it, then re-run"
+                " scripts/deploy-local.sh.",
+            ],
+        )
+
+    def test_runtime_missing_from_path_refuses_deploy_naming_it(self):
+        path = self.env["PATH"]
+        for tool in ("node", "dotnet"):
+            with self.subTest(tool=tool):
+                # One directory links every command on PATH except the tool, fakes first.
+                mirror = self.fakes.parent / f"path-without-{tool}"
+                mirror.mkdir()
+                for directory in filter(os.path.isdir, path.split(os.pathsep)):
+                    for entry in os.scandir(directory):
+                        link = mirror / entry.name
+                        if entry.name != tool and not link.is_symlink():
+                            link.symlink_to(entry.path)
+                self.env["PATH"] = str(mirror)
+
+                result = self.deploy()
+
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(
+                    result.stderr.splitlines(),
+                    [
+                        f"Refusing to deploy: {tool} is not on PATH; the launchd job files run it"
+                        " by its full path.",
+                    ],
+                )
+                self.assertEqual(self.calls(), [])
+
+    def test_deploy_creates_the_log_directory_before_registering_jobs(self):
+        shutil.rmtree(self.log(""))
+        self.fake("curl", stdout="200")
+
+        result = self.deploy()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(self.log("").is_dir())
+        lines = result.stdout.splitlines()
+        self.assertLess(
+            lines.index(f"+ mkdir -p {self.log('')}"),
+            lines.index(f"+ launchctl bootstrap gui/{os.getuid()} {self.plist(WEB_LABEL)}"),
+        )
+
+    def test_logs_of_stopped_jobs_rotate_at_10_mb_keeping_3_files(self):
+        self.log("").mkdir(exist_ok=True)
+        web = self.log("web.log")
+        web.write_bytes(b"w" * LOG_LIMIT)
+        Path(f"{web}.1").write_text("older\n")
+        Path(f"{web}.2").write_text("oldest\n")
+        # Nothing upstream, so the API keeps running and its log stays open: no rotation.
+        self.log("api.log").write_bytes(b"a" * LOG_LIMIT)
+        self.fake("curl", stdout="200")
+
+        result = self.deploy()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            sorted(p.name for p in self.log("").iterdir()), ["api.log", "web.log.1", "web.log.2"]
+        )
+        self.assertEqual(Path(f"{web}.1").stat().st_size, LOG_LIMIT)
+        self.assertEqual(Path(f"{web}.2").read_text(), "older\n")
+        self.assertEqual(self.log("api.log").stat().st_size, LOG_LIMIT)
+        lines = result.stdout.splitlines()
+        self.assertEqual(
+            lines[lines.index(f"+ launchctl bootout {self.uid_target(WEB_LABEL)}") + 1 :][:3],
+            [
+                f"+ mv {web}.1 {web}.2",
+                f"+ mv {web} {web}.1",
+                f"+ launchctl bootstrap gui/{os.getuid()} {self.plist(WEB_LABEL)}",
+            ],
+        )
+
+    def test_log_under_10_mb_is_not_rotated(self):
+        self.log("").mkdir(exist_ok=True)
+        self.log("web.log").write_bytes(b"w" * (LOG_LIMIT - 1))
+        self.fake("curl", stdout="200")
+
+        result = self.deploy()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([p.name for p in self.log("").iterdir()], ["web.log"])
+        self.assertNotIn("+ mv", result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

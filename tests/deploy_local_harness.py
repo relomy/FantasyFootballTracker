@@ -1,13 +1,15 @@
 """Harness for tests/deploy_local_tests.py: runs scripts/deploy-local.sh against a temporary live
 checkout.
 
-Fake launchctl, npm, dotnet, curl and sleep come first on PATH. Each records its arguments and
-working directory, then answers as the test configured it. HOME points into the temporary
-directory, so nothing reaches the real launchd jobs, LaunchAgents folder or live checkout.
+Fake launchctl, npm, dotnet, node, curl and sleep come first on PATH. Each records its arguments
+and working directory, then answers as the test configured it. HOME points into the temporary
+directory, so nothing reaches the real launchd jobs, LaunchAgents folder, logs or live checkout.
+setUp deploys once, so each test starts from a deployed host with job files and a log directory.
 """
 
 import json
 import os
+import plistlib
 import shutil
 import subprocess
 import sys
@@ -17,7 +19,8 @@ from pathlib import Path
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "deploy-local.sh"
-FAKED_TOOLS = ("launchctl", "npm", "dotnet", "curl", "sleep")
+JOB_TEMPLATES = SCRIPT.parent / "launchd"
+FAKED_TOOLS = ("launchctl", "npm", "dotnet", "curl", "sleep", "node")
 WEB_LABEL = "com.relomy.fantasyfootball-web"
 API_LABEL = "com.relomy.fantasyfootball-api"
 SITE = "http://127.0.0.1:5173/"
@@ -76,6 +79,8 @@ SEED_FILES = {
     "web/vite.config.ts": "export default {}\n",
     "FantasyFootball.Api/Program.cs": "// api\n",
     "FantasyFootball.Api/appsettings.Development.json": "{}\n",
+    # The live checkout deploys the job templates it pulled, so seed the real ones.
+    **{f"scripts/launchd/{p.name}": p.read_text() for p in JOB_TEMPLATES.glob("*.plist.in")},
 }
 HOST_CONFIG = "host-config.env"
 HOST_CONFIG_TEXT = (
@@ -100,7 +105,6 @@ class DeployLocalHarness(unittest.TestCase):
         self.fakes.mkdir()
         # By default a job unloads as soon as it is booted out.
         self.config: dict[str, dict | list] = {"launchctl print": JOB_GONE}
-        self.save_config()
         for tool in FAKED_TOOLS:
             path = self.fakes / tool
             path.write_text(FAKE_TOOL.format(python=sys.executable))
@@ -123,6 +127,14 @@ class DeployLocalHarness(unittest.TestCase):
         self.live = root / "live"
         self.git(root, "clone", "-q", str(self.origin), str(self.live))
         (self.live / HOST_CONFIG).write_text(HOST_CONFIG_TEXT)
+        # Start from a host that has deployed before: job files written, log directory created.
+        self.fake("curl", stdout="200")
+        result = self.deploy()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for state in ("calls.jsonl", "counts.json"):
+            (self.fakes / state).unlink(missing_ok=True)
+        self.config = {"launchctl print": JOB_GONE}
+        self.save_config()
 
     def tearDown(self):
         self.temporary.cleanup()
@@ -198,10 +210,29 @@ class DeployLocalHarness(unittest.TestCase):
     def plist(self, label):
         return self.home / "Library" / "LaunchAgents" / f"{label}.plist"
 
+    def job_file(self, label):
+        """The generated launchd job file, parsed; parsing fails on invalid XML."""
+        with self.plist(label).open("rb") as handle:
+            return plistlib.load(handle)
+
+    def log(self, name):
+        return self.home / "Library" / "Logs" / "FantasyFootballTracker" / name
+
+    def dry_run_write_jobs(self, api_state, web_state):
+        """Dry-run lines for writing both job files, then creating the log directory."""
+        write = "[dry-run] write {} from scripts/launchd/{}.plist.in ({})"
+        return [
+            write.format(self.plist(API_LABEL), "api", api_state),
+            write.format(self.plist(WEB_LABEL), "web", web_state),
+            f"[dry-run] mkdir -p {self.log('')}",
+        ]
+
     def dry_run_restart(self, label):
         target = self.uid_target(label)
+        log = self.log("api.log" if label == API_LABEL else "web.log")
         return [
             f"[dry-run] launchctl bootout {target}",
             f"[dry-run] wait up to 30s until launchctl print {target} finds no job",
+            f"[dry-run] rotate {log} if it has reached 10 MB, keeping 3 files",
             f"[dry-run] launchctl bootstrap gui/{os.getuid()} {self.plist(label)}",
         ]

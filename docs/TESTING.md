@@ -64,15 +64,18 @@ and CA2200, respectively. Remove the probes and repeat the builds; no probe belo
 
 ## Deploy script
 
-`tests/deploy_local_tests.py` runs `scripts/deploy-local.sh` against a temporary live checkout
-cloned from a temporary origin; `tests/deploy_local_harness.py` builds that setup. Fake `launchctl`, `npm`, `dotnet`, `curl` and `sleep` come first on
-`PATH`, record each call in order, and can be set per test to print output or fail; `HOME` is
-temporary too. Tests assert only on recorded calls, exit codes and printed messages, so they never
-reach the real launchd jobs, LaunchAgents folder or live checkout. It needs Python 3, Git and bash,
-and CI's Deploy script job runs it on every workflow invocation. Run it from the repository root:
+`tests/deploy_local_tests.py` and `tests/deploy_local_job_files_tests.py` (job files and logs) run
+`scripts/deploy-local.sh` against a temporary live checkout cloned from a temporary origin, after
+one baseline deploy; `tests/deploy_local_harness.py` builds that setup. Fake `launchctl`, `npm`,
+`dotnet`, `node`, `curl` and `sleep` come first on `PATH`, record each call in order, and can be
+set per test to print output or fail; `HOME` is temporary too. Tests assert only on recorded calls,
+exit codes, printed messages and the files deploy writes under `HOME`, so they never reach the
+real launchd jobs, LaunchAgents folder, logs or live checkout. They need Python 3, Git and bash,
+and CI's Deploy script job runs them on every workflow invocation. Run them from the repository
+root:
 
 ```sh
-python3 -m unittest tests.deploy_local_tests
+python3 -m unittest tests.deploy_local_tests tests.deploy_local_job_files_tests
 ```
 
 A deploy behaviour change updates these tests in the same diff, test first.

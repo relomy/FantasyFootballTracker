@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# Deploy the live checkout: fast-forward it, rebuild what changed, restart launchd agents.
+# Deploy the live checkout: fast-forward it, rebuild what changed, write the launchd job files,
+# rotate logs and restart launchd agents.
 # See docs/agents/local-hosting.md. Run `scripts/deploy-local.sh --help` for details.
 set -euo pipefail
+# Bash 5.2 expands & in a ${var//pattern/replacement} replacement; job files need it literal.
+shopt -u patsub_replacement 2>/dev/null || true
 
 WEB_LABEL="com.relomy.fantasyfootball-web"
 API_LABEL="com.relomy.fantasyfootball-api"
@@ -12,6 +15,10 @@ HOST_CONFIG="host-config.env"
 HOST_CONFIG_KEYS=("WEB_ALLOWED_HOSTS" "MyTeams__sleeper")
 # Seconds to wait for a booted-out job to leave launchd; launchd itself waits 20s before SIGKILL.
 UNLOAD_TIMEOUT=30
+# A job's log rotates at deploy, while the job is stopped, once it reaches this size; rotation
+# keeps this many files: <role>.log, <role>.log.1 and so on.
+LOG_MAX_MB=10
+LOG_KEEP=3
 # Paths whose change means the API needs a rebuild and restart.
 BACKEND_PATHS=("FantasyFootball.Api" "FantasyFootball.Application" "FantasyFootball.Infrastructure" "*.sln" "*.slnx" "Directory.*.props" "global.json" "nuget.config")
 
@@ -23,22 +30,29 @@ Deploys the live checkout (the primary clone served by launchd). Run it from the
 
 Flags:
   --dry-run   Run step 1's checks, then print what each step would do without
-              pulling, building, restarting or smoke-checking. Compares HEAD with the
-              already-fetched upstream, so run \`git fetch\` first for a current answer.
+              pulling, building, writing, rotating, restarting or smoke-checking. Compares
+              HEAD with the already-fetched upstream, so run \`git fetch\` first for a
+              current answer.
   --help      Show this text.
 
 Steps:
   1. Refuse if git reports any modified tracked file (never stashes, resets or commits),
-     or if ${HOST_CONFIG} is missing or has a line other than KEY=value with a known
-     key (${HOST_CONFIG_KEYS[*]}); blank and # lines are allowed.
+     if ${HOST_CONFIG} is missing or has a line other than KEY=value with a known
+     key (${HOST_CONFIG_KEYS[*]}; blank and # lines are allowed), or if node or dotnet
+     is not on PATH.
   2. git pull --ff-only.
   3. npm ci in web/, only if web/package-lock.json changed between old and new HEAD.
-  4. dotnet build FantasyFootball.Api, then restart the API agent, only if backend
-     files changed (${BACKEND_PATHS[*]}).
-  5. Always restart the web agent. A restart is launchctl bootout gui/<uid>/<label>, a
-     wait of up to ${UNLOAD_TIMEOUT}s for launchd to drop the job, then launchctl bootstrap
-     gui/<uid> ~/Library/LaunchAgents/<label>.plist.
-  6. Smoke check: ${BASE_URL}/ (web agent) and ${BASE_URL}${API_ROUTE} (API agent) must
+  4. dotnet build FantasyFootball.Api, only if backend files changed (${BACKEND_PATHS[*]}).
+  5. Write both job files, ~/Library/LaunchAgents/<label>.plist, from scripts/launchd/
+     (api|web).plist.in: paths to node, dotnet, this checkout and the job's log file, plus
+     every non-empty ${HOST_CONFIG} value as an environment variable. Create the log
+     directory, ~/Library/Logs/FantasyFootballTracker.
+  6. Restart the API agent, only if backend files or its job file changed.
+  7. Always restart the web agent. A restart is launchctl bootout gui/<uid>/<label>, a
+     wait of up to ${UNLOAD_TIMEOUT}s for launchd to drop the job, rotating the job's
+     log (api.log or web.log) once it has reached ${LOG_MAX_MB} MB, keeping ${LOG_KEEP}
+     files, then launchctl bootstrap gui/<uid> ~/Library/LaunchAgents/<label>.plist.
+  8. Smoke check: ${BASE_URL}/ (web agent) and ${BASE_URL}${API_ROUTE} (API agent) must
      return 200. On failure, print the failed agent's launchd state, last exit code,
      log tail and likely fix.
 
@@ -76,7 +90,7 @@ run() {
 repo_root=$(git rev-parse --show-toplevel)
 cd "$repo_root"
 
-# 1. Dirty-tree guard (untracked files are ignored), then the host config file.
+# 1. Dirty-tree guard (untracked files are ignored), then the host config file and runtimes.
 unexpected=()
 while IFS= read -r line; do
   [ -n "$line" ] || continue
@@ -97,6 +111,8 @@ if [ ! -f "$host_config" ]; then
   exit 1
 fi
 line_no=0
+host_keys=()
+host_values=()
 while IFS= read -r line || [ -n "$line" ]; do
   line_no=$((line_no + 1))
   case "$line" in "" | "#"*) continue ;; esac
@@ -109,7 +125,23 @@ while IFS= read -r line || [ -n "$line" ]; do
       "(${HOST_CONFIG_KEYS[*]})." >&2
     exit 1
   fi
+  # An empty value leaves the variable unset.
+  if [ -n "${line#*=}" ]; then
+    host_keys+=("${line%%=*}")
+    host_values+=("${line#*=}")
+  fi
 done <"$host_config"
+
+# The job files run node and dotnet by full path: Homebrew's stable symlink, when on PATH.
+for tool in node dotnet; do
+  if ! command -v "$tool" >/dev/null; then
+    echo "Refusing to deploy: ${tool} is not on PATH; the launchd job files run it by its" \
+      "full path." >&2
+    exit 1
+  fi
+done
+node_bin=$(command -v node)
+dotnet_bin=$(command -v dotnet)
 
 # 2. Fast-forward.
 old_head=$(git rev-parse HEAD)
@@ -135,12 +167,68 @@ fi
 
 uid=$(id -u)
 agents_dir="${HOME}/Library/LaunchAgents"
+log_dir="${HOME}/Library/Logs/FantasyFootballTracker"
+
+xml_escape() {
+  local value=$1
+  value=${value//&/&amp;}
+  value=${value//</&lt;}
+  printf '%s' "${value//>/&gt;}"
+}
+
+# The host config values as plist dict entries, for the templates' @HOST_ENV@ line.
+host_env=""
+indent=$'\n    '
+for ((i = 0; i < ${#host_keys[@]}; i++)); do
+  host_env+="${host_env:+$indent}<key>$(xml_escape "${host_keys[i]}")</key>"
+  host_env+="${indent}<string>$(xml_escape "${host_values[i]}")</string>"
+done
+
+# Fill scripts/launchd/<role>.plist.in, as of the deployed commit, with this host's details and
+# write it as the job's launchd file. Sets job_changed to 1 when the file's content changed.
+write_job() {
+  local label=$1 role=$2 template="scripts/launchd/$2.plist.in" plist="${agents_dir}/$1.plist"
+  local content state
+  content=$(git show "${new_head}:${template}")
+  content=${content//@LABEL@/$(xml_escape "$label")}
+  content=${content//@CHECKOUT@/$(xml_escape "$repo_root")}
+  content=${content//@NODE@/$(xml_escape "$node_bin")}
+  content=${content//@DOTNET@/$(xml_escape "$dotnet_bin")}
+  content=${content//@LOG@/$(xml_escape "${log_dir}/${role}.log")}
+  content=${content//@HOST_ENV@/$host_env}
+  job_changed=1
+  if [ -f "$plist" ] && [ "$(cat "$plist")" = "$content" ]; then job_changed=0; fi
+  state=$([ "$job_changed" -eq 1 ] && echo changed || echo unchanged)
+  if [ "$dry_run" -eq 1 ]; then
+    echo "[dry-run] write ${plist} from ${template} (${state})"
+  else
+    mkdir -p "$agents_dir"
+    printf '%s\n' "$content" >"$plist"
+    echo "Wrote ${plist} from ${template} (${state})"
+  fi
+}
+
+# Rotate <log_dir>/<role>.log once it has reached LOG_MAX_MB: shift .1 to .2 and so on, dropping the
+# oldest, then move the log to .1. launchd creates a new log when the job starts.
+rotate_log() {
+  local log="${log_dir}/$1.log" i
+  if [ "$dry_run" -eq 1 ]; then
+    echo "[dry-run] rotate ${log} if it has reached ${LOG_MAX_MB} MB, keeping ${LOG_KEEP} files"
+    return 0
+  fi
+  if [ ! -f "$log" ] || (($(wc -c <"$log") < LOG_MAX_MB * 1024 * 1024)); then return 0; fi
+  for ((i = LOG_KEEP - 1; i > 1; i--)); do
+    if [ -f "${log}.$((i - 1))" ]; then run mv "${log}.$((i - 1))" "${log}.${i}"; fi
+  done
+  run mv "$log" "${log}.1"
+}
 
 # Restart a job by unregistering it, waiting until launchd has dropped it, then registering
 # it again. Re-registering, unlike restarting in place, also clears a registration gone stale
-# after a Homebrew node or dotnet upgrade (#124).
+# after a Homebrew node or dotnet upgrade (#124). The job's log rotates in between, when no
+# process holds it open.
 restart() {
-  local label=$1 target="gui/${uid}/$1" plist="${agents_dir}/$1.plist" i
+  local label=$1 role=$2 target="gui/${uid}/$1" plist="${agents_dir}/$1.plist" i
   # A job that is not registered fails bootout; the wait below still confirms it is gone.
   run launchctl bootout "$target" || true
   if [ "$dry_run" -eq 1 ]; then
@@ -156,24 +244,42 @@ restart() {
       sleep 1
     done
   fi
+  rotate_log "$role"
   if ! run launchctl bootstrap "gui/${uid}" "$plist"; then
     echo "FAILED to register ${label} from ${plist}; the job is not running." >&2
     exit 1
   fi
 }
 
-# 4. Backend.
+# 4. Backend build.
+backend_changed=0
 if changed "${BACKEND_PATHS[@]}"; then
+  backend_changed=1
   run dotnet build FantasyFootball.Api
-  restart "$API_LABEL"
-else
-  echo "No backend changes: skipping API build and restart"
 fi
 
-# 5. Web.
-restart "$WEB_LABEL"
+# 5. Job files.
+write_job "$API_LABEL" api
+api_job_changed=$job_changed
+# The web job restarts on every deploy, so whether its file changed doesn't matter.
+write_job "$WEB_LABEL" web
+# launchd does not create a job's log directory.
+run mkdir -p "$log_dir"
 
-# 6. Smoke check.
+# 6. API restart.
+if [ "$backend_changed" -eq 1 ]; then
+  restart "$API_LABEL" api
+elif [ "$api_job_changed" -eq 1 ]; then
+  echo "API job file changed: restarting the API without a build"
+  restart "$API_LABEL" api
+else
+  echo "No backend or API job file changes: skipping API build and restart"
+fi
+
+# 7. Web restart.
+restart "$WEB_LABEL" web
+
+# 8. Smoke check.
 if [ "$dry_run" -eq 1 ]; then
   echo "[dry-run] smoke check ${BASE_URL}/ and ${BASE_URL}${API_ROUTE}"
   exit 0

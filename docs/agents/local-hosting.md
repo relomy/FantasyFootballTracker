@@ -11,8 +11,26 @@ build artifact: the working tree is what runs.
 | `com.relomy.fantasyfootball-web` | Vite **dev server** (`vite --host 127.0.0.1`) from `web/` | 5173 |
 | `com.relomy.fantasyfootball-api` | `dotnet run --no-build` of `FantasyFootball.Api` | 5231 |
 
-Both agents use `RunAtLoad` and `KeepAlive`, and log to `/dev/null`. Tailscale `serve` publishes
-127.0.0.1:5173 (HTTPS, tailnet only) on a dedicated port; check it with `tailscale serve status`.
+Both agents use `RunAtLoad` and `KeepAlive`. Tailscale `serve` publishes 127.0.0.1:5173 (HTTPS,
+tailnet only) on a dedicated port; check it with `tailscale serve status`.
+
+Deploy writes both job files (`~/Library/LaunchAgents/<label>.plist`) on every run from the
+templates `scripts/launchd/api.plist.in` and `web.plist.in`. Change a job there, not in
+`~/Library/LaunchAgents`: deploy overwrites hand edits. A changed job file restarts its agent.
+
+## Logs
+
+Each agent sends stdout and stderr to its own log file:
+
+| Agent | Log file |
+| --- | --- |
+| API | `~/Library/Logs/FantasyFootballTracker/api.log` |
+| Web | `~/Library/Logs/FantasyFootballTracker/web.log` |
+
+Read them with `tail -n 100 <file>`. Deploy creates the directory and rotates a log only while
+its agent is stopped for a restart: once it reaches 10 MB it moves to `.1`, the old `.1` to `.2`,
+and the old `.2` is deleted. Between deploys a log can grow past 10 MB, and the API's log only
+rotates on deploys that restart the API.
 
 - Vite serves the working tree live and proxies `/api` to the API. Any file change in the live
   checkout reaches users immediately, including a checkout of another branch.
@@ -31,9 +49,9 @@ placeholders; copy it to set up a new host.
 | `WEB_ALLOWED_HOSTS` | `web/vite.config.ts`: extra `server.allowedHosts` (the tailnet name), comma-separated; unset adds none |
 | `MyTeams__sleeper` | The API's `MyTeams:sleeper` (the My Teams Sleeper identity) |
 
-Deploy refuses to run when the file is missing or has a line with an unknown key. The launchd
-jobs must pass these values as environment variables; they come from the job definitions, which
-live outside the repo. The ESPN season needs no host value: it defaults to the season in progress.
+Deploy refuses to run when the file is missing or has a line with an unknown key. It writes every
+non-empty value into both job files as an environment variable; an empty value leaves it unset.
+The ESPN season needs no host value: it defaults to the season in progress.
 
 Agents keep the live checkout clean on `main`: `git status` shows no modified tracked file, and
 deploy refuses any. Don't edit tracked files there, and don't edit or delete `host-config.env`.
@@ -77,4 +95,5 @@ deploy is the fix for it. To restart an agent by hand, use the same two commands
 When a smoke check fails, deploy exits non-zero and prints, for the failed agent only, its
 `launchctl print` state, last exit code and properties, the tail of its log file, and a likely
 fix. A failing site check points at the web agent; a failing `/api/health` at the API agent.
-An agent logging to `/dev/null` shows `no log file` instead of a tail.
+An agent whose log file doesn't exist, such as one that never started, shows `no log file`
+instead of a tail.

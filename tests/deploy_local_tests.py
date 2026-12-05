@@ -32,7 +32,8 @@ class DeployLocalTests(DeployLocalHarness):
             [
                 f"[dry-run] git pull --ff-only (comparing {head[:7]} with upstream {head[:7]})",
                 "web/package-lock.json unchanged: skipping npm ci",
-                "No backend changes: skipping API build and restart",
+                *self.dry_run_write_jobs("unchanged", "unchanged"),
+                "No backend or API job file changes: skipping API build and restart",
                 *self.dry_run_restart(WEB_LABEL),
                 f"[dry-run] smoke check {SITE} and {HEALTH}",
             ],
@@ -56,6 +57,7 @@ class DeployLocalTests(DeployLocalHarness):
                 f"[dry-run] git pull --ff-only (comparing {head[:7]} with upstream {upstream[:7]})",
                 "[dry-run] npm ci",
                 "[dry-run] dotnet build FantasyFootball.Api",
+                *self.dry_run_write_jobs("unchanged", "unchanged"),
                 *self.dry_run_restart(API_LABEL),
                 *self.dry_run_restart(WEB_LABEL),
                 f"[dry-run] smoke check {SITE} and {HEALTH}",
@@ -209,7 +211,9 @@ class DeployLocalTests(DeployLocalHarness):
         result = self.deploy()
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("No backend changes: skipping API build and restart", result.stdout)
+        self.assertIn(
+            "No backend or API job file changes: skipping API build and restart", result.stdout
+        )
         self.assertEqual(
             self.calls("launchctl", "npm", "dotnet"),
             self.restart_calls(WEB_LABEL),
@@ -315,7 +319,7 @@ class DeployLocalTests(DeployLocalHarness):
         self.assertEqual(
             self.calls("launchctl")[-1:], [["launchctl", "print", target]], "diagnosed once"
         )
-        self.assertNotIn(API_LABEL, result.stdout + result.stderr)
+        self.assertNotIn(API_LABEL, result.stderr)
 
     def test_smoke_check_failure_reports_status_after_retrying(self):
         self.fake("curl", stdout="502")
