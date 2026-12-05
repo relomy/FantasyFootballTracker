@@ -1,8 +1,5 @@
 import { leagueKey, type LeagueMetaMap } from "@/lib/leagueMeta";
-import {
-  ownedByViewingAsTeam,
-  type ViewingAsTeams,
-} from "@/lib/ownershipStates";
+import { ownedByViewingAsTeam } from "@/lib/ownershipStates";
 import { useOwnershipFor } from "@/queries/playerSearch";
 import type {
   ConfiguredLeague,
@@ -18,11 +15,6 @@ const MAX_CHECKED = 10;
 
 type MineTest = (e: PlayerOwnershipEntry) => boolean;
 
-const mineTest =
-  (teams: ViewingAsTeams): MineTest =>
-  (e) =>
-    ownedByViewingAsTeam(e, teams);
-
 /** Chips for the leagues where the player is on my roster. */
 function mineChips(o: PlayerOwnership, meta: LeagueMetaMap, mine: MineTest) {
   return o.ownerships.filter(mine).map((e) => {
@@ -37,26 +29,6 @@ function mineChips(o: PlayerOwnership, meta: LeagueMetaMap, mine: MineTest) {
 /** Trending says the player is rostered in at least one league. */
 function rosteredSomewhere(d: TrendingPlayer): boolean {
   return (d.ownership?.ownedIn.length ?? 0) > 0;
-}
-
-/** One row per candidate on my Viewing-as team; `owns[i]` belongs to `candidates[i]`. */
-function rowsOnMyTeam(
-  candidates: TrendingPlayer[],
-  owns: { data?: PlayerOwnership }[],
-  meta: LeagueMetaMap,
-  mine: MineTest,
-): TrendingRow[] {
-  const rows: TrendingRow[] = [];
-  for (const [i, c] of candidates.entries()) {
-    const data = owns[i]?.data;
-    if (data?.ownerships.some(mine))
-      rows.push({
-        player: c.player,
-        delta: { count: c.activityCount, dir: "drop" },
-        chips: mineChips(data, meta, mine),
-      });
-  }
-  return rows;
 }
 
 type Checks = {
@@ -97,7 +69,20 @@ export function BeingDropped({
   const { teams, rosters } = useViewingAsTeams(leagues);
   const candidates = drops.filter(rosteredSomewhere).slice(0, MAX_CHECKED);
   const owns = useOwnershipFor(candidates.map((c) => c.player.playerId));
-  const rows = rowsOnMyTeam(candidates, owns, meta, mineTest(teams));
+  const mine: MineTest = (e) => ownedByViewingAsTeam(e, teams);
+  // `owns[i]` belongs to `candidates[i]`: useQueries returns results in query order.
+  const rows = candidates.flatMap((c, i): TrendingRow[] => {
+    const data = owns[i]?.data;
+    return data?.ownerships.some(mine)
+      ? [
+          {
+            player: c.player,
+            delta: { count: c.activityCount, dir: "drop" },
+            chips: mineChips(data, meta, mine),
+          },
+        ]
+      : [];
+  });
   const checks = {
     loading: [...owns, ...rosters].some((q) => q.isLoading),
     failed: [...owns, ...rosters].some((q) => q.isError),

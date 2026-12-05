@@ -1,6 +1,118 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { evaluate } from './comparer.mjs'
+import { evaluate, keyBlocks } from './comparer.mjs'
+
+/** A block as ratchet.mjs builds it from one ESLint complexity report. */
+function block(name, complexity, [line, column], [endLine, endColumn]) {
+  return { name, complexity, line, column, endLine, endColumn }
+}
+
+test('two anonymous callbacks in one file get their own keys (#151)', () => {
+  // ESLint's reports for the issue's base revision, in source order.
+  const keyed = keyBlocks('src/x.ts', [
+    block('Arrow function', 3, [1, 26], [1, 58]),
+    block('Arrow function', 2, [2, 26], [2, 44]),
+  ])
+
+  assert.deepEqual(keyed, {
+    'src/x.ts::Arrow function#1': 3,
+    'src/x.ts::Arrow function#2': 2,
+  })
+})
+
+test("removing one anonymous callback does not regress the other (#151's reproduction)", () => {
+  const base = keyBlocks('src/x.ts', [
+    block('Arrow function', 3, [1, 26], [1, 58]),
+    block('Arrow function', 2, [2, 26], [2, 44]),
+  ])
+  const head = keyBlocks('src/x.ts', [block('Arrow function', 3, [1, 26], [1, 58])])
+
+  assert.deepEqual(evaluate(base, head), [])
+})
+
+test('a callback that is not last in its file is still compared', () => {
+  const base = keyBlocks('src/x.ts', [
+    block('Arrow function', 2, [1, 26], [1, 44]),
+    block('Arrow function', 2, [2, 26], [2, 44]),
+  ])
+  const head = keyBlocks('src/x.ts', [
+    block('Arrow function', 4, [1, 26], [1, 70]),
+    block('Arrow function', 2, [2, 26], [2, 44]),
+  ])
+
+  const violations = evaluate(base, head)
+
+  assert.equal(violations.length, 1)
+  assert.equal(violations[0].qualifiedName, 'src/x.ts::Arrow function#1')
+  assert.equal(violations[0].baseComplexity, 2)
+})
+
+test('a callback is keyed under the block that encloses it', () => {
+  const keyed = keyBlocks('A.tsx', [
+    block("Function 'Outer'", 3, [1, 1], [5, 2]),
+    block('Arrow function', 2, [2, 10], [2, 30]),
+  ])
+
+  assert.deepEqual(keyed, {
+    "A.tsx::Function 'Outer'#1": 3,
+    "A.tsx::Function 'Outer'#1 > Arrow function#1": 2,
+  })
+})
+
+test('ordinals count per enclosing block, so lines added above keep keys', () => {
+  const blocks = (shift) => [
+    block("Function 'One'", 2, [1 + shift, 1], [3 + shift, 2]),
+    block('Arrow function', 2, [2 + shift, 10], [2 + shift, 30]),
+    block("Function 'Two'", 2, [4 + shift, 1], [6 + shift, 2]),
+    block('Arrow function', 2, [5 + shift, 10], [5 + shift, 30]),
+  ]
+
+  const base = keyBlocks('A.tsx', blocks(0))
+  const head = keyBlocks('A.tsx', blocks(7))
+
+  assert.deepEqual(head, base)
+  assert.ok(Object.hasOwn(base, "A.tsx::Function 'Two'#1 > Arrow function#1"))
+})
+
+test('a block on the line where the previous one ends is its sibling, not its child', () => {
+  // `xs.map((x) => ...).filter((y) => ...)` on one line.
+  const keyed = keyBlocks('A.tsx', [
+    block('Arrow function', 2, [1, 8], [1, 20]),
+    block('Arrow function', 3, [1, 29], [1, 41]),
+  ])
+
+  assert.deepEqual(keyed, {
+    'A.tsx::Arrow function#1': 2,
+    'A.tsx::Arrow function#2': 3,
+  })
+})
+
+test('a block that starts on its enclosing block\'s last line, before its end, is its child', () => {
+  // `f((x) => g((y) => (y ? 1 : 0)))` on one line.
+  const keyed = keyBlocks('A.tsx', [
+    block('Arrow function', 2, [1, 3], [1, 31]),
+    block('Arrow function', 2, [1, 12], [1, 30]),
+  ])
+
+  assert.deepEqual(keyed, {
+    'A.tsx::Arrow function#1': 2,
+    'A.tsx::Arrow function#1 > Arrow function#1': 2,
+  })
+})
+
+test('keys follow source order whatever order the reports arrive in', () => {
+  const first = block('Arrow function', 3, [1, 26], [1, 58])
+  const second = block('Arrow function', 2, [2, 26], [2, 44])
+
+  const left = block('Arrow function', 2, [3, 8], [3, 20])
+  const right = block('Arrow function', 3, [3, 29], [3, 41])
+
+  assert.deepEqual(keyBlocks('src/x.ts', [second, first]), keyBlocks('src/x.ts', [first, second]))
+  assert.deepEqual(keyBlocks('src/x.ts', [right, left]), {
+    'src/x.ts::Arrow function#1': 2,
+    'src/x.ts::Arrow function#2': 3,
+  })
+})
 
 test('new block above grade B fails', () => {
   const violations = evaluate({}, { 'Foo.tsx::Function \'Messy\'': 15 })

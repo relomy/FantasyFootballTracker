@@ -6,7 +6,7 @@
 // stdin from `git show` output — no worktree checkout or npm install per revision needed.
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
-import { evaluate } from './comparer.mjs'
+import { evaluate, keyBlocks } from './comparer.mjs'
 
 const sourceRoot = 'web/'
 
@@ -83,6 +83,7 @@ function buildComplexityMap(repoRoot, webDir, ratchetConfigPath, revision, chang
 
     const webRelativePath = path.relative(webDir, path.join(repoRoot, relativePath))
     const messages = lintContent(webDir, ratchetConfigPath, webRelativePath, content)
+    const blocks = []
 
     for (const message of messages) {
       if (message.ruleId !== 'complexity') {
@@ -94,10 +95,14 @@ function buildComplexityMap(repoRoot, webDir, ratchetConfigPath, revision, chang
         continue
       }
 
+      // ESLint names every anonymous callback alike, so keyBlocks keys by enclosing block and
+      // ordinal; the report spans the whole function, which gives the enclosing ranges.
       const [, name, complexityStr] = match
-      const qualifiedName = `${relativePath}::${name}`
-      complexities[qualifiedName] = Number(complexityStr)
+      const { line, column, endLine, endColumn } = message
+      blocks.push({ name, complexity: Number(complexityStr), line, column, endLine, endColumn })
     }
+
+    Object.assign(complexities, keyBlocks(relativePath, blocks))
   }
 
   return complexities
