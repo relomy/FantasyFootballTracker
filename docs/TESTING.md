@@ -49,6 +49,14 @@ enforces the whole-solution complexity floor with
 `dotnet run --project .github/ComplexityRatchet --configuration Release` for the production-code
 ratchet. CSharpier remains the formatter: run `dotnet tool restore` and `dotnet csharpier check .`.
 
+The ratchet compares the working tree, uncommitted and untracked files included, with its
+merge-base with `origin/main`; no commit is needed first. In changed production files it fails
+when a block's complexity rises or a new block exceeds 10. When exactly one block disappeared from
+a file and exactly one appeared, it reads them as a rename and fails if the new one is more
+complex. A block that fell to complexity 1 still counts as present. Any other mix uses only the
+new-block limit, so a rename alongside an unrelated removal in the same file is not caught. It
+also fails when either build fails or reports no S1541 warning at all.
+
 To verify enforcement after changing this policy, temporarily introduce a nullable dereference and
 a caught-exception `throw exception;` in each project category. Each build must fail with CS8602
 and CA2200, respectively. Remove the probes and repeat the builds; no probe belongs in a commit.

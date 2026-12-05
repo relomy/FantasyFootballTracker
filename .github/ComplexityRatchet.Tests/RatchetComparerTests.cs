@@ -118,4 +118,109 @@ public class RatchetComparerTests
         Assert.Contains(violations, v => v.QualifiedName == "Foo.cs::Ns.Foo.Regressed");
         Assert.Contains(violations, v => v.QualifiedName == "Foo.cs::Ns.Foo.New");
     }
+
+    [Fact]
+    public void RenamedBlockWithHigherComplexity_Fails()
+    {
+        // PR #83: renaming a block let its complexity rise 4 -> 9 under the grade-B ceiling.
+        var baseline = new Dictionary<string, int> { ["Foo.cs::Ns.Foo.OldName"] = 4 };
+        var head = new Dictionary<string, int> { ["Foo.cs::Ns.Foo.NewName"] = 9 };
+
+        var violations = RatchetComparer.Evaluate(baseline, head);
+
+        var violation = Assert.Single(violations);
+        Assert.Equal("Foo.cs::Ns.Foo.NewName", violation.QualifiedName);
+        Assert.Equal(4, violation.BaseComplexity);
+        Assert.Equal(9, violation.HeadComplexity);
+        Assert.Contains("Ns.Foo.OldName", violation.Reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RenamedBlockWithoutHigherComplexity_Passes()
+    {
+        var baseline = new Dictionary<string, int> { ["Foo.cs::Ns.Foo.OldName"] = 4 };
+        var head = new Dictionary<string, int>
+        {
+            ["Foo.cs::Ns.Foo.NewName"] = 4,
+            ["Foo.cs::Ns.Foo.ExtractedHelper"] = 2,
+        };
+
+        var violations = RatchetComparer.Evaluate(baseline, head);
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
+    public void RemovedBlockInAnotherFile_DoesNotLimitNewBlock()
+    {
+        var baseline = new Dictionary<string, int> { ["Bar.cs::Ns.Bar.Removed"] = 2 };
+        var head = new Dictionary<string, int> { ["Foo.cs::Ns.Foo.Added"] = 9 };
+
+        var violations = RatchetComparer.Evaluate(baseline, head);
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
+    public void ExtractedHelperWhileOriginalDropsToComplexityOne_Passes()
+    {
+        // The original drops to complexity 1, so S1541 no longer measures it, but it is still
+        // declared at head: it did not disappear, and the helper is plain new code.
+        var baseline = new Dictionary<string, int> { ["Foo.cs::Ns.Foo.Original"] = 3 };
+        var head = new Dictionary<string, int> { ["Foo.cs::Ns.Foo.Helper"] = 6 };
+        var declaredAtHead = new HashSet<string>
+        {
+            "Foo.cs::Ns.Foo.Original",
+            "Foo.cs::Ns.Foo.Helper",
+        };
+
+        var violations = RatchetComparer.Evaluate(baseline, head, declaredAtHead);
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
+    public void RemovedBlockAndTwoNewBlocks_UsesNewCodeRule()
+    {
+        // Extract-method into two helpers: no one-to-one pairing, so neither is a rename.
+        var baseline = new Dictionary<string, int> { ["Foo.cs::Ns.Foo.Original"] = 3 };
+        var head = new Dictionary<string, int>
+        {
+            ["Foo.cs::Ns.Foo.First"] = 6,
+            ["Foo.cs::Ns.Foo.Second"] = 5,
+        };
+
+        var violations = RatchetComparer.Evaluate(baseline, head);
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
+    public void RenameAlongsideUnrelatedRemoval_IsAmbiguousAndUsesNewCodeRule()
+    {
+        // Documented limitation: two blocks disappeared, so the rename 4 -> 9 cannot be told
+        // apart from replacing the 12, and the new block is only held to <= 10.
+        var baseline = new Dictionary<string, int>
+        {
+            ["Foo.cs::Ns.Foo.OldName"] = 4,
+            ["Foo.cs::Ns.Foo.Unrelated"] = 12,
+        };
+        var head = new Dictionary<string, int> { ["Foo.cs::Ns.Foo.NewName"] = 9 };
+
+        var violations = RatchetComparer.Evaluate(baseline, head);
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
+    public void RenamedBlockAboveGradeB_ReportsOneViolation()
+    {
+        var baseline = new Dictionary<string, int> { ["Foo.cs::Ns.Foo.OldName"] = 4 };
+        var head = new Dictionary<string, int> { ["Foo.cs::Ns.Foo.NewName"] = 15 };
+
+        var violations = RatchetComparer.Evaluate(baseline, head);
+
+        var violation = Assert.Single(violations);
+        Assert.Null(violation.BaseComplexity);
+    }
 }
