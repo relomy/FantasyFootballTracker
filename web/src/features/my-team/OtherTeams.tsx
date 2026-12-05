@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDown } from "lucide-react";
+import { InjuryBadge } from "@/components/InjuryBadge";
 import { PositionPill } from "@/components/PositionPill";
 import { sectionLabel } from "@/components/sectionLabel";
 import { cn } from "@/lib/utils";
@@ -18,9 +19,12 @@ function TeamPlayers({ players }: { players: TeamWithPlayers["players"] }) {
           <p className="leading-6">
             {ps.map((p, i) => (
               <span key={p.playerId}>
-                <Link to={playerLink(p.playerId)} className="hover:underline">
-                  {p.fullName}
-                </Link>
+                <span className="inline-flex items-center gap-1">
+                  <Link to={playerLink(p.playerId)} className="hover:underline">
+                    {p.fullName}
+                  </Link>
+                  <InjuryBadge status={p.injuryStatus} />
+                </span>
                 {i < ps.length - 1 && ", "}
               </span>
             ))}

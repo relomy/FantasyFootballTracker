@@ -55,6 +55,9 @@
     --negative-foreground: 0 0% 100%;
     --attention: 29 92% 33%;
     --attention-foreground: 0 0% 100%;
+    /* Serious: a player who won't play (Out, IR, ...); distinct from Drops */
+    --serious: 0 74% 40%;
+    --serious-foreground: 0 0% 100%;
 
     /* Radius */
     --radius: 0.625rem;
@@ -111,5 +114,7 @@
     --negative-foreground: 144 19% 5%;
     --attention: 40 75% 59%;
     --attention-foreground: 144 19% 5%;
+    --serious: 4 90% 70%;
+    --serious-foreground: 144 19% 5%;
   }
 }

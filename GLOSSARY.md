@@ -8,8 +8,8 @@ Canonical vocabulary for FantasyFootballTracker. Glossary only — no implementa
 the Sleeper players payload. Every provider's players are ultimately expressed in these ids.
 
 **Player search hit** — the minimal player projection returned by search
-(`/api/players/suggest`): id, full name, position, NFL team. Deliberately lightweight so
-suggest payloads stay small; it does *not* carry enrichment fields.
+(`/api/players/suggest`): id, full name, position, NFL team, and **Injury status**. Deliberately
+lightweight so suggest payloads stay small; injury status is its only enrichment field.
 
 **Player detail** — the fuller per-id projection returned by
 `/api/players/{id}`. Carries every **Player search hit** field plus Tier-1 enrichment: injury
@@ -17,6 +17,24 @@ status, bye week, and age/experience. Both are projections of the same catalog s
 projects to `PlayerLite`, detail-by-id projects to `PlayerDetail` — so the two never disagree on
 the shared fields. Tier-1 fields are parsed from the already-downloaded bulk Sleeper payload; bye
 week is not present there and is left unset pending a separate source.
+
+**Injury status** — a player's reported availability, as a short code normalized once from
+Sleeper's raw `injury_status` when the catalog is built. Healthy, blank or unrecognised values have
+no injury status (null). Each code has a severity: *warn* (may still play) or *serious* (won't
+play). Roster players get it by catalog lookup on their **canonical internal player id**, so ESPN
+players get it through the **Crosswalk**; a player not in the catalog has none.
+
+| Sleeper | Code | Severity | Meaning |
+| --- | --- | --- | --- |
+| Questionable | Q | warn | Injured but may play |
+| Doubtful | D | warn | Very unlikely to play |
+| Out | O | serious | Will not play |
+| IR | IR | serious | Injured reserve |
+| PUP | PUP | serious | Physically unable to perform |
+| Sus | SUS | serious | Suspended |
+| NA | NA | serious | Not active |
+| DNR | DNR | serious | Did not report (holdout) |
+| COV | COV | serious | COVID-19 list |
 
 **ESPN player reference** — what ESPN gives us for a player at a call site. Always carries an
 **ESPN player id**; on rosters it also carries name, position, and pro team, but on waiver

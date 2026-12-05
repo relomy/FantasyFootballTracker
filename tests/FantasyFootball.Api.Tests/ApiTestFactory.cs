@@ -8,7 +8,9 @@ using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Ownership;
 using FantasyFootball.Application.Players;
 using FantasyFootball.Application.Trending;
+using FantasyFootball.Infrastructure.Configuration;
 using FantasyFootball.Infrastructure.Players;
+using FantasyFootball.Infrastructure.Providers.Espn;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -16,6 +18,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
 namespace FantasyFootball.Api.Tests;
@@ -24,6 +27,13 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
 {
     public FakeSleeperProvider SleeperProvider { get; } = new();
     public FakeTrendingPlayersService TrendingService { get; } = new();
+
+    /// <summary>
+    /// ESPN team rosters served through the real <see cref="EspnProvider"/> and player mapper, so
+    /// ESPN ids map through the catalog crosswalk. Null keeps "espn" unresolvable, as
+    /// LeaguesApiTests expects.
+    /// </summary>
+    public IReadOnlyList<EspnTeamRoster>? EspnRosters { get; set; }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -84,7 +94,10 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
 
             // Replace the provider resolver so "sleeper" resolves to a fake provider
             services.RemoveAll<IProviderResolver>();
-            services.AddSingleton<IProviderResolver>(sp => new FakeResolver(SleeperProvider));
+            services.AddSingleton<IProviderResolver>(sp => new FakeResolver(
+                SleeperProvider,
+                () => EspnRosters is null ? null : CreateEspnProvider(sp, EspnRosters)
+            ));
             services.RemoveAll<ITrendingPlayersService>();
             services.AddSingleton<ITrendingPlayersService>(TrendingService);
 
@@ -137,11 +150,31 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
             """;
     }
 
+    private static EspnProvider CreateEspnProvider(
+        IServiceProvider sp,
+        IReadOnlyList<EspnTeamRoster> rosters
+    ) =>
+        new(
+            new FakeEspnClient(rosters),
+            Options.Create(new EspnOptions { EspnS2 = "", Swid = "" }),
+            new EspnPlayerMapper(
+                sp.GetRequiredService<IPlayerIdCrosswalk>(),
+                sp.GetRequiredService<IPlayerResolver>(),
+                NullLogger<EspnPlayerMapper>.Instance
+            ),
+            NullLogger<EspnProvider>.Instance
+        );
+
     private sealed class FakeResolver : IProviderResolver
     {
         private readonly IFantasyProvider _sleeper;
+        private readonly Func<IFantasyProvider?> _espn;
 
-        public FakeResolver(IFantasyProvider sleeper) => _sleeper = sleeper;
+        public FakeResolver(IFantasyProvider sleeper, Func<IFantasyProvider?> espn)
+        {
+            _sleeper = sleeper;
+            _espn = espn;
+        }
 
         public IFantasyProvider Resolve(string provider)
         {
@@ -151,13 +184,50 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
                 return _sleeper;
             }
 
+            if (
+                string.Equals(provider, "espn", StringComparison.OrdinalIgnoreCase)
+                && _espn() is { } espn
+            )
+            {
+                return espn;
+            }
+
             throw new ArgumentException($"Unknown provider '{provider}'.", nameof(provider));
         }
+    }
+
+    private sealed class FakeEspnClient(IReadOnlyList<EspnTeamRoster> rosters) : IEspnClient
+    {
+        public Task<EspnLeague> GetLeagueAsync(int season, string leagueId, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<EspnTeamRoster>> GetRostersAsync(
+            int season,
+            string leagueId,
+            CancellationToken ct
+        ) => Task.FromResult(rosters);
+
+        public Task<List<EspnTransaction>> GetWaiversAsync(
+            int season,
+            string leagueId,
+            int? scoringPeriodId,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
+        public Task<EspnLeagueWebsite?> GetLeagueWebsiteAsync(
+            int season,
+            string leagueId,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
     }
 
     public sealed class FakeSleeperProvider : IFantasyProvider
     {
         public int? LastWeekRequested { get; private set; }
+
+        /// <summary>The players on team r1 in every league.</summary>
+        public List<PlayerDto> RosterPlayers { get; } =
+        [new PlayerDto("p1", "Player One", "RB", "SF")];
 
         /// <summary>Leagues whose roster fetch throws, as a provider outage does (docs/adr/0004).</summary>
         public HashSet<string> FailingLeagues { get; } = new(StringComparer.Ordinal);
@@ -191,7 +261,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
                             {
                                 OwnerIdentityTokens = new[] { "1000000000000000001", "u-alice" },
                             },
-                            new[] { new PlayerDto("p1", "Player One", "RB", "SF") }
+                            RosterPlayers.ToArray()
                         ),
                     },
                     UnmappedRemainder: UnmappedRemainders.GetValueOrDefault(leagueId)

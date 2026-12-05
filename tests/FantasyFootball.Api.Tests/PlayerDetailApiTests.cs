@@ -24,7 +24,7 @@ public class PlayerDetailApiTests : IClassFixture<ApiTestFactory>
         Assert.Equal("Player One", detail.FullName);
         Assert.Equal("RB", detail.Position);
         Assert.Equal("SF", detail.NflTeam);
-        Assert.Equal("Questionable", detail.InjuryStatus);
+        Assert.Equal("Q", detail.InjuryStatus); // the normalized code, not Sleeper's raw string
         Assert.Equal(27, detail.Age);
         Assert.Equal(5, detail.YearsExperience);
         // No bye-week source in the bulk payload yet (see #36).

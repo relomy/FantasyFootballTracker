@@ -371,3 +371,27 @@ describe("TrendingPlayersPage on the move", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("TrendingPlayersPage injury badges", () => {
+  it("badges injured players in market rows and leaves healthy ones bare", () => {
+    const free = makeOwnership({ availableIn: [freeIn("L1", "Alpha League")] });
+    const row = (id: string, fullName: string, injuryStatus?: string) =>
+      makeTrendingPlayer({
+        player: makePlayer({ playerId: id, fullName, injuryStatus }),
+        ownership: free,
+      });
+    mockTrending({
+      data: makeData(
+        makeSection("add", [row("h1", "Hurt Hal", "D"), row("f1", "Fit Fred")]),
+        noDrops(),
+      ),
+    });
+    renderPage();
+    const badges = (name: string) =>
+      within(screen.getByText(name).closest("li")!)
+        .queryAllByRole("img", { name: /^Injury:/ })
+        .map((b) => b.getAttribute("aria-label"));
+    expect(badges("Hurt Hal")).toEqual(["Injury: Doubtful"]);
+    expect(badges("Fit Fred")).toEqual([]);
+  });
+});

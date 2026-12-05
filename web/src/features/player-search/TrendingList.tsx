@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { InjuryBadge } from "@/components/InjuryBadge";
 import { PositionPill } from "@/components/PositionPill";
 import type { Player } from "@/types/dtos";
 import { DeltaTag, type Delta } from "./StateChip";
@@ -40,8 +41,11 @@ export function TrendingList({
             >
               <span className="flex items-center gap-2 text-sm">
                 <PositionPill position={player.position} />
-                <span className="min-w-0 flex-1 truncate font-medium">
-                  {player.fullName}
+                <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                  <span className="min-w-0 truncate font-medium">
+                    {player.fullName}
+                  </span>
+                  <InjuryBadge status={player.injuryStatus} />
                 </span>
                 <span className="text-xs text-muted-foreground">
                   {player.nflTeam}

@@ -6,5 +6,7 @@ public sealed record PlayerLite(
     string FullName,
     string Position,
     string NflTeam,
-    int? SearchRank = null
+    int? SearchRank = null,
+    // Injury status code (see InjuryVocabulary), or null when healthy.
+    string? InjuryStatus = null
 );

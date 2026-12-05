@@ -47,8 +47,9 @@ export default {
           foreground: withOpacity("--popover-foreground"),
         },
         // Product status colours — distinct from the brand palette. They
-        // communicate Adds, Drops, and Attention and must stay readable on
-        // both themes and paired with text/structure, never colour alone.
+        // communicate Adds, Drops, Attention and Serious (a player who won't
+        // play) and must stay readable on both themes and paired with
+        // text/structure, never colour alone.
         positive: {
           DEFAULT: withOpacity("--positive"),
           foreground: withOpacity("--positive-foreground"),
@@ -60,6 +61,10 @@ export default {
         attention: {
           DEFAULT: withOpacity("--attention"),
           foreground: withOpacity("--attention-foreground"),
+        },
+        serious: {
+          DEFAULT: withOpacity("--serious"),
+          foreground: withOpacity("--serious-foreground"),
         },
       },
       borderRadius: {

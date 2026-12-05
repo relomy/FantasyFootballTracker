@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { InjuryBadge } from "@/components/InjuryBadge";
 import { LeagueTag } from "@/components/LeagueTag";
 import { PositionPill } from "@/components/PositionPill";
 import { compact, playerLink } from "@/lib/format";
@@ -59,6 +60,7 @@ export function MarketRow({
           >
             {player.fullName}
           </Link>
+          <InjuryBadge status={player.injuryStatus} />
           <PositionPill position={player.position} />
           <span className="text-xs text-muted-foreground">
             {player.nflTeam}

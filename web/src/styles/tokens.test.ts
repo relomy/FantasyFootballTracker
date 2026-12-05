@@ -43,6 +43,7 @@ const PAIRS: [string, string][] = [
   ["positive", "card"],
   ["negative", "card"],
   ["attention", "card"],
+  ["serious", "card"],
   ["destructive-foreground", "destructive"],
 ];
 
