@@ -17,7 +17,7 @@ export function readLastLeague(): LeagueRef | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<LeagueRef>;
+    const parsed: Partial<LeagueRef> | null = JSON.parse(raw);
     if (parsed?.provider && parsed?.leagueId) {
       return { provider: parsed.provider, leagueId: parsed.leagueId };
     }

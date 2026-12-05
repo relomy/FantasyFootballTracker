@@ -10,8 +10,8 @@ using Xunit;
 
 namespace FantasyFootball.Infrastructure.Tests.Identity;
 
-// docs/adr/0005: a configured Sleeper handle is resolved once to a user_id (GET /v1/user/{handle});
-// a numeric value is already a user_id and costs no lookup. Handles/ids here are made up.
+// docs/adr/0005: a configured Sleeper handle is resolved once to a user_id via the user endpoint.
+// A numeric value is already a user_id and costs no lookup. Handles/ids here are made up.
 public sealed class MyTeamIdentityTests
 {
     private const string UserLookupBody = """

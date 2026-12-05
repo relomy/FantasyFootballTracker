@@ -1,5 +1,7 @@
 using System.Net;
 
+namespace FantasyFootball.Api.Tests;
+
 public class ValidationApiTests : IClassFixture<ApiTestFactory>
 {
     private readonly ApiTestFactory _factory;

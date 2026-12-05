@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 
+namespace FantasyFootball.Api.Tests;
+
 // Roster teams carry owned-by-me from the server (docs/adr/0005), decided by the same matcher as
 // the ownership endpoint. The fake Sleeper team r1 carries the tokens {1000000000000000001, u-alice}.
 public sealed class RosterOwnedByMeApiTests
