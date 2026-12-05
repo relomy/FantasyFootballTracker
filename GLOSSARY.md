@@ -7,11 +7,11 @@ Canonical vocabulary for FantasyFootballTracker. Glossary only — no implementa
 **Canonical internal player id** — the app's single source-of-truth id for a player. Sourced from
 the Sleeper players payload. Every provider's players are ultimately expressed in these ids.
 
-**Player search hit (`PlayerLite`)** — the minimal player projection returned by search
+**Player search hit** — the minimal player projection returned by search
 (`/api/players/suggest`): id, full name, position, NFL team. Deliberately lightweight so
 suggest payloads stay small; it does *not* carry enrichment fields.
 
-**Player detail (`PlayerDetail`)** — the fuller per-id projection returned by
+**Player detail** — the fuller per-id projection returned by
 `/api/players/{id}`. Carries every **Player search hit** field plus Tier-1 enrichment: injury
 status, bye week, and age/experience. Both are projections of the same catalog snapshot — search
 projects to `PlayerLite`, detail-by-id projects to `PlayerDetail` — so the two never disagree on
