@@ -14,8 +14,9 @@ const repoRoot = path.resolve(webDir, "..");
 // GitHub Actions workflow commands: group each step's output and annotate failures.
 const inActions = process.env.GITHUB_ACTIONS === "true";
 
-if (!existsSync(path.join(webDir, "node_modules"))) {
-  const reason = "web/node_modules is missing";
+// `.bin` rather than the folder itself: an empty or half-installed node_modules has no tools.
+if (!existsSync(path.join(webDir, "node_modules", ".bin"))) {
+  const reason = "web/node_modules is missing or incomplete";
   if (process.env.CI) {
     console.error(`\nFAILED: ${reason}; CI must run \`npm ci\` before verify`);
     if (inActions) {
