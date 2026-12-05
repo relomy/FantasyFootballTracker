@@ -12,14 +12,14 @@ the Sleeper players payload. Every provider's players are ultimately expressed i
 lightweight so suggest payloads stay small; injury status is its only enrichment field.
 
 **Player detail** — the fuller per-id projection returned by
-`/api/players/{id}`. Carries every **Player search hit** field plus Tier-1 enrichment: injury
-status, bye week, and age/experience. Both are projections of the same catalog snapshot — search
+`/api/players/{id}`. Carries every **Player search hit** field, injury status included, plus the
+rest of the Tier-1 enrichment: bye week and age/experience. Both are projections of the same catalog snapshot — search
 projects to `PlayerLite`, detail-by-id projects to `PlayerDetail` — so the two never disagree on
 the shared fields. Tier-1 fields are parsed from the already-downloaded bulk Sleeper payload; bye
 week is not present there and is left unset pending a separate source.
 
-**Injury status** — a player's reported availability, as a short code normalized once from
-Sleeper's raw `injury_status` when the catalog is built. Healthy, blank or unrecognised values have
+**Injury status** — a player's reported availability, as a short code normalized once on the
+backend from Sleeper's raw `injury_status`. Healthy, blank or unrecognised values have
 no injury status (null). Each code has a severity: *warn* (may still play) or *serious* (won't
 play). Roster players get it by catalog lookup on their **canonical internal player id**, so ESPN
 players get it through the **Crosswalk**; a player not in the catalog has none.
