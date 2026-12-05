@@ -11,10 +11,6 @@ export type LeagueState = {
   owner?: string;
 };
 
-/** Whether a team record says it is mine; false and absent are neutral. */
-export const isMine = (e: { ownedByMe?: boolean }): boolean =>
-  e.ownedByMe === true;
-
 type Ref = { provider: string; leagueId: string };
 
 /** The Viewing-as team id per league key; null or absent when no team applies. */

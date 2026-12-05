@@ -10,11 +10,13 @@ namespace FantasyFootball.Application.Tests.Ownership;
 /// <summary>
 /// A "sleeper" provider serving fixed rosters, so tests capture a real <see cref="LeagueRosterSnapshots"/>.
 /// Leagues in <paramref name="failing"/> throw, as providers do when a roster fetch fails (ADR 0004).
+/// Leagues in <paramref name="leagueNames"/> report that name; others report no league.
 /// </summary>
 internal sealed class FakeRosterProvider(
     Dictionary<string, RosterDto> rosters,
     TimeSpan? delay = null,
-    IReadOnlySet<string>? failing = null
+    IReadOnlySet<string>? failing = null,
+    IReadOnlyDictionary<string, string>? leagueNames = null
 ) : IFantasyProvider
 {
     /// <summary>A one-team roster holding <paramref name="playerId"/>.</summary>
@@ -47,7 +49,9 @@ internal sealed class FakeRosterProvider(
     {
         if (_delay > TimeSpan.Zero)
             await Task.Delay(_delay, ct);
-        return null;
+        return leagueNames?.TryGetValue(leagueId, out var name) == true
+            ? new LeagueDto(leagueId, name, 2025, "sleeper", "nfl")
+            : null;
     }
 
     public async Task<RosterDto> GetRostersAsync(string leagueId, CancellationToken ct = default)

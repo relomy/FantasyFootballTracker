@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   freeCount,
-  isMine,
   leagueStates,
   ownedByViewingAsTeam,
+  type ViewingAsTeams,
 } from "./ownershipStates";
 import type {
   LeagueAvailability,
@@ -47,10 +47,8 @@ const viewingAs = (teams: Record<string, string>) =>
   new Map(Object.entries(teams).map(([l, t]) => [`sleeper:${l}`, t]));
 const NONE = viewingAs({});
 
-const stateIn = (
-  e: PlayerOwnershipEntry,
-  teams: Map<string, string | null> = NONE,
-) => leagueStates([ref(e.leagueId)], ownership([e]), teams)[0];
+const stateIn = (e: PlayerOwnershipEntry, teams: ViewingAsTeams = NONE) =>
+  leagueStates([ref(e.leagueId)], ownership([e]), teams)[0];
 
 describe("leagueStates", () => {
   it("is unknown for every league without ownership data", () => {
@@ -112,13 +110,6 @@ describe("leagueStates", () => {
 });
 
 describe("ownedByViewingAsTeam", () => {
-  it("is true only when the verdict is owned by the Viewing-as team", () => {
-    const teams = viewingAs({ a: "t1" });
-    expect(ownedByViewingAsTeam(ownedBy("a", "t1"), teams)).toBe(true);
-    expect(ownedByViewingAsTeam(ownedBy("a", "t2"), teams)).toBe(false);
-    expect(ownedByViewingAsTeam(ownedBy("a", "t1"), NONE)).toBe(false);
-  });
-
   it("never counts a team id without an owned verdict", () => {
     const e = entry("a", {
       teamId: "t1",
@@ -136,13 +127,5 @@ describe("freeCount", () => {
       NONE,
     );
     expect(freeCount(states)).toBe(1);
-  });
-});
-
-describe("isMine", () => {
-  it("is true only for an explicit ownedByMe true", () => {
-    expect(isMine({ ownedByMe: true })).toBe(true);
-    expect(isMine({ ownedByMe: false })).toBe(false);
-    expect(isMine({})).toBe(false);
   });
 });

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using FantasyFootball.Application.Abstractions;
@@ -32,7 +31,7 @@ public sealed class PlayerOwnershipServiceTests
         };
 
         // Fake provider: player owned in L1 (team r9), free agent in L2
-        var provider = new FakeProvider(
+        var provider = new FakeRosterProvider(
             new Dictionary<string, RosterDto>
             {
                 ["L1"] = new RosterDto(
@@ -47,7 +46,11 @@ public sealed class PlayerOwnershipServiceTests
                 ),
                 ["L2"] = new RosterDto("L2", new List<TeamWithPlayersDto>()), // empty → FA
             },
-            new Dictionary<string, string> { ["L1"] = "League One", ["L2"] = "League Two" }
+            leagueNames: new Dictionary<string, string>
+            {
+                ["L1"] = "League One",
+                ["L2"] = "League Two",
+            }
         );
 
         var sut = BuildSut(leagues, ("sleeper", provider));
@@ -96,7 +99,7 @@ public sealed class PlayerOwnershipServiceTests
     public async Task Free_league_entry_names_no_team()
     {
         var leagues = new LeaguesOptions { ["sleeper"] = new() { "L1" } };
-        var provider = new FakeProvider(
+        var provider = new FakeRosterProvider(
             new Dictionary<string, RosterDto>
             {
                 ["L1"] = new RosterDto("L1", new List<TeamWithPlayersDto>()),
@@ -119,10 +122,10 @@ public sealed class PlayerOwnershipServiceTests
     )
     {
         var leagues = new LeaguesOptions { ["sleeper"] = new() { "L1" } };
-        IFantasyProvider provider =
+        var provider =
             reason == LeagueAvailability.UnknownReason.UnavailableLeague
-                ? new FailingProvider()
-                : new FakeProvider(
+                ? Failing("L1")
+                : new FakeRosterProvider(
                     new Dictionary<string, RosterDto>
                     {
                         ["L1"] = new RosterDto(
@@ -244,7 +247,7 @@ public sealed class PlayerOwnershipServiceTests
 
     // Builds a provider whose league <paramref name="leagueId"/> has one team (r1) that owns the
     // player under test, carrying the given owner identity tokens.
-    private static FakeProvider OwnedByTeam(string leagueId, string[] tokens) =>
+    private static FakeRosterProvider OwnedByTeam(string leagueId, string[] tokens) =>
         new(
             new Dictionary<string, RosterDto>
             {
@@ -260,6 +263,10 @@ public sealed class PlayerOwnershipServiceTests
                 ),
             }
         );
+
+    // A provider whose roster fetch for <paramref name="leagueId"/> fails.
+    private static FakeRosterProvider Failing(string leagueId) =>
+        new(new Dictionary<string, RosterDto>(), failing: new HashSet<string> { leagueId });
 
     private static PlayerOwnershipService BuildSut(
         LeaguesOptions leagues,
@@ -312,7 +319,7 @@ public sealed class PlayerOwnershipServiceTests
             leagues,
             identity: ("sleeper", "u1"),
             logger,
-            ("sleeper", new FailingProvider())
+            ("sleeper", Failing("L1"))
         );
 
         await sut.GetOwnershipAsync(PlayerId);
@@ -336,7 +343,7 @@ public sealed class PlayerOwnershipServiceTests
             new TeamDto("r1", "Team 1", "Owner") { OwnerIdentityTokens = new[] { "u2" } },
             new List<PlayerDto> { new(rosteredId, rosteredId, "TE", "DET") }
         );
-        var provider = new FakeProvider(
+        var provider = new FakeRosterProvider(
             new Dictionary<string, RosterDto>
             {
                 ["L1"] = new RosterDto("L1", new[] { team }, UnmappedRemainder: unmapped),
@@ -370,21 +377,6 @@ public sealed class PlayerOwnershipServiceTests
         ) => Messages.Add(formatter(state, exception));
     }
 
-    private sealed class FailingProvider : IFantasyProvider
-    {
-        public Task<LeagueDto?> GetLeagueAsync(string leagueId, CancellationToken ct = default) =>
-            throw new HttpRequestException("league fetch failed");
-
-        public Task<RosterDto> GetRostersAsync(string leagueId, CancellationToken ct = default) =>
-            throw new HttpRequestException("roster fetch failed");
-
-        public Task<IReadOnlyList<WaiverEntryDto>> GetWaiversAsync(
-            string leagueId,
-            int? week = null,
-            CancellationToken ct = default
-        ) => throw new HttpRequestException("waiver fetch failed");
-    }
-
     private sealed class FakeIdentity(Dictionary<string, string> tokensByProvider) : IMyTeamIdentity
     {
         public string? GetIdentityToken(string provider) =>
@@ -398,45 +390,6 @@ public sealed class PlayerOwnershipServiceTests
             byName.TryGetValue(provider.Trim(), out var p)
                 ? p
                 : throw new ArgumentException($"Unknown provider '{provider}'.", nameof(provider));
-    }
-
-    private sealed class FakeProvider : IFantasyProvider
-    {
-        private readonly Dictionary<string, RosterDto> _rosters;
-        private readonly Dictionary<string, string> _leagueNames;
-
-        public FakeProvider(
-            Dictionary<string, RosterDto> rosters,
-            Dictionary<string, string>? leagueNames = null
-        )
-        {
-            _rosters = rosters;
-            _leagueNames = leagueNames ?? new();
-        }
-
-        public Task<LeagueDto?> GetLeagueAsync(string leagueId, CancellationToken ct = default)
-        {
-            var name = _leagueNames.TryGetValue(leagueId, out var n) ? n : "N/A";
-            return Task.FromResult<LeagueDto?>(
-                new LeagueDto(leagueId, name, 2025, "sleeper", "nfl")
-            );
-        }
-
-        public Task<RosterDto> GetRostersAsync(string leagueId, CancellationToken ct = default) =>
-            Task.FromResult(
-                _rosters.TryGetValue(leagueId, out var r)
-                    ? r
-                    : new RosterDto(
-                        leagueId,
-                        new List<TeamWithPlayersDto>() as IReadOnlyList<TeamWithPlayersDto>
-                    )
-            );
-
-        public Task<IReadOnlyList<WaiverEntryDto>> GetWaiversAsync(
-            string leagueId,
-            int? week = null,
-            CancellationToken ct = default
-        ) => Task.FromResult<IReadOnlyList<WaiverEntryDto>>(new List<WaiverEntryDto>());
     }
 
     private sealed class FakeCatalog : IPlayersCatalog

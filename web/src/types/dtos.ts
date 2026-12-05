@@ -79,7 +79,8 @@ export type PlayerOwnershipEntry = {
   teamId?: string | null;
   teamName?: string | null;
   ownerName?: string | null;
-  // True only when a configured identity matches the owning team. False is neutral, never "not yours".
+  // True only when a configured identity matches the owning team. Stays on the wire (ADR-0005
+  // decision 5), but the web decides "mine" from the Viewing-as team, never from this flag.
   ownedByMe: boolean;
   leagueAvailability: LeagueAvailability;
 };
