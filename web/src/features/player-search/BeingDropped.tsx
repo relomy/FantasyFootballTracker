@@ -1,11 +1,12 @@
+import { viewingAsTeam } from "@/hooks/useViewingAs";
 import { leagueKey, type LeagueMetaMap } from "@/lib/leagueMeta";
-import { isMine } from "@/lib/ownershipStates";
-import { readViewingAs } from "@/lib/viewingAs";
 import { useOwnershipFor } from "@/queries/playerSearch";
+import { useRostersFor } from "@/queries/roster";
 import type {
   ConfiguredLeague,
   PlayerOwnership,
   PlayerOwnershipEntry,
+  Roster,
   TrendingPlayer,
 } from "@/types/dtos";
 import { StateChip } from "./StateChip";
@@ -16,19 +17,26 @@ const MAX_CHECKED = 10;
 type MineTest = (e: PlayerOwnershipEntry) => boolean;
 
 /**
- * Mine in a league = the team picked under Viewing as (shared with My team and
- * Market). With nothing picked, only the endpoint's own ownedByMe flag counts; no
- * team is ever guessed (#46).
+ * Viewing-as team per league, resolved from each league's roster by the same rule as
+ * My team and Market. A league whose roster has not loaded resolves no team.
  */
-function mineTest(leagues: ConfiguredLeague[]): MineTest {
-  const picked = new Map(
-    leagues.map((l) => [leagueKey(l.provider, l.leagueId), readViewingAs(l)]),
+function viewingAsTeams(
+  leagues: ConfiguredLeague[],
+  rosters: { data?: Roster }[],
+): Map<string, string | null> {
+  return new Map(
+    leagues.map((l, i) => [
+      leagueKey(l.provider, l.leagueId),
+      viewingAsTeam(l, rosters[i]?.data?.teams.map((t) => t.team) ?? []),
+    ]),
   );
-  return (e) => {
-    const sel = picked.get(leagueKey(e.provider, e.leagueId));
-    return sel ? e.teamId === sel : isMine(e);
-  };
 }
+
+/** Mine = the entry's team is the league's Viewing-as team; no team is ever guessed (#46). */
+const mineTest =
+  (teams: Map<string, string | null>): MineTest =>
+  (e) =>
+    !!e.teamId && teams.get(leagueKey(e.provider, e.leagueId)) === e.teamId;
 
 /** Chips for the leagues where the player is on my roster. */
 function mineChips(o: PlayerOwnership, meta: LeagueMetaMap, mine: MineTest) {
@@ -47,22 +55,22 @@ type Checks = {
   loading: boolean;
   failed: boolean;
   checked: number;
-  picked: boolean;
+  identified: boolean;
 };
 
 /** Honest empty copy: an empty result is only "none" when we could actually tell. */
-function emptyCopy({ loading, failed, checked, picked }: Checks): string {
+function emptyCopy({ loading, failed, checked, identified }: Checks): string {
   if (loading) return "Checking your rosters…";
   if (failed)
     return "Could not check your rosters, so we can't tell which dropped players are yours.";
   if (checked === 0) return "No rostered players are being dropped right now.";
-  if (picked) return "None of your players are being dropped.";
+  if (identified) return "None of your players are being dropped.";
   return "None of these matched your rosters. If you haven't picked a team under Viewing as (and no team identity is configured), we can't tell which players are yours.";
 }
 
 /**
- * Trending drops that `ownedByMe` places on one of my rosters. Trending only says a
- * player is rostered somewhere, so each rostered candidate's ownership is checked.
+ * Trending drops on my Viewing-as team in any league. Trending only says a player
+ * is rostered somewhere, so each rostered candidate's ownership is checked.
  */
 export function BeingDropped({
   drops,
@@ -73,7 +81,9 @@ export function BeingDropped({
   meta: LeagueMetaMap;
   leagues: ConfiguredLeague[];
 }) {
-  const mine = mineTest(leagues);
+  const rosters = useRostersFor(leagues);
+  const teams = viewingAsTeams(leagues, rosters);
+  const mine = mineTest(teams);
   const candidates = drops
     .filter((d) => (d.ownership?.ownedIn.length ?? 0) > 0)
     .slice(0, MAX_CHECKED);
@@ -89,10 +99,10 @@ export function BeingDropped({
       });
   });
   const checks = {
-    loading: owns.some((q) => q.isLoading),
-    failed: owns.some((q) => q.isError),
+    loading: [...owns, ...rosters].some((q) => q.isLoading),
+    failed: [...owns, ...rosters].some((q) => q.isError),
     checked: candidates.length,
-    picked: leagues.some((l) => readViewingAs(l) !== null),
+    identified: [...teams.values()].some((id) => id !== null),
   };
   return (
     <TrendingList

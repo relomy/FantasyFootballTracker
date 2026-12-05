@@ -40,8 +40,8 @@ export type Team = {
   teamId: string; // e.g., "r1"
   name: string; // e.g., "Team 1"
   owner: string; // e.g., "Alice"
-  // Not sent by the roster API today; honoured when present. false is neutral.
-  ownedByMe?: boolean;
+  // True only when a configured identity matches this team. False is neutral, never "not yours".
+  ownedByMe: boolean;
 };
 
 export type TeamWithPlayers = {

@@ -8,6 +8,7 @@ import {
   ownership,
   player,
   renderPlayers,
+  roster,
   trending,
   trendingItem,
 } from "./testData";
@@ -31,7 +32,37 @@ beforeEach(() => {
   mocked.suggestPlayers.mockResolvedValue([]);
   mocked.getOwnership.mockImplementation(async (id) => ownership(id, {}));
   mocked.getPlayer.mockImplementation(async (id) => player(id));
+  // Every league has these two teams; none is owned-by-me unless a test says so.
+  mocked.getRosters.mockImplementation(async (_provider, leagueId) =>
+    roster(leagueId, ["t-mine", "t-other"]),
+  );
 });
+
+/** Dropped players d1 (on t-mine) and d2 (on t-other), both rostered in L1. */
+function dropsOnL1(entryOwnedByMe = false) {
+  const ownedIn = freeIn("L1");
+  mocked.getTrendingPlayers.mockResolvedValue(
+    trending(
+      [],
+      [
+        trendingItem("d1", 3000, { ownedIn }),
+        trendingItem("d2", 2000, { ownedIn }),
+      ],
+    ),
+  );
+  mocked.getOwnership.mockImplementation(async (id) =>
+    ownership(id, {
+      L1: {
+        ...owned("Team", entryOwnedByMe && id === "d1"),
+        teamId: id === "d1" ? "t-mine" : "t-other",
+      },
+    }),
+  );
+}
+
+async function beingDropped() {
+  return (await screen.findByText("Being dropped")).closest("section")!;
+}
 
 describe("Players: empty state", () => {
   it("lists trending players who are free in your leagues under Worth a look", async () => {
@@ -53,24 +84,13 @@ describe("Players: empty state", () => {
     expect(within(section).getByText("Free in 2 of 3")).toBeInTheDocument();
   });
 
-  it("lists only dropped players that ownedByMe says are on your roster", async () => {
-    const ownedIn = freeIn("L1");
-    mocked.getTrendingPlayers.mockResolvedValue(
-      trending(
-        [],
-        [
-          trendingItem("d1", 3000, { ownedIn }),
-          trendingItem("d2", 2000, { ownedIn }),
-        ],
-      ),
+  it("lists only dropped players on the roster team marked owned-by-me", async () => {
+    mocked.getRosters.mockImplementation(async (_p, leagueId) =>
+      roster(leagueId, ["t-mine", "t-other"], "t-mine"),
     );
-    mocked.getOwnership.mockImplementation(async (id) =>
-      ownership(id, { L1: owned("My Team", id === "d1") }),
-    );
+    dropsOnL1(true);
     renderPlayers();
-    const section = (await screen.findByText("Being dropped")).closest(
-      "section",
-    )!;
+    const section = await beingDropped();
     expect(await within(section).findByText("Player d1")).toBeInTheDocument();
     expect(within(section).queryByText("Player d2")).not.toBeInTheDocument();
   });
@@ -141,6 +161,15 @@ describe("Players: empty state", () => {
     expect(screen.queryByText(/none of your players/i)).not.toBeInTheDocument();
   });
 
+  it("says it can't tell when a league's roster fails to load", async () => {
+    mocked.getRosters.mockRejectedValue(new Error("boom"));
+    dropsOnL1();
+    renderPlayers();
+    expect(
+      await screen.findByText(/could not check your rosters/i),
+    ).toBeInTheDocument();
+  });
+
   it("states that only the first ten rostered drops are checked", async () => {
     mocked.getTrendingPlayers.mockResolvedValue(trending([], []));
     renderPlayers();
@@ -156,6 +185,40 @@ describe("Players: empty state", () => {
     expect(await screen.findByText("Remembered One")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /clear/i }));
     expect(screen.queryByText("Remembered One")).not.toBeInTheDocument();
+  });
+});
+
+// Being dropped picks "mine" by the same Viewing-as rule as My team and Falling.
+describe("Players: Being dropped follows Viewing as", () => {
+  it("does not call a player yours when no Viewing as team resolves, even if ownership says owned-by-me", async () => {
+    // No pick, and the roster marks no team owned-by-me: My team shows no team, so
+    // Being dropped must not claim one either.
+    dropsOnL1(true);
+    renderPlayers();
+    expect(await screen.findByText(/no team identity/i)).toBeInTheDocument();
+    const section = await beingDropped();
+    expect(within(section).queryByText("Player d1")).not.toBeInTheDocument();
+  });
+
+  it("ignores a stale pick and uses the roster's owned-by-me team, keeping the pick", async () => {
+    localStorage.setItem("fft-viewing-as:sleeper:L1", "t-gone");
+    mocked.getRosters.mockImplementation(async (_p, leagueId) =>
+      roster(leagueId, ["t-mine", "t-other"], "t-mine"),
+    );
+    dropsOnL1();
+    renderPlayers();
+    const section = await beingDropped();
+    expect(await within(section).findByText("Player d1")).toBeInTheDocument();
+    expect(within(section).queryByText("Player d2")).not.toBeInTheDocument();
+    expect(localStorage.getItem("fft-viewing-as:sleeper:L1")).toBe("t-gone");
+  });
+
+  it("does not say 'none' when the only pick is stale", async () => {
+    localStorage.setItem("fft-viewing-as:sleeper:L1", "t-gone");
+    dropsOnL1();
+    renderPlayers();
+    expect(await screen.findByText(/no team identity/i)).toBeInTheDocument();
+    expect(screen.queryByText(/none of your players/i)).not.toBeInTheDocument();
   });
 });
 
