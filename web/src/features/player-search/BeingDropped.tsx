@@ -71,18 +71,17 @@ export function BeingDropped({
   const owns = useOwnershipFor(candidates.map((c) => c.player.playerId));
   const mine: MineTest = (e) => ownedByViewingAsTeam(e, teams);
   // `owns[i]` belongs to `candidates[i]`: useQueries returns results in query order.
-  const rows = candidates.flatMap((c, i): TrendingRow[] => {
-    const data = owns[i]?.data;
-    return data?.ownerships.some(mine)
-      ? [
-          {
-            player: c.player,
-            delta: { count: c.activityCount, dir: "drop" },
-            chips: mineChips(data, meta, mine),
-          },
-        ]
-      : [];
-  });
+  const rows: TrendingRow[] = candidates
+    .map((c, i) => ({ c, data: owns[i]?.data }))
+    .filter(
+      (p): p is { c: TrendingPlayer; data: PlayerOwnership } =>
+        p.data?.ownerships.some(mine) === true,
+    )
+    .map(({ c, data }) => ({
+      player: c.player,
+      delta: { count: c.activityCount, dir: "drop" },
+      chips: mineChips(data, meta, mine),
+    }));
   const checks = {
     loading: [...owns, ...rosters].some((q) => q.isLoading),
     failed: [...owns, ...rosters].some((q) => q.isError),

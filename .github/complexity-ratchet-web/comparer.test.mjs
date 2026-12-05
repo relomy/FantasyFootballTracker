@@ -1,33 +1,91 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { evaluate, keyBlocks } from './comparer.mjs'
+import { evaluate, keyBlocks, keyChangedBlocks, sourceFingerprint } from './comparer.mjs'
 
 /** A block as ratchet.mjs builds it from one ESLint complexity report. */
-function block(name, complexity, [line, column], [endLine, endColumn]) {
-  return { name, complexity, line, column, endLine, endColumn }
+function block(name, complexity, [line, column], [endLine, endColumn], fingerprint = '') {
+  return { name, complexity, line, column, endLine, endColumn, fingerprint }
+}
+
+/** An anonymous callback alone on line `line`, with `text` as its source. */
+function arrow(complexity, line, text) {
+  return block('Arrow function', complexity, [line, 26], [line, 26 + text.length], text)
+}
+
+const simple = '(y) => (y ? 1 : 0)'
+const nested = '(x) => (x ? (x > 1 ? 1 : 2) : 0)'
+
+/** ESLint's reports for #151's base revision: two anonymous callbacks, in source order. */
+function issueBase() {
+  return [arrow(3, 1, nested), arrow(2, 2, simple)]
+}
+
+/** Runs one file's base and head blocks through the ratchet's comparison. */
+function ratchet(baseBlocks, headBlocks) {
+  const { base, head } = keyChangedBlocks('src/x.ts', baseBlocks, headBlocks)
+  return evaluate(base, head)
 }
 
 test('two anonymous callbacks in one file get their own keys (#151)', () => {
-  // ESLint's reports for the issue's base revision, in source order.
-  const keyed = keyBlocks('src/x.ts', [
-    block('Arrow function', 3, [1, 26], [1, 58]),
-    block('Arrow function', 2, [2, 26], [2, 44]),
-  ])
-
-  assert.deepEqual(keyed, {
+  assert.deepEqual(keyBlocks('src/x.ts', issueBase()), {
     'src/x.ts::Arrow function#1': 3,
     'src/x.ts::Arrow function#2': 2,
   })
 })
 
-test("removing one anonymous callback does not regress the other (#151's reproduction)", () => {
-  const base = keyBlocks('src/x.ts', [
-    block('Arrow function', 3, [1, 26], [1, 58]),
-    block('Arrow function', 2, [2, 26], [2, 44]),
-  ])
-  const head = keyBlocks('src/x.ts', [block('Arrow function', 3, [1, 26], [1, 58])])
+test('removing one anonymous callback does not regress the other (the #151 reproduction)', () => {
+  const [first] = issueBase()
 
-  assert.deepEqual(evaluate(base, head), [])
+  assert.deepEqual(ratchet(issueBase(), [first]), [])
+})
+
+test('removing an earlier anonymous sibling leaves an unchanged later one un-flagged', () => {
+  const base = [arrow(2, 1, simple), arrow(3, 2, nested)]
+  const head = [arrow(3, 1, nested)]
+
+  // By ordinal alone, `nested` would take `simple`'s baseline of 2 and read as increased.
+  assert.deepEqual(ratchet(base, head), [])
+})
+
+test('inserting an earlier anonymous sibling leaves unchanged later ones un-flagged', () => {
+  const base = [arrow(3, 1, nested), arrow(1, 2, '(z) => z')]
+  const head = [arrow(1, 1, '(w) => w'), arrow(3, 2, nested), arrow(1, 3, '(z) => z')]
+
+  // By ordinal alone, `nested` would move to #2 and take `(z) => z`'s baseline of 1.
+  assert.deepEqual(ratchet(base, head), [])
+})
+
+test('a real regression in a shifted sibling is still caught', () => {
+  const base = [arrow(2, 1, '(v) => (v ? 1 : 0)'), arrow(2, 2, simple), arrow(3, 3, nested)]
+  const grown = '(x) => (x ? (x > 1 ? (x > 2 ? 1 : 2) : 3) : 0)'
+  const head = [arrow(2, 1, simple), arrow(5, 2, grown)]
+
+  const violations = ratchet(base, head)
+
+  assert.equal(violations.length, 1)
+  assert.equal(violations[0].headComplexity, 5)
+})
+
+test('a copied callback pairs once, so the copy is checked as new', () => {
+  const messy = '(x) => messy(x)'
+
+  const violations = ratchet([arrow(12, 1, messy)], [arrow(12, 1, messy), arrow(12, 2, messy)])
+
+  assert.equal(violations.length, 1)
+  assert.equal(violations[0].baseComplexity, null)
+  assert.equal(violations[0].headComplexity, 12)
+})
+
+test('a fingerprint is the block\'s source text with whitespace collapsed', () => {
+  const oneLine = 'const a = [1].map((x) => { return x ? 1 : 0 })\n'
+  const reflowed = 'const a = [1].map((x) => {\n  return x ?\n    1 : 0\n})\n'
+
+  // Positions as ESLint reports them for these sources.
+  const inline = sourceFingerprint(oneLine, { line: 1, column: 19, endLine: 1, endColumn: 46 })
+  const spread = sourceFingerprint(reflowed, { line: 1, column: 19, endLine: 4, endColumn: 2 })
+
+  assert.equal(inline, '(x) => { return x ? 1 : 0 }')
+  assert.equal(spread, inline)
 })
 
 test('a callback that is not last in its file is still compared', () => {
@@ -101,8 +159,7 @@ test('a block that starts on its enclosing block\'s last line, before its end, i
 })
 
 test('keys follow source order whatever order the reports arrive in', () => {
-  const first = block('Arrow function', 3, [1, 26], [1, 58])
-  const second = block('Arrow function', 2, [2, 26], [2, 44])
+  const [first, second] = issueBase()
 
   const left = block('Arrow function', 2, [3, 8], [3, 20])
   const right = block('Arrow function', 3, [3, 29], [3, 41])
