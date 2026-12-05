@@ -20,7 +20,7 @@ public class PlayerDetailApiTests : IClassFixture<ApiTestFactory>
 
         var detail = await res.Content.ReadFromJsonAsync<PlayerDetail>();
         Assert.NotNull(detail);
-        Assert.Equal("p1", detail!.PlayerId);
+        Assert.Equal("p1", detail.PlayerId);
         Assert.Equal("Player One", detail.FullName);
         Assert.Equal("RB", detail.Position);
         Assert.Equal("SF", detail.NflTeam);
@@ -39,7 +39,7 @@ public class PlayerDetailApiTests : IClassFixture<ApiTestFactory>
         var detail = await client.GetFromJsonAsync<PlayerDetail>("/api/players/p2");
 
         Assert.NotNull(detail);
-        Assert.Equal("p2", detail!.PlayerId);
+        Assert.Equal("p2", detail.PlayerId);
         Assert.Null(detail.InjuryStatus);
         Assert.Null(detail.Age);
         Assert.Null(detail.YearsExperience);

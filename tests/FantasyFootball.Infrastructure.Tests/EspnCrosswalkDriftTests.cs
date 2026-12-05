@@ -1,5 +1,7 @@
 using FantasyFootball.Infrastructure.Providers.Espn;
 
+namespace FantasyFootball.Infrastructure.Tests;
+
 public sealed class EspnCrosswalkDriftTests
 {
     [Fact]

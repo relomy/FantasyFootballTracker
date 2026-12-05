@@ -1,6 +1,8 @@
 using FantasyFootball.Application.Dtos;
 using FantasyFootball.Infrastructure.Players;
 
+namespace FantasyFootball.Infrastructure.Tests;
+
 public sealed class MatchConfidencePolicyTests
 {
     [Fact]

@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Dtos;
 
 namespace FantasyFootball.Api.Tests;
@@ -30,7 +29,7 @@ public class ApiSmokeTests : IClassFixture<ApiTestFactory>
         // Use a local shape to deserialize just what we assert
         var payload = await res.Content.ReadFromJsonAsync<LeaguePayload>();
         Assert.NotNull(payload);
-        Assert.Equal("demo-league", payload!.leagueId);
+        Assert.Equal("demo-league", payload.leagueId);
         Assert.Equal("sleeper", payload.platform);
         Assert.Equal("nfl", payload.sport);
     }
@@ -62,7 +61,7 @@ public class ApiSmokeTests : IClassFixture<ApiTestFactory>
         res.EnsureSuccessStatusCode();
         var payload = await res.Content.ReadFromJsonAsync<List<WaiverEntryDto>>();
         Assert.NotNull(payload);
-        Assert.Empty(payload!);
+        Assert.Empty(payload);
     }
 
     [Fact]
@@ -102,33 +101,4 @@ public class ApiSmokeTests : IClassFixture<ApiTestFactory>
         string platform,
         string sport
     );
-
-    // Deterministic, in-memory fake
-    private sealed class FakeProvider : IFantasyProvider
-    {
-        public Task<LeagueDto?> GetLeagueAsync(string leagueId, CancellationToken ct = default) =>
-            Task.FromResult<LeagueDto?>(
-                new LeagueDto(leagueId, "Test League", 2025, "sleeper", "nfl")
-            );
-
-        public Task<RosterDto> GetRostersAsync(string leagueId, CancellationToken ct = default) =>
-            Task.FromResult(
-                new RosterDto(
-                    leagueId,
-                    new[]
-                    {
-                        new TeamWithPlayersDto(
-                            new TeamDto("r1", "Team 1", "Alice"),
-                            new[] { new PlayerDto("p1", "Player One", "RB", "SF") }
-                        ),
-                    }
-                )
-            );
-
-        public Task<IReadOnlyList<WaiverEntryDto>> GetWaiversAsync(
-            string leagueId,
-            int? week = null,
-            CancellationToken ct = default
-        ) => Task.FromResult<IReadOnlyList<WaiverEntryDto>>(Array.Empty<WaiverEntryDto>());
-    }
 }

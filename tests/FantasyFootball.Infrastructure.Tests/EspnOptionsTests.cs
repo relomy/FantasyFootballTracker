@@ -3,6 +3,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
+namespace FantasyFootball.Infrastructure.Tests;
+
 public sealed class EspnOptionsTests
 {
     [Theory]

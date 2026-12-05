@@ -142,7 +142,7 @@ public class SleeperProviderTests
         var dto = await sut.GetLeagueAsync("demo-league");
 
         Assert.NotNull(dto);
-        Assert.Equal("demo-league", dto!.LeagueId);
+        Assert.Equal("demo-league", dto.LeagueId);
         Assert.Equal("Demo League", dto.Name);
         Assert.Equal(2025, dto.Season);
         Assert.Equal("sleeper", dto.Platform);
@@ -255,7 +255,7 @@ public class SleeperProviderTests
     [Fact]
     public async Task A_configured_handle_marks_my_team_owned_by_me_through_real_shaped_payloads()
     {
-        var (sut, stub, http) = BuildProviderWithStub(
+        var (sut, _, http) = BuildProviderWithStub(
             new Dictionary<string, string>
             {
                 // Real league-users shape: no username key, and Bob's display_name looks like a handle.

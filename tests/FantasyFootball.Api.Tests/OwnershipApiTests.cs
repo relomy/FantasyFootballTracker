@@ -10,6 +10,8 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
+namespace FantasyFootball.Api.Tests;
+
 public class OwnershipApiTests
 {
     private static async Task<HttpClient> CreateAppAsync()
@@ -74,7 +76,7 @@ public class OwnershipApiTests
         var dto = await client.GetFromJsonAsync<PlayerOwnershipDto>("/api/players/4046/ownership");
 
         Assert.NotNull(dto);
-        Assert.Equal("4046", dto!.PlayerId);
+        Assert.Equal("4046", dto.PlayerId);
         Assert.NotNull(dto.FullName);
         Assert.NotNull(dto.Ownerships);
     }
