@@ -20,6 +20,9 @@ jobs:
       - name: Check ADR numbers are unique
         run: sh scripts/check-adr-numbers.sh
 
+      - name: Check glossary term headings
+        run: sh scripts/check-glossary.sh
+
       - name: Test checker behavior
         run: python3 -m unittest tests.token_budget_checker_tests
 

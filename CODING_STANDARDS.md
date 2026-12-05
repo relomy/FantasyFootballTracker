@@ -42,6 +42,9 @@ belongs in a check, not here. Each rule cites its source: a PR, an ADR or a repo
   code, a newly thrown case) updates that ADR in the same change. [ADR 0004; docs/agents/domain.md]
 - **Sequence over flags.** Follow ADR 0002 Decision 6 beyond the crosswalk: one operator controls
   deploys, so a runtime toggle is standing indecision. [ADR 0002 Decision 6]
+- **Wire states build only valid.** A DTO whose states are mutually exclusive has a private
+  constructor and one named factory per state, matching the web union, so no invalid combination
+  can be built (`LeagueAvailabilityDto`). [#147]
 
 ## Tests
 
@@ -75,8 +78,9 @@ belongs in a check, not here. Each rule cites its source: a PR, an ADR or a repo
   silently passing hides defects. [#74; #90]
 - **One step list.** CI and local runs call the same script; docs point to it instead of restating
   its steps. [#90; #101]
-- **Docs move with behaviour.** A behaviour change updates the doc that owns it in the same diff.
-  [#90]
+- **Docs move with behaviour.** A behaviour change updates the doc that owns it in the same diff,
+  and re-reads each `GLOSSARY.md` definition it touches: the term existing is not the definition
+  still holding. [#90; #147]
 - **Call out contract changes.** A change to an existing endpoint's status code or response shape,
   or to user-facing UI text, is named under Merge Danger in the PR body. [#108; ADR 0004
   Consequences]
