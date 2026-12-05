@@ -118,10 +118,9 @@ by hand, use the same two commands.
 
 `--help` step 8 says how deploy recovers when the wait times out or `bootstrap` fails.
 
-Deploy builds the API when backend files differ between the commit it last built and the new
-HEAD, so a `git pull` before deploying doesn't skip the build (#141). A successful build records
-its commit in `~/Library/Logs/FantasyFootballTracker/api-built-commit`; with no record, or one that
-names a commit the checkout lacks, deploy builds. `--dry-run` never writes it.
+A successful deploy records its commit in `~/Library/Logs/FantasyFootballTracker/api-built-commit`;
+step 4 of `scripts/deploy-local.sh --help` says when that decides a build (#141). `--dry-run`
+never writes it.
 
 Every deploy builds the web app (`npm run build` in `web/`) before restarting any agent. A failed
 build stops the deploy there, and the web agent keeps serving the previous build.
