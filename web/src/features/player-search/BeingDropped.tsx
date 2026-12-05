@@ -19,6 +19,7 @@ type MineTest = (e: PlayerOwnershipEntry) => boolean;
 /**
  * Viewing-as team per league, resolved from each league's roster by the same rule as
  * My team and Market. A league whose roster has not loaded resolves no team.
+ * `rosters[i]` belongs to `leagues[i]`: useQueries returns results in query order.
  */
 function viewingAsTeams(
   leagues: ConfiguredLeague[],
@@ -60,10 +61,10 @@ type Checks = {
 
 /** Honest empty copy: an empty result is only "none" when we could actually tell. */
 function emptyCopy({ loading, failed, checked, identified }: Checks): string {
+  if (checked === 0) return "No rostered players are being dropped right now.";
   if (loading) return "Checking your rosters…";
   if (failed)
     return "Could not check your rosters, so we can't tell which dropped players are yours.";
-  if (checked === 0) return "No rostered players are being dropped right now.";
   if (identified) return "None of your players are being dropped.";
   return "None of these matched your rosters. If you haven't picked a team under Viewing as (and no team identity is configured), we can't tell which players are yours.";
 }

@@ -366,7 +366,7 @@ app.MapGet(
             [FromServices] IProviderResolver providerResolver,
             [FromServices] ILeagueValidator validator,
             [FromServices] IProviderValidator providerValidator,
-            [FromServices] OwnedByMeMatcher ownedByMe,
+            [FromServices] OwnedByMeMatcher matcher,
             ILogger<Program> log,
             CancellationToken ct
         ) =>
@@ -375,7 +375,7 @@ app.MapGet(
             providerValidator.ValidateProvider(provider);
 
             var fantasyProvider = providerResolver.Resolve(provider);
-            var roster = ownedByMe.WithOwnedByMe(
+            var roster = matcher.WithOwnedByMe(
                 provider,
                 await fantasyProvider.GetRostersAsync(leagueId, ct)
             );

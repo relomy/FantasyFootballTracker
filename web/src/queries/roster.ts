@@ -27,6 +27,9 @@ export function useRostersFor(
   leagues: { provider: string; leagueId: string }[],
 ) {
   return useQueries({
-    queries: leagues.map((l) => rosterQuery(l.provider, l.leagueId)),
+    queries: leagues.map((l) => ({
+      ...rosterQuery(l.provider, l.leagueId),
+      enabled: !!l.provider && !!l.leagueId,
+    })),
   });
 }

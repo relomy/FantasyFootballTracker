@@ -170,6 +170,19 @@ describe("Players: empty state", () => {
     ).toBeInTheDocument();
   });
 
+  it("says none are being dropped when there is nothing to check, even if rosters fail", async () => {
+    mocked.getRosters.mockRejectedValue(new Error("boom"));
+    renderPlayers();
+    expect(
+      await screen.findByText(
+        "No rostered players are being dropped right now.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/could not check your rosters/i),
+    ).not.toBeInTheDocument();
+  });
+
   it("states that only the first ten rostered drops are checked", async () => {
     mocked.getTrendingPlayers.mockResolvedValue(trending([], []));
     renderPlayers();

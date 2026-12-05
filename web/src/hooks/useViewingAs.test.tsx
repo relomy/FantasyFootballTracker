@@ -87,6 +87,7 @@ describe("viewingAsTeam", () => {
     expect(viewingAsTeam(league, [team("t1", true), team("t3")])).toBe("t3");
     expect(viewingAsTeam(L2, [team("t1", true), team("t2")])).toBe("t1");
     expect(viewingAsTeam(L3, teams)).toBeNull();
+    expect(viewingAsTeam(L2, teams)).toBeNull();
     expect(localStorage.getItem("fft-viewing-as:sleeper:L2")).toBe("gone");
   });
 
