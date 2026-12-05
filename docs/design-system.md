@@ -45,20 +45,21 @@ resolution: the values here win.
 
 ## Semantic tokens
 
-| Token                                | Role                                          |
-| ------------------------------------ | --------------------------------------------- |
-| `background` / `foreground`          | App surface and primary text                  |
-| `card` / `card-foreground`           | Raised surfaces (player cards, panels)        |
-| `popover` / `popover-foreground`     | Menus, selects, dialogs                       |
-| `primary` / `primary-foreground`     | Brand emphasis — green                        |
-| `secondary` / `secondary-foreground` | Soft accent fill (selected, pills)            |
-| `muted` / `muted-foreground`         | Subtle fills and secondary text               |
-| `accent` / `accent-foreground`       | Hover/active surfaces                         |
-| `border` / `input` / `ring`          | Structure and focus ring                      |
-| `destructive`                        | System-level errors (not a product state)     |
-| `positive`                           | **Adds** — a positive Sleeper market signal   |
-| `negative`                           | **Drops** — a negative Sleeper market signal  |
-| `attention`                          | **Attention** — stale/degraded data, warnings |
+| Token | Role |
+| --- | --- |
+| `background` / `foreground` | App surface and primary text |
+| `card` / `card-foreground` | Raised surfaces (player cards, panels) |
+| `popover` / `popover-foreground` | Menus, selects, dialogs |
+| `primary` / `primary-foreground` | Brand emphasis — green |
+| `secondary` / `secondary-foreground` | Soft accent fill (selected, pills) |
+| `muted` / `muted-foreground` | Subtle fills and secondary text |
+| `accent` / `accent-foreground` | Hover/active surfaces |
+| `border` / `input` / `ring` | Structure and focus ring |
+| `destructive` | System-level errors (not a product state) |
+| `scrim` | Modal backdrop behind dialogs, used at partial alpha (`bg-scrim/50`) |
+| `positive` | **Adds** — a positive Sleeper market signal |
+| `negative` | **Drops** — a negative Sleeper market signal |
+| `attention` | **Attention** — stale/degraded data, warnings |
 
 `positive`, `negative`, and `attention` are product-status colours and are
 deliberately distinct from the brand palette. They exist to communicate distinct
@@ -106,14 +107,14 @@ checkpoints:
 - Status is never colour-only: Adds/Drops carry `ADD`/`DROP` text, availability
   carries its label, and degraded data carries an explicit message and icon.
 - Text and controls target practical contrast against both dark and light
-  surfaces; touch targets follow the shared primitives' default sizing, which is below the 44x44px target; closing that gap is tracked in a follow-up issue (not lint-enforced yet).
+  surfaces; touch targets follow the shared primitives' default sizing, which is below 44x44px; tracked in #162 (not lint-enforced yet).
 
 ## Migration guidance
 
 - New pages consume semantic tokens and shared primitives (`Button`, `Card`,
   `Input`, `Badge`, `Select`, `Dialog`, `Table`). Do not introduce a second local
   component language.
-- Lint enforces this: `local/no-raw-colour` rejects raw hex and Tailwind palette classes (see `docs/TESTING.md`, "Frontend lint rules").
+- `local/no-raw-colour` rejects raw hex and Tailwind palette classes (`docs/TESTING.md`, "Frontend lint rules").
 - Reach for `positive`/`negative`/`attention` for product state; reach for
   `primary` for brand emphasis; reach for `destructive` only for system errors.
 - Add or change a colour only in `tokens.css`, then expose it through

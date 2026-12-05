@@ -12,7 +12,10 @@ steps; backend checks live in CI's Backend job (see `docs/agents/dotnet-sandbox.
 `web/eslint.config.js` adds these beyond the recommended sets; `web/eslint-rules/local.js` holds the
 custom ones, tested in `local.test.js` (run by `npm run test:run`). Fix the code before disabling.
 
-- `local/no-raw-colour`: no hex colours or Tailwind palette classes; use semantic tokens.
+- `local/no-raw-colour`: no Tailwind palette classes or raw hex; use semantic tokens. Hex is flagged
+  when a string is exactly a 6 or 8 digit hex, inside a bracketed class (`bg-[#fff]`, any length), or
+  a 3, 4, 6 or 8 digit hex used as a JSX attribute value or object property value (`fill="#fff"`,
+  `{ color: "#fff" }`). Other text such as "Rank #123" is not flagged.
 - `local/require-disable-description`: every `eslint-disable` ends with ` -- <reason>`.
 - `local/default-export-matches-file`: a `.tsx` default export is named after its file.
 - `consistent-type-assertions` set to never: no `as` outside tests (`as const` is fine).
@@ -43,14 +46,14 @@ fail builds. BannedApiAnalyzers fails builds (RS0030) on symbols listed in `Bann
 (string-built `ProcessStartInfo` arguments; use `ArgumentList`). `.editorconfig` additionally
 enforces these correctness diagnostics as errors:
 
-| Diagnostic | Defect checked                                                |
-| ---------- | ------------------------------------------------------------- |
-| CA2000     | Owned disposable resources left undisposed                    |
-| CA2012     | Incorrect consumption of `ValueTask`                          |
-| CA2200     | Rethrowing an exception in a way that loses stack information |
-| S2259      | Null dereferences                                             |
-| S2190      | Unconditional recursion                                       |
-| S1862      | Duplicate conditions in an `if`/`else if` chain               |
+| Diagnostic | Defect checked |
+| --- | --- |
+| CA2000 | Owned disposable resources left undisposed |
+| CA2012 | Incorrect consumption of `ValueTask` |
+| CA2200 | Rethrowing an exception in a way that loses stack information |
+| S2259 | Null dereferences |
+| S2190 | Unconditional recursion |
+| S1862 | Duplicate conditions in an `if`/`else if` chain |
 
 Other enabled diagnostics retain their existing severities; naming and style findings are advisory.
 Fix resource ownership at the test or fixture lifetime rather than suppressing disposal checks.

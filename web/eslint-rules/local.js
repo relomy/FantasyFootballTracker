@@ -155,9 +155,13 @@ const HEX_ARBITRARY_CLASS = new RegExp(
 // A whole string that is one hex colour. Only 6 and 8 digits: "#123" and "#add" read as text.
 const HEX_STRING = /^#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6})$/;
 
+// The same, any digit count: only used where the string is plainly a colour value (see below).
+const HEX_ANY_STRING = new RegExp(`^${HEX}\$`);
+
 /** Returns the offending part of `text` and which message applies, or null. */
-function findRawColour(text) {
-  if (HEX_STRING.test(text.trim())) {
+function findRawColour(text, isColourValue) {
+  const whole = isColourValue ? HEX_ANY_STRING : HEX_STRING;
+  if (whole.test(text.trim())) {
     return { messageId: "hex", offender: text.trim() };
   }
   for (const classToken of text.split(/\s+/)) {
@@ -171,6 +175,15 @@ function findRawColour(text) {
   return null;
 }
 
+/** A JSX attribute value or object property value (e.g. `fill="#fff"`, `{ color: "#fff" }`). */
+function isColourValuePosition(literal) {
+  const { parent } = literal;
+  return (
+    parent.type === "JSXAttribute" ||
+    (parent.type === "Property" && parent.value === literal)
+  );
+}
+
 /** Components use semantic tokens, never raw hex or Tailwind palette shades. */
 const noRawColour = {
   meta: ruleMeta({
@@ -179,8 +192,8 @@ const noRawColour = {
       "Tailwind palette class `{{offender}}`: use a semantic token such as bg-card or text-positive (docs/design-system.md).",
   }),
   create(context) {
-    function reportRawColour(node, text) {
-      const found = findRawColour(text);
+    function reportRawColour(node, text, isColourValue = false) {
+      const found = findRawColour(text, isColourValue);
       if (found) {
         context.report({
           node,
@@ -191,7 +204,9 @@ const noRawColour = {
     }
     return {
       Literal(node) {
-        if (typeof node.value === "string") reportRawColour(node, node.value);
+        if (typeof node.value === "string") {
+          reportRawColour(node, node.value, isColourValuePosition(node));
+        }
       },
       TemplateElement(node) {
         reportRawColour(node, node.value.raw);

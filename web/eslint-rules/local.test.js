@@ -8,7 +8,11 @@ RuleTester.it = it;
 RuleTester.itOnly = it.only;
 
 const tester = new RuleTester({
-  languageOptions: { ecmaVersion: 2022, sourceType: "module" },
+  languageOptions: {
+    ecmaVersion: 2022,
+    sourceType: "module",
+    parserOptions: { ecmaFeatures: { jsx: true } },
+  },
 });
 
 tester.run(
@@ -128,6 +132,9 @@ tester.run("no-raw-colour", local.rules["no-raw-colour"], {
     'const label = "red text, white background";',
     'const c = "text-sm text-xs bg-none";',
     'const c = "border-t-2 outline-offset-2";',
+    'const view = <div title="Rank #12" label="Add player" />;',
+    'const row = { label: "Add", rank: "#12" };',
+    'const c = <div className="bg-card" fill={x} />;',
   ],
   invalid: [
     {
