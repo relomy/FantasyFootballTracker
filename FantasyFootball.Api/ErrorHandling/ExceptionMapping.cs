@@ -38,6 +38,12 @@ public static class ExceptionMapping
                         "Bad request",
                         LogLevel.Warning
                     ),
+                    // A provider could not load league data (docs/adr/0004) → 502
+                    ProviderUnavailableException => (
+                        StatusCodes.Status502BadGateway,
+                        "Provider unavailable",
+                        LogLevel.Warning
+                    ),
                     OperationCanceledException or TaskCanceledException => (
                         StatusCodes.Status499ClientClosedRequest, // non-standard
                         "Request canceled by the client",

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Net.Http;
 using System.Threading.Tasks;
+using FantasyFootball.Application.Errors;
 using FantasyFootball.Application.Players;
 using FantasyFootball.Infrastructure.Providers.Sleeper;
 using FantasyFootball.Infrastructure.Tests.Http;
@@ -141,6 +142,43 @@ public class SleeperProviderTests
         Assert.Equal(2025, dto.Season);
         Assert.Equal("sleeper", dto.Platform);
         Assert.Equal("nfl", dto.Sport);
+    }
+
+    [Fact]
+    public async Task GetRostersAsync_Throws_ProviderUnavailable_When_Rosters_Payload_Is_Null()
+    {
+        // A missing rosters payload must not read as a loaded-but-empty league (docs/adr/0004).
+        var (sut, _, http) = BuildProviderWithStub(
+            new Dictionary<string, string>
+            {
+                ["v1/league/demo-league/users"] = """[ { "user_id":"u1" } ]""",
+                ["v1/league/demo-league/rosters"] = "null",
+            }
+        );
+        using var ownedHttp = http;
+
+        var ex = await Assert.ThrowsAsync<ProviderUnavailableException>(() =>
+            sut.GetRostersAsync("demo-league")
+        );
+        Assert.Contains("demo-league", ex.Message);
+    }
+
+    [Fact]
+    public async Task GetRostersAsync_Returns_Empty_Teams_For_A_League_With_No_Rosters()
+    {
+        // A league that loaded with no rosters is a genuine empty league, not a failure.
+        var (sut, _, http) = BuildProviderWithStub(
+            new Dictionary<string, string>
+            {
+                ["v1/league/demo-league/users"] = "[]",
+                ["v1/league/demo-league/rosters"] = "[]",
+            }
+        );
+        using var ownedHttp = http;
+
+        var roster = await sut.GetRostersAsync("demo-league");
+
+        Assert.Empty(roster.Teams);
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Dtos;
+using FantasyFootball.Application.Errors;
 using FantasyFootball.Application.Players;
 using Microsoft.Extensions.Logging;
 
@@ -125,13 +126,12 @@ public sealed class SleeperProvider : IFantasyProvider
             _catalog.GetSnapshotAsync(ct)
         );
 
+        // A missing payload must never read as a loaded-but-empty league (docs/adr/0004).
         if (users is null || rosters is null)
         {
-            _logger.LogInformation(
-                "Rosters or users not found for league {LeagueId}. Returning empty roster.",
-                leagueId
+            throw new ProviderUnavailableException(
+                $"Sleeper rosters or users for league {leagueId} could not be loaded."
             );
-            return new RosterDto(configuredId, []);
         }
 
         // map user_id -> (owner display name, username handle, team name from metadata.team_name)

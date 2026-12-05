@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Dtos;
+using FantasyFootball.Application.Errors;
 using FantasyFootball.Infrastructure.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -48,14 +49,19 @@ public sealed class EspnProvider(
 
     public async Task<RosterDto> GetRostersAsync(string leagueId, CancellationToken ct = default)
     {
-        IReadOnlyList<EspnTeamRoster> teams = Array.Empty<EspnTeamRoster>();
+        IReadOnlyList<EspnTeamRoster> teams;
         try
         {
             teams = await client.GetRostersAsync(_opts.Season, leagueId, ct).ConfigureAwait(false);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            // A failed fetch must never read as a loaded-but-empty league (docs/adr/0004).
             logger.LogWarning(ex, "ESPN GetRostersAsync failed for {LeagueId}", leagueId);
+            throw new ProviderUnavailableException(
+                $"ESPN rosters for league {leagueId} could not be loaded.",
+                ex
+            );
         }
 
         var mappedTeams = new List<TeamWithPlayersDto>(teams.Count);

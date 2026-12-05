@@ -14,6 +14,7 @@ public class ExceptionLoggingTests
 {
     [Theory]
     [InlineData(typeof(ValidationException), HttpStatusCode.BadRequest, LogLevel.Warning)]
+    [InlineData(typeof(ProviderUnavailableException), HttpStatusCode.BadGateway, LogLevel.Warning)]
     [InlineData(
         typeof(InvalidOperationException),
         HttpStatusCode.InternalServerError,
