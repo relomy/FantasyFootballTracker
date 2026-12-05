@@ -46,6 +46,26 @@ public sealed class ProviderCancellationCatchRuleTests
         "try { } catch (OperationCanceledException ex) when (ex.Message == \"\") { throw; } catch (Exception) { }"
     )]
     [InlineData("try { } catch (Exception) { } catch (OperationCanceledException) { throw; }")]
+    [InlineData(
+        "try { } catch (Exception ex) when (ex is not OperationCanceledException || Retry()) { }"
+    )]
+    [InlineData(
+        "try { } catch (Exception ex) when (!(ex is OperationCanceledException) || Retry()) { }"
+    )]
+    [InlineData("try { } catch (Exception ex) when (other is not OperationCanceledException) { }")]
+    [InlineData(
+        "try { } catch (Exception ex) when (ex is not OperationCanceledException or null) { }"
+    )]
+    [InlineData("try { } catch (Exception) when (this is not OperationCanceledException) { }")]
+    [InlineData(
+        "try { } catch (OperationCanceledException) { if (Retry()) { throw; } } catch (Exception) { }"
+    )]
+    [InlineData(
+        "try { } catch (OperationCanceledException) { try { throw; } catch { } } catch (Exception) { }"
+    )]
+    [InlineData(
+        "try { } catch (OperationCanceledException) { throw new Exception(); } catch (Exception) { }"
+    )]
     public void Checker_flags_swallowing_catch_alls(string tryStatement)
     {
         var violations = FindBroadCatchLocationsLettingCancellationBeSwallowed(
@@ -63,6 +83,18 @@ public sealed class ProviderCancellationCatchRuleTests
         "try { } catch (Exception ex) when (ex is not System.OperationCanceledException) { }"
     )]
     [InlineData("try { } catch (OperationCanceledException) { throw; } catch (Exception) { }")]
+    [InlineData(
+        "try { } catch (OperationCanceledException) { Log(); throw; } catch (Exception) { }"
+    )]
+    [InlineData(
+        "try { } catch (Exception ex) when (ex is not OperationCanceledException && Retry()) { }"
+    )]
+    [InlineData(
+        "try { } catch (Exception ex) when (Retry() && !(ex is OperationCanceledException)) { }"
+    )]
+    [InlineData(
+        "try { } catch (Exception ex) when (Retry() && (ex is not OperationCanceledException && Other())) { }"
+    )]
     [InlineData("try { } catch (System.IO.IOException) { }")]
     [InlineData("try { } catch (HttpRequestException ex) { }")]
     [InlineData("// catch { }\nvar s = \"catch (Exception) { }\";")]
@@ -100,27 +132,64 @@ public sealed class ProviderCancellationCatchRuleTests
         clause.Declaration is null
         || BroadCatchTypeNames.Contains(clause.Declaration.Type.ToString());
 
+    // Only a filter that guarantees exclusion for the catch's own variable counts: the whole filter,
+    // or one conjunct of a top-level && chain. An || (or a test on another variable) can still let
+    // cancellation into the catch.
     private static bool FilterExcludesCancellation(CatchClauseSyntax clause) =>
         clause.Filter is { } filter
-        && filter
-            .FilterExpression.DescendantNodesAndSelf()
-            .Any(node =>
-                node switch
-                {
-                    UnaryPatternSyntax pattern => NamesCancellation(pattern.Pattern),
-                    PrefixUnaryExpressionSyntax prefix
-                        when prefix.IsKind(SyntaxKind.LogicalNotExpression) => prefix
-                        .Operand.DescendantNodesAndSelf()
-                        .OfType<BinaryExpressionSyntax>()
-                        .Any(binary =>
-                            binary.IsKind(SyntaxKind.IsExpression)
-                            && NamesCancellation(binary.Right)
-                        ),
-                    _ => false,
-                }
-            );
+        && clause.Declaration?.Identifier.Text is { Length: > 0 } variable
+        && Conjuncts(filter.FilterExpression)
+            .Any(conjunct => ExcludesCancellation(conjunct, variable));
 
-    // An earlier unfiltered `catch (OperationCanceledException)` that rethrows keeps it out of the broad catch.
+    private static IEnumerable<ExpressionSyntax> Conjuncts(ExpressionSyntax expression)
+    {
+        switch (expression)
+        {
+            case ParenthesizedExpressionSyntax parenthesized:
+                foreach (var inner in Conjuncts(parenthesized.Expression))
+                {
+                    yield return inner;
+                }
+                break;
+            case BinaryExpressionSyntax binary when binary.IsKind(SyntaxKind.LogicalAndExpression):
+                foreach (var inner in Conjuncts(binary.Left).Concat(Conjuncts(binary.Right)))
+                {
+                    yield return inner;
+                }
+                break;
+            default:
+                yield return expression;
+                break;
+        }
+    }
+
+    private static bool ExcludesCancellation(ExpressionSyntax conjunct, string variable) =>
+        conjunct switch
+        {
+            IsPatternExpressionSyntax
+            {
+                Expression: IdentifierNameSyntax name,
+                Pattern: UnaryPatternSyntax pattern,
+            } => name.Identifier.Text == variable && NamesCancellation(pattern.Pattern),
+            PrefixUnaryExpressionSyntax prefix
+                when prefix.IsKind(SyntaxKind.LogicalNotExpression) => Unparenthesized(
+                prefix.Operand
+            )
+                is BinaryExpressionSyntax { Left: IdentifierNameSyntax name } binary
+                && binary.IsKind(SyntaxKind.IsExpression)
+                && name.Identifier.Text == variable
+                && NamesCancellation(binary.Right),
+            _ => false,
+        };
+
+    private static ExpressionSyntax Unparenthesized(ExpressionSyntax expression) =>
+        expression is ParenthesizedExpressionSyntax parenthesized
+            ? Unparenthesized(parenthesized.Expression)
+            : expression;
+
+    // An earlier unfiltered OperationCanceledException catch keeps cancellation out of the broad
+    // catch only if its block unconditionally rethrows: a bare rethrow at the top level, preceded
+    // at most by plain statements (no if / try / loops that could skip it).
     private static bool CancellationRethrownFirst(CatchClauseSyntax clause) =>
         clause.Parent is TryStatementSyntax tryStatement
         && tryStatement
@@ -128,11 +197,24 @@ public sealed class ProviderCancellationCatchRuleTests
             .Any(other =>
                 other is { Declaration: { } declaration, Filter: null }
                 && NamesCancellation(declaration.Type)
-                && other
-                    .Block.DescendantNodes()
-                    .OfType<ThrowStatementSyntax>()
-                    .Any(statement => statement.Expression is null)
+                && RethrowsUnconditionally(other.Block)
             );
+
+    private static bool RethrowsUnconditionally(BlockSyntax block)
+    {
+        foreach (var statement in block.Statements)
+        {
+            if (statement is ThrowStatementSyntax { Expression: null })
+            {
+                return true;
+            }
+            if (statement is not (ExpressionStatementSyntax or LocalDeclarationStatementSyntax))
+            {
+                return false;
+            }
+        }
+        return false;
+    }
 
     private static bool NamesCancellation(SyntaxNode node) =>
         node.ToString().Trim().Split('.')[^1] == nameof(OperationCanceledException);
