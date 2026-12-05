@@ -10,13 +10,14 @@ namespace FantasyFootball.Api.Tests.Architecture;
 /// <summary>
 /// Enforces ADR-0005 (as amended) and ADR-0003: the Owned-by-me matcher is the single place the
 /// caller's identity is compared, so it is the only production type that may depend on
-/// <see cref="IMyTeamIdentity"/>; providers in particular only report owner tokens. Implementations
-/// of the seam are exempt. Compiler-generated types (lambda closures, state machines) count against
-/// the type that declares them, so a minimal-API endpoint taking the seam fails as <c>Program</c>.
-/// Generic DI registration declares no member, so the composition root needs no exemption.
-/// Runtime service location (<c>GetRequiredService&lt;IMyTeamIdentity&gt;()</c>) is invisible here.
+/// <see cref="IMyTeamIdentity"/>; providers in particular only report owner tokens. Its one
+/// implementation, <see cref="MyTeamIdentity"/>, is the only other exemption: any other implementer
+/// is flagged. Compiler-generated types (lambda closures, state machines) count against the type
+/// that declares them, so a minimal-API endpoint taking the seam fails as <c>Program</c>. Generic
+/// DI registration declares no member, so the composition root needs no exemption. Runtime service
+/// location (<c>GetRequiredService&lt;IMyTeamIdentity&gt;()</c>) is invisible here.
 /// </summary>
-public class IdentitySeamArchitectureTests
+public sealed class IdentitySeamArchitectureTests
 {
     private const string Adr = "docs/adr/0005-identity-aware-ownership.md";
 
@@ -37,37 +38,37 @@ public class IdentitySeamArchitectureTests
         typeof(Program).Assembly, // Api
     ];
 
-    private static List<Type> ProductionTypes() =>
-        ProductionAssemblies.SelectMany(a => a.GetTypes()).ToList();
+    private sealed record Violation(Type Owner, string Member);
 
     [Fact]
-    public void Only_The_Owned_By_Me_Matcher_Depends_On_The_Identity_Seam()
+    public void Only_OwnedByMeMatcher_depends_on_IMyTeamIdentity()
     {
-        var violations = FindViolations(ProductionTypes());
+        var violations = FindViolations(ProductionAssemblies.SelectMany(a => a.GetTypes()));
 
         Assert.True(
             violations.Count == 0,
             $"Only {nameof(OwnedByMeMatcher)} may depend on {nameof(IMyTeamIdentity)}; it is the one "
                 + $"owned-by-me decision seam ({Adr}, Amendment 2026-12-05). Route the comparison "
                 + $"through {nameof(OwnedByMeMatcher)} instead. Offending members:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations)
+                + string.Join(
+                    Environment.NewLine,
+                    violations.Select(v => $"{v.Owner.FullName}.{v.Member}")
+                )
         );
     }
 
     [Fact]
-    public void The_Scan_Covers_Every_Production_Assembly()
+    public void Scan_covers_every_production_assembly_reachable_from_the_Api()
     {
-        var scanned = ProductionTypes();
-
-        Assert.All(
-            ProductionAssemblies,
-            assembly => Assert.Contains(scanned, t => t.Assembly == assembly)
+        // A new production project fails here until it is added to ProductionAssemblies.
+        Assert.Equal(
+            ReachableProductionAssemblyNames(typeof(Program).Assembly),
+            ProductionAssemblies.Select(a => a.GetName().Name!).Order()
         );
-        Assert.Contains(typeof(OwnedByMeMatcher), scanned);
     }
 
     [Fact]
-    public void The_Scan_Sees_The_Matchers_Own_Dependency()
+    public void Scan_sees_the_matchers_own_dependency()
     {
         // Guards against a vacuous pass: the scan must find the one allowed dependency.
         Assert.NotEmpty(DependencyMembers(typeof(OwnedByMeMatcher)));
@@ -88,32 +89,53 @@ public class IdentitySeamArchitectureTests
     [InlineData(typeof(ViaNestedType))]
     [InlineData(typeof(ViaEndpointLambdaParameter))]
     [InlineData(typeof(ViaLambdaCapture))]
-    public void Every_Dependency_Shape_Is_Reported_Against_Its_Outermost_Type(Type probe)
+    [InlineData(typeof(ViaSeamImplementation))]
+    public void Checker_flags_every_dependency_shape_against_its_outermost_type(Type probe)
     {
         var violations = FindViolations(AllTypesIn(probe));
 
-        Assert.NotEmpty(violations);
-        Assert.All(violations, v => Assert.StartsWith($"{probe.FullName}.", v));
+        Assert.Equal([probe], violations.Select(v => v.Owner).Distinct());
     }
 
     [Theory]
     [InlineData(typeof(Unrelated))]
-    [InlineData(typeof(SeamImplementation))]
     [InlineData(typeof(GenericRegistration))]
-    public void Unrelated_Types_Seam_Implementations_And_Generic_Registration_Pass(Type probe)
+    public void Checker_accepts_unrelated_types_and_generic_registration(Type probe)
     {
         Assert.Empty(FindViolations(AllTypesIn(probe)));
     }
 
-    private static List<string> FindViolations(IEnumerable<Type> types) =>
+    private static List<Violation> FindViolations(IEnumerable<Type> types) =>
         types
             .Where(t => !IsExempt(Outermost(t)))
-            .SelectMany(t => DependencyMembers(t).Select(m => $"{Outermost(t).FullName}.{m}"))
+            .SelectMany(t => DependencyMembers(t).Select(m => new Violation(Outermost(t), m)))
             .Distinct()
             .ToList();
 
     private static bool IsExempt(Type type) =>
-        type == typeof(OwnedByMeMatcher) || typeof(IMyTeamIdentity).IsAssignableFrom(type);
+        type == typeof(OwnedByMeMatcher) || type == typeof(MyTeamIdentity);
+
+    // Api plus every non-test FantasyFootball.* assembly it references, transitively.
+    private static List<string> ReachableProductionAssemblyNames(Assembly root)
+    {
+        var seen = new HashSet<string> { root.GetName().Name! };
+        var pending = new Queue<Assembly>([root]);
+        while (pending.TryDequeue(out var assembly))
+        {
+            foreach (var reference in assembly.GetReferencedAssemblies())
+            {
+                if (
+                    reference.Name!.StartsWith("FantasyFootball.")
+                    && !reference.Name.EndsWith(".Tests")
+                    && seen.Add(reference.Name)
+                )
+                {
+                    pending.Enqueue(Assembly.Load(reference));
+                }
+            }
+        }
+        return seen.Order().ToList();
+    }
 
     // A closure, state machine or nested type belongs to the type that declares it.
     private static Type Outermost(Type type) =>
@@ -250,15 +272,16 @@ file static class ViaLambdaCapture
     }
 }
 
+// Any implementer other than MyTeamIdentity, such as a provider that also implemented the seam.
+file sealed class ViaSeamImplementation : IMyTeamIdentity
+{
+    public Task<string?> GetIdentityTokenAsync(string provider, CancellationToken ct = default) =>
+        Task.FromResult<string?>(null);
+}
+
 file sealed class Unrelated
 {
     public string Name { get; set; } = "";
-}
-
-file sealed class SeamImplementation(IMyTeamIdentity inner) : IMyTeamIdentity
-{
-    public Task<string?> GetIdentityTokenAsync(string provider, CancellationToken ct = default) =>
-        inner.GetIdentityTokenAsync(provider, ct);
 }
 
 // Mirrors Program.cs: registering the seam through generic DI calls declares no dependency.
