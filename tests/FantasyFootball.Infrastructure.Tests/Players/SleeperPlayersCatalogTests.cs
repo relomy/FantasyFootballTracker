@@ -245,7 +245,7 @@ public class FileBackedPlayersCatalogTests
 
         var detail = await cat.GetPlayerAsync("8130");
         Assert.NotNull(detail);
-        Assert.Equal("8130", detail!.PlayerId);
+        Assert.Equal("8130", detail.PlayerId);
         Assert.Equal("Trey McBride", detail.FullName);
         Assert.Equal("TE", detail.Position);
         Assert.Equal("ARI", detail.NflTeam);
@@ -258,7 +258,7 @@ public class FileBackedPlayersCatalogTests
         // Absent Tier-1 fields degrade to null; a real 0 (rookie experience) is preserved.
         var rookie = await cat.GetPlayerAsync("rookie");
         Assert.NotNull(rookie);
-        Assert.Null(rookie!.InjuryStatus);
+        Assert.Null(rookie.InjuryStatus);
         Assert.Null(rookie.Age);
         Assert.Equal(0, rookie.YearsExperience);
     }

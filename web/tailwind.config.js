@@ -37,6 +37,7 @@ export default {
           DEFAULT: withOpacity("--destructive"),
           foreground: withOpacity("--destructive-foreground"),
         },
+        scrim: withOpacity("--scrim"),
         card: {
           DEFAULT: withOpacity("--card"),
           foreground: withOpacity("--card-foreground"),
