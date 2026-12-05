@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using ComplexityRatchet;
 
 // Source roots the whole-codebase floor gate covers (Phase 1). The ratchet only looks at
@@ -21,7 +20,9 @@ for (var i = 0; i < args.Length - 1; i++)
 }
 
 var repoRoot = RunGit(".", "rev-parse --show-toplevel").Trim();
-headRef ??= RunGit(repoRoot, "rev-parse HEAD").Trim();
+
+// Without --head, measure the working tree (uncommitted and untracked files included).
+headRef ??= WorkingTreeSnapshot.Create(repoRoot);
 baseRef ??= RunGit(repoRoot, "merge-base origin/main HEAD").Trim();
 
 Console.WriteLine($"Complexity ratchet: base={baseRef} head={headRef}");
@@ -43,8 +44,18 @@ foreach (var f in changedFiles)
     Console.WriteLine($"  {f}");
 }
 
-var baseComplexities = BuildComplexityMap(repoRoot, baseRef, changedFiles, "base");
-var headComplexities = BuildComplexityMap(repoRoot, headRef, changedFiles, "head");
+Dictionary<string, int> baseComplexities;
+Dictionary<string, int> headComplexities;
+try
+{
+    baseComplexities = BuildComplexityMap(repoRoot, baseRef, changedFiles, "base");
+    headComplexities = BuildComplexityMap(repoRoot, headRef, changedFiles, "head");
+}
+catch (InvalidOperationException ex)
+{
+    Console.WriteLine($"::error::complexity ratchet could not measure: {ex.Message}");
+    return 1;
+}
 
 var violations = RatchetComparer.Evaluate(baseComplexities, headComplexities);
 
@@ -71,8 +82,10 @@ static Dictionary<string, int> BuildComplexityMap(
     string label
 )
 {
+    // Canonical, so MSBuild's real-path view of the sources matches the worktree's
+    // .editorconfig and the paths in its warnings.
     var worktreePath = Path.Combine(
-        Path.GetTempPath(),
+        CanonicalPath.Resolve(Path.GetTempPath()),
         $"complexity-ratchet-{label}-{Guid.NewGuid():N}"
     );
 
@@ -103,8 +116,9 @@ static Dictionary<string, int> BuildComplexityMap(
             worktreePath,
             $"build \"{solutionFile}\" --configuration Release"
         );
-        var warnings = SonarWarningParser
-            .Parse(buildOutput.Split('\n'))
+        var allWarnings = SonarWarningParser.Parse(buildOutput.Split('\n')).ToList();
+        MeasurementCheck.EnsureAnalyzerRan(allWarnings.Count, label);
+        var warnings = allWarnings
             .Where(w => changedFiles.Contains(MakeRelative(worktreePath, w.FilePath)))
             .ToList();
 
@@ -135,6 +149,11 @@ static Dictionary<string, int> BuildComplexityMap(
         }
 
         Console.WriteLine($"[{label}] {complexities.Count} symbol(s) measured in changed files.");
+        foreach (var file in MeasurementCheck.UnmeasuredFiles(changedFiles, complexities.Keys))
+        {
+            Console.WriteLine($"[{label}] no symbol above complexity 1 measured in {file}");
+        }
+
         return complexities;
     }
     finally
@@ -158,38 +177,7 @@ static string MakeRelative(string root, string path)
 }
 
 static string RunGit(string workingDirectory, string arguments) =>
-    RunProcess(workingDirectory, "git", arguments);
+    ProcessRunner.Run(workingDirectory, "git", arguments);
 
 static string RunDotnet(string workingDirectory, string arguments) =>
-    RunProcess(workingDirectory, "dotnet", arguments, allowNonZeroExit: true);
-
-static string RunProcess(
-    string workingDirectory,
-    string fileName,
-    string arguments,
-    bool allowNonZeroExit = false
-)
-{
-    var psi = new ProcessStartInfo(fileName, arguments)
-    {
-        WorkingDirectory = workingDirectory,
-        RedirectStandardOutput = true,
-        RedirectStandardError = true,
-        UseShellExecute = false,
-    };
-
-    using var process =
-        Process.Start(psi) ?? throw new InvalidOperationException($"Failed to start {fileName}");
-    var stdout = process.StandardOutput.ReadToEnd();
-    var stderr = process.StandardError.ReadToEnd();
-    process.WaitForExit();
-
-    if (process.ExitCode != 0 && !allowNonZeroExit)
-    {
-        throw new InvalidOperationException(
-            $"{fileName} {arguments} failed with exit code {process.ExitCode}:\n{stdout}\n{stderr}"
-        );
-    }
-
-    return stdout;
-}
+    ProcessRunner.Run(workingDirectory, "dotnet", arguments, allowNonZeroExit: true);
