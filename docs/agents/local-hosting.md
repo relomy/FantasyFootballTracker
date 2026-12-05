@@ -118,6 +118,10 @@ by hand, use the same two commands.
 
 `--help` step 8 says how deploy recovers when the wait times out or `bootstrap` fails.
 
+A successful deploy records its commit in `~/Library/Logs/FantasyFootballTracker/api-built-commit`;
+step 4 of `scripts/deploy-local.sh --help` says when that decides a build (#141). `--dry-run`
+never writes it.
+
 Every deploy builds the web app (`npm run build` in `web/`) before restarting any agent. A failed
 build stops the deploy there, and the web agent keeps serving the previous build.
 

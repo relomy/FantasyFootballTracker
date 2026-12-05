@@ -20,6 +20,8 @@ UNLOAD_TIMEOUT=30
 # rotation always moves the log to <role>.log.1.
 LOG_MAX_MB=10
 LOG_KEEP=3
+# File in the log directory holding the commit the API was last built at.
+BUILD_RECORD="api-built-commit"
 # Paths whose change means the API needs a rebuild and restart.
 BACKEND_PATHS=("FantasyFootball.Api" "FantasyFootball.Application" "FantasyFootball.Infrastructure" "*.sln" "*.slnx" "Directory.*.props" "global.json" "nuget.config")
 
@@ -43,7 +45,10 @@ Steps:
      is not on PATH.
   2. git pull --ff-only.
   3. npm ci in web/, only if web/package-lock.json changed between old and new HEAD.
-  4. dotnet build FantasyFootball.Api, only if backend files changed (${BACKEND_PATHS[*]}).
+  4. dotnet build FantasyFootball.Api, only if backend files (${BACKEND_PATHS[*]}) differ
+     between the last deployed commit and the new HEAD, or no deploy is recorded. A deploy
+     that passes its smoke checks records its commit in
+     ~/Library/Logs/FantasyFootballTracker/${BUILD_RECORD}.
   5. Build the web app into web/dist with an empty VITE_API_BASE, so /api stays same-origin.
      A failed build stops the deploy before any restart; the web agent keeps serving the
      old build.
@@ -164,13 +169,20 @@ else
   new_head=$(git rev-parse HEAD)
 fi
 
+# Whether paths differ between a base commit and the new HEAD.
 changed() {
-  if [ "$old_head" = "$new_head" ]; then return 1; fi
-  ! git diff --quiet "$old_head" "$new_head" -- "$@"
+  local base=$1
+  shift
+  if [ "$base" = "$new_head" ]; then return 1; fi
+  if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+    echo "Commit ${base} is not in this checkout: treating as changed"
+    return 0
+  fi
+  ! git diff --quiet "$base" "$new_head" -- "$@"
 }
 
 # 3. Web dependencies.
-if changed web/package-lock.json; then
+if changed "$old_head" web/package-lock.json; then
   (cd web && run npm ci)
 else
   echo "web/package-lock.json unchanged: skipping npm ci"
@@ -350,11 +362,14 @@ read_job() {
 }
 
 # 4. Backend build.
-backend_changed=0
-if changed "${BACKEND_PATHS[@]}"; then
-  backend_changed=1
-  run dotnet build FantasyFootball.Api
-fi
+# Compared with the commit last built and deployed, not this deploy's own pull: a checkout pulled
+# by hand before deploying still has backend changes to build (#141). No usable record means build.
+build_record="${log_dir}/${BUILD_RECORD}"
+built_head=""
+if [ -f "$build_record" ]; then built_head=$(head -n 1 "$build_record"); fi
+needs_api_build=0
+if [ -z "$built_head" ] || changed "$built_head" "${BACKEND_PATHS[@]}"; then needs_api_build=1; fi
+if [ "$needs_api_build" -eq 1 ]; then run dotnet build FantasyFootball.Api; fi
 
 # 5. Web build, before any restart: a failed build stops here, and the running web job keeps
 # serving the old build. An empty VITE_API_BASE keeps /api same-origin, through the proxy.
@@ -372,7 +387,7 @@ run mkdir -p "$log_dir"
 # back an API job that a runtime upgrade broke.
 read_job "$API_LABEL"
 api_condition=$job_condition
-if [ "$backend_changed" -eq 1 ]; then
+if [ "$needs_api_build" -eq 1 ]; then
   restart "$API_LABEL" api
 elif [ "$api_job_changed" -eq 1 ]; then
   echo "API job file changed: restarting the API without a build"
@@ -459,4 +474,8 @@ fi
 check "${BASE_URL}${BASH_REMATCH[1]}" "$WEB_LABEL"
 # The web job proxies /api, so once the site answers a failing health check points at the API.
 check "${BASE_URL}${API_ROUTE}" "$API_LABEL"
+# Record the commit only now, once the API is restarted and answering: a deploy that fails after
+# its build must build and restart again next time.
+mkdir -p "$log_dir"
+echo "$new_head" | write_atomically "$build_record"
 echo "Deployed ${new_head:0:7}"
