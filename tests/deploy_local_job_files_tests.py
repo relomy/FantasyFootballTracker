@@ -10,8 +10,10 @@ from tests.deploy_local_harness import (
     DRY_RUN_SMOKE,
     DRY_RUN_WEB_BUILD,
     HOST_CONFIG,
+    HOST_CONFIG_TEXT,
     JOB_GONE,
     JOB_TEMPLATES,
+    RUNNING,
     WEB_BUILD,
     WEB_LABEL,
     DeployLocalHarness,
@@ -24,6 +26,7 @@ class DeployLocalJobFilesTests(DeployLocalHarness):
     def push_api_template_change(self):
         template = (JOB_TEMPLATES / "api.plist.in").read_text()
         return self.push_change({"scripts/launchd/api.plist.in": template + "<!-- v2 -->\n"}, "job")
+
     def test_deploy_writes_both_job_files_from_the_templates_with_host_paths(self):
         # Every deploy rewrites both files, whatever is there.
         self.plist(API_LABEL).unlink()
@@ -66,7 +69,11 @@ class DeployLocalJobFilesTests(DeployLocalHarness):
             self.job_file(API_LABEL)["EnvironmentVariables"],
             {"ASPNETCORE_ENVIRONMENT": "Development", **host},
         )
-        self.assertEqual(self.job_file(WEB_LABEL)["EnvironmentVariables"], host)
+        # An empty VITE_API_BASE overrides one in a host web/.env.local, which would turn off the
+        # preview server's /api proxy.
+        self.assertEqual(
+            self.job_file(WEB_LABEL)["EnvironmentVariables"], {"VITE_API_BASE": "", **host}
+        )
 
     def test_host_config_values_are_xml_escaped_and_empty_values_left_unset(self):
         (self.live / HOST_CONFIG).write_text("WEB_ALLOWED_HOSTS=a&b<c>\nMyTeams__sleeper=\n")
@@ -76,7 +83,24 @@ class DeployLocalJobFilesTests(DeployLocalHarness):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
-            self.job_file(WEB_LABEL)["EnvironmentVariables"], {"WEB_ALLOWED_HOSTS": "a&b<c>"}
+            self.job_file(API_LABEL)["EnvironmentVariables"],
+            {"ASPNETCORE_ENVIRONMENT": "Development", "WEB_ALLOWED_HOSTS": "a&b<c>"},
+        )
+
+    def test_host_config_file_with_windows_line_endings_gives_values_without_carriage_returns(self):
+        (self.live / HOST_CONFIG).write_text(HOST_CONFIG_TEXT.replace("\n", "\r\n"))
+        self.fake("curl", stdout="200")
+
+        result = self.deploy()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            self.job_file(API_LABEL)["EnvironmentVariables"],
+            {
+                "ASPNETCORE_ENVIRONMENT": "Development",
+                "WEB_ALLOWED_HOSTS": "host.example.ts.net",
+                "MyTeams__sleeper": "example_handle",
+            },
         )
 
     def test_changed_api_job_file_restarts_the_api_without_a_build(self):
@@ -91,8 +115,65 @@ class DeployLocalJobFilesTests(DeployLocalHarness):
         self.assertIn("API job file changed: restarting the API without a build", result.stdout)
         self.assertEqual(
             self.calls("launchctl", "npm", "dotnet"),
-            [WEB_BUILD, *self.restart_calls(API_LABEL), *self.restart_calls(WEB_LABEL)],
+            [
+                WEB_BUILD,
+                self.api_check_call(),
+                *self.restart_calls(API_LABEL),
+                *self.restart_calls(WEB_LABEL),
+            ],
         )
+
+    def push_web_template_change(self):
+        template = (JOB_TEMPLATES / "web.plist.in").read_text()
+        return self.push_change({"scripts/launchd/web.plist.in": template + "<!-- v2 -->\n"}, "job")
+
+    def test_failed_bootstrap_of_a_changed_job_file_registers_the_previous_one_again(self):
+        previous = self.plist(WEB_LABEL).read_text()
+        self.push_web_template_change()
+        failed = {"stderr": "Bootstrap failed: 5: Input/output error\n", "exit": 5}
+        self.fake_in_turn("launchctl bootstrap", failed, {})
+
+        result = self.deploy()
+
+        self.assertEqual(result.returncode, 1)
+        plist = self.plist(WEB_LABEL)
+        # git pull's progress comes first.
+        self.assertEqual(
+            result.stderr.splitlines()[-2:],
+            [
+                "Bootstrap failed: 5: Input/output error",
+                f"FAILED to register {WEB_LABEL} from {plist}; restored its previous job file and"
+                f" registered that, so {WEB_LABEL} is still serving from it. Fix"
+                " scripts/launchd/web.plist.in, then re-run this script.",
+            ],
+        )
+        bootstrap = ["launchctl", "bootstrap", f"gui/{os.getuid()}", str(plist)]
+        self.assertEqual(self.calls("launchctl")[-2:], [bootstrap, bootstrap])
+        self.assertEqual(plist.read_text(), previous)
+        self.assertEqual(sorted(p.name for p in plist.parent.iterdir()), sorted(
+            [plist.name, self.plist(API_LABEL).name]
+        ))
+        self.assertEqual(self.calls("curl"), [])
+
+    def test_job_that_never_unloads_keeps_its_previous_job_file(self):
+        previous = self.plist(WEB_LABEL).read_text()
+        self.push_web_template_change()
+        self.fake("launchctl print", stdout=RUNNING)
+
+        result = self.deploy()
+
+        self.assertEqual(result.returncode, 1)
+        target = self.uid_target(WEB_LABEL)
+        self.assertEqual(
+            result.stderr.splitlines()[-2:],
+            [
+                f"FAILED {WEB_LABEL} still registered 30s after bootout; restored its previous job"
+                " file, which launchd still has registered.",
+                f"Check launchctl print {target}, then re-run this script.",
+            ],
+        )
+        self.assertEqual(self.plist(WEB_LABEL).read_text(), previous)
+        self.assertNotIn("bootstrap", [call[1] for call in self.calls("launchctl")])
 
     def test_dry_run_shows_a_changed_job_file_and_its_restart_without_writing_it(self):
         head = self.head()
@@ -117,7 +198,7 @@ class DeployLocalJobFilesTests(DeployLocalHarness):
             ],
         )
         self.assertEqual(self.plist(API_LABEL).read_text(), before)
-        self.assertEqual(self.calls(), [])
+        self.assertEqual(self.calls(), [self.api_check_call()])
 
     def test_failed_smoke_check_shows_the_tail_of_the_jobs_log_file(self):
         # launchd reports the paths the generated job file set; the job has written its log.
@@ -128,7 +209,7 @@ class DeployLocalJobFilesTests(DeployLocalHarness):
             f"{WEB_LABEL} = {{\n\tstate = running\n\tstdout path = {job['StandardOutPath']}\n"
             f"\tstderr path = {job['StandardErrorPath']}\n\tlast exit code = 1\n}}\n"
         )
-        self.fake_in_turn("launchctl print", JOB_GONE, {"stdout": state})
+        self.fake_in_turn("launchctl print", {"stdout": RUNNING}, JOB_GONE, {"stdout": state})
         self.fake("curl", stdout="502")
 
         result = self.deploy()

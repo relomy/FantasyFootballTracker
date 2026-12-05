@@ -142,8 +142,7 @@ class DeployLocalHarness(unittest.TestCase):
         self.fake("curl", stdout="200")
         result = self.deploy()
         self.assertEqual(result.returncode, 0, result.stderr)
-        for state in ("calls.jsonl", "counts.json"):
-            (self.fakes / state).unlink(missing_ok=True)
+        self.forget_calls()
         self.reset_config()
 
     def tearDown(self):
@@ -177,12 +176,21 @@ class DeployLocalHarness(unittest.TestCase):
         self.save_config()
 
     def reset_config(self):
-        """Default answers: a job unloads as soon as it is booted out; the site serves the build."""
-        self.config = {"launchctl print": JOB_GONE, "curl -fsS": {"stdout": BUILT_PAGE}}
+        """Default answers: the API job is running when deploy checks it, a job unloads as soon as
+        it is booted out, and the site serves the build."""
+        self.config = {
+            "launchctl print": [{"stdout": RUNNING}, JOB_GONE],
+            "curl -fsS": {"stdout": BUILT_PAGE},
+        }
         self.save_config()
 
     def save_config(self):
         (self.fakes / "config.json").write_text(json.dumps(self.config))
+
+    def forget_calls(self):
+        """Clear the recorded calls and restart every answer list from its first answer."""
+        for state in ("calls.jsonl", "counts.json"):
+            (self.fakes / state).unlink(missing_ok=True)
 
     def call_entries(self):
         """Every fake-tool call so far, in order: tool name, arguments and working directory."""
@@ -213,6 +221,10 @@ class DeployLocalHarness(unittest.TestCase):
 
     def uid_target(self, label):
         return f"gui/{os.getuid()}/{label}"
+
+    def api_check_call(self):
+        """The launchctl call that reads the API job's state before deciding to restart it."""
+        return ["launchctl", "print", self.uid_target(API_LABEL)]
 
     def restart_calls(self, label):
         """launchctl calls of one restart whose job unloads at once: bootout, wait, bootstrap."""

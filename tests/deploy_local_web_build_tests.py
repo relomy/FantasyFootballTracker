@@ -24,7 +24,7 @@ class DeployLocalWebBuildTests(DeployLocalHarness):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
             self.calls("launchctl", "npm"),
-            [WEB_BUILD, *self.restart_calls(WEB_LABEL)],
+            [WEB_BUILD, self.api_check_call(), *self.restart_calls(WEB_LABEL)],
         )
         build = next(e for e in self.call_entries() if e["tool"] == "npm")
         self.assertEqual(Path(build["cwd"]), self.live / "web")

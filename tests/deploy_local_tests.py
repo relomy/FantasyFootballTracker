@@ -23,9 +23,13 @@ from tests.deploy_local_harness import (
     DeployLocalHarness,
 )
 
+SKIP_API = (
+    "No backend or API job file changes and the API job is healthy: skipping API build and restart"
+)
+
 
 class DeployLocalTests(DeployLocalHarness):
-    def test_dry_run_with_nothing_upstream_prints_each_step_and_runs_no_tool(self):
+    def test_dry_run_with_nothing_upstream_prints_each_step_and_only_reads_api_state(self):
         head = self.head()
 
         result = self.deploy("--dry-run")
@@ -38,12 +42,12 @@ class DeployLocalTests(DeployLocalHarness):
                 "web/package-lock.json unchanged: skipping npm ci",
                 DRY_RUN_WEB_BUILD,
                 *self.dry_run_write_jobs("unchanged", "unchanged"),
-                "No backend or API job file changes: skipping API build and restart",
+                SKIP_API,
                 *self.dry_run_restart(WEB_LABEL),
                 DRY_RUN_SMOKE,
             ],
         )
-        self.assertEqual(self.calls(), [])
+        self.assertEqual(self.calls(), [self.api_check_call()])
 
     def test_dry_run_with_upstream_changes_prints_builds_and_restarts_without_pulling(self):
         head = self.head()
@@ -69,7 +73,7 @@ class DeployLocalTests(DeployLocalHarness):
                 DRY_RUN_SMOKE,
             ],
         )
-        self.assertEqual(self.calls(), [])
+        self.assertEqual(self.calls(), [self.api_check_call()])
         self.assertEqual(self.head(), head)
 
     def test_modified_tracked_file_refuses_deploy_before_any_step(self):
@@ -178,6 +182,7 @@ class DeployLocalTests(DeployLocalHarness):
             self.calls(),
             [
                 WEB_BUILD,
+                self.api_check_call(),
                 *self.restart_calls(WEB_LABEL),
                 ["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", SITE],
                 ["curl", "-fsS", SITE],
@@ -206,6 +211,7 @@ class DeployLocalTests(DeployLocalHarness):
                 ["npm", "ci"],
                 ["dotnet", "build", "FantasyFootball.Api"],
                 WEB_BUILD,
+                self.api_check_call(),
                 *self.restart_calls(API_LABEL),
                 *self.restart_calls(WEB_LABEL),
             ],
@@ -221,16 +227,38 @@ class DeployLocalTests(DeployLocalHarness):
         result = self.deploy()
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(
-            "No backend or API job file changes: skipping API build and restart", result.stdout
-        )
+        self.assertIn(SKIP_API, result.stdout)
         self.assertEqual(
             self.calls("launchctl", "npm", "dotnet"),
-            [WEB_BUILD, *self.restart_calls(WEB_LABEL)],
+            [WEB_BUILD, self.api_check_call(), *self.restart_calls(WEB_LABEL)],
         )
 
+    def test_unhealthy_api_job_restarts_without_backend_changes(self):
+        # Story 14: a deploy after a node or dotnet upgrade, with no code change, brings it back.
+        lwcr = {"stdout": "job = {\n\tstate = running\n\tproperties = needs LWCR update\n}\n"}
+        for state in (JOB_GONE, {"stdout": SPAWN_FAILED}, lwcr):
+            with self.subTest(state=state):
+                self.forget_calls()
+                self.fake_in_turn("launchctl print", state, JOB_GONE)
+                self.fake("curl", stdout="200")
+
+                result = self.deploy()
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                restarting = "API job is unhealthy: restarting the API without a build"
+                self.assertIn(restarting, result.stdout)
+                self.assertEqual(
+                    self.calls("launchctl", "dotnet"),
+                    [
+                        ["launchctl", "print", self.uid_target(API_LABEL)],
+                        *self.restart_calls(API_LABEL),
+                        *self.restart_calls(WEB_LABEL),
+                    ],
+                )
+
     def test_restart_waits_for_the_job_to_unload_before_bootstrapping(self):
-        self.fake_in_turn("launchctl print", {"stdout": RUNNING}, {"stdout": RUNNING}, JOB_GONE)
+        running = {"stdout": RUNNING}
+        self.fake_in_turn("launchctl print", running, running, running, JOB_GONE)
         self.fake("curl", stdout="200")
 
         result = self.deploy()
@@ -240,6 +268,7 @@ class DeployLocalTests(DeployLocalHarness):
         self.assertEqual(
             self.calls("launchctl", "sleep"),
             [
+                self.api_check_call(),
                 ["launchctl", "bootout", target],
                 ["launchctl", "print", target],
                 ["sleep", "1"],
@@ -275,7 +304,9 @@ class DeployLocalTests(DeployLocalHarness):
         result = self.deploy()
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.calls("launchctl"), self.restart_calls(WEB_LABEL))
+        self.assertEqual(
+            self.calls("launchctl"), [self.api_check_call(), *self.restart_calls(WEB_LABEL)]
+        )
 
     def test_failed_bootstrap_fails_deploy_naming_the_job_file(self):
         self.fake("launchctl bootstrap", stderr="Bootstrap failed: 5: Input/output error\n", exit=5)
@@ -305,7 +336,8 @@ class DeployLocalTests(DeployLocalHarness):
 
     def test_spawn_failure_fails_deploy_with_diagnostics_for_that_job_only(self):
         # #124: the job is re-registered, but launchd still cannot spawn its program.
-        self.fake_in_turn("launchctl print", JOB_GONE, {"stdout": SPAWN_FAILED})
+        running, spawn_failed = {"stdout": RUNNING}, {"stdout": SPAWN_FAILED}
+        self.fake_in_turn("launchctl print", running, JOB_GONE, spawn_failed)
         self.fake("curl", stdout="000")
 
         result = self.deploy()
@@ -369,7 +401,7 @@ class DeployLocalTests(DeployLocalHarness):
             f"{API_LABEL} = {{\n\tstate = running\n\tstdout path = {log}\n"
             f"\tstderr path = {log}\n\tlast exit code = (never exited)\n}}\n"
         )
-        self.fake_in_turn("launchctl print", JOB_GONE, {"stdout": api_state})
+        self.fake_in_turn("launchctl print", {"stdout": api_state}, JOB_GONE, {"stdout": api_state})
         # The site and its asset answer; the health check fails.
         self.fake_in_turn("curl", {"stdout": "200"}, {"stdout": "200"}, {"stdout": "502"})
 

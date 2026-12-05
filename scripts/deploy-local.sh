@@ -29,8 +29,9 @@ Usage: scripts/deploy-local.sh [--dry-run] [--help]
 Deploys the live checkout (the primary clone served by launchd). Run it from there.
 
 Flags:
-  --dry-run   Run step 1's checks, then print what each step would do without
-              pulling, building, writing, rotating, restarting or smoke-checking. Compares
+  --dry-run   Run step 1's checks and read the API job's launchd state, then print what
+              each step would do without pulling, building, writing, rotating, restarting
+              or smoke-checking. Compares
               HEAD with the already-fetched upstream, so run \`git fetch\` first for a
               current answer.
   --help      Show this text.
@@ -48,13 +49,16 @@ Steps:
      old build.
   6. Write both job files, ~/Library/LaunchAgents/<label>.plist, from scripts/launchd/
      (api|web).plist.in: paths to node, dotnet, this checkout and the job's log file, plus
-     every non-empty ${HOST_CONFIG} value as an environment variable. Create the log
-     directory, ~/Library/Logs/FantasyFootballTracker.
-  7. Restart the API agent, only if backend files or its job file changed.
+     every non-empty ${HOST_CONFIG} value as an environment variable. Each file is
+     replaced atomically. Create the log directory, ~/Library/Logs/FantasyFootballTracker.
+  7. Restart the API agent, only if backend files or its job file changed, or launchctl
+     print shows it is not running or needs an LWCR update (as after a runtime upgrade).
   8. Always restart the web agent, which serves web/dist with vite preview. A restart is launchctl bootout gui/<uid>/<label>, a
      wait of up to ${UNLOAD_TIMEOUT}s for launchd to drop the job, rotating the job's
      log (api.log or web.log) once it has reached ${LOG_MAX_MB} MB, keeping ${LOG_KEEP}
      files, then launchctl bootstrap gui/<uid> ~/Library/LaunchAgents/<label>.plist.
+     If the wait times out or bootstrap fails, deploy puts back the job file it replaced,
+     registers that again after a failed bootstrap, and exits non-zero.
   9. Smoke check: ${BASE_URL}/ and a hashed asset under /assets/ that it references (web
      agent), and ${BASE_URL}${API_ROUTE} (API agent) must return 200. On failure, print the failed agent's launchd state, last exit code,
      log tail and likely fix.
@@ -118,6 +122,8 @@ host_keys=()
 host_values=()
 while IFS= read -r line || [ -n "$line" ]; do
   line_no=$((line_no + 1))
+  # A file saved with Windows line endings ends each line with a carriage return.
+  line=${line%$'\r'}
   case "$line" in "" | "#"*) continue ;; esac
   known=0
   for key in "${HOST_CONFIG_KEYS[@]}"; do
@@ -187,28 +193,52 @@ for ((i = 0; i < ${#host_keys[@]}; i++)); do
   host_env+="${indent}<string>$(xml_escape "${host_values[i]}")</string>"
 done
 
+# Replace a file with stdin atomically: write a temporary file in the same directory, then mv it.
+# The temporary name does not end in .plist, so launchd never loads it.
+write_atomically() {
+  local file=$1 tmp
+  tmp=$(mktemp "$(dirname "$file")/.$(basename "$file").XXXXXX") || return 1
+  if cat >"$tmp" && mv -f "$tmp" "$file"; then return 0; fi
+  rm -f "$tmp"
+  return 1
+}
+
+# Each job file deploy replaces is kept here until exit, so a failed restart can put it back.
+previous_jobs=""
+if [ "$dry_run" -eq 0 ]; then
+  previous_jobs=$(mktemp -d)
+  trap 'rm -rf "$previous_jobs"' EXIT
+fi
+
 # Fill scripts/launchd/<role>.plist.in, as of the deployed commit, with this host's details and
-# write it as the job's launchd file. Sets job_changed to 1 when the file's content changed.
+# write it as the job's launchd file. Succeeds when the content changed, fails when it did not.
+# A caller tests the result, which turns set -e off in here, so each step that can fail exits.
 write_job() {
   local label=$1 role=$2 template="scripts/launchd/$2.plist.in" plist="${agents_dir}/$1.plist"
-  local content state
-  content=$(git show "${new_head}:${template}")
+  local content changed=0 state=changed
+  content=$(git show "${new_head}:${template}") || exit 1
   content=${content//@LABEL@/$(xml_escape "$label")}
   content=${content//@CHECKOUT@/$(xml_escape "$repo_root")}
   content=${content//@NODE@/$(xml_escape "$node_bin")}
   content=${content//@DOTNET@/$(xml_escape "$dotnet_bin")}
   content=${content//@LOG@/$(xml_escape "${log_dir}/${role}.log")}
   content=${content//@HOST_ENV@/$host_env}
-  job_changed=1
-  if [ -f "$plist" ] && [ "$(cat "$plist")" = "$content" ]; then job_changed=0; fi
-  state=$([ "$job_changed" -eq 1 ] && echo changed || echo unchanged)
+  if [ -f "$plist" ] && [ "$(cat "$plist")" = "$content" ]; then changed=1 state=unchanged; fi
   if [ "$dry_run" -eq 1 ]; then
     echo "[dry-run] write ${plist} from ${template} (${state})"
-  else
-    mkdir -p "$agents_dir"
-    printf '%s\n' "$content" >"$plist"
-    echo "Wrote ${plist} from ${template} (${state})"
+    return "$changed"
   fi
+  mkdir -p "$agents_dir" || exit 1
+  if [ -f "$plist" ]; then cp -p "$plist" "${previous_jobs}/${label}.plist" || exit 1; fi
+  printf '%s\n' "$content" | write_atomically "$plist" || exit 1
+  echo "Wrote ${plist} from ${template} (${state})"
+  return "$changed"
+}
+
+# Put back the job file this deploy replaced. Fails when there is none or it is the same file.
+restore_job() {
+  local previous="${previous_jobs}/$1.plist" plist="${agents_dir}/$1.plist"
+  [ -f "$previous" ] && ! cmp -s "$previous" "$plist" && write_atomically "$plist" <"$previous"
 }
 
 # Rotate <log_dir>/<role>.log once it has reached LOG_MAX_MB: shift .1 to .2 and so on, dropping the
@@ -223,7 +253,8 @@ rotate_log() {
   for ((i = LOG_KEEP - 1; i > 1; i--)); do
     if [ -f "${log}.$((i - 1))" ]; then run mv "${log}.$((i - 1))" "${log}.${i}"; fi
   done
-  run mv "$log" "${log}.1"
+  # Keeping one file leaves no room for a rotated copy.
+  if ((LOG_KEEP > 1)); then run mv "$log" "${log}.1"; else run rm "$log"; fi
 }
 
 # Restart a job by unregistering it, waiting until launchd has dropped it, then registering
@@ -240,7 +271,12 @@ restart() {
     for i in $(seq 1 "$UNLOAD_TIMEOUT"); do
       if ! launchctl print "$target" >/dev/null 2>&1; then break; fi
       if [ "$i" -eq "$UNLOAD_TIMEOUT" ]; then
-        echo "FAILED ${label} still registered ${UNLOAD_TIMEOUT}s after bootout." >&2
+        if restore_job "$label"; then
+          echo "FAILED ${label} still registered ${UNLOAD_TIMEOUT}s after bootout; restored its" \
+            "previous job file, which launchd still has registered." >&2
+        else
+          echo "FAILED ${label} still registered ${UNLOAD_TIMEOUT}s after bootout." >&2
+        fi
         echo "Check launchctl print ${target}, then re-run this script." >&2
         exit 1
       fi
@@ -248,10 +284,38 @@ restart() {
     done
   fi
   rotate_log "$role"
-  if ! run launchctl bootstrap "gui/${uid}" "$plist"; then
+  if run launchctl bootstrap "gui/${uid}" "$plist"; then return 0; fi
+  if restore_job "$label" && run launchctl bootstrap "gui/${uid}" "$plist"; then
+    echo "FAILED to register ${label} from ${plist}; restored its previous job file and" \
+      "registered that, so ${label} is still serving from it. Fix scripts/launchd/${role}.plist.in," \
+      "then re-run this script." >&2
+  else
     echo "FAILED to register ${label} from ${plist}; the job is not running." >&2
-    exit 1
   fi
+  exit 1
+}
+
+# Print one top-level field ("state", "last exit code", ...) of a launchctl print dump.
+print_field() {
+  local dump=$1 key=$2 line
+  while IFS= read -r line; do
+    case "$line" in
+      $'\t'"$key = "*)
+        echo "${line#*= }"
+        return 0
+        ;;
+    esac
+  done <<<"$dump"
+  return 1
+}
+
+# Succeed when launchd has the job registered and running, without the stale registration a
+# Homebrew node or dotnet upgrade leaves (#124). Read-only, so dry runs check too.
+job_healthy() {
+  local dump
+  dump=$(launchctl print "gui/${uid}/$1" 2>/dev/null) || return 1
+  [ "$(print_field "$dump" "state")" = "running" ] || return 1
+  case "$dump" in *"needs LWCR update"*) return 1 ;; esac
 }
 
 # 4. Backend build.
@@ -266,21 +330,28 @@ fi
 (cd web && run env VITE_API_BASE= npm run build)
 
 # 6. Job files.
-write_job "$API_LABEL" api
-api_job_changed=$job_changed
+api_job_changed=0
+if write_job "$API_LABEL" api; then api_job_changed=1; fi
 # The web job restarts on every deploy, so whether its file changed doesn't matter.
-write_job "$WEB_LABEL" web
+write_job "$WEB_LABEL" web || true
 # launchd does not create a job's log directory.
 run mkdir -p "$log_dir"
 
-# 7. API restart.
+# 7. API restart. Its launchd state is checked first, so a deploy with no changes still brings
+# back an API job that a runtime upgrade broke.
+api_healthy=1
+job_healthy "$API_LABEL" || api_healthy=0
 if [ "$backend_changed" -eq 1 ]; then
   restart "$API_LABEL" api
 elif [ "$api_job_changed" -eq 1 ]; then
   echo "API job file changed: restarting the API without a build"
   restart "$API_LABEL" api
+elif [ "$api_healthy" -eq 0 ]; then
+  echo "API job is unhealthy: restarting the API without a build"
+  restart "$API_LABEL" api
 else
-  echo "No backend or API job file changes: skipping API build and restart"
+  echo "No backend or API job file changes and the API job is healthy: skipping API build and" \
+    "restart"
 fi
 
 # 8. Web restart.
@@ -291,19 +362,6 @@ if [ "$dry_run" -eq 1 ]; then
   echo "[dry-run] smoke check ${BASE_URL}/, a hashed asset it references and ${BASE_URL}${API_ROUTE}"
   exit 0
 fi
-# Print one top-level field ("state", "last exit code", ...) of a launchctl print dump.
-print_field() {
-  local dump=$1 key=$2 line
-  while IFS= read -r line; do
-    case "$line" in
-      $'\t'"$key = "*)
-        echo "${line#*= }"
-        return 0
-        ;;
-    esac
-  done <<<"$dump"
-  return 1
-}
 
 # Explain why a job failed its smoke check: launchd state, last exit, log tail and the fix.
 diagnose() {

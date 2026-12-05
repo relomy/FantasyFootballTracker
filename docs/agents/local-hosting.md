@@ -33,7 +33,8 @@ and the old `.2` is deleted. Between deploys a log can grow past 10 MB, and the 
 rotates on deploys that restart the API.
 
 - The preview server serves the last web build, built by deploy with an empty `VITE_API_BASE`, and
-  proxies `/api` to the API. It takes the proxy and allowed hosts from `server` in
+  proxies `/api` to the API. The web job also sets `VITE_API_BASE` empty, so a `web/.env.local`
+  that defines it can't turn the proxy off. It takes the proxy and allowed hosts from `server` in
   `web/vite.config.ts`, so `npm run dev` and the hosted app share them. An edit in `web/` shows
   up only after the next deploy. With `--strictPort` the agent exits, rather than moving to
   another port, when 5173 is taken.
@@ -59,6 +60,21 @@ The ESPN season needs no host value: it defaults to the season in progress.
 Agents keep the live checkout clean on `main`: `git status` shows no modified tracked file, and
 deploy refuses any. Don't edit tracked files there, and don't edit or delete `host-config.env`.
 Do feature work in a worktree.
+
+### First deploy (cutover)
+
+Hosts set up before the host config file kept their values as uncommitted edits in the live
+checkout, which deploy now refuses. To move one over (#135), in the live checkout:
+
+1. Copy `host-config.example.env` to `host-config.env`. Move the values from the uncommitted edits
+   into it: the tailnet host name from `server.allowedHosts` in `web/vite.config.ts` into
+   `WEB_ALLOWED_HOSTS`, and the My Teams Sleeper identity from
+   `FantasyFootball.Api/appsettings.Development.json` into `MyTeams__sleeper`. Drop any `Season`
+   pin; the season now defaults.
+2. Restore both files to HEAD with `git restore <file>`.
+3. Run `scripts/deploy-local.sh`. It rewrites both job files from the templates.
+4. Check, through the tailnet URL, that a hashed asset under `/assets/` and `/api/health` return
+   200, that both log files are being written, and that `git status` is clean.
 
 ## Host data files
 
@@ -92,8 +108,13 @@ live checkout lags `origin/main` until someone deploys, so a merged PR is not li
 Deploy restarts an agent by unregistering it (`launchctl bootout`), waiting until launchd has
 dropped it, then registering it again (`launchctl bootstrap`); it never uses `kickstart`.
 Re-registering clears the stale registration a Homebrew node or dotnet upgrade leaves behind
-(`spawn failed`, `last exit code = 78: EX_CONFIG`, `needs LWCR update`; #124), so re-running
-deploy is the fix for it. To restart an agent by hand, use the same two commands.
+(`spawn failed`, `last exit code = 78: EX_CONFIG`, `needs LWCR update`; #124). The web agent
+restarts on every deploy, and the API agent also restarts when `launchctl print` shows it not
+running or needing an LWCR update, so re-running deploy is the fix for both. To restart an agent
+by hand, use the same two commands.
+
+If the wait times out or `bootstrap` fails, deploy puts back the job file it replaced, registers
+that again after a failed `bootstrap` (the agent keeps serving from it), and exits non-zero.
 
 Every deploy builds the web app (`npm run build` in `web/`) before restarting any agent. A failed
 build stops the deploy there, and the web agent keeps serving the previous build.

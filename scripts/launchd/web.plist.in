@@ -2,7 +2,8 @@
 <!-- Template for the web launchd job. scripts/deploy-local.sh fills the @...@ placeholders;
      @HOST_ENV@ becomes the host config file's values. Vite's preview server serves the build in
      web/dist and inherits /api proxying and allowed hosts from the dev server config; the port
-     is not inherited, and strictPort makes the job fail rather than move to another port. -->
+     is not inherited, and strictPort makes the job fail rather than move to another port. An
+     empty VITE_API_BASE overrides one in web/.env.local, which would turn off the /api proxy. -->
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
@@ -23,6 +24,8 @@
   <string>@CHECKOUT@/web</string>
   <key>EnvironmentVariables</key>
   <dict>
+    <key>VITE_API_BASE</key>
+    <string></string>
     @HOST_ENV@
   </dict>
   <key>RunAtLoad</key>
