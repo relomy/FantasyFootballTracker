@@ -4,7 +4,7 @@ Date: 2026-08-16
 
 ## Status
 
-Accepted
+Accepted (decision 2 amended 2026-12-05, see Amendment)
 
 ## Context
 
@@ -56,6 +56,9 @@ Two Sleeper nuances shape the design:
    caller's identity for the entry's provider and sets owned-by-me when that identity is contained in
    the owning team's owner identity tokens.
 
+   > _Superseded in part by the Amendment (2026-12-05): the comparison no longer lives in
+   > `PlayerOwnershipService`; it lives in the Owned-by-me matcher._
+
 3. **Identity sourcing is per provider, encapsulated once.** The caller's own identity token for a
    provider is resolved behind a single application seam (`IMyTeamIdentity`): Sleeper returns the
    configured `MyTeams.sleeper` value; ESPN returns the existing `Espn.Swid` credential. This is the
@@ -101,3 +104,23 @@ Two Sleeper nuances shape the design:
 - **Small new interface surface.** `TeamDto` and `PlayerOwnershipEntryDto` each grow, the Sleeper
   roster model regains `co_owners`, and a one-method identity seam is added. No new network calls on
   either provider.
+
+## Amendment (2026-12-05)
+
+Decision 2 is superseded in part. The "is this team mine?" comparison no longer lives in
+`PlayerOwnershipService`. It moves into one dedicated Application module, the **Owned-by-me matcher**.
+Both the ownership path and the roster path call it, so roster teams can carry owned-by-me too.
+
+Reasons:
+
+- The web's Viewing-as fallback (exactly one owned-by-me team in a league) could never fire. `TeamDto`
+  carried no owned-by-me flag, so the web had nothing to count.
+- The player-search "being dropped" view applied a looser rule than My team and Market. #46 ("never
+  guess") requires one rule across views.
+
+Preserved:
+
+- **One decision seam.** The comparison still lives in exactly one place. The matcher replaces
+  `PlayerOwnershipService` as that place; it is not a second one.
+- **Provider code stays free of identity logic.**
+- **Decision 5's plain-boolean contract** is unchanged.
