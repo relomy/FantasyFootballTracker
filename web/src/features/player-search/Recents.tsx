@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { Clock } from "lucide-react";
-import { InjuryBadge } from "@/components/InjuryBadge";
+import { NameWithInjury } from "@/components/NameWithInjury";
 import { PositionPill } from "@/components/PositionPill";
 import type { Recent } from "@/lib/recents";
 import { usePlayersFor } from "@/queries/playerSearch";
@@ -38,15 +38,14 @@ export function Recents({
             className="flex items-center gap-2 border-b border-border py-2 text-sm last:border-0"
           >
             {r.position && <PositionPill position={r.position} />}
-            <span className="flex min-w-0 flex-1 items-center gap-1.5">
+            <NameWithInjury injuryStatus={injuries[i]}>
               <Link
                 to={playersUrl("", r.playerId)}
                 className="min-w-0 truncate font-medium hover:underline"
               >
                 {r.fullName}
               </Link>
-              <InjuryBadge status={injuries[i]} />
-            </span>
+            </NameWithInjury>
             <span className="text-xs text-muted-foreground">{r.nflTeam}</span>
           </li>
         ))}

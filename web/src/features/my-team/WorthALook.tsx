@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { InjuryBadge } from "@/components/InjuryBadge";
+import { NameWithInjury } from "@/components/NameWithInjury";
 import { PositionPill } from "@/components/PositionPill";
 import { sectionLabel } from "@/components/sectionLabel";
 import { compact, playerLink } from "@/lib/format";
@@ -27,15 +27,14 @@ export function WorthALook({ items }: { items: TrendingPlayer[] }) {
             className="flex items-center gap-2 border-t border-border py-2 text-sm"
           >
             <PositionPill position={player.position} />
-            <span className="flex min-w-0 flex-1 items-center gap-1.5">
+            <NameWithInjury injuryStatus={player.injuryStatus}>
               <Link
                 to={playerLink(player.playerId)}
                 className="min-w-0 truncate font-medium hover:underline"
               >
                 {player.fullName}
               </Link>
-              <InjuryBadge status={player.injuryStatus} />
-            </span>
+            </NameWithInjury>
             <span className="text-xs text-muted-foreground">
               {player.nflTeam}
             </span>
