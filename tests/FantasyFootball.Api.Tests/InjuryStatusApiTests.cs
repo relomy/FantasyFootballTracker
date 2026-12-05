@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using FantasyFootball.Application.Dtos;
+using FantasyFootball.Application.Players;
 using FantasyFootball.Application.Trending;
 using FantasyFootball.Infrastructure.Providers.Espn;
 using Microsoft.AspNetCore.TestHost;
@@ -33,6 +34,29 @@ public sealed class InjuryStatusApiTests
         Assert.Equal("Q", InjuryOf(players["p1"]));
         Assert.Null(InjuryOf(players["p2"])); // healthy
         Assert.Null(InjuryOf(players["p-gone"])); // missing from the catalog
+    }
+
+    [Fact]
+    public async Task Roster_still_loads_without_injury_status_when_the_catalog_is_unavailable()
+    {
+        // Injury status decorates the roster; only the roster fetch decides whether it fails
+        // (docs/adr/0004).
+        await using var baseFactory = new ApiTestFactory();
+        await using var factory = baseFactory.WithWebHostBuilder(b =>
+            b.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IPlayersCatalog>();
+                services.AddSingleton<IPlayersCatalog>(new FailingCatalog());
+            })
+        );
+        var client = factory.CreateClient();
+
+        var res = await client.GetAsync("/api/leagues/sleeper/123/roster");
+
+        res.EnsureSuccessStatusCode();
+        var roster = await res.Content.ReadFromJsonAsync<JsonElement>();
+        var players = ById(roster.GetProperty("teams")[0].GetProperty("players"));
+        Assert.Null(InjuryOf(players["p1"]));
     }
 
     [Fact]
@@ -120,5 +144,29 @@ public sealed class InjuryStatusApiTests
                 new TrendingSignalEntry("p1", 9),
                 new TrendingSignalEntry("p2", 3),
             ]);
+    }
+
+    private sealed class FailingCatalog : IPlayersCatalog
+    {
+        private static Exception Down() => new HttpRequestException("catalog unavailable");
+
+        public Task WarmAsync(CancellationToken ct = default) => throw Down();
+
+        public Task<PlayersSnapshot> GetSnapshotAsync(CancellationToken ct = default) =>
+            throw Down();
+
+        public Task<PlayerDetail?> GetPlayerAsync(
+            string playerId,
+            CancellationToken ct = default
+        ) => throw Down();
+
+        public Task<PlayersCatalogStatus> GetStatusAsync(CancellationToken ct = default) =>
+            throw Down();
+
+        public Task<IReadOnlyList<PlayerLite>> SearchByNameAsync(
+            string query,
+            int limit = 10,
+            CancellationToken ct = default
+        ) => throw Down();
     }
 }

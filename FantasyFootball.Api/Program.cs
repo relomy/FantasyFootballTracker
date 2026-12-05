@@ -379,7 +379,7 @@ app.MapGet(
             var fantasyProvider = providerResolver.Resolve(provider);
             var me = await matcher.ForAsync(provider, ct);
             var roster = me.WithOwnedByMe(await fantasyProvider.GetRostersAsync(leagueId, ct));
-            roster = RosterInjuries.Attach(roster, await catalog.GetSnapshotAsync(ct));
+            roster = await RosterInjuries.AttachAsync(roster, catalog, ct);
 
             if (roster.Teams.Count == 0)
             {
