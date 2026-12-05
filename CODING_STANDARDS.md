@@ -54,6 +54,7 @@ belongs in a check, not here. Each rule cites its source: a PR, an ADR or a repo
 - **Guard deliberate duplication.** Logic copied on purpose (the `index.html` theme bootstrap and
   `theme.ts`) has a test that fails when the copies drift. [#83; docs/design-system.md "Theme
   switching"]
+- **Pin preserved guarantees.** When a change claims to keep an existing invariant (concurrency, ordering, a single fetch, a status mapping), a test must fail if that invariant breaks. [#125]
 
 ## Web UI
 
