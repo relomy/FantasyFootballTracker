@@ -21,19 +21,19 @@ week is not present there and is left unset pending a separate source.
 **Injury status** — a player's reported availability, as a short code normalized once on the
 backend from Sleeper's raw `injury_status`. Healthy, blank or unrecognised values have
 no injury status (null). Each code has a severity: *warn* (may still play) or *serious* (won't
-play). Roster players get it by catalog lookup on their **canonical internal player id**, so ESPN
+play), and a label that spells it out. Roster players get it by catalog lookup on their **canonical internal player id**, so ESPN
 players get it through the **Crosswalk**; a player not in the catalog has none.
 
-| Sleeper | Code | Severity | Meaning |
+| Sleeper | Code | Severity | Label |
 | --- | --- | --- | --- |
-| Questionable | Q | warn | Injured but may play |
-| Doubtful | D | warn | Very unlikely to play |
-| Out | O | serious | Will not play |
+| Questionable | Q | warn | Questionable |
+| Doubtful | D | warn | Doubtful |
+| Out | O | serious | Out |
 | IR | IR | serious | Injured reserve |
 | PUP | PUP | serious | Physically unable to perform |
 | Sus | SUS | serious | Suspended |
 | NA | NA | serious | Not active |
-| DNR | DNR | serious | Did not report (holdout) |
+| DNR | DNR | serious | Did not report |
 | COV | COV | serious | COVID-19 list |
 
 **ESPN player reference** — what ESPN gives us for a player at a call site. Always carries an

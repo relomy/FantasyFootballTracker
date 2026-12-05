@@ -1,23 +1,41 @@
+using System.Text.Json;
 using FantasyFootball.Application.Players;
 
 namespace FantasyFootball.Application.Tests.Players;
 
-// Expected codes are the agreed table (GLOSSARY.md "Injury status"), not recomputed from the code.
+// Expected codes come from tests/fixtures/injury-status.json, which web/src/lib/injury.test.ts also
+// asserts against, so the backend and web vocabularies cannot drift apart.
 public sealed class InjuryVocabularyTests
 {
+    private sealed record Row(string Sleeper, string Code, string Severity, string Label);
+
+    private static readonly IReadOnlyList<Row> Fixture = JsonSerializer.Deserialize<List<Row>>(
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "injury-status.json")),
+        new JsonSerializerOptions(JsonSerializerDefaults.Web)
+    )!;
+
+    public static TheoryData<string, string> FixtureRows()
+    {
+        var rows = new TheoryData<string, string>();
+        foreach (var row in Fixture)
+            rows.Add(row.Sleeper, row.Code);
+        return rows;
+    }
+
     [Theory]
-    [InlineData("Questionable", "Q")]
-    [InlineData("Doubtful", "D")]
-    [InlineData("Out", "O")]
-    [InlineData("IR", "IR")]
-    [InlineData("PUP", "PUP")]
-    [InlineData("Sus", "SUS")]
-    [InlineData("NA", "NA")]
-    [InlineData("DNR", "DNR")]
-    [InlineData("COV", "COV")]
-    public void Normalizes_every_known_sleeper_value(string raw, string code)
+    [MemberData(nameof(FixtureRows))]
+    public void Normalizes_every_value_in_the_shared_fixture(string raw, string code)
     {
         Assert.Equal(code, InjuryVocabulary.Normalize(raw));
+    }
+
+    [Fact]
+    public void Knows_exactly_the_codes_in_the_shared_fixture()
+    {
+        Assert.Equal(
+            Fixture.Select(r => r.Code).Order(StringComparer.Ordinal),
+            InjuryVocabulary.KnownCodes.Order(StringComparer.Ordinal)
+        );
     }
 
     [Theory]
