@@ -14,7 +14,9 @@ export function Recents({
   onClear: () => void;
 }) {
   // Injury comes from the current catalog, never the stored copy, so it stays fresh.
-  const details = usePlayersFor(recents.map((r) => r.playerId));
+  const injuries = usePlayersFor(recents.map((r) => r.playerId)).map(
+    (q) => q.data?.injuryStatus,
+  );
   if (recents.length === 0) return null;
   return (
     <section className="rounded-xl border border-border bg-card p-5">
@@ -43,7 +45,7 @@ export function Recents({
               >
                 {r.fullName}
               </Link>
-              <InjuryBadge status={details[i]?.data?.injuryStatus} />
+              <InjuryBadge status={injuries[i]} />
             </span>
             <span className="text-xs text-muted-foreground">{r.nflTeam}</span>
           </li>
