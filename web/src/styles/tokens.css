@@ -45,6 +45,9 @@
     --destructive: 345 83% 41%;
     --destructive-foreground: 0 0% 100%;
 
+    /* Modal backdrop behind dialogs; used at partial alpha (bg-scrim/50) */
+    --scrim: 0 0% 0%;
+
     /* Product status: Adds / Drops / Attention */
     --positive: 142 72% 29%;
     --positive-foreground: 0 0% 100%;
@@ -99,6 +102,8 @@
 
     --destructive: 347 79% 73%;
     --destructive-foreground: 144 19% 5%;
+
+    --scrim: 0 0% 0%;
 
     --positive: 145 61% 59%;
     --positive-foreground: 144 19% 5%;

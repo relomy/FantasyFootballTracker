@@ -57,6 +57,11 @@ function buildUrl(path: string): string {
   return `${base}${path}`;
 }
 
+/** The one place a response body is trusted as `T`; `Response.json()` is untyped. */
+function readJson<T>(res: Response): Promise<T> {
+  return res.json();
+}
+
 async function parseProblem(
   res: Response,
 ): Promise<ProblemDetails | undefined> {
@@ -64,16 +69,14 @@ async function parseProblem(
   const ct = res.headers.get("content-type") || "";
   if (ct.includes("json")) {
     try {
-      const body: ProblemDetails = await res.json();
-      return body;
+      return await readJson<ProblemDetails>(res);
     } catch {
       // ignore invalid JSON
     }
   } else {
     // Some proxies strip content-type on errors; try anyway without crashing
     try {
-      const body: ProblemDetails = await res.clone().json();
-      return body;
+      return await readJson<ProblemDetails>(res.clone());
     } catch {
       // ignore
     }
@@ -100,8 +103,7 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
     throw err;
   }
 
-  const body: T = await res.json();
-  return body;
+  return readJson<T>(res);
 }
 
 /** Fetch league details */

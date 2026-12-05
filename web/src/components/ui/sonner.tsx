@@ -1,11 +1,8 @@
 import { useTheme } from "next-themes";
 import { Toaster as Sonner } from "sonner";
+import { toToasterTheme } from "@/lib/toasterTheme";
 
 type ToasterProps = React.ComponentProps<typeof Sonner>;
-
-function toToasterTheme(theme: string): ToasterProps["theme"] {
-  return theme === "light" || theme === "dark" ? theme : "system";
-}
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme();

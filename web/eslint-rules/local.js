@@ -1,25 +1,29 @@
 // Project-local ESLint rules (issue #114). Dependency-free so `npm run lint` needs no plugin.
+// Tested by local.test.js (run by `npm run test:run`). Policy: docs/TESTING.md "Frontend lint rules".
 import path from "node:path";
 
-const DIRECTIVE = /^\s*eslint-disable(?:-next-line|-line)?(?=\s|$)/;
+function ruleMeta(messages) {
+  return { type: "problem", messages, schema: [] };
+}
+
+// ---------------------------------------------------------------- require-disable-description
+
+const DISABLE_DIRECTIVE = /^\s*eslint-disable(?:-next-line|-line)?(?=\s|$)/;
+const REASON_SEPARATOR = /\s--(?:\s|$)/;
 
 /** Every eslint-disable directive must say why, after ` -- `. */
 const requireDisableDescription = {
-  meta: {
-    type: "problem",
-    messages: {
-      missing:
-        "eslint-disable needs a reason: append ` -- <why>` to the directive.",
-    },
-    schema: [],
-  },
+  meta: ruleMeta({
+    missing:
+      "eslint-disable needs a reason: append ` -- <why>` to the directive.",
+  }),
   create(context) {
     return {
       Program() {
         for (const comment of context.sourceCode.getAllComments()) {
-          if (!DIRECTIVE.test(comment.value)) continue;
-          const reason = comment.value.split(/\s--\s/)[1];
-          if (!reason || reason.trim() === "") {
+          if (!DISABLE_DIRECTIVE.test(comment.value)) continue;
+          const [, reason = ""] = comment.value.split(REASON_SEPARATOR);
+          if (reason.trim() === "") {
             context.report({ loc: comment.loc, messageId: "missing" });
           }
         }
@@ -28,69 +32,169 @@ const requireDisableDescription = {
   },
 };
 
-/** A component file's default export must be named after the file. */
+// ---------------------------------------------------------------- default-export-matches-file
+
+const ANONYMOUS_DEFAULTS = new Set([
+  "FunctionDeclaration",
+  "ClassDeclaration",
+  "FunctionExpression",
+  "ArrowFunctionExpression",
+]);
+
+/**
+ * A component file's default export must be named after the file. Wrapped defaults such as
+ * `export default memo(Foo)` are out of scope: the wrapped name is not the export's name.
+ */
 const defaultExportMatchesFile = {
-  meta: {
-    type: "problem",
-    messages: {
-      mismatch:
-        "Default export `{{actual}}` must match the file name `{{expected}}`.",
-    },
-    schema: [],
-  },
+  meta: ruleMeta({
+    mismatch:
+      "Default export `{{actual}}` must match the file name `{{expected}}`.",
+    anonymous:
+      "Default export must be named `{{expected}}` after its file, not anonymous.",
+  }),
   create(context) {
     const expected = path.basename(context.filename).replace(/\.[^.]+$/, "");
+
+    function checkName(node, actual) {
+      if (actual !== expected) {
+        context.report({
+          node,
+          messageId: "mismatch",
+          data: { actual, expected },
+        });
+      }
+    }
+
     return {
       ExportDefaultDeclaration(node) {
-        const d = node.declaration;
-        const actual =
-          d.type === "Identifier" ? d.name : (d.id?.name ?? "<anonymous>");
-        if (actual !== expected) {
-          context.report({
-            node,
-            messageId: "mismatch",
-            data: { actual, expected },
-          });
+        const exported = node.declaration;
+        if (exported.type === "Identifier") {
+          checkName(node, exported.name);
+        } else if (exported.id) {
+          checkName(node, exported.id.name);
+        } else if (ANONYMOUS_DEFAULTS.has(exported.type)) {
+          context.report({ node, messageId: "anonymous", data: { expected } });
+        }
+      },
+      ExportNamedDeclaration(node) {
+        if (node.source) return; // re-export: the local name belongs to another module
+        for (const specifier of node.specifiers) {
+          if (specifier.exported.name === "default") {
+            checkName(specifier, specifier.local.name);
+          }
         }
       },
     };
   },
 };
 
-const COLOURS =
-  "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black";
-const UTILITIES =
-  "bg|text|border|ring|from|to|via|fill|stroke|divide|outline|shadow|decoration|accent|caret|placeholder";
-const RAW_HEX = /(^|[^\w&])#[0-9a-fA-F]{3,8}\b/;
+// ---------------------------------------------------------------- no-raw-colour
+
+const COLOUR_UTILITIES = [
+  "bg",
+  "text",
+  "border",
+  ...["t", "r", "b", "l", "x", "y", "s", "e"].map((side) => `border-${side}`),
+  "ring",
+  "ring-offset",
+  "inset-ring",
+  "outline",
+  "divide",
+  "from",
+  "via",
+  "to",
+  "fill",
+  "stroke",
+  "shadow",
+  "inset-shadow",
+  "drop-shadow",
+  "decoration",
+  "accent",
+  "caret",
+  "placeholder",
+];
+const PALETTE_COLOURS = [
+  "slate",
+  "gray",
+  "zinc",
+  "neutral",
+  "stone",
+  "red",
+  "orange",
+  "amber",
+  "yellow",
+  "lime",
+  "green",
+  "emerald",
+  "teal",
+  "cyan",
+  "sky",
+  "blue",
+  "indigo",
+  "violet",
+  "purple",
+  "fuchsia",
+  "pink",
+  "rose",
+  "white",
+  "black",
+];
+
+const utilities = COLOUR_UTILITIES.join("|");
+const colours = PALETTE_COLOURS.join("|");
+// One whitespace-free class token: `[variants:]` `!`? utility-colour[-shade] `/alpha`? `!`?
+// (`!` leads in Tailwind v3 and trails in v4; alpha is `/50` or `/[0.5]`.)
 const PALETTE_CLASS = new RegExp(
-  `(^|[\\s:!\\-\\[])(${UTILITIES})-(${COLOURS})(-[0-9]{2,3})?(/[0-9]+)?($|[\\s\\]])`,
+  `^(?:.*:)?!?(?:${utilities})-(?:${colours})(?:-\\d{2,3})?(?:/(?:\\d+|\\[[^\\]]+\\]))?!?$`,
 );
+const HEX = "#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})";
+// A utility with a hex inside its arbitrary value, e.g. `bg-[#fff]` or `shadow-[0_0_#ff0000]`.
+const HEX_ARBITRARY_CLASS = new RegExp(
+  `^(?:.*:)?!?(?:${utilities})-\\[[^\\]]*${HEX}\\b[^\\]]*\\]`,
+);
+// A whole string that is one hex colour. Only 6 and 8 digits: "#123" and "#add" read as text.
+const HEX_STRING = /^#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6})$/;
+
+/** Returns the offending part of `text` and which message applies, or null. */
+function findRawColour(text) {
+  if (HEX_STRING.test(text.trim())) {
+    return { messageId: "hex", offender: text.trim() };
+  }
+  for (const classToken of text.split(/\s+/)) {
+    if (HEX_ARBITRARY_CLASS.test(classToken)) {
+      return { messageId: "hex", offender: classToken };
+    }
+    if (PALETTE_CLASS.test(classToken)) {
+      return { messageId: "palette", offender: classToken };
+    }
+  }
+  return null;
+}
 
 /** Components use semantic tokens, never raw hex or Tailwind palette shades. */
 const noRawColour = {
-  meta: {
-    type: "problem",
-    messages: {
-      hex: "Raw hex colour `{{text}}`: use a semantic token (docs/design-system.md).",
-      palette:
-        "Tailwind palette class in `{{text}}`: use a semantic token such as bg-card or text-positive (docs/design-system.md).",
-    },
-    schema: [],
-  },
+  meta: ruleMeta({
+    hex: "Raw hex colour `{{offender}}`: use a semantic token (docs/design-system.md).",
+    palette:
+      "Tailwind palette class `{{offender}}`: use a semantic token such as bg-card or text-positive (docs/design-system.md).",
+  }),
   create(context) {
-    function check(node, text) {
-      if (RAW_HEX.test(text)) {
-        context.report({ node, messageId: "hex", data: { text } });
-      } else if (PALETTE_CLASS.test(text)) {
-        context.report({ node, messageId: "palette", data: { text } });
+    function reportRawColour(node, text) {
+      const found = findRawColour(text);
+      if (found) {
+        context.report({
+          node,
+          messageId: found.messageId,
+          data: { offender: found.offender },
+        });
       }
     }
     return {
       Literal(node) {
-        if (typeof node.value === "string") check(node, node.value);
+        if (typeof node.value === "string") reportRawColour(node, node.value);
       },
       TemplateElement(node) {
-        check(node, node.value.raw);
+        reportRawColour(node, node.value.raw);
       },
     };
   },
