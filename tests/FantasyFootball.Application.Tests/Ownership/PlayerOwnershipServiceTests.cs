@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using FantasyFootball.Application.Abstractions;
@@ -8,6 +10,7 @@ using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Ownership;
 using FantasyFootball.Application.Players;
 using FantasyFootball.Application.Services;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Xunit;
@@ -197,6 +200,13 @@ public sealed class PlayerOwnershipServiceTests
         LeaguesOptions leagues,
         (string provider, string token)? identity,
         params (string provider, IFantasyProvider impl)[] providers
+    ) => BuildSut(leagues, identity, NullLogger<PlayerOwnershipService>.Instance, providers);
+
+    private static PlayerOwnershipService BuildSut(
+        LeaguesOptions leagues,
+        (string provider, string token)? identity,
+        ILogger<PlayerOwnershipService> logger,
+        params (string provider, IFantasyProvider impl)[] providers
     )
     {
         var snapshot = new PlayersSnapshot(
@@ -218,7 +228,7 @@ public sealed class PlayerOwnershipServiceTests
             new FakeCatalog(snapshot),
             new LeagueRosterSnapshots(resolver, Options.Create(leagues)),
             fakeIdentity,
-            NullLogger<PlayerOwnershipService>.Instance
+            logger
         );
     }
 
@@ -263,7 +273,73 @@ public sealed class PlayerOwnershipServiceTests
         Assert.False(entry.DataIncomplete);
     }
 
+    [Fact]
+    public async Task GetOwnershipAsync_ProviderFailure_FlagsIncomplete_NotAsserted()
+    {
+        var leagues = new LeaguesOptions { ["sleeper"] = new() { "L1" } };
+
+        // The roster fetch fails: the league is unavailable, so the service must not assert a
+        // trustworthy "not owned" for it (CONTEXT.md "Availability").
+        var sut = BuildSut(leagues, ("sleeper", new FailingProvider()));
+
+        var entry = Single(await sut.GetOwnershipAsync(PlayerId));
+        Assert.Null(entry.TeamId);
+        Assert.True(entry.DataIncomplete);
+    }
+
+    [Fact]
+    public async Task GetOwnershipAsync_ProviderFailure_DoesNotLogIdentityMismatch()
+    {
+        var leagues = new LeaguesOptions { ["sleeper"] = new() { "L1" } };
+        var logger = new RecordingLogger();
+
+        var sut = BuildSut(
+            leagues,
+            identity: ("sleeper", "u1"),
+            logger,
+            ("sleeper", new FailingProvider())
+        );
+
+        await sut.GetOwnershipAsync(PlayerId);
+
+        // No teams were loaded, so "identity matched no team" would be a spurious diagnostic.
+        Assert.Empty(logger.Messages);
+    }
+
     // ----- fakes -----
+
+    private sealed class RecordingLogger : ILogger<PlayerOwnershipService>
+    {
+        public List<string> Messages { get; } = new();
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter
+        ) => Messages.Add(formatter(state, exception));
+    }
+
+    private sealed class FailingProvider : IFantasyProvider
+    {
+        public Task<LeagueDto?> GetLeagueAsync(string leagueId, CancellationToken ct = default) =>
+            throw new HttpRequestException("league fetch failed");
+
+        public Task<RosterDto> GetRostersAsync(string leagueId, CancellationToken ct = default) =>
+            throw new HttpRequestException("roster fetch failed");
+
+        public Task<IReadOnlyList<WaiverEntryDto>> GetWaiversAsync(
+            string leagueId,
+            int? week = null,
+            CancellationToken ct = default
+        ) => throw new HttpRequestException("waiver fetch failed");
+    }
 
     private sealed class FakeIdentity(Dictionary<string, string> tokensByProvider) : IMyTeamIdentity
     {
