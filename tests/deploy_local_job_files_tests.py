@@ -347,7 +347,7 @@ class DeployLocalJobFilesTests(DeployLocalHarness):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
-            sorted(p.name for p in self.log("").iterdir()), ["api.log", "web.log.1", "web.log.2"]
+            self.log_names(), ["api.log", "web.log.1", "web.log.2"]
         )
         self.assertEqual(Path(f"{web}.1").stat().st_size, LOG_LIMIT)
         self.assertEqual(Path(f"{web}.2").read_text(), "older\n")
@@ -370,7 +370,7 @@ class DeployLocalJobFilesTests(DeployLocalHarness):
         result = self.deploy()
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual([p.name for p in self.log("").iterdir()], ["web.log"])
+        self.assertEqual(self.log_names(), ["web.log"])
         self.assertNotIn("+ mv", result.stdout)
 
 

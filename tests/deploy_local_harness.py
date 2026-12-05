@@ -32,6 +32,8 @@ BUILT_PAGE = (
     '<link rel="stylesheet" crossorigin href="/assets/index-C4lp0Ok1.css">\n'
 )
 WEB_BUILD = ["npm", "run", "build"]
+# The file in the log directory that records the commit the API was last built and deployed at.
+BUILD_RECORD = "api-built-commit"
 DRY_RUN_WEB_BUILD = "[dry-run] env VITE_API_BASE= npm run build"
 DRY_RUN_SMOKE = f"[dry-run] smoke check {SITE}, a hashed asset it references and {HEALTH}"
 
@@ -244,6 +246,13 @@ class DeployLocalHarness(unittest.TestCase):
 
     def log(self, name):
         return self.home / "Library" / "Logs" / "FantasyFootballTracker" / name
+
+    def build_record(self):
+        return self.log(BUILD_RECORD)
+
+    def log_names(self):
+        """Files in the log directory, sorted, leaving out the build record."""
+        return sorted(p.name for p in self.log("").iterdir() if p.name != BUILD_RECORD)
 
     def dry_run_write_jobs(self, api_state, web_state):
         """Dry-run lines for writing both job files, then creating the log directory."""

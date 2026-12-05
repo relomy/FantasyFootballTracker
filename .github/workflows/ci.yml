@@ -33,7 +33,7 @@ jobs:
       - name: Test deploy script against fake tools
         run: >-
           python3 -m unittest tests.deploy_local_tests tests.deploy_local_job_files_tests
-          tests.deploy_local_web_build_tests
+          tests.deploy_local_web_build_tests tests.deploy_local_build_record_tests
 
   backend:
     name: Backend
