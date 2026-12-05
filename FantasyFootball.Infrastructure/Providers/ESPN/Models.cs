@@ -103,7 +103,7 @@ public sealed class EspnTeamRoster
     /// <summary>
     /// Owner SWID(s) for this team, threaded up from the league-website metadata (a list, to carry
     /// co-owners). These are the team's ESPN owner identity tokens; the ownership service compares
-    /// them against the caller's <c>Espn.Swid</c>. See docs/adr/0003.
+    /// them against the caller's <c>Espn.Swid</c>. See docs/adr/0005.
     /// </summary>
     public IReadOnlyList<string> OwnerSwids { get; set; } = Array.Empty<string>();
     public List<EspnRosterPlayer> Players { get; set; } = new();

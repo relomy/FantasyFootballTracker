@@ -8,7 +8,7 @@ namespace FantasyFootball.Infrastructure.Identity;
 /// <summary>
 /// Sources the caller's owner identity token per provider from the appropriate configuration:
 /// Sleeper from the configured <c>MyTeams.sleeper</c> value, ESPN from the existing
-/// <c>Espn.Swid</c> credential. See docs/adr/0003 for why the two providers differ.
+/// <c>Espn.Swid</c> credential. See docs/adr/0005 for why the two providers differ.
 /// </summary>
 public sealed class MyTeamIdentity(IOptions<MyTeamsOptions> myTeams, IOptions<EspnOptions> espn)
     : IMyTeamIdentity

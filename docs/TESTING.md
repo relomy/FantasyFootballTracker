@@ -62,6 +62,12 @@ To verify enforcement after changing this policy, temporarily introduce a nullab
 a caught-exception `throw exception;` in each project category. Each build must fail with CS8602
 and CA2200, respectively. Remove the probes and repeat the builds; no probe belongs in a commit.
 
+## ADR numbering
+
+Every file in `docs/adr/` has a unique numeric prefix, so `ADR-NNNN` citations are unambiguous. CI's
+Token budget job runs `sh scripts/check-adr-numbers.sh`, which fails when two ADR files share a
+prefix. Run it locally after adding an ADR; take the next free number from the highest existing one.
+
 ## Token budget
 
 Every maintained text file has a maximum of **5,000 estimated tokens**. The estimate is the
