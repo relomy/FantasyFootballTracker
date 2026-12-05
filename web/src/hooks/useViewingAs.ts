@@ -3,10 +3,12 @@
 // single team the server marks owned-by-me; otherwise none. Never the first team (#46).
 // A stale pick is ignored, not deleted: it applies again if the team comes back.
 import { useCallback, useState } from "react";
-import { isMine } from "@/lib/ownershipStates";
 
 type LeagueRef = { provider: string; leagueId: string };
 type TeamRef = { teamId: string; ownedByMe: boolean };
+
+/** Whether a team record says it is mine; false reads neutral, never "not mine". */
+const isMine = (t: TeamRef): boolean => t.ownedByMe;
 
 const key = (l: LeagueRef) =>
   `fft-viewing-as:${encodeURIComponent(l.provider)}:${encodeURIComponent(l.leagueId)}`;
