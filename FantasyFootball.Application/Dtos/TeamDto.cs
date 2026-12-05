@@ -4,7 +4,7 @@ public sealed record TeamDto(string TeamId, string Name, string Owner)
 {
     /// <summary>
     /// Provider-native owner identity token(s) for this team — a list, to carry co-owners.
-    /// Providers surface these (Sleeper: user_id + username for each owner/co-owner; ESPN: owner
+    /// Providers surface these (Sleeper: user_id of each owner/co-owner; ESPN: owner
     /// SWIDs); only the owned-by-me matcher compares them. Empty when the provider surfaces none.
     /// See docs/adr/0005 and the "owner identity token" glossary term.
     /// </summary>

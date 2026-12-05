@@ -344,7 +344,7 @@ public sealed class EspnApiClient : IEspnClient
                     return ToWebsiteModel(disk);
                 }
             }
-            catch
+            catch (Exception ex) when (ex is not OperationCanceledException)
             { /* ignore; fetch fresh */
             }
         }
@@ -381,7 +381,7 @@ public sealed class EspnApiClient : IEspnClient
             );
             await File.WriteAllTextAsync(path, json, ct);
         }
-        catch
+        catch (Exception ex) when (ex is not OperationCanceledException)
         { /* non-fatal */
         }
 

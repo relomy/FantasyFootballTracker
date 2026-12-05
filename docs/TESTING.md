@@ -8,6 +8,19 @@ missing (run `npm ci`), then at the first failure, and names any step it skips (
 ratchet skips without an `origin/main` ref). It has no `dotnet` steps; backend checks live in CI's
 Backend job (see `docs/agents/dotnet-sandbox.md`).
 
+## Frontend lint rules
+
+`web/eslint.config.js` adds these beyond the recommended sets; `web/eslint-rules/local.js` holds the
+custom ones, tested in `local.test.js` (run by `npm run test:run`). Fix the code before disabling.
+
+- `local/no-raw-colour`: no Tailwind palette classes or raw hex; use semantic tokens. Hex is flagged
+  when a string is exactly a 6 or 8 digit hex, inside a bracketed class (`bg-[#fff]`, any length), or
+  a 3, 4, 6 or 8 digit hex used as a JSX attribute value or object property value (`fill="#fff"`,
+  `{ color: "#fff" }`). Other text such as "Rank #123" is not flagged.
+- `local/require-disable-description`: every `eslint-disable` ends with ` -- <reason>`.
+- `local/default-export-matches-file`: a `.tsx` default export is named after its file.
+- `consistent-type-assertions` set to never: no `as` outside tests (`as const` is fine).
+
 ## Backend correctness checks
 
 Run the same backend verification command used by CI, from the repository root:

@@ -180,18 +180,6 @@ public sealed class PlayerOwnershipServiceTests
     }
 
     [Fact]
-    public async Task OwnedByMe_true_when_sleeper_identity_matches_username()
-    {
-        var leagues = new LeaguesOptions { ["sleeper"] = new() { "L1" } };
-        var provider = OwnedByTeam("L1", tokens: new[] { "u1", "token_b" });
-
-        // Configured with the handle, matched against the username token.
-        var sut = BuildSut(leagues, identity: ("sleeper", "token_b"), ("sleeper", provider));
-
-        Assert.True(Single(await sut.GetOwnershipAsync(PlayerId)).OwnedByMe);
-    }
-
-    [Fact]
     public async Task OwnedByMe_false_when_team_is_another_owner()
     {
         var leagues = new LeaguesOptions { ["sleeper"] = new() { "L1" } };
@@ -379,8 +367,10 @@ public sealed class PlayerOwnershipServiceTests
 
     private sealed class FakeIdentity(Dictionary<string, string> tokensByProvider) : IMyTeamIdentity
     {
-        public string? GetIdentityToken(string provider) =>
-            tokensByProvider.TryGetValue(provider, out var t) ? t : null;
+        public Task<string?> GetIdentityTokenAsync(
+            string provider,
+            CancellationToken ct = default
+        ) => Task.FromResult(tokensByProvider.TryGetValue(provider, out var t) ? t : null);
     }
 
     private sealed class FakeResolver(Dictionary<string, IFantasyProvider> byName)
