@@ -75,16 +75,16 @@ public sealed class PlayerOwnershipService(
                 TeamId: team.TeamId,
                 TeamName: team.Name,
                 OwnerName: team.Owner,
-                LeagueAvailability: new(LeagueAvailabilityState.Owned)
+                LeagueAvailability: LeagueAvailabilityDto.Owned
             )
             {
                 OwnedByMe = _matcher.IsOwnedByMe(league.Provider, team),
                 OwnerIdentityTokens = team.OwnerIdentityTokens,
             },
-            LeagueAvailability.Free => TeamlessEntry(league, new(LeagueAvailabilityState.Free)),
+            LeagueAvailability.Free => TeamlessEntry(league, LeagueAvailabilityDto.Free),
             LeagueAvailability.Unknown { Reason: var reason } => TeamlessEntry(
                 league,
-                new(LeagueAvailabilityState.Unknown, reason)
+                LeagueAvailabilityDto.Unknown(reason)
             ),
             // A new verdict must be projected on purpose, never skipped silently.
             _ => throw new System.Diagnostics.UnreachableException(),

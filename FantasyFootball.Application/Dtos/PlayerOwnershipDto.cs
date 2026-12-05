@@ -44,11 +44,30 @@ public sealed record PlayerOwnershipEntryDto(
 /// The wire form of a <see cref="Ownership.LeagueAvailability"/> verdict (GLOSSARY "League
 /// availability"). <paramref name="Reason"/> is sent only when <paramref name="State"/> is Unknown.
 /// </summary>
-public sealed record LeagueAvailabilityDto(
-    LeagueAvailabilityState State,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        LeagueAvailability.UnknownReason? Reason = null
-);
+public sealed record LeagueAvailabilityDto
+{
+    [JsonConstructor]
+    private LeagueAvailabilityDto(
+        LeagueAvailabilityState state,
+        LeagueAvailability.UnknownReason? reason
+    )
+    {
+        State = state;
+        Reason = reason;
+    }
+
+    public static LeagueAvailabilityDto Owned { get; } = new(LeagueAvailabilityState.Owned, null);
+
+    public static LeagueAvailabilityDto Free { get; } = new(LeagueAvailabilityState.Free, null);
+
+    public static LeagueAvailabilityDto Unknown(LeagueAvailability.UnknownReason reason) =>
+        new(LeagueAvailabilityState.Unknown, reason);
+
+    public LeagueAvailabilityState State { get; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public LeagueAvailability.UnknownReason? Reason { get; }
+}
 
 public enum LeagueAvailabilityState
 {

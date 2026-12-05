@@ -49,11 +49,11 @@ export function ownership(
   };
 }
 
-/** Owned by team "t" unless overridden; `mine` sets the entry's own ownedByMe flag. */
-export const owned = (teamName: string, mine = false): Entry => ({
+/** Owned by team "t" unless overridden, with the entry's own ownedByMe flag. */
+export const owned = (teamName: string, ownedByMe = false): Entry => ({
   teamId: "t",
   teamName,
-  ownedByMe: mine,
+  ownedByMe,
   leagueAvailability: { state: "owned" },
 });
 

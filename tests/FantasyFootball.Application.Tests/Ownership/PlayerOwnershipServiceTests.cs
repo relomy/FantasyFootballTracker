@@ -89,10 +89,7 @@ public sealed class PlayerOwnershipServiceTests
         Assert.Equal("Team 1", entry.TeamName);
         Assert.Equal("Owner", entry.OwnerName);
         Assert.Equal(new[] { "u1", "shady" }, entry.OwnerIdentityTokens);
-        Assert.Equal(
-            new LeagueAvailabilityDto(LeagueAvailabilityState.Owned),
-            entry.LeagueAvailability
-        );
+        Assert.Equal(LeagueAvailabilityDto.Owned, entry.LeagueAvailability);
     }
 
     [Fact]
@@ -111,10 +108,7 @@ public sealed class PlayerOwnershipServiceTests
         );
 
         AssertNamesNoTeam(entry);
-        Assert.Equal(
-            new LeagueAvailabilityDto(LeagueAvailabilityState.Free),
-            entry.LeagueAvailability
-        );
+        Assert.Equal(LeagueAvailabilityDto.Free, entry.LeagueAvailability);
     }
 
     [Theory]
@@ -144,10 +138,7 @@ public sealed class PlayerOwnershipServiceTests
         );
 
         AssertNamesNoTeam(entry);
-        Assert.Equal(
-            new LeagueAvailabilityDto(LeagueAvailabilityState.Unknown, reason),
-            entry.LeagueAvailability
-        );
+        Assert.Equal(LeagueAvailabilityDto.Unknown(reason), entry.LeagueAvailability);
     }
 
     private static void AssertNamesNoTeam(PlayerOwnershipEntryDto entry)

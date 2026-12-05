@@ -362,4 +362,15 @@ describe("Players: 'You' follows Viewing as", () => {
     expect(await within(panel).findByText("Mine FC")).toBeInTheDocument();
     expect(within(panel).queryByText("On your roster")).not.toBeInTheDocument();
   });
+
+  it("never guesses You when the roster fails, even if the server marks owned-by-me", async () => {
+    mocked.getRosters.mockRejectedValue(new Error("boom"));
+    renderPlayers("/player?q=jay&playerId=s1");
+    const row = await resultRow();
+    expect(await within(row).findByText("Mine FC")).toBeInTheDocument();
+    expect(within(row).queryByText("You")).not.toBeInTheDocument();
+    const panel = await detail();
+    expect(await within(panel).findByText("Mine FC")).toBeInTheDocument();
+    expect(within(panel).queryByText("On your roster")).not.toBeInTheDocument();
+  });
 });

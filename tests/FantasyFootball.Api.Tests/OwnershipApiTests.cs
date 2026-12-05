@@ -98,7 +98,7 @@ public class OwnershipApiTests
                         TeamId: null,
                         TeamName: null,
                         OwnerName: null,
-                        LeagueAvailability: new(LeagueAvailabilityState.Free)
+                        LeagueAvailability: LeagueAvailabilityDto.Free
                     ),
                 }
             );
