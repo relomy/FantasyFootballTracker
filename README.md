@@ -41,6 +41,8 @@ npm run dev
 - No `web/.env.local` needed: Vite proxies `/api` to `http://localhost:5231` (`web/vite.config.ts`). If you
   change the API port, update the proxy target. (Setting `VITE_API_BASE` bypasses the proxy and then needs
   the API's CORS to allow `http://localhost:5173`.)
+- To reach the server through another host name, set `WEB_ALLOWED_HOSTS` (comma-separated); unset,
+  Vite accepts only its default local hosts.
 
 Open http://localhost:5173.
 
@@ -70,7 +72,8 @@ Non-secret config lives in [`FantasyFootball.Api/appsettings.Development.json`](
   }
   ```
 - **`Providers:Espn:Enabled`** — set to `false` to run Sleeper-only and skip ESPN entirely.
-- **`Espn:Season`** — the ESPN season year.
+- **`Espn:Season`** — the ESPN season year. Optional: it defaults to the season in progress, which
+  is the current year from March and the previous year in January and February (the playoffs).
 - **`PlayersStore`** — where the Sleeper players cache lives and how long it's valid.
 - **`MyTeams`** — marks which team is *yours* per provider so a player on your roster reads as
   owned-by-you. Optional and opt-in: leave it out and ownership reads exactly as before.

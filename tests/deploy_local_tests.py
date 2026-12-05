@@ -43,6 +43,13 @@ SEED_FILES = {
     "FantasyFootball.Api/Program.cs": "// api\n",
     "FantasyFootball.Api/appsettings.Development.json": "{}\n",
 }
+HOST_CONFIG = "host-config.env"
+HOST_CONFIG_TEXT = (
+    "# host values\n"
+    "\n"
+    "WEB_ALLOWED_HOSTS=host.example.ts.net\n"
+    "MyTeams__sleeper=example_handle\n"
+)
 
 
 class DeployLocalTests(unittest.TestCase):
@@ -80,6 +87,7 @@ class DeployLocalTests(unittest.TestCase):
         self.push_change(SEED_FILES, "seed")
         self.live = root / "live"
         self.git(root, "clone", "-q", str(self.origin), str(self.live))
+        (self.live / HOST_CONFIG).write_text(HOST_CONFIG_TEXT)
 
     def tearDown(self):
         self.temporary.cleanup()
@@ -204,16 +212,77 @@ class DeployLocalTests(unittest.TestCase):
                 self.assertNotEqual(self.head(), upstream)
                 self.assertEqual((self.live / "README.md").read_text(), "local edit\n")
 
-    def test_host_config_edits_and_untracked_files_do_not_block_deploy(self):
+    def test_edits_to_formerly_tolerated_host_files_block_deploy(self):
         (self.live / "web/vite.config.ts").write_text("// host edit\n")
         (self.live / "FantasyFootball.Api/appsettings.Development.json").write_text("// host\n")
+
+        result = self.deploy()
+
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(
+            result.stderr.splitlines(),
+            [
+                "Refusing to deploy: unexpected modified files:",
+                "  FantasyFootball.Api/appsettings.Development.json",
+                "  web/vite.config.ts",
+                "Resolve them yourself; this script never stashes, resets or commits.",
+            ],
+        )
+        self.assertEqual(self.calls(), [])
+        self.assertEqual((self.live / "web/vite.config.ts").read_text(), "// host edit\n")
+
+    def test_untracked_files_do_not_block_deploy(self):
         (self.live / "notes.txt").write_text("untracked\n")
         self.fake("curl", stdout="200")
 
         result = self.deploy()
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual((self.live / "web/vite.config.ts").read_text(), "// host edit\n")
+
+    def test_missing_host_config_file_refuses_deploy_naming_the_file(self):
+        upstream = self.push_change({"README.md": "upstream\n"}, "upstream change")
+        self.git(self.live, "fetch", "-q")
+        (self.live / HOST_CONFIG).unlink()
+
+        for args in ((), ("--dry-run",)):
+            with self.subTest(args=args):
+                result = self.deploy(*args)
+
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(
+                    result.stderr.splitlines(),
+                    [
+                        f"Refusing to deploy: host config file {self.live / HOST_CONFIG} is missing.",
+                        "Copy host-config.example.env to host-config.env and fill in this host's"
+                        " values; see docs/agents/local-hosting.md.",
+                    ],
+                )
+                self.assertEqual(result.stdout, "")
+                self.assertEqual(self.calls(), [])
+                self.assertNotEqual(self.head(), upstream)
+
+    def test_tracked_example_is_a_valid_host_config_file(self):
+        shutil.copy(SCRIPT.parents[1] / "host-config.example.env", self.live / HOST_CONFIG)
+        self.fake("curl", stdout="200")
+
+        result = self.deploy()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_host_config_line_with_unknown_key_refuses_deploy(self):
+        (self.live / HOST_CONFIG).write_text(HOST_CONFIG_TEXT + "ALLOWED_HOST=typo\n")
+
+        result = self.deploy()
+
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(
+            result.stderr.splitlines(),
+            [
+                f"Refusing to deploy: {self.live / HOST_CONFIG} line 5 is not KEY=value with a"
+                " known key (WEB_ALLOWED_HOSTS MyTeams__sleeper).",
+            ],
+        )
+        self.assertEqual(self.calls(), [])
 
     def test_deploy_with_nothing_upstream_restarts_web_and_smoke_checks(self):
         head = self.head()

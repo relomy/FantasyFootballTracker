@@ -19,15 +19,24 @@ Both agents use `RunAtLoad` and `KeepAlive`, and log to `/dev/null`. Tailscale `
 - `--no-build` means the API serves the last Debug build. Backend changes need a `dotnet build`
   and an API agent restart before they show up.
 
-## Uncommitted host-config edits
+## Host config file
 
-The live checkout carries two modified tracked files that belong to this host, not the repo:
+The **host config file** is `host-config.env` at the root of the live checkout. It is gitignored
+and holds this host's values, which never enter the repo: one `KEY=value` per line, each key the
+environment variable that carries the value. `host-config.example.env` documents every key with
+placeholders; copy it to set up a new host.
 
-- `FantasyFootball.Api/appsettings.Development.json`: `Season` bumped to the current season.
-- `web/vite.config.ts`: the tailnet host added to `server.allowedHosts`.
+| Key | Used by |
+| --- | --- |
+| `WEB_ALLOWED_HOSTS` | `web/vite.config.ts`: extra `server.allowedHosts` (the tailnet name), comma-separated; unset adds none |
+| `MyTeams__sleeper` | The API's `MyTeams:sleeper` (the My Teams Sleeper identity) |
 
-Agents keep the live checkout on `main` and leave these edits in place: no `git stash`, `reset`,
-`checkout -- <file>` or commit there. Doing any of those drops the edits and breaks hosting.
+Deploy refuses to run when the file is missing or has a line with an unknown key. The launchd
+jobs must pass these values as environment variables; they come from the job definitions, which
+live outside the repo. The ESPN season needs no host value: it defaults to the season in progress.
+
+Agents keep the live checkout clean on `main`: `git status` shows no modified tracked file, and
+deploy refuses any. Don't edit tracked files there, and don't edit or delete `host-config.env`.
 Do feature work in a worktree.
 
 ## Host data files

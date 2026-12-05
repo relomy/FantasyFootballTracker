@@ -7,8 +7,9 @@ WEB_LABEL="com.relomy.fantasyfootball-web"
 API_LABEL="com.relomy.fantasyfootball-api"
 BASE_URL="http://127.0.0.1:5173"
 API_ROUTE="/api/health"
-# Modified files the host legitimately carries; any other modification blocks the deploy.
-HOST_CONFIG_FILES=("FantasyFootball.Api/appsettings.Development.json" "web/vite.config.ts")
+# Gitignored host config file in the live checkout; host-config.example.env documents the keys.
+HOST_CONFIG="host-config.env"
+HOST_CONFIG_KEYS=("WEB_ALLOWED_HOSTS" "MyTeams__sleeper")
 # Paths whose change means the API needs a rebuild and restart.
 BACKEND_PATHS=("FantasyFootball.Api" "FantasyFootball.Application" "FantasyFootball.Infrastructure" "*.sln" "*.slnx" "Directory.*.props" "global.json" "nuget.config")
 
@@ -25,8 +26,9 @@ Flags:
   --help      Show this text.
 
 Steps:
-  1. Refuse if git reports modified tracked files other than the host-config files
-     (${HOST_CONFIG_FILES[*]}). Never stashes, resets or commits.
+  1. Refuse if git reports any modified tracked file (never stashes, resets or commits),
+     or if ${HOST_CONFIG} is missing or has a line other than KEY=value with a known
+     key (${HOST_CONFIG_KEYS[*]}); blank and # lines are allowed.
   2. git pull --ff-only.
   3. npm ci in web/, only if web/package-lock.json changed between old and new HEAD.
   4. dotnet build FantasyFootball.Api, then kickstart the API agent, only if backend
@@ -68,16 +70,11 @@ run() {
 repo_root=$(git rev-parse --show-toplevel)
 cd "$repo_root"
 
-# 1. Dirty-tree guard (untracked files are ignored).
+# 1. Dirty-tree guard (untracked files are ignored), then the host config file.
 unexpected=()
 while IFS= read -r line; do
   [ -n "$line" ] || continue
-  path=${line:3}
-  allowed=0
-  for f in "${HOST_CONFIG_FILES[@]}"; do
-    if [ "$path" = "$f" ]; then allowed=1; fi
-  done
-  if [ "$allowed" -eq 0 ]; then unexpected+=("$path"); fi
+  unexpected+=("${line:3}")
 done < <(git status --porcelain --untracked-files=no)
 if [ "${#unexpected[@]}" -gt 0 ]; then
   echo "Refusing to deploy: unexpected modified files:" >&2
@@ -85,6 +82,28 @@ if [ "${#unexpected[@]}" -gt 0 ]; then
   echo "Resolve them yourself; this script never stashes, resets or commits." >&2
   exit 1
 fi
+
+host_config="${repo_root}/${HOST_CONFIG}"
+if [ ! -f "$host_config" ]; then
+  echo "Refusing to deploy: host config file ${host_config} is missing." >&2
+  echo "Copy host-config.example.env to ${HOST_CONFIG} and fill in this host's values;" \
+    "see docs/agents/local-hosting.md." >&2
+  exit 1
+fi
+line_no=0
+while IFS= read -r line || [ -n "$line" ]; do
+  line_no=$((line_no + 1))
+  case "$line" in "" | "#"*) continue ;; esac
+  known=0
+  for key in "${HOST_CONFIG_KEYS[@]}"; do
+    case "$line" in "${key}="*) known=1 ;; esac
+  done
+  if [ "$known" -eq 0 ]; then
+    echo "Refusing to deploy: ${host_config} line ${line_no} is not KEY=value with a known key" \
+      "(${HOST_CONFIG_KEYS[*]})." >&2
+    exit 1
+  fi
+done <"$host_config"
 
 # 2. Fast-forward.
 old_head=$(git rev-parse HEAD)
