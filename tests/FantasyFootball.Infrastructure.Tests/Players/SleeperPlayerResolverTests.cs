@@ -259,6 +259,21 @@ public sealed class SleeperPlayerResolverTests : IAsyncLifetime
         Assert.Equal(MatchConfidence.Low, match.Confidence);
     }
 
+    [Fact]
+    public async Task Position_match_outranks_activity_among_namesakes_but_is_not_learned()
+    {
+        // #120 decision: ESPN's position is explicit metadata; activity is inferred and only
+        // breaks exact ties. With no team to corroborate, a free-agent namesake whose position
+        // matches (207) beats an active namesake whose Sleeper label differs (200), as Low.
+        StubPlayers(Payload((Target, BaseName, "WR", "KC"), (Decoy, BaseName, "RB", null)));
+
+        var match = await _resolver.ResolveByNameAndMeta(BaseName, "RB", null);
+
+        Assert.NotNull(match);
+        Assert.Equal(Decoy, match.Player.PlayerId);
+        Assert.Equal(MatchConfidence.Low, match.Confidence);
+    }
+
     [Theory]
     [MemberData(nameof(Suffixes))]
     public async Task Suffixless_espn_name_prefers_suffixed_player_over_free_agent_namesake(
