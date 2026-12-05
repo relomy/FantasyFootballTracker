@@ -299,7 +299,7 @@ describe("Players: detail", () => {
   it("shows enrichment and where the player is free across your leagues", async () => {
     mocked.getPlayer.mockResolvedValue(
       player("p1", {
-        injuryStatus: "Questionable",
+        injuryStatus: "Q", // the API sends the code; the page spells it out
         byeWeek: 9,
         age: 24,
         yearsExperience: 0,
@@ -372,5 +372,71 @@ describe("Players: 'You' follows Viewing as", () => {
     const panel = await detail();
     expect(await within(panel).findByText("Mine FC")).toBeInTheDocument();
     expect(within(panel).queryByText("On your roster")).not.toBeInTheDocument();
+  });
+});
+
+describe("Players: injury badges", () => {
+  const hurt = (id: string, injuryStatus: string) =>
+    player(id, { injuryStatus });
+  const badges = (el: HTMLElement) =>
+    within(el)
+      .queryAllByText(/^Injury: /)
+      .map((b) => b.textContent);
+  const rowOf = async (name: string) =>
+    (await screen.findByText(name)).closest("li")!;
+
+  it("badges injured search results and leaves healthy ones bare", async () => {
+    mocked.suggestPlayers.mockResolvedValue([hurt("s1", "Q"), player("s2")]);
+    renderPlayers();
+    await userEvent.type(screen.getByRole("searchbox"), "pla");
+    expect(badges(await rowOf("Player s1"))).toEqual(["Injury: Questionable"]);
+    expect(badges(await rowOf("Player s2"))).toEqual([]);
+  });
+
+  it("badges injured trending players under Worth a look", async () => {
+    const free = { availableIn: freeIn("L1") };
+    mocked.getTrendingPlayers.mockResolvedValue(
+      trending(
+        [
+          { ...trendingItem("a1", 900, free), player: hurt("a1", "O") },
+          trendingItem("a2", 800, free),
+        ],
+        [],
+      ),
+    );
+    renderPlayers();
+    expect(badges(await rowOf("Player a1"))).toEqual(["Injury: Out"]);
+    expect(badges(await rowOf("Player a2"))).toEqual([]);
+  });
+
+  it("badges injured players under Being dropped", async () => {
+    mocked.getRosters.mockImplementation(async (_p, leagueId) =>
+      roster(leagueId, ["t-mine", "t-other"], "t-mine"),
+    );
+    dropsOnL1(true);
+    const t = await mocked.getTrendingPlayers();
+    t.drops.items[0] = { ...t.drops.items[0], player: hurt("d1", "IR") };
+    mocked.getTrendingPlayers.mockResolvedValue(t);
+    renderPlayers();
+    const section = await beingDropped();
+    const row = (await within(section).findByText("Player d1")).closest("li")!;
+    expect(badges(row)).toEqual(["Injury: Injured reserve"]);
+  });
+
+  it("badges recents from the current catalog, not the stored copy", async () => {
+    localStorage.setItem(
+      "fft:recentPlayers",
+      JSON.stringify([
+        { playerId: "r1", fullName: "Remembered One" },
+        { playerId: "r2", fullName: "Remembered Two" },
+      ]),
+    );
+    mocked.getPlayer.mockImplementation(async (id) =>
+      id === "r1" ? hurt(id, "D") : player(id),
+    );
+    renderPlayers();
+    const row = await rowOf("Remembered One");
+    await waitFor(() => expect(badges(row)).toEqual(["Injury: Doubtful"]));
+    expect(badges(await rowOf("Remembered Two"))).toEqual([]);
   });
 });

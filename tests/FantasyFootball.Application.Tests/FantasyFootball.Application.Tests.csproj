@@ -22,6 +22,14 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Shared with web/src/lib/injury.test.ts so the two vocabularies cannot drift. -->
+    <None
+      Include="..\fixtures\injury-status.json"
+      Link="Fixtures\injury-status.json"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\FantasyFootball.Application\FantasyFootball.Application.csproj" />
   </ItemGroup>
 </Project>

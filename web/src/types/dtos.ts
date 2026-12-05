@@ -34,6 +34,8 @@ export type Player = {
   fullName: string;
   position: string;
   nflTeam: string;
+  // Injury status code (GLOSSARY.md "Injury status"); null or absent when healthy.
+  injuryStatus?: string | null;
 };
 
 export type Team = {
@@ -99,7 +101,7 @@ export type PlayerDetail = {
   position: string;
   nflTeam: string;
   searchRank?: number | null;
-  injuryStatus?: string | null;
+  injuryStatus?: string | null; // code, e.g. "Q"; see lib/injury.ts
   byeWeek?: number | null;
   age?: number | null;
   yearsExperience?: number | null;

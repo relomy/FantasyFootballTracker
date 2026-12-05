@@ -19,6 +19,17 @@ export function useGetPlayer(playerId: string, enabled = true) {
   });
 }
 
+/** Detail for many players at once; entries line up with `ids` (data undefined until loaded). */
+export function usePlayersFor(ids: string[]) {
+  return useQueries({
+    queries: ids.map((id) => ({
+      queryKey: ["player", id],
+      queryFn: ({ signal }: { signal: AbortSignal }) => getPlayer(id, signal),
+      staleTime: 60_000,
+    })),
+  });
+}
+
 /** Ownership for many players at once; entries line up with `ids` (data undefined until loaded). */
 export function useOwnershipFor(ids: string[]) {
   return useQueries({
