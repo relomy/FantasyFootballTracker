@@ -47,7 +47,7 @@ public sealed class PlayerOwnershipService(
             // identity against: report it as incomplete, never as a trustworthy "not owned".
             if (!league.DataAvailable)
             {
-                entries.Add(NotOwnedEntry(league, dataIncomplete: true));
+                entries.Add(TeamlessEntry(league, dataIncomplete: true));
                 continue;
             }
 
@@ -57,7 +57,7 @@ public sealed class PlayerOwnershipService(
 
             if (!league.Owners.TryGetValue(playerId, out var owningTeam))
             {
-                entries.Add(NotOwnedEntry(league, dataIncomplete: !league.DataComplete));
+                entries.Add(TeamlessEntry(league, dataIncomplete: !league.DataComplete));
                 continue;
             }
 
@@ -96,7 +96,8 @@ public sealed class PlayerOwnershipService(
         );
     }
 
-    private static PlayerOwnershipEntryDto NotOwnedEntry(
+    // An entry naming no owning team: "not owned" when the league is complete, otherwise unknown.
+    private static PlayerOwnershipEntryDto TeamlessEntry(
         LeagueRosterSnapshotLeague league,
         bool dataIncomplete
     ) =>
