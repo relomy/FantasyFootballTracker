@@ -7,6 +7,65 @@ namespace FantasyFootball.Api.ErrorHandling;
 
 public static class ExceptionMapping
 {
+    private sealed record Outcome(int Status, string Title, LogLevel Level);
+
+    private static readonly Outcome Unexpected = new(
+        StatusCodes.Status500InternalServerError,
+        "Unexpected error",
+        LogLevel.Error
+    );
+
+    // First match wins; an exception matches its listed type and any subclass of it.
+    private static readonly (Type ExceptionType, Outcome Outcome)[] Mappings =
+    [
+        (
+            typeof(ValidationException),
+            new(StatusCodes.Status400BadRequest, "Validation failed", LogLevel.Warning)
+        ),
+        // Guard clause / resolver errors (e.g., unknown provider) → 400.
+        // ArgumentOutOfRangeException is covered as a subclass of ArgumentException.
+        (
+            typeof(ArgumentException),
+            new(StatusCodes.Status400BadRequest, "Invalid argument", LogLevel.Warning)
+        ),
+        (
+            typeof(FormatException),
+            new(StatusCodes.Status400BadRequest, "Invalid argument", LogLevel.Warning)
+        ),
+        // Model binding / bad requests thrown by the framework → 400
+        (
+            typeof(BadHttpRequestException),
+            new(StatusCodes.Status400BadRequest, "Bad request", LogLevel.Warning)
+        ),
+        // A provider could not load league data (docs/adr/0004) → 502
+        (
+            typeof(ProviderUnavailableException),
+            new(StatusCodes.Status502BadGateway, "Provider unavailable", LogLevel.Warning)
+        ),
+        // TaskCanceledException is covered as a subclass of OperationCanceledException.
+        (
+            typeof(OperationCanceledException),
+            new(
+                StatusCodes.Status499ClientClosedRequest, // non-standard
+                "Request canceled by the client",
+                LogLevel.Information
+            )
+        ),
+    ];
+
+    private static Outcome Classify(Exception? ex)
+    {
+        foreach (var (exceptionType, outcome) in Mappings)
+        {
+            if (exceptionType.IsInstanceOfType(ex))
+            {
+                return outcome;
+            }
+        }
+
+        return Unexpected;
+    }
+
     /// <summary>Registers a global exception handler that returns RFC7807 ProblemDetails.</summary>
     public static void UseGlobalProblemDetails(this IApplicationBuilder app)
     {
@@ -19,42 +78,7 @@ public static class ExceptionMapping
                 var loggerFactory = context.RequestServices.GetRequiredService<ILoggerFactory>();
                 var log = loggerFactory.CreateLogger("GlobalExceptionHandler");
 
-                var (status, title, level) = ex switch
-                {
-                    ValidationException => (
-                        StatusCodes.Status400BadRequest,
-                        "Validation failed",
-                        LogLevel.Warning
-                    ),
-                    // Guard clause / resolver errors (e.g., unknown provider) → 400
-                    ArgumentException or ArgumentOutOfRangeException or FormatException => (
-                        StatusCodes.Status400BadRequest,
-                        "Invalid argument",
-                        LogLevel.Warning
-                    ),
-                    // Model binding / bad requests thrown by the framework → 400
-                    BadHttpRequestException => (
-                        StatusCodes.Status400BadRequest,
-                        "Bad request",
-                        LogLevel.Warning
-                    ),
-                    // A provider could not load league data (docs/adr/0004) → 502
-                    ProviderUnavailableException => (
-                        StatusCodes.Status502BadGateway,
-                        "Provider unavailable",
-                        LogLevel.Warning
-                    ),
-                    OperationCanceledException or TaskCanceledException => (
-                        StatusCodes.Status499ClientClosedRequest, // non-standard
-                        "Request canceled by the client",
-                        LogLevel.Information
-                    ),
-                    _ => (
-                        StatusCodes.Status500InternalServerError,
-                        "Unexpected error",
-                        LogLevel.Error
-                    ),
-                };
+                var (status, title, level) = Classify(ex);
 
                 // structured log with traceId
                 var traceId = Activity.Current?.Id ?? context.TraceIdentifier;

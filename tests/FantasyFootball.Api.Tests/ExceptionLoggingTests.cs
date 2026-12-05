@@ -5,6 +5,7 @@ using FantasyFootball.Api.Tests.TestLogging;
 using FantasyFootball.Application.Errors;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,7 +15,15 @@ public class ExceptionLoggingTests
 {
     [Theory]
     [InlineData(typeof(ValidationException), HttpStatusCode.BadRequest, LogLevel.Warning)]
+    [InlineData(typeof(ArgumentException), HttpStatusCode.BadRequest, LogLevel.Warning)]
+    [InlineData(typeof(FormatException), HttpStatusCode.BadRequest, LogLevel.Warning)]
+    [InlineData(typeof(BadHttpRequestException), HttpStatusCode.BadRequest, LogLevel.Warning)]
     [InlineData(typeof(ProviderUnavailableException), HttpStatusCode.BadGateway, LogLevel.Warning)]
+    [InlineData(
+        typeof(TaskCanceledException),
+        (HttpStatusCode)StatusCodes.Status499ClientClosedRequest,
+        LogLevel.Information
+    )]
     [InlineData(
         typeof(InvalidOperationException),
         HttpStatusCode.InternalServerError,
