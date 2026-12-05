@@ -62,6 +62,25 @@ To verify enforcement after changing this policy, temporarily introduce a nullab
 a caught-exception `throw exception;` in each project category. Each build must fail with CS8602
 and CA2200, respectively. Remove the probes and repeat the builds; no probe belongs in a commit.
 
+## Deploy script
+
+`tests/deploy_local_tests.py`, `tests/deploy_local_job_files_tests.py` (job files and logs) and
+`tests/deploy_local_web_build_tests.py` (web build and preview server) run `scripts/deploy-local.sh` against a temporary live checkout cloned from a temporary origin, after
+one baseline deploy; `tests/deploy_local_harness.py` builds that setup. Fake `launchctl`, `npm`,
+`dotnet`, `node`, `curl` and `sleep` come first on `PATH`, record each call in order, and can be
+set per test to print output or fail; `HOME` is temporary too. Tests assert only on recorded calls,
+exit codes, printed messages and the files deploy writes under `HOME`, so they never reach the
+real launchd jobs, LaunchAgents folder, logs or live checkout. They need Python 3, Git and bash,
+and CI's Deploy script job runs them on every workflow invocation. Run them from the repository
+root:
+
+```sh
+python3 -m unittest tests.deploy_local_tests tests.deploy_local_job_files_tests \
+  tests.deploy_local_web_build_tests
+```
+
+A deploy behaviour change updates these tests in the same diff, test first.
+
 ## ADR numbering
 
 Every file in `docs/adr/` has a unique numeric prefix, so `ADR-NNNN` citations are unambiguous. CI's

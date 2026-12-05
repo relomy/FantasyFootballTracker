@@ -43,6 +43,12 @@ other/
 # dotenv
 .env
 
+# Python bytecode from running the script tests
+__pycache__/
+
+# Host config file of the live checkout (template: host-config.example.env)
+/host-config.env
+
 # Claude Code local tooling/state (worktrees, memory, session, launch config)
 .claude/
 .worktrees/
