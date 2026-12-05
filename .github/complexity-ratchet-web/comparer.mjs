@@ -1,5 +1,5 @@
 // Pure comparison logic for the frontend complexity ratchet — no I/O, so it can be unit
-// tested without git, npm, or eslint. Mirrors .github/ComplexityRatchet/RatchetComparer.cs.
+// tested without git, npm, or oxlint. Mirrors .github/ComplexityRatchet/RatchetComparer.cs.
 
 export const NEW_BLOCK_COMPLEXITY_CEILING = 10
 
