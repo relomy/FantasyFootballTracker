@@ -45,6 +45,9 @@ public static class OwnershipSummaryAggregator
                         // Either reason leaves the denominator (GLOSSARY "Availability").
                         unavailable++;
                         break;
+                    default:
+                        // A new verdict must be counted on purpose, never skipped silently.
+                        throw new System.Diagnostics.UnreachableException();
                 }
             }
 

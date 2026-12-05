@@ -2,6 +2,7 @@ using FantasyFootball.Application.Configuration;
 using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Ownership;
 using Xunit;
+using static FantasyFootball.Application.Tests.Ownership.FakeRosterProvider;
 
 namespace FantasyFootball.Application.Tests.Ownership;
 
@@ -126,16 +127,4 @@ public sealed class LeagueRosterSnapshotsTests
         var snapshot = await provider.Snapshots(roster.LeagueId).CaptureAsync();
         return Assert.Single(snapshot.Leagues);
     }
-
-    private static RosterDto Roster(string leagueId, string playerId = "p1") =>
-        new(
-            leagueId,
-            new[]
-            {
-                new TeamWithPlayersDto(
-                    new TeamDto("r1", "Team 1", "Owner"),
-                    new[] { new PlayerDto(playerId, playerId, "RB", "SF") }
-                ),
-            }
-        );
 }

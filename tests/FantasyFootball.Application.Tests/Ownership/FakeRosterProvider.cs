@@ -17,6 +17,19 @@ internal sealed class FakeRosterProvider(
     IReadOnlySet<string>? failing = null
 ) : IFantasyProvider
 {
+    /// <summary>A one-team roster holding <paramref name="playerId"/>.</summary>
+    public static RosterDto Roster(string leagueId, string playerId = "p1") =>
+        new(
+            leagueId,
+            new[]
+            {
+                new TeamWithPlayersDto(
+                    new TeamDto("r1", "Team 1", "Owner"),
+                    new[] { new PlayerDto(playerId, playerId, "RB", "SF") }
+                ),
+            }
+        );
+
     private int _activeRosterCalls;
     private readonly TimeSpan _delay = delay ?? TimeSpan.Zero;
 
