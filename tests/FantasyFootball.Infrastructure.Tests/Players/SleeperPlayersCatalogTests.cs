@@ -83,6 +83,49 @@ public class FileBackedPlayersCatalogTests
         Assert.True(File.Exists(Path.Combine(dir, "players-nfl.meta.json")));
     }
 
+    // #110: a cold GetSnapshotAsync must not re-enter the catalog's gate through WarmAsync.
+    private static readonly TimeSpan ColdLoadBound = TimeSpan.FromSeconds(10);
+
+    [Fact]
+    public async Task Cold_snapshot_with_missing_file_downloads_without_warm()
+    {
+        var (cat, _, _, http) = Build();
+        using var ownedHttp = http;
+
+        var snap = await cat.GetSnapshotAsync().WaitAsync(ColdLoadBound);
+
+        Assert.True(snap.TryGet("p1", out _));
+    }
+
+    [Fact]
+    public async Task Cold_snapshot_with_stale_file_refreshes_without_warm()
+    {
+        var opts = new SleeperStoreOptions
+        {
+            Directory = Path.Combine(
+                Path.GetTempPath(),
+                "fftracker-tests",
+                Guid.NewGuid().ToString("N")
+            ),
+            FileName = "players-nfl.json.gz",
+            MetaFileName = "players-nfl.meta.json",
+            Compressed = true,
+            MaxAgeHours = 0, // anything on disk is stale
+        };
+        var (seeder, _, _, seederHttp) = Build(opts: opts);
+        using (seederHttp)
+        {
+            await seeder.WarmAsync();
+        }
+
+        var (cat, _, _, http) = Build(opts: opts);
+        using var ownedHttp = http;
+
+        var snap = await cat.GetSnapshotAsync().WaitAsync(ColdLoadBound);
+
+        Assert.True(snap.TryGet("p1", out _));
+    }
+
     [Fact]
     public async Task Stale_file_not_modified_keeps_existing()
     {

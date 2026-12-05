@@ -45,30 +45,15 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
 
     public async Task WarmAsync(CancellationToken ct = default)
     {
-        // Ensure directory exists
-        Directory.CreateDirectory(_opts.Directory);
-
-        var (payloadPath, metaPath) = _store.Paths();
-
-        // If file exists and is fresh enough, just load it to memory
-        if (File.Exists(payloadPath) && File.Exists(metaPath))
+        await _gate.WaitAsync(ct);
+        try
         {
-            var meta = await SleeperPlayersStore.ReadMetaAsync(metaPath, ct);
-            _etag = meta.Etag;
-
-            var age = DateTimeOffset.UtcNow - meta.LastUpdatedUtc;
-            if (age.TotalHours < _opts.MaxAgeHours)
-            {
-                _log.LogInformation(
-                    "players catalog is fresh (age: {AgeHours:F1}h); loading from disk",
-                    age.TotalHours
-                );
-                await LoadSnapshotAsync(payloadPath, ct);
-                return;
-            }
+            await WarmCoreAsync(ct);
         }
-
-        await RefreshInternalAsync(force: false, ct);
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     public async Task<PlayersSnapshot> GetSnapshotAsync(CancellationToken ct = default)
@@ -82,7 +67,7 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
             if (_snapshot is not null)
                 return _snapshot;
 
-            await WarmAsync(ct);
+            await WarmCoreAsync(ct);
             return _snapshot ?? new PlayersSnapshot(new Dictionary<string, PlayerDetail>());
         }
         finally
@@ -135,8 +120,18 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
         return index.Search(query, limit, _ranker, snapshot);
     }
 
-    public async Task RefreshAsync(CancellationToken ct = default) =>
-        await RefreshInternalAsync(force: true, ct);
+    public async Task RefreshAsync(CancellationToken ct = default)
+    {
+        await _gate.WaitAsync(ct);
+        try
+        {
+            await RefreshCoreAsync(force: true, ct);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
 
     // ------------ public helper used elsewhere ------------
 
@@ -153,52 +148,68 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
     }
 
     // ------------ internal mechanics ------------
+    // *CoreAsync methods assume the caller holds _gate; they never take it, because
+    // SemaphoreSlim is not reentrant (#110).
 
-    private async Task RefreshInternalAsync(bool force, CancellationToken ct)
+    private async Task WarmCoreAsync(CancellationToken ct)
     {
-        await _gate.WaitAsync(ct);
-        try
+        Directory.CreateDirectory(_opts.Directory);
+
+        var (payloadPath, metaPath) = _store.Paths();
+
+        // If file exists and is fresh enough, just load it to memory
+        if (File.Exists(payloadPath) && File.Exists(metaPath))
         {
-            var (payloadPath, metaPath) = _store.Paths();
-            var http = _httpFactory.CreateClient("Sleeper");
+            var meta = await SleeperPlayersStore.ReadMetaAsync(metaPath, ct);
+            _etag = meta.Etag;
 
-            using var req = new HttpRequestMessage(HttpMethod.Get, "v1/players/nfl");
-            if (!force && !string.IsNullOrWhiteSpace(_etag))
+            var age = DateTimeOffset.UtcNow - meta.LastUpdatedUtc;
+            if (age.TotalHours < _opts.MaxAgeHours)
             {
-                req.Headers.IfNoneMatch.Add(new EntityTagHeaderValue(_etag));
-            }
-
-            using var res = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
-
-            if (res.StatusCode == System.Net.HttpStatusCode.NotModified)
-            {
-                _log.LogInformation("players catalog not modified (etag={Etag})", _etag);
-                await SleeperPlayersStore.WriteMetaAsync(
-                    metaPath,
-                    _etag,
-                    DateTimeOffset.UtcNow,
-                    ct
+                _log.LogInformation(
+                    "players catalog is fresh (age: {AgeHours:F1}h); loading from disk",
+                    age.TotalHours
                 );
+                await LoadSnapshotAsync(payloadPath, ct);
                 return;
             }
-
-            res.EnsureSuccessStatusCode();
-            var newEtag = res.Headers.ETag?.Tag;
-
-            await using var src = await res.Content.ReadAsStreamAsync(ct);
-            await SleeperPlayersStore.WritePayloadAsync(payloadPath, src, _opts.Compressed, ct);
-            await SleeperPlayersStore.WriteMetaAsync(metaPath, newEtag, DateTimeOffset.UtcNow, ct);
-
-            _etag = newEtag;
-
-            _log.LogInformation("players catalog refreshed (etag={Etag})", _etag);
-
-            await LoadSnapshotAsync(payloadPath, ct);
         }
-        finally
+
+        await RefreshCoreAsync(force: false, ct);
+    }
+
+    private async Task RefreshCoreAsync(bool force, CancellationToken ct)
+    {
+        var (payloadPath, metaPath) = _store.Paths();
+        var http = _httpFactory.CreateClient("Sleeper");
+
+        using var req = new HttpRequestMessage(HttpMethod.Get, "v1/players/nfl");
+        if (!force && !string.IsNullOrWhiteSpace(_etag))
         {
-            _gate.Release();
+            req.Headers.IfNoneMatch.Add(new EntityTagHeaderValue(_etag));
         }
+
+        using var res = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+
+        if (res.StatusCode == System.Net.HttpStatusCode.NotModified)
+        {
+            _log.LogInformation("players catalog not modified (etag={Etag})", _etag);
+            await SleeperPlayersStore.WriteMetaAsync(metaPath, _etag, DateTimeOffset.UtcNow, ct);
+            return;
+        }
+
+        res.EnsureSuccessStatusCode();
+        var newEtag = res.Headers.ETag?.Tag;
+
+        await using var src = await res.Content.ReadAsStreamAsync(ct);
+        await SleeperPlayersStore.WritePayloadAsync(payloadPath, src, _opts.Compressed, ct);
+        await SleeperPlayersStore.WriteMetaAsync(metaPath, newEtag, DateTimeOffset.UtcNow, ct);
+
+        _etag = newEtag;
+
+        _log.LogInformation("players catalog refreshed (etag={Etag})", _etag);
+
+        await LoadSnapshotAsync(payloadPath, ct);
     }
 
     private async Task LoadSnapshotAsync(string payloadPath, CancellationToken ct)
