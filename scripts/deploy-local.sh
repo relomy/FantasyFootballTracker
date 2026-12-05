@@ -20,6 +20,8 @@ UNLOAD_TIMEOUT=30
 # rotation always moves the log to <role>.log.1.
 LOG_MAX_MB=10
 LOG_KEEP=3
+# File in the log directory holding the commit the API was last built at.
+BUILD_RECORD="api-built-commit"
 # Paths whose change means the API needs a rebuild and restart.
 BACKEND_PATHS=("FantasyFootball.Api" "FantasyFootball.Application" "FantasyFootball.Infrastructure" "*.sln" "*.slnx" "Directory.*.props" "global.json" "nuget.config")
 
@@ -43,7 +45,9 @@ Steps:
      is not on PATH.
   2. git pull --ff-only.
   3. npm ci in web/, only if web/package-lock.json changed between old and new HEAD.
-  4. dotnet build FantasyFootball.Api, only if backend files changed (${BACKEND_PATHS[*]}).
+  4. dotnet build FantasyFootball.Api, only if backend files (${BACKEND_PATHS[*]}) differ
+     between the commit last built and the new HEAD, or no build is recorded. A successful
+     build records the commit in ~/Library/Logs/FantasyFootballTracker/${BUILD_RECORD}.
   5. Build the web app into web/dist with an empty VITE_API_BASE, so /api stays same-origin.
      A failed build stops the deploy before any restart; the web agent keeps serving the
      old build.
@@ -350,10 +354,24 @@ read_job() {
 }
 
 # 4. Backend build.
+# Compared against the commit last built, not this deploy's own pull: a checkout pulled by hand
+# before deploying still has backend changes to build (#141). No record, or a record this checkout
+# no longer has, means build.
 backend_changed=0
-if changed "${BACKEND_PATHS[@]}"; then
+build_record="${log_dir}/${BUILD_RECORD}"
+built_head=""
+if [ -f "$build_record" ]; then built_head=$(head -n 1 "$build_record"); fi
+if [ -z "$built_head" ] || ! git cat-file -e "${built_head}^{commit}" 2>/dev/null; then
   backend_changed=1
+elif ! git diff --quiet "$built_head" "$new_head" -- "${BACKEND_PATHS[@]}"; then
+  backend_changed=1
+fi
+if [ "$backend_changed" -eq 1 ]; then
   run dotnet build FantasyFootball.Api
+  if [ "$dry_run" -eq 0 ]; then
+    mkdir -p "$log_dir"
+    echo "$new_head" | write_atomically "$build_record"
+  fi
 fi
 
 # 5. Web build, before any restart: a failed build stops here, and the running web job keeps
