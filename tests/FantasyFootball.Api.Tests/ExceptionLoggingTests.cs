@@ -11,6 +11,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
+namespace FantasyFootball.Api.Tests;
+
 public class ExceptionLoggingTests
 {
     [Theory]
@@ -75,7 +77,7 @@ public class ExceptionLoggingTests
         // Assert: correct HTTP and ProblemDetails
         Assert.Equal(expectedStatus, res.StatusCode);
         Assert.NotNull(body);
-        Assert.Contains("Boom!", body!.Detail);
+        Assert.Contains("Boom!", body.Detail);
 
         // Assert: exactly ONE log from our global handler, at the expected level
         var handlerLogs = loggerProvider

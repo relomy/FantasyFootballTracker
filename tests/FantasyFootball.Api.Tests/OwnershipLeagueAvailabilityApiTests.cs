@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 
+namespace FantasyFootball.Api.Tests;
+
 // The detail endpoint's leagueAvailability as the real app serializes it (camelCase string enums).
 // The fake Sleeper provider rosters p1 on team r1 in every league; p2 is on no team.
 public sealed class OwnershipLeagueAvailabilityApiTests
