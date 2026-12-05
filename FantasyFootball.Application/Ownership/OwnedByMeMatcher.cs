@@ -9,7 +9,7 @@ namespace FantasyFootball.Application.Ownership;
 /// for the provider. Both the ownership path and the roster path go through it, so they cannot
 /// disagree.
 ///
-/// Resolving the identity can do I/O (a Sleeper handle lookup), so it is awaited once per request via
+/// Resolving the identity can do I/O (a Sleeper handle lookup), so it is awaited once per league via
 /// <see cref="ForAsync"/>; the returned <see cref="MyIdentity"/> then judges any number of teams
 /// synchronously.
 /// </summary>

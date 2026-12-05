@@ -131,12 +131,12 @@ original "emit both user_id and username tokens" never matched a configured hand
   manager can pick a team name that looks like your handle.
 - **`IMyTeamIdentity` resolves the handle.** A numeric `MyTeams.sleeper` is a `user_id`, used as-is
   with no network call. Anything else is resolved once with `GET /v1/user/{handle}` and cached. A
-  failed lookup logs a warning, reads as no identity (neutral) and is retried after 5 minutes, never
-  cached as a failure. The seam is therefore async (`GetIdentityTokenAsync`), as is the matcher's
+  failed lookup logs a warning, reads as no identity (neutral) and is retried after 5 minutes; it is
+  never treated as a permanent answer. The seam is therefore async (`GetIdentityTokenAsync`), as is the matcher's
   `ForAsync`. Providers still do not depend on the seam.
 - **One small network call returns**, only for a configured handle, once per process. A failed or
   not-found lookup is remembered for 5 minutes (so one request does not look up per league and team),
   then retried. Timeouts and malformed bodies count as failures; caller cancellation still
   propagates. The lookup builds its HTTP client per call from `IHttpClientFactory`.
-- **Resolved once per request.** The matcher's `ForAsync(provider)` awaits the seam once and returns
-  a synchronous `MyIdentity` that judges any number of teams.
+- **Resolved once per league, not per team.** The matcher's `ForAsync(provider)` awaits the seam
+  once and returns a synchronous `MyIdentity` that judges any number of teams.
