@@ -1,7 +1,6 @@
 import { MarketList } from "./MarketList";
 import { droppedOnRoster } from "@/lib/crossReference";
 import type { LeagueMetaMap } from "@/lib/leagueMeta";
-import { mineTeamIds } from "@/lib/ownershipStates";
 import { TeamPicker } from "@/features/my-team/TeamPicker";
 import { useViewingAs } from "@/hooks/useViewingAs";
 import { useRostersQuery } from "@/queries/roster";
@@ -23,7 +22,7 @@ export function FallingPanel({
   const roster = useRostersQuery(league.provider, league.leagueId);
   const teams = roster.data?.teams ?? [];
   const teamList = teams.map((t) => t.team);
-  const viewing = useViewingAs(league, teamList, mineTeamIds(teamList));
+  const viewing = useViewingAs(league, teamList);
   const mine = teams.find((t) => t.team.teamId === viewing.teamId);
   const ids = new Set(mine?.players.map((p) => p.playerId));
   return (

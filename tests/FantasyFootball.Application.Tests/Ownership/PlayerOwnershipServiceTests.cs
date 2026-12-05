@@ -227,7 +227,7 @@ public sealed class PlayerOwnershipServiceTests
         return new PlayerOwnershipService(
             new FakeCatalog(snapshot),
             new LeagueRosterSnapshots(resolver, Options.Create(leagues)),
-            fakeIdentity,
+            new OwnedByMeMatcher(fakeIdentity),
             logger
         );
     }

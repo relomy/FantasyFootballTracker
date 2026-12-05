@@ -7,7 +7,7 @@ namespace FantasyFootball.Application.Abstractions;
 /// existing <c>Espn.Swid</c> credential.
 ///
 /// The comparison against a team's owner identity tokens does <b>not</b> happen here — that decision
-/// lives solely in the ownership service. This seam only supplies the caller's token.
+/// lives solely in <c>OwnedByMeMatcher</c>. This seam only supplies the caller's token.
 /// </summary>
 public interface IMyTeamIdentity
 {
