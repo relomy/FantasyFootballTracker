@@ -43,36 +43,21 @@ public sealed class PlayerOwnershipService(
 
         foreach (var league in rosterSnapshot.Leagues)
         {
+            // An unavailable league (its roster fetch failed) has no teams to judge ownership or
+            // identity against: report it as incomplete, never as a trustworthy "not owned".
+            if (!league.DataAvailable)
+            {
+                entries.Add(TeamlessEntry(league, dataIncomplete: true));
+                continue;
+            }
+
             // The caller's own identity token for this provider (null when none configured/derived).
             var myToken = _identity.GetIdentityToken(league.Provider);
-
-            // A configured identity that matches no team in this league is a normal neutral
-            // outcome (a typo or a stale handle), logged for diagnosis — never an error.
-            if (
-                myToken is not null
-                && !league.Teams.Any(t => Contains(t.Team.OwnerIdentityTokens, myToken))
-            )
-            {
-                _logger.LogInformation(
-                    "Configured {Provider} identity did not match any team in league {LeagueId}; ownership reads neutrally.",
-                    league.Provider,
-                    league.LeagueId
-                );
-            }
+            LogIdentityMismatch(league, myToken);
 
             if (!league.Owners.TryGetValue(playerId, out var owningTeam))
             {
-                entries.Add(
-                    new PlayerOwnershipEntryDto(
-                        Provider: league.Provider,
-                        LeagueId: league.LeagueId,
-                        LeagueName: league.LeagueName,
-                        TeamId: null,
-                        TeamName: null,
-                        OwnerName: null,
-                        DataIncomplete: !league.DataComplete
-                    )
-                );
+                entries.Add(TeamlessEntry(league, dataIncomplete: !league.DataComplete));
                 continue;
             }
 
@@ -96,6 +81,35 @@ public sealed class PlayerOwnershipService(
 
         return new PlayerOwnershipDto(playerId, fullName, entries);
     }
+
+    // A configured identity that matches no team in this league is a normal neutral outcome (a
+    // typo or a stale handle), logged for diagnosis — never an error.
+    private void LogIdentityMismatch(LeagueRosterSnapshotLeague league, string? myToken)
+    {
+        if (myToken is null || league.Teams.Any(t => Contains(t.Team.OwnerIdentityTokens, myToken)))
+            return;
+
+        _logger.LogInformation(
+            "Configured {Provider} identity did not match any team in league {LeagueId}; ownership reads neutrally.",
+            league.Provider,
+            league.LeagueId
+        );
+    }
+
+    // An entry naming no owning team: "not owned" when the league is complete, otherwise unknown.
+    private static PlayerOwnershipEntryDto TeamlessEntry(
+        LeagueRosterSnapshotLeague league,
+        bool dataIncomplete
+    ) =>
+        new(
+            Provider: league.Provider,
+            LeagueId: league.LeagueId,
+            LeagueName: league.LeagueName,
+            TeamId: null,
+            TeamName: null,
+            OwnerName: null,
+            DataIncomplete: dataIncomplete
+        );
 
     // Token containment is case-insensitive: forgiving of ESPN SWID casing and a mistyped Sleeper
     // handle. Pathological id/handle collisions are astronomically unlikely (see docs/adr/0003).
