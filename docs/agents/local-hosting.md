@@ -1,14 +1,14 @@
 # Local hosting
 
 The **live checkout** is the primary clone of this repo (not a worktree). Two launchd user agents
-serve the app from it, and Tailscale exposes it on the tailnet. There is no deploy pipeline and no
-build artifact: the working tree is what runs.
+serve the app from it, and Tailscale exposes it on the tailnet. There is no deploy pipeline:
+deploy builds in the live checkout, and the agents serve those builds.
 
 ## What runs
 
 | Agent label (`~/Library/LaunchAgents`) | Process | Port |
 | --- | --- | --- |
-| `com.relomy.fantasyfootball-web` | Vite **dev server** (`vite --host 127.0.0.1`) from `web/` | 5173 |
+| `com.relomy.fantasyfootball-web` | Vite **preview server** (`vite preview --host 127.0.0.1 --port 5173 --strictPort`) serving the build in `web/dist` | 5173 |
 | `com.relomy.fantasyfootball-api` | `dotnet run --no-build` of `FantasyFootball.Api` | 5231 |
 
 Both agents use `RunAtLoad` and `KeepAlive`. Tailscale `serve` publishes 127.0.0.1:5173 (HTTPS,
@@ -32,8 +32,11 @@ its agent is stopped for a restart: once it reaches 10 MB it moves to `.1`, the 
 and the old `.2` is deleted. Between deploys a log can grow past 10 MB, and the API's log only
 rotates on deploys that restart the API.
 
-- Vite serves the working tree live and proxies `/api` to the API. Any file change in the live
-  checkout reaches users immediately, including a checkout of another branch.
+- The preview server serves the last web build, built by deploy with an empty `VITE_API_BASE`, and
+  proxies `/api` to the API. It takes the proxy and allowed hosts from `server` in
+  `web/vite.config.ts`, so `npm run dev` and the hosted app share them. An edit in `web/` shows
+  up only after the next deploy. With `--strictPort` the agent exits, rather than moving to
+  another port, when 5173 is taken.
 - `--no-build` means the API serves the last Debug build. Backend changes need a `dotnet build`
   and an API agent restart before they show up.
 
@@ -46,7 +49,7 @@ placeholders; copy it to set up a new host.
 
 | Key | Used by |
 | --- | --- |
-| `WEB_ALLOWED_HOSTS` | `web/vite.config.ts`: extra `server.allowedHosts` (the tailnet name), comma-separated; unset adds none |
+| `WEB_ALLOWED_HOSTS` | `web/vite.config.ts`: extra `server.allowedHosts` (the tailnet name), inherited by preview, comma-separated; unset adds none |
 | `MyTeams__sleeper` | The API's `MyTeams:sleeper` (the My Teams Sleeper identity) |
 
 Deploy refuses to run when the file is missing or has a line with an unknown key. It writes every
@@ -92,8 +95,12 @@ Re-registering clears the stale registration a Homebrew node or dotnet upgrade l
 (`spawn failed`, `last exit code = 78: EX_CONFIG`, `needs LWCR update`; #124), so re-running
 deploy is the fix for it. To restart an agent by hand, use the same two commands.
 
+Every deploy builds the web app (`npm run build` in `web/`) before restarting any agent. A failed
+build stops the deploy there, and the web agent keeps serving the previous build.
+
 When a smoke check fails, deploy exits non-zero and prints, for the failed agent only, its
 `launchctl print` state, last exit code and properties, the tail of its log file, and a likely
-fix. A failing site check points at the web agent; a failing `/api/health` at the API agent.
+fix. A failing site check, or a page that references no hashed asset under `/assets/` or whose
+asset fails, points at the web agent; a failing `/api/health` at the API agent.
 An agent whose log file doesn't exist, such as one that never started, shows `no log file`
 instead of a tail.

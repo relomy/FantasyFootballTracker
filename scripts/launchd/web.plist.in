@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Template for the web launchd job. scripts/deploy-local.sh fills the @...@ placeholders;
-     @HOST_ENV@ becomes the host config file's values. -->
+     @HOST_ENV@ becomes the host config file's values. Vite's preview server serves the build in
+     web/dist and inherits /api proxying and allowed hosts from the dev server config; the port
+     is not inherited, and strictPort makes the job fail rather than move to another port. -->
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
@@ -10,8 +12,12 @@
   <array>
     <string>@NODE@</string>
     <string>@CHECKOUT@/web/node_modules/vite/bin/vite.js</string>
+    <string>preview</string>
     <string>--host</string>
     <string>127.0.0.1</string>
+    <string>--port</string>
+    <string>5173</string>
+    <string>--strictPort</string>
   </array>
   <key>WorkingDirectory</key>
   <string>@CHECKOUT@/web</string>

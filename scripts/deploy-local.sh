@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy the live checkout: fast-forward it, rebuild what changed, write the launchd job files,
+# Deploy the live checkout: fast-forward it, rebuild, write the launchd job files,
 # rotate logs and restart launchd agents.
 # See docs/agents/local-hosting.md. Run `scripts/deploy-local.sh --help` for details.
 set -euo pipefail
@@ -43,17 +43,20 @@ Steps:
   2. git pull --ff-only.
   3. npm ci in web/, only if web/package-lock.json changed between old and new HEAD.
   4. dotnet build FantasyFootball.Api, only if backend files changed (${BACKEND_PATHS[*]}).
-  5. Write both job files, ~/Library/LaunchAgents/<label>.plist, from scripts/launchd/
+  5. Build the web app into web/dist with an empty VITE_API_BASE, so /api stays same-origin.
+     A failed build stops the deploy before any restart; the web agent keeps serving the
+     old build.
+  6. Write both job files, ~/Library/LaunchAgents/<label>.plist, from scripts/launchd/
      (api|web).plist.in: paths to node, dotnet, this checkout and the job's log file, plus
      every non-empty ${HOST_CONFIG} value as an environment variable. Create the log
      directory, ~/Library/Logs/FantasyFootballTracker.
-  6. Restart the API agent, only if backend files or its job file changed.
-  7. Always restart the web agent. A restart is launchctl bootout gui/<uid>/<label>, a
+  7. Restart the API agent, only if backend files or its job file changed.
+  8. Always restart the web agent, which serves web/dist with vite preview. A restart is launchctl bootout gui/<uid>/<label>, a
      wait of up to ${UNLOAD_TIMEOUT}s for launchd to drop the job, rotating the job's
      log (api.log or web.log) once it has reached ${LOG_MAX_MB} MB, keeping ${LOG_KEEP}
      files, then launchctl bootstrap gui/<uid> ~/Library/LaunchAgents/<label>.plist.
-  8. Smoke check: ${BASE_URL}/ (web agent) and ${BASE_URL}${API_ROUTE} (API agent) must
-     return 200. On failure, print the failed agent's launchd state, last exit code,
+  9. Smoke check: ${BASE_URL}/ and a hashed asset under /assets/ that it references (web
+     agent), and ${BASE_URL}${API_ROUTE} (API agent) must return 200. On failure, print the failed agent's launchd state, last exit code,
      log tail and likely fix.
 
 Launchd labels (variables at the top of the script):
@@ -258,7 +261,11 @@ if changed "${BACKEND_PATHS[@]}"; then
   run dotnet build FantasyFootball.Api
 fi
 
-# 5. Job files.
+# 5. Web build, before any restart: a failed build stops here, and the running web job keeps
+# serving the old build. An empty VITE_API_BASE keeps /api same-origin, through the proxy.
+(cd web && run env VITE_API_BASE= npm run build)
+
+# 6. Job files.
 write_job "$API_LABEL" api
 api_job_changed=$job_changed
 # The web job restarts on every deploy, so whether its file changed doesn't matter.
@@ -266,7 +273,7 @@ write_job "$WEB_LABEL" web
 # launchd does not create a job's log directory.
 run mkdir -p "$log_dir"
 
-# 6. API restart.
+# 7. API restart.
 if [ "$backend_changed" -eq 1 ]; then
   restart "$API_LABEL" api
 elif [ "$api_job_changed" -eq 1 ]; then
@@ -276,12 +283,12 @@ else
   echo "No backend or API job file changes: skipping API build and restart"
 fi
 
-# 7. Web restart.
+# 8. Web restart.
 restart "$WEB_LABEL" web
 
-# 8. Smoke check.
+# 9. Smoke check.
 if [ "$dry_run" -eq 1 ]; then
-  echo "[dry-run] smoke check ${BASE_URL}/ and ${BASE_URL}${API_ROUTE}"
+  echo "[dry-run] smoke check ${BASE_URL}/, a hashed asset it references and ${BASE_URL}${API_ROUTE}"
   exit 0
 fi
 # Print one top-level field ("state", "last exit code", ...) of a launchctl print dump.
@@ -351,6 +358,15 @@ check() {
   return 1
 }
 check "${BASE_URL}/" "$WEB_LABEL"
+# The built page references hashed files under /assets/; the dev server's page does not.
+page=$(curl -fsS "${BASE_URL}/") || page=""
+asset_pattern='(/assets/[^"'"'"'[:space:]>]+)'
+if ! [[ $page =~ $asset_pattern ]]; then
+  echo "FAILED ${BASE_URL}/ references no hashed asset under /assets/; is it serving the build?" >&2
+  diagnose "$WEB_LABEL" >&2
+  exit 1
+fi
+check "${BASE_URL}${BASH_REMATCH[1]}" "$WEB_LABEL"
 # The web job proxies /api, so once the site answers a failing health check points at the API.
 check "${BASE_URL}${API_ROUTE}" "$API_LABEL"
 echo "Deployed ${new_head:0:7}"

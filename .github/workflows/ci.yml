@@ -31,7 +31,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Test deploy script against fake tools
-        run: python3 -m unittest tests.deploy_local_tests tests.deploy_local_job_files_tests
+        run: >-
+          python3 -m unittest tests.deploy_local_tests tests.deploy_local_job_files_tests
+          tests.deploy_local_web_build_tests
 
   backend:
     name: Backend

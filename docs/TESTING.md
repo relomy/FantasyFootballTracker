@@ -64,8 +64,8 @@ and CA2200, respectively. Remove the probes and repeat the builds; no probe belo
 
 ## Deploy script
 
-`tests/deploy_local_tests.py` and `tests/deploy_local_job_files_tests.py` (job files and logs) run
-`scripts/deploy-local.sh` against a temporary live checkout cloned from a temporary origin, after
+`tests/deploy_local_tests.py`, `tests/deploy_local_job_files_tests.py` (job files and logs) and
+`tests/deploy_local_web_build_tests.py` (web build and preview server) run `scripts/deploy-local.sh` against a temporary live checkout cloned from a temporary origin, after
 one baseline deploy; `tests/deploy_local_harness.py` builds that setup. Fake `launchctl`, `npm`,
 `dotnet`, `node`, `curl` and `sleep` come first on `PATH`, record each call in order, and can be
 set per test to print output or fail; `HOME` is temporary too. Tests assert only on recorded calls,
@@ -75,7 +75,8 @@ and CI's Deploy script job runs them on every workflow invocation. Run them from
 root:
 
 ```sh
-python3 -m unittest tests.deploy_local_tests tests.deploy_local_job_files_tests
+python3 -m unittest tests.deploy_local_tests tests.deploy_local_job_files_tests \
+  tests.deploy_local_web_build_tests
 ```
 
 A deploy behaviour change updates these tests in the same diff, test first.

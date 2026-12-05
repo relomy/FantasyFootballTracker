@@ -1,8 +1,8 @@
 """Harness for tests/deploy_local_tests.py: runs scripts/deploy-local.sh against a temporary live
 checkout.
 
-Fake launchctl, npm, dotnet, node, curl and sleep come first on PATH. Each records its arguments
-and working directory, then answers as the test configured it. HOME points into the temporary
+Fake launchctl, npm, dotnet, node, curl and sleep come first on PATH. Each records its arguments,
+working directory and VITE_API_BASE, then answers as the test configured it. HOME points into the temporary
 directory, so nothing reaches the real launchd jobs, LaunchAgents folder, logs or live checkout.
 setUp deploys once, so each test starts from a deployed host with job files and a log directory.
 """
@@ -25,6 +25,15 @@ WEB_LABEL = "com.relomy.fantasyfootball-web"
 API_LABEL = "com.relomy.fantasyfootball-api"
 SITE = "http://127.0.0.1:5173/"
 HEALTH = "http://127.0.0.1:5173/api/health"
+ASSET = "http://127.0.0.1:5173/assets/index-Bx9fQ2aZ.js"
+# The page the preview server returns for SITE, as Vite builds it.
+BUILT_PAGE = (
+    '<script type="module" crossorigin src="/assets/index-Bx9fQ2aZ.js"></script>\n'
+    '<link rel="stylesheet" crossorigin href="/assets/index-C4lp0Ok1.css">\n'
+)
+WEB_BUILD = ["npm", "run", "build"]
+DRY_RUN_WEB_BUILD = "[dry-run] env VITE_API_BASE= npm run build"
+DRY_RUN_SMOKE = f"[dry-run] smoke check {SITE}, a hashed asset it references and {HEALTH}"
 
 FAKE_TOOL = """#!{python}
 import json, os, sys
@@ -32,8 +41,10 @@ from pathlib import Path
 
 fakes = Path(__file__).resolve().parent
 name = Path(__file__).name
+env = {{k: os.environ[k] for k in ("VITE_API_BASE",) if k in os.environ}}
 with open(fakes / "calls.jsonl", "a") as log:
-    log.write(json.dumps({{"tool": name, "args": sys.argv[1:], "cwd": os.getcwd()}}) + "\\n")
+    entry = {{"tool": name, "args": sys.argv[1:], "cwd": os.getcwd(), "env": env}}
+    log.write(json.dumps(entry) + "\\n")
 configs = json.loads((fakes / "config.json").read_text())
 # A "<tool> <subcommand>" entry overrides the tool's entry. A list answers its calls in turn,
 # repeating its last answer.
@@ -103,8 +114,8 @@ class DeployLocalHarness(unittest.TestCase):
         )
         self.fakes = root / "fakes"
         self.fakes.mkdir()
-        # By default a job unloads as soon as it is booted out.
-        self.config: dict[str, dict | list] = {"launchctl print": JOB_GONE}
+        self.config: dict[str, dict | list] = {}
+        self.reset_config()
         for tool in FAKED_TOOLS:
             path = self.fakes / tool
             path.write_text(FAKE_TOOL.format(python=sys.executable))
@@ -133,8 +144,7 @@ class DeployLocalHarness(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         for state in ("calls.jsonl", "counts.json"):
             (self.fakes / state).unlink(missing_ok=True)
-        self.config = {"launchctl print": JOB_GONE}
-        self.save_config()
+        self.reset_config()
 
     def tearDown(self):
         self.temporary.cleanup()
@@ -164,6 +174,11 @@ class DeployLocalHarness(unittest.TestCase):
     def fake_in_turn(self, tool, *answers):
         """Answer successive calls with these answers in order, then repeat the last."""
         self.config[tool] = list(answers)
+        self.save_config()
+
+    def reset_config(self):
+        """Default answers: a job unloads as soon as it is booted out; the site serves the build."""
+        self.config = {"launchctl print": JOB_GONE, "curl -fsS": {"stdout": BUILT_PAGE}}
         self.save_config()
 
     def save_config(self):

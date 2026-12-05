@@ -60,6 +60,9 @@ The proxy is only active when `VITE_API_BASE` is empty, and the value is baked i
 build with it empty (`VITE_API_BASE= npm run build`) if `web/.env.local` sets it. Add
 `http://localhost:4173` to the API's CORS `AllowedOrigins` if you use `VITE_API_BASE` instead.
 
+The hosted app is this built app: `scripts/deploy-local.sh` builds it, and its launchd job runs
+`vite preview` on port 5173 (see [`docs/agents/local-hosting.md`](docs/agents/local-hosting.md)).
+
 ## Configuration
 
 Non-secret config lives in [`FantasyFootball.Api/appsettings.Development.json`](FantasyFootball.Api/appsettings.Development.json):

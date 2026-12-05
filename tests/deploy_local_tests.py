@@ -7,6 +7,9 @@ from pathlib import Path
 
 from tests.deploy_local_harness import (
     API_LABEL,
+    ASSET,
+    DRY_RUN_SMOKE,
+    DRY_RUN_WEB_BUILD,
     HEALTH,
     HOST_CONFIG,
     HOST_CONFIG_TEXT,
@@ -15,6 +18,7 @@ from tests.deploy_local_harness import (
     SCRIPT,
     SITE,
     SPAWN_FAILED,
+    WEB_BUILD,
     WEB_LABEL,
     DeployLocalHarness,
 )
@@ -32,10 +36,11 @@ class DeployLocalTests(DeployLocalHarness):
             [
                 f"[dry-run] git pull --ff-only (comparing {head[:7]} with upstream {head[:7]})",
                 "web/package-lock.json unchanged: skipping npm ci",
+                DRY_RUN_WEB_BUILD,
                 *self.dry_run_write_jobs("unchanged", "unchanged"),
                 "No backend or API job file changes: skipping API build and restart",
                 *self.dry_run_restart(WEB_LABEL),
-                f"[dry-run] smoke check {SITE} and {HEALTH}",
+                DRY_RUN_SMOKE,
             ],
         )
         self.assertEqual(self.calls(), [])
@@ -57,10 +62,11 @@ class DeployLocalTests(DeployLocalHarness):
                 f"[dry-run] git pull --ff-only (comparing {head[:7]} with upstream {upstream[:7]})",
                 "[dry-run] npm ci",
                 "[dry-run] dotnet build FantasyFootball.Api",
+                DRY_RUN_WEB_BUILD,
                 *self.dry_run_write_jobs("unchanged", "unchanged"),
                 *self.dry_run_restart(API_LABEL),
                 *self.dry_run_restart(WEB_LABEL),
-                f"[dry-run] smoke check {SITE} and {HEALTH}",
+                DRY_RUN_SMOKE,
             ],
         )
         self.assertEqual(self.calls(), [])
@@ -171,8 +177,11 @@ class DeployLocalTests(DeployLocalHarness):
         self.assertEqual(
             self.calls(),
             [
+                WEB_BUILD,
                 *self.restart_calls(WEB_LABEL),
                 ["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", SITE],
+                ["curl", "-fsS", SITE],
+                ["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", ASSET],
                 ["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", HEALTH],
             ],
         )
@@ -196,6 +205,7 @@ class DeployLocalTests(DeployLocalHarness):
             [
                 ["npm", "ci"],
                 ["dotnet", "build", "FantasyFootball.Api"],
+                WEB_BUILD,
                 *self.restart_calls(API_LABEL),
                 *self.restart_calls(WEB_LABEL),
             ],
@@ -216,7 +226,7 @@ class DeployLocalTests(DeployLocalHarness):
         )
         self.assertEqual(
             self.calls("launchctl", "npm", "dotnet"),
-            self.restart_calls(WEB_LABEL),
+            [WEB_BUILD, *self.restart_calls(WEB_LABEL)],
         )
 
     def test_restart_waits_for_the_job_to_unload_before_bootstrapping(self):
@@ -360,7 +370,8 @@ class DeployLocalTests(DeployLocalHarness):
             f"\tstderr path = {log}\n\tlast exit code = (never exited)\n}}\n"
         )
         self.fake_in_turn("launchctl print", JOB_GONE, {"stdout": api_state})
-        self.fake_in_turn("curl", {"stdout": "200"}, {"stdout": "502"})
+        # The site and its asset answer; the health check fails.
+        self.fake_in_turn("curl", {"stdout": "200"}, {"stdout": "200"}, {"stdout": "502"})
 
         result = self.deploy()
 

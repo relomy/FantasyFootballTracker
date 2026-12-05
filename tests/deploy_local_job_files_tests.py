@@ -7,11 +7,12 @@ from pathlib import Path
 
 from tests.deploy_local_harness import (
     API_LABEL,
-    HEALTH,
+    DRY_RUN_SMOKE,
+    DRY_RUN_WEB_BUILD,
     HOST_CONFIG,
     JOB_GONE,
     JOB_TEMPLATES,
-    SITE,
+    WEB_BUILD,
     WEB_LABEL,
     DeployLocalHarness,
 )
@@ -50,15 +51,7 @@ class DeployLocalJobFilesTests(DeployLocalHarness):
         self.assertEqual(api["WorkingDirectory"], str(self.live))
         self.assertEqual(api["StandardOutPath"], str(self.log("api.log")))
         self.assertEqual(api["StandardErrorPath"], str(self.log("api.log")))
-        self.assertEqual(
-            web["ProgramArguments"],
-            [
-                str(self.fakes / "node"),
-                str(self.live / "web/node_modules/vite/bin/vite.js"),
-                *("--host", "127.0.0.1"),
-            ],
-        )
-        self.assertEqual(web["WorkingDirectory"], str(self.live / "web"))
+        # The web job's program is tested in tests/deploy_local_web_build_tests.py.
         self.assertEqual(web["StandardOutPath"], str(self.log("web.log")))
         self.assertEqual(web["StandardErrorPath"], str(self.log("web.log")))
 
@@ -98,7 +91,7 @@ class DeployLocalJobFilesTests(DeployLocalHarness):
         self.assertIn("API job file changed: restarting the API without a build", result.stdout)
         self.assertEqual(
             self.calls("launchctl", "npm", "dotnet"),
-            [*self.restart_calls(API_LABEL), *self.restart_calls(WEB_LABEL)],
+            [WEB_BUILD, *self.restart_calls(API_LABEL), *self.restart_calls(WEB_LABEL)],
         )
 
     def test_dry_run_shows_a_changed_job_file_and_its_restart_without_writing_it(self):
@@ -115,11 +108,12 @@ class DeployLocalJobFilesTests(DeployLocalHarness):
             [
                 f"[dry-run] git pull --ff-only (comparing {head[:7]} with upstream {upstream[:7]})",
                 "web/package-lock.json unchanged: skipping npm ci",
+                DRY_RUN_WEB_BUILD,
                 *self.dry_run_write_jobs("changed", "unchanged"),
                 "API job file changed: restarting the API without a build",
                 *self.dry_run_restart(API_LABEL),
                 *self.dry_run_restart(WEB_LABEL),
-                f"[dry-run] smoke check {SITE} and {HEALTH}",
+                DRY_RUN_SMOKE,
             ],
         )
         self.assertEqual(self.plist(API_LABEL).read_text(), before)
