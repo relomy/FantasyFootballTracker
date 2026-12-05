@@ -7,7 +7,7 @@ Tracks fantasy football rosters, waivers, and player ownership across multiple l
   `FantasyFootball.Application`, `FantasyFootball.Infrastructure`.
 - **Frontend** — React + Vite + TanStack Query (`web/`).
 
-For domain vocabulary see [`CONTEXT.md`](CONTEXT.md); for design decisions see [`docs/adr/`](docs/adr/).
+For domain vocabulary see [`GLOSSARY.md`](GLOSSARY.md); for design decisions see [`docs/adr/`](docs/adr/).
 
 ## Prerequisites
 

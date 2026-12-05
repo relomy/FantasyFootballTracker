@@ -18,7 +18,7 @@ genuinely empty league could produce the same value:
 A swallowed failure therefore reached the **League roster snapshot** as `Teams=[]`,
 `UnmappedRemainder=0`, which reads as `DataComplete` with zero owners. Both ownership readers then
 reported the league as checked and the player as not owned. This contradicts **Availability** in
-`CONTEXT.md`: a league whose ownership could not be determined belongs in the unavailable count, not
+`GLOSSARY.md`: a league whose ownership could not be determined belongs in the unavailable count, not
 the checked denominator (#53).
 
 The snapshot already handles a thrown failure. `LeagueRosterSnapshots` catches a per-league exception

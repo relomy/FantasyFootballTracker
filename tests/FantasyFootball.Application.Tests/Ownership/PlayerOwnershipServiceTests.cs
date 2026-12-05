@@ -279,7 +279,7 @@ public sealed class PlayerOwnershipServiceTests
         var leagues = new LeaguesOptions { ["sleeper"] = new() { "L1" } };
 
         // The roster fetch fails: the league is unavailable, so the service must not assert a
-        // trustworthy "not owned" for it (CONTEXT.md "Availability").
+        // trustworthy "not owned" for it (GLOSSARY.md "Availability").
         var sut = BuildSut(leagues, ("sleeper", new FailingProvider()));
 
         var entry = Single(await sut.GetOwnershipAsync(PlayerId));
