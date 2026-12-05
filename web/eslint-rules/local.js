@@ -156,7 +156,7 @@ const HEX_ARBITRARY_CLASS = new RegExp(
 const HEX_STRING = /^#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6})$/;
 
 // The same, any digit count: only used where the string is plainly a colour value (see below).
-const HEX_ANY_STRING = new RegExp(`^${HEX}\$`);
+const HEX_ANY_STRING = new RegExp(`^${HEX}$`);
 
 /** Returns the offending part of `text` and which message applies, or null. */
 function findRawColour(text, isColourValue) {

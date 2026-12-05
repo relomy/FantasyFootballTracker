@@ -193,6 +193,22 @@ tester.run("no-raw-colour", local.rules["no-raw-colour"], {
       errors: [{ messageId: "hex" }],
     },
     {
+      code: 'const v = <path fill="#fff" />;',
+      errors: [{ messageId: "hex", data: { offender: "#fff" } }],
+    },
+    {
+      code: 'const v = <path fill="#ff0000" stroke="#ff000080" />;',
+      errors: [{ messageId: "hex" }, { messageId: "hex" }],
+    },
+    {
+      code: 'const s = { color: "#abcd" };',
+      errors: [{ messageId: "hex", data: { offender: "#abcd" } }],
+    },
+    {
+      code: 'const s = { color: "#ff0000", background: "#12345678" };',
+      errors: [{ messageId: "hex" }, { messageId: "hex" }],
+    },
+    {
       code: 'const c = "shadow-[0_0_4px_#ff0000]";',
       errors: [{ messageId: "hex" }],
     },
