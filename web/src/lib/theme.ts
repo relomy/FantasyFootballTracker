@@ -9,10 +9,12 @@ export const THEME_STORAGE_KEY = "fft-theme";
 const DEFAULT_MODE: ThemeMode = "system";
 // Browser-chrome colours: the --background token of each theme (see tokens.css).
 // index.html carries the same two values in its bootstrap script.
+/* eslint-disable local/no-raw-colour -- the one place palette values live; browser chrome cannot read CSS tokens */
 export const THEME_COLORS: Record<ResolvedTheme, string> = {
   light: "#f3f5ef",
   dark: "#0b100d",
 };
+/* eslint-enable local/no-raw-colour */
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 export function isThemeMode(value: unknown): value is ThemeMode {

@@ -6,6 +6,8 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
+namespace FantasyFootball.Infrastructure.Tests;
+
 public sealed class EspnProviderTests
 {
     private static EspnProvider CreateProvider(
@@ -42,7 +44,7 @@ public sealed class EspnProviderTests
         var league = await p.GetLeagueAsync("12345", CancellationToken.None);
 
         Assert.NotNull(league);
-        Assert.Equal("12345", league!.LeagueId);
+        Assert.Equal("12345", league.LeagueId);
         Assert.Equal("espn", league.Platform);
         Assert.Equal("nfl", league.Sport);
         Assert.Equal(2030, league.Season);

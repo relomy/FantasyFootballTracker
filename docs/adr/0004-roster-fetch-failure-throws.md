@@ -42,7 +42,10 @@ Adopt option 1.
   null), it throws `ProviderUnavailableException` from `FantasyFootball.Application.Errors`. The
   exception names the provider and league and wraps the cause. Other exceptions, such as Sleeper's
   HTTP errors, may still propagate unwrapped; every non-cancellation exception means "unavailable".
-- Cancellation (`OperationCanceledException`) is never converted. It propagates unchanged.
+- Cancellation (`OperationCanceledException`) is never converted. It propagates unchanged. This
+  holds for every provider catch-all, including the ones that degrade other failures to a fallback
+  (league name, waivers, league website cache, ESPN player-name fallback); an architecture test
+  enforces it.
 - `LeagueRosterSnapshots` remains the single place that converts a per-league failure into
   `DataAvailable: false`. Ownership readers consult only that flag.
 

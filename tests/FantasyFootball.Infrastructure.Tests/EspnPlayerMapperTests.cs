@@ -4,6 +4,8 @@ using FantasyFootball.Application.Dtos;
 using FantasyFootball.Infrastructure.Providers.Espn;
 using Microsoft.Extensions.Logging.Abstractions;
 
+namespace FantasyFootball.Infrastructure.Tests;
+
 public sealed class EspnPlayerMapperTests
 {
     private static EspnPlayerMapper CreateMapper(

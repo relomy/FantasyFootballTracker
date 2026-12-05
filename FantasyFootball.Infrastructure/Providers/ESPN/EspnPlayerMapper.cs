@@ -154,7 +154,7 @@ public sealed class EspnPlayerMapper(
                 .ResolveByNameAndMeta(reference.Name, reference.Position, reference.ProTeam, ct)
                 .ConfigureAwait(false);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // A failed fallback attempt is still a fallback miss; log the exception.
             FallbackMissCounter.Add(1, tags);

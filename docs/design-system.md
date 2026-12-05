@@ -56,6 +56,7 @@ resolution: the values here win.
 | `accent` / `accent-foreground` | Hover/active surfaces |
 | `border` / `input` / `ring` | Structure and focus ring |
 | `destructive` | System-level errors (not a product state) |
+| `scrim` | Modal backdrop behind dialogs, used at partial alpha (`bg-scrim/50`) |
 | `positive` | **Adds** — a positive Sleeper market signal |
 | `negative` | **Drops** — a negative Sleeper market signal |
 | `attention` | **Attention** — stale/degraded data, warnings |
@@ -106,13 +107,14 @@ checkpoints:
 - Status is never colour-only: Adds/Drops carry `ADD`/`DROP` text, availability
   carries its label, and degraded data carries an explicit message and icon.
 - Text and controls target practical contrast against both dark and light
-  surfaces; touch targets follow the shared primitives' default sizing.
+  surfaces; touch targets follow the shared primitives' default sizing, which is below 44x44px; tracked in #162 (not lint-enforced yet).
 
 ## Migration guidance
 
 - New pages consume semantic tokens and shared primitives (`Button`, `Card`,
   `Input`, `Badge`, `Select`, `Dialog`, `Table`). Do not introduce a second local
   component language.
+- `local/no-raw-colour` rejects raw hex and Tailwind palette classes (`docs/TESTING.md`, "Frontend lint rules").
 - Reach for `positive`/`negative`/`attention` for product state; reach for
   `primary` for brand emphasis; reach for `destructive` only for system errors.
 - Add or change a colour only in `tokens.css`, then expose it through

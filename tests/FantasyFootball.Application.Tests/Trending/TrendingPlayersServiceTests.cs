@@ -1,3 +1,4 @@
+using System.Globalization;
 using FantasyFootball.Application.Players;
 using FantasyFootball.Application.Trending;
 
@@ -12,7 +13,9 @@ public sealed class TrendingPlayersServiceTests
         {
             Values = [new TrendingSignalEntry("known", 8), new TrendingSignalEntry("missing", 7)],
         };
-        var clock = new FakeClock(DateTimeOffset.Parse("2026-08-17T12:00:00Z"));
+        var clock = new FakeClock(
+            DateTimeOffset.Parse("2026-08-17T12:00:00Z", CultureInfo.InvariantCulture)
+        );
         var sut = new TrendingPlayersService(
             source,
             new FakeCatalog("known"),
@@ -27,14 +30,19 @@ public sealed class TrendingPlayersServiceTests
         Assert.Equal(8, add.ActivityCount);
         Assert.Equal(1, result.Adds.OmittedCount);
         Assert.False(result.Adds.IsStale);
-        Assert.Equal(DateTimeOffset.Parse("2026-08-17T12:00:00Z"), result.Adds.FetchedAtUtc);
+        Assert.Equal(
+            DateTimeOffset.Parse("2026-08-17T12:00:00Z", CultureInfo.InvariantCulture),
+            result.Adds.FetchedAtUtc
+        );
     }
 
     [Fact]
     public async Task GetAsync_uses_independent_cache_entries_and_stale_fallback()
     {
         var source = new FakeSource { Values = [new TrendingSignalEntry("known", 8)] };
-        var clock = new FakeClock(DateTimeOffset.Parse("2026-08-17T12:00:00Z"));
+        var clock = new FakeClock(
+            DateTimeOffset.Parse("2026-08-17T12:00:00Z", CultureInfo.InvariantCulture)
+        );
         var sut = new TrendingPlayersService(
             source,
             new FakeCatalog("known"),

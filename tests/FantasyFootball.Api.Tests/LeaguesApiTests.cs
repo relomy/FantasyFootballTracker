@@ -44,7 +44,7 @@ public class LeaguesApiTests
         var leagues = await client.GetFromJsonAsync<List<ConfiguredLeagueDto>>("/api/leagues");
 
         Assert.NotNull(leagues);
-        Assert.Equal(3, leagues!.Count);
+        Assert.Equal(3, leagues.Count);
 
         var sleeper = leagues.Where(l => l.Provider == "sleeper").ToList();
         Assert.Equal(2, sleeper.Count);
@@ -74,7 +74,7 @@ public class LeaguesApiTests
 
         // The "espn" league can't be resolved (FakeResolver rejects it), but the one
         // bad league must not blank the response: it stays listed, degraded.
-        var espn = Assert.Single(leagues!, l => l.Provider == "espn");
+        var espn = Assert.Single(leagues, l => l.Provider == "espn");
         Assert.Equal("E1", espn.LeagueId);
         Assert.Equal("E1", espn.Name); // falls back to the id
         Assert.Null(espn.Season); // no season available
