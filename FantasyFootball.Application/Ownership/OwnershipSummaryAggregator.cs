@@ -21,33 +21,33 @@ public static class OwnershipSummaryAggregator
 
             foreach (var league in snapshot.Leagues)
             {
-                if (!league.DataAvailable)
+                switch (league.AvailabilityOf(id))
                 {
-                    unavailable++;
-                }
-                else if (league.Owners.TryGetValue(id, out var team))
-                {
-                    owned++;
-                    checkedLeagues++;
-                    ownedIn.Add(
-                        new OwnedLeagueRef(
-                            league.Provider,
-                            league.LeagueId,
-                            league.LeagueName,
-                            team.Team.Name
-                        )
-                    );
-                }
-                else if (league.DataComplete)
-                {
-                    checkedLeagues++;
-                    availableIn.Add(
-                        new LeagueRef(league.Provider, league.LeagueId, league.LeagueName)
-                    );
-                }
-                else
-                {
-                    unavailable++;
+                    case LeagueAvailability.Owned owner:
+                        owned++;
+                        checkedLeagues++;
+                        ownedIn.Add(
+                            new OwnedLeagueRef(
+                                league.Provider,
+                                league.LeagueId,
+                                league.LeagueName,
+                                owner.Team.Team.Name
+                            )
+                        );
+                        break;
+                    case LeagueAvailability.Free:
+                        checkedLeagues++;
+                        availableIn.Add(
+                            new LeagueRef(league.Provider, league.LeagueId, league.LeagueName)
+                        );
+                        break;
+                    case LeagueAvailability.Unknown:
+                        // Either reason leaves the denominator (GLOSSARY "Availability").
+                        unavailable++;
+                        break;
+                    default:
+                        // A new verdict must be counted on purpose, never skipped silently.
+                        throw new System.Diagnostics.UnreachableException();
                 }
             }
 

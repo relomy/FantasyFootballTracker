@@ -4,7 +4,7 @@ Date: 2026-12-05
 
 ## Status
 
-Accepted
+Accepted (decision and ownership consequence amended 2026-12-05, see Amendment)
 
 ## Context
 
@@ -45,6 +45,10 @@ Adopt option 1.
 - Cancellation (`OperationCanceledException`) is never converted. It propagates unchanged.
 - `LeagueRosterSnapshots` remains the single place that converts a per-league failure into
   `DataAvailable: false`. Ownership readers consult only that flag.
+
+  > _Superseded in part by the Amendment (2026-12-05): readers consult the League availability
+  > verdict, not the flag._
+
 - The global exception handler maps `ProviderUnavailableException` to **502 Bad Gateway**
   ("Provider unavailable") instead of the generic 500.
 
@@ -63,6 +67,10 @@ Option 2 was rejected for three reasons:
 - **Ownership:** during a provider outage, the trending **Ownership summary** counts the league as
   unavailable rather than checked. `GET /api/players/{id}/ownership` flags its entry
   `DataIncomplete`. Availability is no longer pushed toward "Available" by data that never loaded.
+
+  > _Superseded in part by the Amendment (2026-12-05): the entry reports `leagueAvailability`,
+  > not `DataIncomplete`._
+
 - **Roster endpoint (user-visible):** during an ESPN outage, or when Sleeper returns no roster
   payload, `GET /api/leagues/{provider}/{leagueId}/rosters` returns a 502 ProblemDetails instead of
   `200` with no teams. **My team** then shows its existing load-error message instead of an empty
@@ -77,3 +85,21 @@ Option 2 was rejected for three reasons:
   reintroduces #53. Tests for each provider pin this contract.
 - **Reversible at moderate cost:** returning to a flag would change one DTO, two providers, the
   snapshot, and the endpoint. No persisted data depends on this decision.
+
+## Amendment (2026-12-05)
+
+The **League roster snapshot** now decides **League availability** once per player per league, and
+every ownership reader works from that verdict instead of the snapshot's flags (#142).
+
+- A fetch failure, formerly `DataAvailable: false`, is League availability Unknown with reason
+  **Unavailable league**.
+- An incomplete roster without the player, formerly `DataIncomplete`, is League availability
+  Unknown with reason **Incomplete roster**.
+- `GET /api/players/{id}/ownership` reports each entry's verdict as `leagueAvailability`
+  (`state`, plus `reason` when Unknown) in place of `DataIncomplete`.
+
+Preserved:
+
+- **Throw on failure** and the 502 mapping are unchanged.
+- `LeagueRosterSnapshots` is still the single place a per-league failure becomes "unavailable".
+- Undeterminable ownership is never "not owned".

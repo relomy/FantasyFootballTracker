@@ -33,7 +33,7 @@ const entry = (leagueId: string, o: Entry = {}): PlayerOwnershipEntry => ({
   leagueId,
   teamId: null,
   ownedByMe: false,
-  dataIncomplete: false,
+  leagueAvailability: { state: "free" },
   ...o,
 });
 
@@ -49,10 +49,12 @@ export function ownership(
   };
 }
 
-export const owned = (teamName: string, mine = false): Entry => ({
+/** Owned by team "t" unless overridden, with the entry's own ownedByMe flag. */
+export const owned = (teamName: string, ownedByMe = false): Entry => ({
   teamId: "t",
   teamName,
-  ownedByMe: mine,
+  ownedByMe,
+  leagueAvailability: { state: "owned" },
 });
 
 /** A league roster with no players; `mine` names the team the server marks owned-by-me. */

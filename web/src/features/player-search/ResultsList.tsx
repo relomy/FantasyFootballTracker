@@ -6,6 +6,7 @@ import { useOwnershipFor } from "@/queries/playerSearch";
 import type { ConfiguredLeague, Player } from "@/types/dtos";
 import { DeltaTag, StateChip, type Delta } from "./StateChip";
 import { playersUrl } from "./playersUrl";
+import { useViewingAsTeams } from "./useViewingAsTeams";
 
 type Props = {
   hits: Player[];
@@ -27,6 +28,7 @@ export function ResultsList({
   onOpen,
 }: Props) {
   const owns = useOwnershipFor(hits.map((h) => h.playerId));
+  const { teams } = useViewingAsTeams(leagues);
   return (
     <ul
       className="overflow-hidden rounded-xl border border-border bg-card"
@@ -51,7 +53,7 @@ export function ResultsList({
               <DeltaTag delta={deltas.get(h.playerId)} />
             </span>
             <span className="mt-1.5 flex flex-wrap gap-1.5">
-              {leagueStates(leagues, owns[i]?.data).map((s) => {
+              {leagueStates(leagues, owns[i]?.data, teams).map((s) => {
                 const m = meta[leagueKey(s.provider, s.leagueId)];
                 return m ? (
                   <StateChip

@@ -1,6 +1,7 @@
 using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Ownership;
 using FantasyFootball.Application.Players;
+using FantasyFootball.Application.Tests.Ownership;
 using FantasyFootball.Application.Trending;
 using Xunit;
 
@@ -69,37 +70,20 @@ public sealed class OwnershipEnrichingTrendingPlayersServiceTests
     private static TrendingPlayerDto Player(string id, int count) =>
         new(new PlayerDetail(id, id, "RB", "SF"), count);
 
-    private static LeagueRosterSnapshot Snapshot()
+    // Two complete leagues: p1 is rostered in both, p3 in L1 only, p2 in neither.
+    private static ILeagueRosterSnapshots Snapshot()
     {
         var team = new TeamWithPlayersDto(
             new TeamDto("r1", "Team 1", "Owner"),
             new[] { new PlayerDto("p1", "p1", "RB", "SF"), new PlayerDto("p3", "p3", "RB", "SF") }
         );
-        var otherTeam = new TeamWithPlayersDto(
-            new TeamDto("r2", "Team 2", "Owner"),
-            new[] { new PlayerDto("p1", "p1", "RB", "SF") }
-        );
-        return new LeagueRosterSnapshot(
-            new[]
+        return new FakeRosterProvider(
+            new Dictionary<string, RosterDto>
             {
-                new LeagueRosterSnapshotLeague(
-                    "sleeper",
-                    "L1",
-                    "League 1",
-                    new[] { team },
-                    new Dictionary<string, TeamWithPlayersDto> { ["p1"] = team, ["p3"] = team },
-                    true
-                ),
-                new LeagueRosterSnapshotLeague(
-                    "sleeper",
-                    "L2",
-                    "League 2",
-                    new[] { otherTeam },
-                    new Dictionary<string, TeamWithPlayersDto> { ["p1"] = otherTeam },
-                    true
-                ),
+                ["L1"] = new("L1", new[] { team }),
+                ["L2"] = FakeRosterProvider.Roster("L2", "p1"),
             }
-        );
+        ).Snapshots("L1", "L2");
     }
 
     private sealed class FakeTrending(
@@ -147,14 +131,14 @@ public sealed class OwnershipEnrichingTrendingPlayersServiceTests
         public DateTimeOffset Now => DateTimeOffset.UnixEpoch;
     }
 
-    private sealed class FakeSnapshots(LeagueRosterSnapshot snapshot) : ILeagueRosterSnapshots
+    private sealed class FakeSnapshots(ILeagueRosterSnapshots inner) : ILeagueRosterSnapshots
     {
         public int CaptureCalls { get; private set; }
 
         public Task<LeagueRosterSnapshot> CaptureAsync(CancellationToken ct = default)
         {
             CaptureCalls++;
-            return Task.FromResult(snapshot);
+            return inner.CaptureAsync(ct);
         }
     }
 

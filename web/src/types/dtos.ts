@@ -65,17 +65,24 @@ export type WaiverEntry = {
   bidAmount?: number | null;
 };
 
+// The server's League availability verdict for one league (GLOSSARY.md). `reason` comes only with unknown.
+export type LeagueAvailability =
+  | { state: "owned" }
+  | { state: "free" }
+  | { state: "unknown"; reason: "unavailableLeague" | "incompleteRoster" };
+
 export type PlayerOwnershipEntry = {
   provider: string;
   leagueId: string;
   leagueName?: string | null;
+  // The team fields are set only when leagueAvailability is owned.
   teamId?: string | null;
   teamName?: string | null;
   ownerName?: string | null;
-  // True only when a configured identity matches the owning team. False is neutral, never "not yours".
+  // True only when a configured identity matches the owning team. Stays on the wire (ADR-0005
+  // decision 5), but the web decides "mine" from the Viewing-as team, never from this flag.
   ownedByMe: boolean;
-  // True when a "not owned" result is untrustworthy (unmapped roster remainder).
-  dataIncomplete: boolean;
+  leagueAvailability: LeagueAvailability;
 };
 
 export type PlayerOwnership = {

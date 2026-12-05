@@ -1,0 +1,87 @@
+using FantasyFootball.Application.Abstractions;
+using FantasyFootball.Application.Configuration;
+using FantasyFootball.Application.Dtos;
+using FantasyFootball.Application.Errors;
+using FantasyFootball.Application.Ownership;
+using Microsoft.Extensions.Options;
+
+namespace FantasyFootball.Application.Tests.Ownership;
+
+/// <summary>
+/// A "sleeper" provider serving fixed rosters, so tests capture a real <see cref="LeagueRosterSnapshots"/>.
+/// Leagues in <paramref name="failing"/> throw, as providers do when a roster fetch fails (ADR 0004).
+/// Leagues in <paramref name="leagueNames"/> report that name; others report no league.
+/// </summary>
+internal sealed class FakeRosterProvider(
+    Dictionary<string, RosterDto> rosters,
+    TimeSpan? delay = null,
+    IReadOnlySet<string>? failing = null,
+    IReadOnlyDictionary<string, string>? leagueNames = null
+) : IFantasyProvider
+{
+    /// <summary>A one-team roster holding <paramref name="playerId"/>.</summary>
+    public static RosterDto Roster(string leagueId, string playerId = "p1") =>
+        new(
+            leagueId,
+            new[]
+            {
+                new TeamWithPlayersDto(
+                    new TeamDto("r1", "Team 1", "Owner"),
+                    new[] { new PlayerDto(playerId, playerId, "RB", "SF") }
+                ),
+            }
+        );
+
+    private int _activeRosterCalls;
+    private readonly TimeSpan _delay = delay ?? TimeSpan.Zero;
+
+    public int RosterCalls { get; private set; }
+    public int MaximumConcurrentRosterCalls { get; private set; }
+
+    /// <summary>Snapshots over this provider for every league id in <paramref name="leagueIds"/>.</summary>
+    public LeagueRosterSnapshots Snapshots(params string[] leagueIds) =>
+        Snapshots(new LeaguesOptions { ["sleeper"] = leagueIds.ToList() });
+
+    public LeagueRosterSnapshots Snapshots(LeaguesOptions options) =>
+        new(new Resolver(this), Options.Create(options));
+
+    public async Task<LeagueDto?> GetLeagueAsync(string leagueId, CancellationToken ct = default)
+    {
+        if (_delay > TimeSpan.Zero)
+            await Task.Delay(_delay, ct);
+        return leagueNames?.TryGetValue(leagueId, out var name) == true
+            ? new LeagueDto(leagueId, name, 2025, "sleeper", "nfl")
+            : null;
+    }
+
+    public async Task<RosterDto> GetRostersAsync(string leagueId, CancellationToken ct = default)
+    {
+        RosterCalls++;
+        var active = Interlocked.Increment(ref _activeRosterCalls);
+        MaximumConcurrentRosterCalls = Math.Max(MaximumConcurrentRosterCalls, active);
+        try
+        {
+            if (_delay > TimeSpan.Zero)
+                await Task.Delay(_delay, ct);
+            if (failing?.Contains(leagueId) == true)
+                throw new ProviderUnavailableException($"sleeper league {leagueId} failed");
+            return rosters[leagueId];
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _activeRosterCalls);
+        }
+    }
+
+    public Task<IReadOnlyList<WaiverEntryDto>> GetWaiversAsync(
+        string leagueId,
+        int? week = null,
+        CancellationToken ct = default
+    ) => Task.FromResult<IReadOnlyList<WaiverEntryDto>>(Array.Empty<WaiverEntryDto>());
+
+    private sealed class Resolver(IFantasyProvider sleeper) : IProviderResolver
+    {
+        public IFantasyProvider Resolve(string provider) =>
+            provider == "sleeper" ? sleeper : throw new ArgumentException("unknown provider");
+    }
+}
