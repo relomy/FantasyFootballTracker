@@ -72,6 +72,11 @@ file sealed class FakePlayersCatalog(Dictionary<string, PlayerLite> seed) : IPla
 
 public class SleeperProviderTests
 {
+    private sealed class SingleClientFactory(HttpClient http) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => http;
+    }
+
     private static (
         SleeperProvider sut,
         StubHttpMessageHandler stub,
@@ -281,18 +286,16 @@ public class SleeperProviderTests
             }
         );
         using var ownedHttp = http;
-        var api = new SleeperApiClient(http, NullLogger<SleeperApiClient>.Instance);
         var identity = new MyTeamIdentity(
             Options.Create(new MyTeamsOptions { Sleeper = "made_up_handle" }),
             Options.Create(new EspnOptions { EspnS2 = "x", Swid = "" }),
-            api,
-            NullLogger<MyTeamIdentity>.Instance
+            new SingleClientFactory(http),
+            NullLoggerFactory.Instance,
+            TimeProvider.System
         );
 
-        var roster = await new OwnedByMeMatcher(identity).WithOwnedByMeAsync(
-            "sleeper",
-            await sut.GetRostersAsync("demo-league")
-        );
+        var me = await new OwnedByMeMatcher(identity).ForAsync("sleeper");
+        var roster = me.WithOwnedByMe(await sut.GetRostersAsync("demo-league"));
 
         // The lookup's user_id selects Alice's team; Bob's display_name never matches.
         Assert.Equal(new[] { true, false }, roster.Teams.Select(t => t.Team.OwnedByMe));

@@ -38,10 +38,9 @@ public class OwnershipIdentityApiTests
         builder.Services.Configure<LeaguesOptions>(builder.Configuration.GetSection("Leagues"));
         builder.Services.Configure<MyTeamsOptions>(builder.Configuration.GetSection("MyTeams"));
         builder.Services.Configure<EspnOptions>(builder.Configuration.GetSection("Espn"));
-        // A numeric identity needs no lookup, so this client is never called here.
-        builder.Services.AddHttpClient<FantasyFootball.Infrastructure.Providers.Sleeper.SleeperApiClient>(
-            c => c.BaseAddress = new Uri("https://api.sleeper.app/")
-        );
+        // A numeric identity needs no lookup, so the Sleeper client is never called here.
+        builder.Services.AddHttpClient("Sleeper");
+        builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<IMyTeamIdentity, MyTeamIdentity>();
         builder.Services.AddSingleton<OwnedByMeMatcher>();
 

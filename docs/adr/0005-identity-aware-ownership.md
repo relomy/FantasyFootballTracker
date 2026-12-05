@@ -43,7 +43,7 @@ Two Sleeper nuances shape the design:
    **owner identity token** collection — a list, to carry co-owners. Providers only *surface* these
    tokens; they never decide ownership.
    - **Sleeper** — a team's tokens are its `owner_id` plus each `co_owners` entry, and only the
-     `user_id` is emitted (see the 2026-12-06 amendment: the per-league users payload has no
+     `user_id` is emitted (see the 2026-12-05 amendment: the per-league users payload has no
      `username`). This requires adding `co_owners` to the
      Sleeper roster model.
    - **ESPN** — a team's tokens are its owner `SWID`s. These are already fetched in the league-website
@@ -98,8 +98,8 @@ Two Sleeper nuances shape the design:
   handle resolves to a user_id only while the handle still belongs to that account. Configuring the
   durable `user_id` avoids the revert entirely.
 - **Small new interface surface.** `TeamDto` and `PlayerOwnershipEntryDto` each grow, the Sleeper
-  roster model regains `co_owners`, and a one-method identity seam is added. No new network calls on
-  either provider.
+  roster model regains `co_owners`, and a one-method identity seam is added. Neither provider makes a new
+  network call; the identity seam makes one (a Sleeper handle lookup, see the amendment).
 
 ## Amendment (2026-12-05)
 
@@ -121,7 +121,7 @@ Preserved:
 - **Provider code stays free of identity logic.**
 - **Decision 5's plain-boolean contract** is unchanged.
 
-## Amendment (2026-12-06): handles resolve to user_ids
+## Amendment (2026-12-05): handles resolve to user_ids
 
 Sleeper's `GET /v1/league/{id}/users` returns `user_id` and `display_name` but no `username`, so the
 original "emit both user_id and username tokens" never matched a configured handle (#140). Decision 1
@@ -131,7 +131,12 @@ original "emit both user_id and username tokens" never matched a configured hand
   manager can pick a team name that looks like your handle.
 - **`IMyTeamIdentity` resolves the handle.** A numeric `MyTeams.sleeper` is a `user_id`, used as-is
   with no network call. Anything else is resolved once with `GET /v1/user/{handle}` and cached. A
-  failed lookup logs a warning, reads as no identity (neutral) and is retried on the next call, never
-  cached as a failure. The seam is therefore async (`GetIdentityTokenAsync`), as are the matcher's
-  methods. Providers still do not depend on the seam.
-- **One small network call returns**, only for a configured handle, once per process.
+  failed lookup logs a warning, reads as no identity (neutral) and is retried after 5 minutes, never
+  cached as a failure. The seam is therefore async (`GetIdentityTokenAsync`), as is the matcher's
+  `ForAsync`. Providers still do not depend on the seam.
+- **One small network call returns**, only for a configured handle, once per process. A failed or
+  not-found lookup is remembered for 5 minutes (so one request does not look up per league and team),
+  then retried. Timeouts and malformed bodies count as failures; caller cancellation still
+  propagates. The lookup builds its HTTP client per call from `IHttpClientFactory`.
+- **Resolved once per request.** The matcher's `ForAsync(provider)` awaits the seam once and returns
+  a synchronous `MyIdentity` that judges any number of teams.

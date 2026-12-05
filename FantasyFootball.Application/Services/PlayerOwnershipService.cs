@@ -42,6 +42,8 @@ public sealed class PlayerOwnershipService(
 
         foreach (var league in rosterSnapshot.Leagues)
         {
+            // Resolved once per league, then judged synchronously across its teams.
+            var me = await _matcher.ForAsync(league.Provider, ct);
             var availability = league.AvailabilityOf(playerId);
 
             // An Unavailable league loaded no teams to judge identity against.
@@ -52,9 +54,9 @@ public sealed class PlayerOwnershipService(
                     Reason: LeagueAvailability.UnknownReason.UnavailableLeague
                 }
             )
-                await LogIdentityMismatchAsync(league, ct);
+                LogIdentityMismatch(league, me);
 
-            entries.Add(await ProjectAsync(league, availability, ct));
+            entries.Add(Project(league, availability, me));
         }
 
         return new PlayerOwnershipDto(playerId, fullName, entries);
@@ -62,10 +64,10 @@ public sealed class PlayerOwnershipService(
 
     // One detail entry per verdict, sent as leagueAvailability. Only Owned names a team; Unknown
     // carries its reason and is never a trustworthy "not owned" (docs/adr/0004).
-    private async Task<PlayerOwnershipEntryDto> ProjectAsync(
+    private static PlayerOwnershipEntryDto Project(
         LeagueRosterSnapshotLeague league,
         LeagueAvailability availability,
-        CancellationToken ct
+        MyIdentity me
     ) =>
         availability switch
         {
@@ -79,7 +81,7 @@ public sealed class PlayerOwnershipService(
                 LeagueAvailability: LeagueAvailabilityDto.Owned
             )
             {
-                OwnedByMe = await _matcher.IsOwnedByMeAsync(league.Provider, team, ct),
+                OwnedByMe = me.Owns(team),
                 OwnerIdentityTokens = team.OwnerIdentityTokens,
             },
             LeagueAvailability.Free => TeamlessEntry(league, LeagueAvailabilityDto.Free),
@@ -93,19 +95,10 @@ public sealed class PlayerOwnershipService(
 
     // A configured identity that matches no team in this league is a normal neutral outcome (a
     // typo or a stale handle), logged for diagnosis — never an error.
-    private async Task LogIdentityMismatchAsync(
-        LeagueRosterSnapshotLeague league,
-        CancellationToken ct
-    )
+    private void LogIdentityMismatch(LeagueRosterSnapshotLeague league, MyIdentity me)
     {
-        if (!await _matcher.HasIdentityAsync(league.Provider, ct))
+        if (!me.IsConfigured || league.Teams.Any(t => me.Owns(t.Team)))
             return;
-
-        foreach (var t in league.Teams)
-        {
-            if (await _matcher.IsOwnedByMeAsync(league.Provider, t.Team, ct))
-                return;
-        }
 
         _logger.LogInformation(
             "Configured {Provider} identity did not match any team in league {LeagueId}; ownership reads neutrally.",

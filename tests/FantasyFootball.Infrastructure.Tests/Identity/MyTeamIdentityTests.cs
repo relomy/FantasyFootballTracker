@@ -21,17 +21,18 @@ public sealed class MyTeamIdentityTests
 
     private static (MyTeamIdentity sut, StubHttpMessageHandler stub, HttpClient http) Build(
         string? sleeper,
-        string? swid = null
+        string? swid = null,
+        TimeProvider? clock = null
     )
     {
         var stub = new StubHttpMessageHandler();
         var http = new HttpClient(stub) { BaseAddress = new Uri("https://api.sleeper.app/") };
-        var api = new SleeperApiClient(http, NullLogger<SleeperApiClient>.Instance);
         var sut = new MyTeamIdentity(
             Options.Create(new MyTeamsOptions { Sleeper = sleeper }),
             Options.Create(new EspnOptions { EspnS2 = "x", Swid = swid ?? "" }),
-            api,
-            NullLogger<MyTeamIdentity>.Instance
+            new FakeFactory(http),
+            NullLoggerFactory.Instance,
+            clock ?? TimeProvider.System
         );
         return (sut, stub, http);
     }
@@ -61,13 +62,16 @@ public sealed class MyTeamIdentityTests
     [Fact]
     public async Task Failed_lookup_yields_no_identity_and_is_retried_later()
     {
-        var (sut, stub, http) = Build("made_up_handle");
+        var clock = new FakeClock();
+        var (sut, stub, http) = Build("made_up_handle", clock: clock);
         using var _ = http;
 
-        // Nothing stubbed yet: the lookup 404s, which reads as no identity (not cached).
+        // Nothing stubbed yet: the lookup 404s, which reads as no identity (not cached as a user).
         Assert.Null(await sut.GetIdentityTokenAsync("sleeper"));
 
         stub.AddJson("v1/user/made_up_handle", UserLookupBody);
+        Assert.Null(await sut.GetIdentityTokenAsync("sleeper")); // still inside the retry window
+        clock.Advance(MyTeamIdentity.RetryAfter);
         Assert.Equal("1000000000000000001", await sut.GetIdentityTokenAsync("sleeper"));
         Assert.Equal(2, stub.RequestedPaths.Count);
     }
@@ -92,5 +96,117 @@ public sealed class MyTeamIdentityTests
         Assert.Equal("{abc}", await sut.GetIdentityTokenAsync("espn"));
         Assert.Null(await sut.GetIdentityTokenAsync("yahoo"));
         Assert.Empty(stub.RequestedPaths);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("""{ "user_id":"  " }""")]
+    [InlineData("""{ "username":"made_up_handle" }""")]
+    public async Task A_200_without_a_usable_user_id_reads_as_no_identity(string body)
+    {
+        var (sut, stub, http) = Build("made_up_handle");
+        using var _ = http;
+        stub.AddJson("v1/user/made_up_handle", body);
+
+        Assert.Null(await sut.GetIdentityTokenAsync("sleeper"));
+    }
+
+    [Fact]
+    public async Task A_server_error_reads_as_no_identity()
+    {
+        var (sut, stub, http) = Build("made_up_handle");
+        using var _ = http;
+        stub.AddJson(
+            "v1/user/made_up_handle",
+            "oops",
+            System.Net.HttpStatusCode.InternalServerError
+        );
+
+        Assert.Null(await sut.GetIdentityTokenAsync("sleeper"));
+    }
+
+    [Fact]
+    public async Task A_malformed_body_reads_as_no_identity()
+    {
+        var (sut, stub, http) = Build("made_up_handle");
+        using var _ = http;
+        stub.AddJson("v1/user/made_up_handle", "<html>not json</html>");
+
+        Assert.Null(await sut.GetIdentityTokenAsync("sleeper"));
+    }
+
+    [Fact]
+    public async Task An_http_timeout_reads_as_no_identity()
+    {
+        // HttpClient surfaces its own timeout as a TaskCanceledException while the caller's token
+        // is still live.
+        var (sut, http, _) = BuildWith(new TaskCanceledException("timeout"));
+        using var _ = http;
+
+        Assert.Null(await sut.GetIdentityTokenAsync("sleeper"));
+    }
+
+    [Fact]
+    public async Task Caller_cancellation_still_propagates()
+    {
+        var (sut, http, _) = BuildWith(new TaskCanceledException("cancelled"));
+        using var _ = http;
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            sut.GetIdentityTokenAsync("sleeper", cts.Token)
+        );
+    }
+
+    [Fact]
+    public async Task Repeated_calls_after_a_failed_lookup_do_not_hit_the_network_again()
+    {
+        var (sut, stub, http) = Build("made_up_handle");
+        using var _ = http;
+
+        // Each ownership request asks per league and per team: a bad handle must not hammer Sleeper.
+        for (var i = 0; i < 5; i++)
+            Assert.Null(await sut.GetIdentityTokenAsync("sleeper"));
+
+        Assert.Single(stub.RequestedPaths);
+    }
+
+    private static (MyTeamIdentity sut, HttpClient http, HttpMessageHandler handler) BuildWith(
+        Exception ex
+    )
+    {
+        var handler = new ThrowingHandler(ex);
+        var http = new HttpClient(handler) { BaseAddress = new Uri("https://api.sleeper.app/") };
+        var sut = new MyTeamIdentity(
+            Options.Create(new MyTeamsOptions { Sleeper = "made_up_handle" }),
+            Options.Create(new EspnOptions { EspnS2 = "x", Swid = "" }),
+            new FakeFactory(http),
+            NullLoggerFactory.Instance,
+            TimeProvider.System
+        );
+        return (sut, http, handler);
+    }
+
+    private sealed class FakeFactory(HttpClient http) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => http;
+    }
+
+    private sealed class FakeClock : TimeProvider
+    {
+        private DateTimeOffset _now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() => _now;
+
+        public void Advance(TimeSpan by) => _now += by;
+    }
+
+    private sealed class ThrowingHandler(Exception ex) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        ) => Task.FromException<HttpResponseMessage>(ex);
     }
 }

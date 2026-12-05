@@ -24,7 +24,7 @@ public sealed class OwnedByMeMatcherTests
     {
         var matcher = Matcher(("sleeper", "me"));
 
-        Assert.True(await matcher.IsOwnedByMeAsync("sleeper", Team("r1", "u-alice", "me")));
+        Assert.True((await matcher.ForAsync("sleeper")).Owns(Team("r1", "u-alice", "me")));
     }
 
     [Fact]
@@ -34,7 +34,7 @@ public sealed class OwnedByMeMatcherTests
         var matcher = Matcher(("sleeper", "u-me"));
 
         Assert.True(
-            await matcher.IsOwnedByMeAsync("sleeper", Team("r1", "u-alice", "alice", "u-me", "me"))
+            (await matcher.ForAsync("sleeper")).Owns(Team("r1", "u-alice", "alice", "u-me", "me"))
         );
     }
 
@@ -43,7 +43,7 @@ public sealed class OwnedByMeMatcherTests
     {
         var matcher = Matcher(("espn", "{ABC-SWID}"));
 
-        Assert.True(await matcher.IsOwnedByMeAsync("espn", Team("1", "{abc-swid}")));
+        Assert.True((await matcher.ForAsync("espn")).Owns(Team("1", "{abc-swid}")));
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public sealed class OwnedByMeMatcherTests
     {
         var matcher = Matcher(("sleeper", "me"));
 
-        Assert.False(await matcher.IsOwnedByMeAsync("sleeper", Team("r2", "u-bob", "bob")));
+        Assert.False((await matcher.ForAsync("sleeper")).Owns(Team("r2", "u-bob", "bob")));
     }
 
     [Fact]
@@ -60,8 +60,8 @@ public sealed class OwnedByMeMatcherTests
         // Identity is per provider: a Sleeper identity never marks an ESPN team.
         var matcher = Matcher(("sleeper", "me"));
 
-        Assert.False(await matcher.HasIdentityAsync("espn"));
-        Assert.False(await matcher.IsOwnedByMeAsync("espn", Team("1", "me")));
+        Assert.False((await matcher.ForAsync("espn")).IsConfigured);
+        Assert.False((await matcher.ForAsync("espn")).Owns(Team("1", "me")));
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public sealed class OwnedByMeMatcherTests
             UnmappedRemainder: 3
         );
 
-        var marked = await matcher.WithOwnedByMeAsync("sleeper", roster);
+        var marked = (await matcher.ForAsync("sleeper")).WithOwnedByMe(roster);
 
         Assert.Equal(new[] { false, true }, marked.Teams.Select(t => t.Team.OwnedByMe));
         // Everything else passes through untouched.
@@ -97,16 +97,31 @@ public sealed class OwnedByMeMatcherTests
             new List<TeamWithPlayersDto> { new(Team("r1", "me"), new List<PlayerDto>()) }
         );
 
-        var marked = await matcher.WithOwnedByMeAsync("sleeper", roster);
+        var marked = (await matcher.ForAsync("sleeper")).WithOwnedByMe(roster);
 
         Assert.False(marked.Teams.Single().Team.OwnedByMe);
     }
 
+    [Fact]
+    public async Task Judging_many_teams_consults_the_identity_seam_once()
+    {
+        var identity = new FakeIdentity(new Dictionary<string, string> { ["sleeper"] = "me" });
+        var me = await new OwnedByMeMatcher(identity).ForAsync("sleeper");
+
+        foreach (var id in new[] { "r1", "r2", "r3" })
+            Assert.False(me.Owns(Team(id, "u-other")));
+
+        Assert.Equal(1, identity.Calls);
+    }
+
     private sealed class FakeIdentity(Dictionary<string, string> tokensByProvider) : IMyTeamIdentity
     {
-        public Task<string?> GetIdentityTokenAsync(
-            string provider,
-            CancellationToken ct = default
-        ) => Task.FromResult(tokensByProvider.TryGetValue(provider, out var t) ? t : null);
+        public int Calls { get; private set; }
+
+        public Task<string?> GetIdentityTokenAsync(string provider, CancellationToken ct = default)
+        {
+            Calls++;
+            return Task.FromResult(tokensByProvider.TryGetValue(provider, out var t) ? t : null);
+        }
     }
 }
