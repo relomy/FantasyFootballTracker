@@ -126,11 +126,12 @@ public sealed class SleeperProvider : IFantasyProvider
             _catalog.GetSnapshotAsync(ct)
         );
 
-        // A missing payload must never read as a loaded-but-empty league (docs/adr/0004).
-        if (users is null || rosters is null)
+        // A missing rosters payload must never read as a loaded-but-empty league (docs/adr/0004).
+        // Users are never null here: the client coalesces a null users payload to an empty list.
+        if (rosters is null)
         {
             throw new ProviderUnavailableException(
-                $"Sleeper rosters or users for league {leagueId} could not be loaded."
+                $"Sleeper rosters for league {leagueId} could not be loaded."
             );
         }
 

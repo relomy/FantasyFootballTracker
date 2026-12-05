@@ -67,7 +67,12 @@ Option 2 was rejected for three reasons:
   payload, `GET /api/leagues/{provider}/{leagueId}/rosters` returns a 502 ProblemDetails instead of
   `200` with no teams. **My team** then shows its existing load-error message instead of an empty
   team list. Sleeper HTTP failures previously surfaced as 500 and still do; only the self-detected
-  null payload maps to 502.
+  null payload maps to 502. A Sleeper 404 on rosters is such a null payload, so it changes from an
+  empty `200` to a 502. This is accepted: the configured league could not be read. ESPN's malformed
+  or missing `teams` array also maps to 502.
+- **Users payload (not decided):** Sleeper's client turns a null users payload into an empty list,
+  so rosters whose owner is not among the users are dropped. This ADR does not treat that as a
+  failure.
 - **Provider authors** must not catch-and-empty in `GetRostersAsync`. A new provider that does so
   reintroduces #53. Tests for each provider pin this contract.
 - **Reversible at moderate cost:** returning to a flag would change one DTO, two providers, the
