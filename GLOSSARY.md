@@ -20,9 +20,10 @@ week is not present there and is left unset pending a separate source.
 
 **Injury status** — a player's reported availability, as a short code normalized once on the
 backend from Sleeper's raw `injury_status`. Healthy, blank or unrecognised values have
-no injury status (null). Each code has a severity: *warn* (may still play) or *serious* (won't
-play), and a label that spells it out. Roster players get it by catalog lookup on their **canonical internal player id**, so ESPN
-players get it through the **Crosswalk**; a player not in the catalog has none.
+no injury status (null). Each code has a severity, *warn* (may still play) or *serious* (won't
+play), and a label that spells it out. Roster players get it by catalog lookup on their
+**canonical internal player id**, so ESPN players get it through the **Crosswalk**; a player not
+in the catalog has none.
 
 | Sleeper | Code | Severity | Label |
 | --- | --- | --- | --- |
