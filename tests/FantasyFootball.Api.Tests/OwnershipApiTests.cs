@@ -97,7 +97,8 @@ public class OwnershipApiTests
                         LeagueName: "Test League",
                         TeamId: null,
                         TeamName: null,
-                        OwnerName: null
+                        OwnerName: null,
+                        LeagueAvailability: new(LeagueAvailabilityState.Free)
                     ),
                 }
             );

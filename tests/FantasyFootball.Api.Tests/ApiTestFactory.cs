@@ -156,6 +156,12 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
     {
         public int? LastWeekRequested { get; private set; }
 
+        /// <summary>Leagues whose roster fetch throws, as a provider outage does (docs/adr/0004).</summary>
+        public HashSet<string> FailingLeagues { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>Leagues whose roster carries this unmapped remainder (an Incomplete roster).</summary>
+        public Dictionary<string, int> UnmappedRemainders { get; } = new(StringComparer.Ordinal);
+
         public Task<LeagueDto?> GetLeagueAsync(string leagueId, CancellationToken ct = default) =>
             Task.FromResult<LeagueDto?>(
                 new LeagueDto(
@@ -167,8 +173,12 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
                 )
             );
 
-        public Task<RosterDto> GetRostersAsync(string leagueId, CancellationToken ct = default) =>
-            Task.FromResult(
+        public Task<RosterDto> GetRostersAsync(string leagueId, CancellationToken ct = default)
+        {
+            if (FailingLeagues.Contains(leagueId))
+                throw new HttpRequestException($"roster fetch failed for {leagueId}");
+
+            return Task.FromResult(
                 new RosterDto(
                     LeagueId: leagueId,
                     Teams: new[]
@@ -180,9 +190,11 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
                             },
                             new[] { new PlayerDto("p1", "Player One", "RB", "SF") }
                         ),
-                    }
+                    },
+                    UnmappedRemainder: UnmappedRemainders.GetValueOrDefault(leagueId)
                 )
             );
+        }
 
         public Task<IReadOnlyList<WaiverEntryDto>> GetWaiversAsync(
             string leagueId,

@@ -60,8 +60,8 @@ public sealed class PlayerOwnershipService(
         return new PlayerOwnershipDto(playerId, fullName, entries);
     }
 
-    // One detail entry per verdict. Only Owned names a team; the detail wire reports Unknown, for
-    // either reason, as DataIncomplete, never as a trustworthy "not owned" (docs/adr/0004).
+    // One detail entry per verdict, sent as leagueAvailability. Only Owned names a team; Unknown
+    // carries its reason and is never a trustworthy "not owned" (docs/adr/0004).
     private PlayerOwnershipEntryDto Project(
         LeagueRosterSnapshotLeague league,
         LeagueAvailability availability
@@ -74,14 +74,18 @@ public sealed class PlayerOwnershipService(
                 LeagueName: league.LeagueName,
                 TeamId: team.TeamId,
                 TeamName: team.Name,
-                OwnerName: team.Owner
+                OwnerName: team.Owner,
+                LeagueAvailability: new(LeagueAvailabilityState.Owned)
             )
             {
                 OwnedByMe = _matcher.IsOwnedByMe(league.Provider, team),
                 OwnerIdentityTokens = team.OwnerIdentityTokens,
             },
-            LeagueAvailability.Free => TeamlessEntry(league, dataIncomplete: false),
-            LeagueAvailability.Unknown => TeamlessEntry(league, dataIncomplete: true),
+            LeagueAvailability.Free => TeamlessEntry(league, new(LeagueAvailabilityState.Free)),
+            LeagueAvailability.Unknown { Reason: var reason } => TeamlessEntry(
+                league,
+                new(LeagueAvailabilityState.Unknown, reason)
+            ),
             // A new verdict must be projected on purpose, never skipped silently.
             _ => throw new System.Diagnostics.UnreachableException(),
         };
@@ -103,10 +107,10 @@ public sealed class PlayerOwnershipService(
         );
     }
 
-    // An entry naming no owning team: Free, or Unknown when dataIncomplete.
+    // An entry naming no owning team: Free or Unknown.
     private static PlayerOwnershipEntryDto TeamlessEntry(
         LeagueRosterSnapshotLeague league,
-        bool dataIncomplete
+        LeagueAvailabilityDto availability
     ) =>
         new(
             Provider: league.Provider,
@@ -115,6 +119,6 @@ public sealed class PlayerOwnershipService(
             TeamId: null,
             TeamName: null,
             OwnerName: null,
-            DataIncomplete: dataIncomplete
+            LeagueAvailability: availability
         );
 }

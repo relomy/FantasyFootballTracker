@@ -89,7 +89,10 @@ public sealed class PlayerOwnershipServiceTests
         Assert.Equal("Team 1", entry.TeamName);
         Assert.Equal("Owner", entry.OwnerName);
         Assert.Equal(new[] { "u1", "shady" }, entry.OwnerIdentityTokens);
-        Assert.False(entry.DataIncomplete);
+        Assert.Equal(
+            new LeagueAvailabilityDto(LeagueAvailabilityState.Owned),
+            entry.LeagueAvailability
+        );
     }
 
     [Fact]
@@ -108,17 +111,22 @@ public sealed class PlayerOwnershipServiceTests
         );
 
         AssertNamesNoTeam(entry);
-        Assert.False(entry.DataIncomplete);
+        Assert.Equal(
+            new LeagueAvailabilityDto(LeagueAvailabilityState.Free),
+            entry.LeagueAvailability
+        );
     }
 
     [Theory]
-    [InlineData("incompleteRoster")]
-    [InlineData("unavailableLeague")]
-    public async Task Unknown_league_entry_names_no_team_and_reads_incomplete(string reason)
+    [InlineData(LeagueAvailability.UnknownReason.IncompleteRoster)]
+    [InlineData(LeagueAvailability.UnknownReason.UnavailableLeague)]
+    public async Task Unknown_league_entry_names_no_team_and_carries_the_reason(
+        LeagueAvailability.UnknownReason reason
+    )
     {
         var leagues = new LeaguesOptions { ["sleeper"] = new() { "L1" } };
         IFantasyProvider provider =
-            reason == "unavailableLeague"
+            reason == LeagueAvailability.UnknownReason.UnavailableLeague
                 ? new FailingProvider()
                 : new FakeProvider(
                     new Dictionary<string, RosterDto>
@@ -136,7 +144,10 @@ public sealed class PlayerOwnershipServiceTests
         );
 
         AssertNamesNoTeam(entry);
-        Assert.True(entry.DataIncomplete); // the detail wire reports Unknown as DataIncomplete
+        Assert.Equal(
+            new LeagueAvailabilityDto(LeagueAvailabilityState.Unknown, reason),
+            entry.LeagueAvailability
+        );
     }
 
     private static void AssertNamesNoTeam(PlayerOwnershipEntryDto entry)

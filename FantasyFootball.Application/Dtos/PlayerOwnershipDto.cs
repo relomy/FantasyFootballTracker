@@ -1,3 +1,6 @@
+using System.Text.Json.Serialization;
+using FantasyFootball.Application.Ownership;
+
 namespace FantasyFootball.Application.Dtos;
 
 /// <summary>
@@ -10,7 +13,8 @@ public sealed record PlayerOwnershipDto(
 );
 
 /// <summary>
-/// One league's ownership info (or free agent if team fields are null).
+/// One league's ownership info. <see cref="LeagueAvailability"/> is the verdict; the team fields are
+/// set only when it is Owned.
 /// </summary>
 public sealed record PlayerOwnershipEntryDto(
     string Provider, // "sleeper", "espn", ...
@@ -19,10 +23,7 @@ public sealed record PlayerOwnershipEntryDto(
     string? TeamId, // e.g., "r2" in Sleeper
     string? TeamName, // e.g., "Shadynasty's"
     string? OwnerName, // user display name, when available
-    // True when the league had an unmapped remainder and the player was not found on any team: the
-    // "not owned" result is not trustworthy because unresolvable references were dropped from the
-    // roster. False for a genuine not-owned (fully mapped league) or when owned.
-    bool DataIncomplete = false
+    LeagueAvailabilityDto LeagueAvailability
 )
 {
     /// <summary>
@@ -37,4 +38,21 @@ public sealed record PlayerOwnershipEntryDto(
     /// can reason about ownership without re-deriving it (see the "owner identity token" glossary term).
     /// </summary>
     public IReadOnlyList<string> OwnerIdentityTokens { get; init; } = Array.Empty<string>();
+}
+
+/// <summary>
+/// The wire form of a <see cref="Ownership.LeagueAvailability"/> verdict (GLOSSARY "League
+/// availability"). <paramref name="Reason"/> is sent only when <paramref name="State"/> is Unknown.
+/// </summary>
+public sealed record LeagueAvailabilityDto(
+    LeagueAvailabilityState State,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        LeagueAvailability.UnknownReason? Reason = null
+);
+
+public enum LeagueAvailabilityState
+{
+    Owned,
+    Free,
+    Unknown,
 }

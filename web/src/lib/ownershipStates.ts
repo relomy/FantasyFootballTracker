@@ -1,4 +1,6 @@
-// Per-league state of one player, derived from the ownership endpoint.
+// Per-league state of one player: the server's League availability verdict, with "mine"
+// picked by the Viewing-as team. The verdict is never re-derived here.
+import { leagueKey } from "@/lib/leagueMeta";
 import type { PlayerOwnership, PlayerOwnershipEntry } from "@/types/dtos";
 
 export type LeagueState = {
@@ -9,26 +11,41 @@ export type LeagueState = {
   owner?: string;
 };
 
-/** Whether an ownership/team record says it is mine; false and absent are neutral. */
+/** Whether a team record says it is mine; false and absent are neutral. */
 export const isMine = (e: { ownedByMe?: boolean }): boolean =>
   e.ownedByMe === true;
 
 type Ref = { provider: string; leagueId: string };
 
+/** The Viewing-as team id per league key; null or absent when no team applies. */
+export type ViewingAsTeams = ReadonlyMap<string, string | null>;
+
+/**
+ * Mine = the server's verdict is owned and the owning team is the league's Viewing-as team.
+ * The entry's own ownedByMe never decides it; no team is ever guessed (#46).
+ */
+export function ownedByViewingAsTeam(
+  entry: PlayerOwnershipEntry,
+  viewingAs: ViewingAsTeams,
+): boolean {
+  if (entry.leagueAvailability.state !== "owned") return false;
+  const team = viewingAs.get(leagueKey(entry.provider, entry.leagueId));
+  return team != null && entry.teamId === team;
+}
+
 function stateOf(
   ref: Ref,
   entry: PlayerOwnershipEntry | undefined,
+  viewingAs: ViewingAsTeams,
 ): LeagueState {
   const base = { provider: ref.provider, leagueId: ref.leagueId };
-  if (!entry) return { ...base, state: "free" };
-  if (!entry.teamId) {
-    // A "not owned" result from an incompletely mapped league cannot be trusted.
-    return { ...base, state: entry.dataIncomplete ? "unknown" : "free" };
-  }
+  // No verdict for a configured league is undeterminable, never "not owned" (docs/adr/0004).
+  if (!entry) return { ...base, state: "unknown" };
+  const { state } = entry.leagueAvailability;
+  if (state !== "owned") return { ...base, state };
   return {
     ...base,
-    // ownedByMe=false is neutral: the player is owned, not "not mine".
-    state: isMine(entry) ? "mine" : "owned",
+    state: ownedByViewingAsTeam(entry, viewingAs) ? "mine" : "owned",
     team: entry.teamName ?? undefined,
     owner: entry.ownerName ?? undefined,
   };
@@ -38,13 +55,14 @@ function stateOf(
 export function leagueStates(
   refs: Ref[],
   ownership: PlayerOwnership | undefined,
+  viewingAs: ViewingAsTeams,
 ): LeagueState[] {
   return refs.map((ref) => {
     if (!ownership) return { ...ref, state: "unknown" };
     const entry = ownership.ownerships.find(
       (e) => e.provider === ref.provider && e.leagueId === ref.leagueId,
     );
-    return stateOf(ref, entry);
+    return stateOf(ref, entry, viewingAs);
   });
 }
 

@@ -6,6 +6,7 @@ import { useGetOwnership, useGetPlayer } from "@/queries/playerSearch";
 import type { ConfiguredLeague, PlayerDetail as Detail } from "@/types/dtos";
 import { DeltaTag, type Delta } from "./StateChip";
 import { LeagueRows } from "./LeagueRows";
+import { useViewingAsTeams } from "./useViewingAsTeams";
 
 function experience(years: number | null | undefined): string {
   if (years == null) return "—";
@@ -61,7 +62,8 @@ export function PlayerDetail({
 }: Props) {
   const { data: p } = useGetPlayer(playerId);
   const own = useGetOwnership(playerId);
-  const states = leagueStates(leagues, own.data);
+  const { teams } = useViewingAsTeams(leagues);
+  const states = leagueStates(leagues, own.data, teams);
   const free = freeCount(states);
   const mine = states.filter((s) => s.state === "mine").length;
   return (

@@ -60,6 +60,13 @@ function dropsOnL1(entryOwnedByMe = false) {
   );
 }
 
+/** In L3 the server marks the owning team "t" owned-by-me, so it is the Viewing-as team. */
+function mineInL3() {
+  mocked.getRosters.mockImplementation(async (_p, leagueId) =>
+    roster(leagueId, ["t", "t-other"], leagueId === "L3" ? "t" : undefined),
+  );
+}
+
 async function beingDropped() {
   return (await screen.findByText("Being dropped")).closest("section")!;
 }
@@ -243,6 +250,7 @@ describe("Players: results", () => {
     mocked.getOwnership.mockImplementation(async (id) =>
       ownership(id, { L2: owned("Gridiron Gang"), L3: owned("Me FC", true) }),
     );
+    mineInL3();
   });
 
   it("shows free, rostered-by-team and mine per league", async () => {
@@ -300,13 +308,58 @@ describe("Players: detail", () => {
     mocked.getOwnership.mockResolvedValue(
       ownership("p1", { L2: owned("Gridiron Gang"), L3: owned("Me FC", true) }),
     );
+    mineInL3();
     renderPlayers("/player?playerId=p1");
     expect(await screen.findByText("Questionable")).toBeInTheDocument();
     expect(screen.getByText("9")).toBeInTheDocument();
     expect(screen.getByText("24")).toBeInTheDocument();
     expect(screen.getByText("Rookie")).toBeInTheDocument();
     expect(await screen.findByText(/free in 1 of 3/i)).toBeInTheDocument();
-    expect(screen.getByText("On your roster")).toBeInTheDocument();
+    expect(await screen.findByText("On your roster")).toBeInTheDocument();
     expect(screen.getByText("Gridiron Gang")).toBeInTheDocument();
+  });
+});
+
+// The "You" chip names the Viewing-as team, not the entry's own ownedByMe flag.
+describe("Players: 'You' follows Viewing as", () => {
+  beforeEach(() => {
+    mocked.suggestPlayers.mockResolvedValue([
+      player("s1", { fullName: "Jaylen Waddle" }),
+    ]);
+    // Owned in L1 by t-mine, which the server also marks owned-by-me.
+    mocked.getOwnership.mockImplementation(async (id) =>
+      ownership(id, {
+        L1: { ...owned("Mine FC", true), teamId: "t-mine" },
+      }),
+    );
+    mocked.getRosters.mockImplementation(async (_p, leagueId) =>
+      roster(leagueId, ["t-mine", "t-other"], "t-mine"),
+    );
+  });
+
+  const resultRow = async () =>
+    (await screen.findByText("Jaylen Waddle")).closest("li")!;
+  const detail = async () =>
+    (await screen.findByText("In your leagues")).closest("section")!;
+
+  it("moves the You chip in results and detail when Viewing as switches team", async () => {
+    localStorage.setItem("fft-viewing-as:sleeper:L1", "t-mine");
+    const first = renderPlayers("/player?q=jay&playerId=s1");
+    expect(
+      await within(await resultRow()).findByText("You"),
+    ).toBeInTheDocument();
+    expect(
+      await within(await detail()).findByText("On your roster"),
+    ).toBeInTheDocument();
+    first.unmount();
+
+    localStorage.setItem("fft-viewing-as:sleeper:L1", "t-other");
+    renderPlayers("/player?q=jay&playerId=s1");
+    const row = await resultRow();
+    expect(await within(row).findByText("Mine FC")).toBeInTheDocument();
+    expect(within(row).queryByText("You")).not.toBeInTheDocument();
+    const panel = await detail();
+    expect(await within(panel).findByText("Mine FC")).toBeInTheDocument();
+    expect(within(panel).queryByText("On your roster")).not.toBeInTheDocument();
   });
 });

@@ -1,55 +1,37 @@
-import { viewingAsTeam } from "@/hooks/useViewingAs";
 import { leagueKey, type LeagueMetaMap } from "@/lib/leagueMeta";
+import {
+  ownedByViewingAsTeam,
+  type ViewingAsTeams,
+} from "@/lib/ownershipStates";
 import { useOwnershipFor } from "@/queries/playerSearch";
-import { useRostersFor } from "@/queries/roster";
 import type {
   ConfiguredLeague,
   PlayerOwnership,
   PlayerOwnershipEntry,
-  Roster,
   TrendingPlayer,
 } from "@/types/dtos";
 import { StateChip } from "./StateChip";
 import { TrendingList, type TrendingRow } from "./TrendingList";
+import { useViewingAsTeams } from "./useViewingAsTeams";
 
 const MAX_CHECKED = 10;
 
 type MineTest = (e: PlayerOwnershipEntry) => boolean;
 
-/**
- * Viewing-as team per league, resolved from each league's roster by the same rule as
- * My team and Market. A league whose roster has not loaded resolves no team.
- * `rosters[i]` belongs to `leagues[i]`: useQueries returns results in query order.
- */
-function viewingAsTeams(
-  leagues: ConfiguredLeague[],
-  rosters: { data?: Roster }[],
-): Map<string, string | null> {
-  return new Map(
-    leagues.map((l, i) => [
-      leagueKey(l.provider, l.leagueId),
-      viewingAsTeam(l, rosters[i]?.data?.teams.map((t) => t.team) ?? []),
-    ]),
-  );
-}
-
-/** Mine = the entry's team is the league's Viewing-as team; no team is ever guessed (#46). */
 const mineTest =
-  (teams: Map<string, string | null>): MineTest =>
+  (teams: ViewingAsTeams): MineTest =>
   (e) =>
-    !!e.teamId && teams.get(leagueKey(e.provider, e.leagueId)) === e.teamId;
+    ownedByViewingAsTeam(e, teams);
 
 /** Chips for the leagues where the player is on my roster. */
 function mineChips(o: PlayerOwnership, meta: LeagueMetaMap, mine: MineTest) {
-  return o.ownerships
-    .filter((e) => e.teamId && mine(e))
-    .map((e) => {
-      const m = meta[leagueKey(e.provider, e.leagueId)];
-      const state = { ...e, state: "mine" as const };
-      return m ? (
-        <StateChip key={e.provider + e.leagueId} meta={m} state={state} />
-      ) : null;
-    });
+  return o.ownerships.filter(mine).map((e) => {
+    const m = meta[leagueKey(e.provider, e.leagueId)];
+    const state = { ...e, state: "mine" as const };
+    return m ? (
+      <StateChip key={e.provider + e.leagueId} meta={m} state={state} />
+    ) : null;
+  });
 }
 
 type Checks = {
@@ -87,8 +69,7 @@ export function BeingDropped({
   meta: LeagueMetaMap;
   leagues: ConfiguredLeague[];
 }) {
-  const rosters = useRostersFor(leagues);
-  const teams = viewingAsTeams(leagues, rosters);
+  const { teams, rosters } = useViewingAsTeams(leagues);
   const mine = mineTest(teams);
   const candidates = drops
     .filter((d) => (d.ownership?.ownedIn.length ?? 0) > 0)
@@ -97,7 +78,7 @@ export function BeingDropped({
   const rows: TrendingRow[] = [];
   candidates.forEach((c, i) => {
     const data = owns[i]?.data;
-    if (data?.ownerships.some((e) => e.teamId && mine(e)))
+    if (data?.ownerships.some(mine))
       rows.push({
         player: c.player,
         delta: { count: c.activityCount, dir: "drop" },
