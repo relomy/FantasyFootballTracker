@@ -39,6 +39,7 @@ public class OwnershipIdentityApiTests
         builder.Services.Configure<MyTeamsOptions>(builder.Configuration.GetSection("MyTeams"));
         builder.Services.Configure<EspnOptions>(builder.Configuration.GetSection("Espn"));
         builder.Services.AddSingleton<IMyTeamIdentity, MyTeamIdentity>();
+        builder.Services.AddSingleton<OwnedByMeMatcher>();
 
         // Fakes for the provider/catalog seams so the league set stays deterministic.
         builder.Services.AddSingleton<IProviderResolver>(new FakeResolver());

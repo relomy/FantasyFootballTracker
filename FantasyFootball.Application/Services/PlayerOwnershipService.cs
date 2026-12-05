@@ -11,20 +11,19 @@ using FantasyFootball.Application.Players;
 /// <summary>
 /// Aggregates per-league ownership for a given player across configured providers/leagues.
 ///
-/// This is the single decision seam for "is this team mine?" (see docs/adr/0005): providers only
-/// surface each team's owner identity tokens; the match against the caller's configured/derived
-/// identity happens here and nowhere else.
+/// Owned-by-me on each entry comes from <see cref="OwnedByMeMatcher"/>, the single "is this team
+/// mine?" decision shared with the roster path (see docs/adr/0005).
 /// </summary>
 public sealed class PlayerOwnershipService(
     IPlayersCatalog catalog,
     ILeagueRosterSnapshots snapshots,
-    IMyTeamIdentity identity,
+    OwnedByMeMatcher matcher,
     ILogger<PlayerOwnershipService> logger
 ) : IPlayerOwnershipService
 {
     private readonly IPlayersCatalog _catalog = catalog;
     private readonly ILeagueRosterSnapshots _snapshots = snapshots;
-    private readonly IMyTeamIdentity _identity = identity;
+    private readonly OwnedByMeMatcher _matcher = matcher;
     private readonly ILogger<PlayerOwnershipService> _logger = logger;
 
     public async Task<PlayerOwnershipDto> GetOwnershipAsync(
@@ -51,9 +50,7 @@ public sealed class PlayerOwnershipService(
                 continue;
             }
 
-            // The caller's own identity token for this provider (null when none configured/derived).
-            var myToken = _identity.GetIdentityToken(league.Provider);
-            LogIdentityMismatch(league, myToken);
+            LogIdentityMismatch(league);
 
             if (!league.Owners.TryGetValue(playerId, out var owningTeam))
             {
@@ -62,7 +59,7 @@ public sealed class PlayerOwnershipService(
             }
 
             var tokens = owningTeam.Team.OwnerIdentityTokens;
-            var ownedByMe = myToken is not null && Contains(tokens, myToken);
+            var ownedByMe = _matcher.IsOwnedByMe(league.Provider, owningTeam.Team);
             entries.Add(
                 new PlayerOwnershipEntryDto(
                     Provider: league.Provider,
@@ -84,9 +81,12 @@ public sealed class PlayerOwnershipService(
 
     // A configured identity that matches no team in this league is a normal neutral outcome (a
     // typo or a stale handle), logged for diagnosis — never an error.
-    private void LogIdentityMismatch(LeagueRosterSnapshotLeague league, string? myToken)
+    private void LogIdentityMismatch(LeagueRosterSnapshotLeague league)
     {
-        if (myToken is null || league.Teams.Any(t => Contains(t.Team.OwnerIdentityTokens, myToken)))
+        if (
+            !_matcher.HasIdentity(league.Provider)
+            || league.Teams.Any(t => _matcher.IsOwnedByMe(league.Provider, t.Team))
+        )
             return;
 
         _logger.LogInformation(
@@ -110,9 +110,4 @@ public sealed class PlayerOwnershipService(
             OwnerName: null,
             DataIncomplete: dataIncomplete
         );
-
-    // Token containment is case-insensitive: forgiving of ESPN SWID casing and a mistyped Sleeper
-    // handle. Pathological id/handle collisions are astronomically unlikely (see docs/adr/0005).
-    private static bool Contains(IReadOnlyList<string> tokens, string token) =>
-        tokens.Any(t => string.Equals(t, token, StringComparison.OrdinalIgnoreCase));
 }
