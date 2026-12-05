@@ -58,7 +58,7 @@ non-empty value into both job files as an environment variable; an empty value l
 The ESPN season needs no host value: it defaults to the season in progress.
 
 Agents keep the live checkout clean on `main`: `git status` shows no modified tracked file, and
-deploy refuses any. Don't edit tracked files there, and don't edit or delete `host-config.env`.
+deploy refuses any. Only tracked changes block a deploy; it ignores untracked files. Don't edit tracked files there, and don't edit or delete `host-config.env`.
 Do feature work in a worktree.
 
 ### First deploy (cutover)
@@ -74,7 +74,8 @@ checkout, which deploy now refuses. To move one over (#135), in the live checkou
 2. Restore both files to HEAD with `git restore <file>`.
 3. Run `scripts/deploy-local.sh`. It rewrites both job files from the templates.
 4. Check, through the tailnet URL, that a hashed asset under `/assets/` and `/api/health` return
-   200, that both log files are being written, and that `git status` is clean.
+   200, and that the app shows the current ESPN season and the configured My Teams entries.
+   Check that both log files are being written and that `git status` is clean.
 
 ## Host data files
 
@@ -104,6 +105,8 @@ refuses and how to stop and restart the API around it.
 
 Run `scripts/deploy-local.sh` from the live checkout; `--help` lists its flags and steps. The
 live checkout lags `origin/main` until someone deploys, so a merged PR is not live yet.
+`--dry-run` changes nothing: its only launchd call is one read-only `launchctl print` of the API
+job.
 
 Deploy restarts an agent by unregistering it (`launchctl bootout`), waiting until launchd has
 dropped it, then registering it again (`launchctl bootstrap`); it never uses `kickstart`.
@@ -113,8 +116,7 @@ restarts on every deploy, and the API agent also restarts when `launchctl print`
 running or needing an LWCR update, so re-running deploy is the fix for both. To restart an agent
 by hand, use the same two commands.
 
-If the wait times out or `bootstrap` fails, deploy puts back the job file it replaced, registers
-that again after a failed `bootstrap` (the agent keeps serving from it), and exits non-zero.
+`--help` step 8 says how deploy recovers when the wait times out or `bootstrap` fails.
 
 Every deploy builds the web app (`npm run build` in `web/`) before restarting any agent. A failed
 build stops the deploy there, and the web agent keeps serving the previous build.

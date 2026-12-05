@@ -155,6 +155,28 @@ class DeployLocalJobFilesTests(DeployLocalHarness):
         ))
         self.assertEqual(self.calls("curl"), [])
 
+    def test_failed_bootstrap_with_no_previous_job_file_registered_leaves_the_job_down(self):
+        self.push_web_template_change()
+        self.fake("launchctl bootstrap", stderr="Bootstrap failed: 5: Input/output error\n", exit=5)
+        plist = self.plist(WEB_LABEL)
+        bootstrap = ["launchctl", "bootstrap", f"gui/{os.getuid()}", str(plist)]
+        # The previous job file fails to register too, or there is none to put back.
+        for previous, bootstraps in (("fails too", 2), ("missing", 1)):
+            with self.subTest(previous=previous):
+                self.forget_calls()
+                if previous == "missing":
+                    plist.unlink()
+
+                result = self.deploy()
+
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(
+                    result.stderr.splitlines()[-1],
+                    f"FAILED to register {WEB_LABEL} from {plist}; the job is not running.",
+                )
+                self.assertEqual(self.calls("launchctl").count(bootstrap), bootstraps)
+                self.assertEqual(self.calls("curl"), [])
+
     def test_job_that_never_unloads_keeps_its_previous_job_file(self):
         previous = self.plist(WEB_LABEL).read_text()
         self.push_web_template_change()
@@ -174,6 +196,49 @@ class DeployLocalJobFilesTests(DeployLocalHarness):
         )
         self.assertEqual(self.plist(WEB_LABEL).read_text(), previous)
         self.assertNotIn("bootstrap", [call[1] for call in self.calls("launchctl")])
+
+    def assert_job_file_write_fails(self, label, step):
+        result = self.deploy()
+
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(
+            result.stderr.splitlines()[-1],
+            f"FAILED to write job file {self.plist(label)}: could not {step}.",
+        )
+        self.assertEqual(self.calls("launchctl"), [])
+
+    def test_job_template_gone_upstream_fails_deploy_naming_the_template(self):
+        self.git(self.dev, "rm", "-q", "scripts/launchd/web.plist.in")
+        upstream = self.push_change({}, "drop the web job template")
+
+        self.assert_job_file_write_fails(
+            WEB_LABEL, f"read scripts/launchd/web.plist.in at {upstream[:7]}"
+        )
+
+    def test_launch_agents_folder_that_cannot_be_created_fails_deploy(self):
+        agents = self.plist(API_LABEL).parent
+        shutil.rmtree(agents)
+        agents.write_text("not a folder\n")
+
+        self.assert_job_file_write_fails(API_LABEL, f"create {agents}")
+
+    def test_previous_job_file_that_cannot_be_kept_fails_deploy(self):
+        self.plist(WEB_LABEL).chmod(0)
+
+        self.assert_job_file_write_fails(WEB_LABEL, "keep a copy of the previous job file")
+
+    def test_job_file_that_cannot_be_replaced_fails_deploy_leaving_no_temporary_file(self):
+        # A read-only folder where the job file goes: the temporary file can't be moved into place.
+        plist = self.plist(WEB_LABEL)
+        plist.unlink()
+        plist.mkdir(mode=0o555)
+
+        self.assert_job_file_write_fails(WEB_LABEL, "replace it")
+        self.assertEqual(
+            sorted(p.name for p in plist.parent.iterdir()),
+            sorted([plist.name, self.plist(API_LABEL).name]),
+        )
+        self.assertEqual(list(plist.iterdir()), [])
 
     def test_dry_run_shows_a_changed_job_file_and_its_restart_without_writing_it(self):
         head = self.head()

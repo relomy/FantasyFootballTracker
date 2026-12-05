@@ -234,9 +234,11 @@ class DeployLocalTests(DeployLocalHarness):
         )
 
     def test_unhealthy_api_job_restarts_without_backend_changes(self):
-        # Story 14: a deploy after a node or dotnet upgrade, with no code change, brings it back.
+        # Issue #128, story 14: a deploy after a node or dotnet upgrade, with no code change,
+        # brings the API back.
         lwcr = {"stdout": "job = {\n\tstate = running\n\tproperties = needs LWCR update\n}\n"}
-        for state in (JOB_GONE, {"stdout": SPAWN_FAILED}, lwcr):
+        stopped = {"stdout": "job = {\n\tstate = not running\n}\n"}
+        for state in (JOB_GONE, {"stdout": SPAWN_FAILED}, lwcr, stopped):
             with self.subTest(state=state):
                 self.forget_calls()
                 self.fake_in_turn("launchctl print", state, JOB_GONE)
@@ -255,6 +257,42 @@ class DeployLocalTests(DeployLocalHarness):
                         *self.restart_calls(WEB_LABEL),
                     ],
                 )
+
+    def test_running_api_job_is_read_by_top_level_key_whatever_its_spacing(self):
+        nested = "\tevent triggers = {\n\t\tstate = 0\n\t\tproperties = needs LWCR update\n\t}\n"
+        for dump in ("job = {\n  state =running \n}\n", f"job = {{\n{nested}\tstate = running\n}}\n"):
+            with self.subTest(dump=dump):
+                self.forget_calls()
+                self.fake_in_turn("launchctl print", {"stdout": dump}, JOB_GONE)
+                self.fake("curl", stdout="200")
+
+                result = self.deploy()
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(SKIP_API, result.stdout)
+                self.assertEqual(result.stderr, "")
+
+    def test_api_job_state_that_cannot_be_read_warns_once_and_restarts_the_api(self):
+        garbled = {"stdout": "job = {\n\tstatus: running\n}\n"}
+        self.fake_in_turn("launchctl print", garbled, JOB_GONE, JOB_GONE, garbled)
+        # The site and its asset answer; the health check fails, so the API is diagnosed too.
+        self.fake_in_turn("curl", {"stdout": "200"}, {"stdout": "200"}, {"stdout": "502"})
+
+        result = self.deploy()
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("API job is unhealthy: restarting the API without a build", result.stdout)
+        target = self.uid_target(API_LABEL)
+        self.assertEqual(
+            result.stderr.splitlines()[:3],
+            [
+                f"WARNING: launchctl print {target} shows no top-level state field; its format may"
+                f" have changed. Treating {API_LABEL} as not running.",
+                f"FAILED {HEALTH} returned 502",
+                f"Diagnostics for {API_LABEL} (launchctl print {target}):",
+            ],
+        )
+        self.assertEqual(result.stderr.count("WARNING"), 1)
 
     def test_restart_waits_for_the_job_to_unload_before_bootstrapping(self):
         running = {"stdout": RUNNING}
