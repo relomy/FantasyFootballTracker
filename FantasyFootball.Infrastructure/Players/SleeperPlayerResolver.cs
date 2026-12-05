@@ -14,6 +14,12 @@ public sealed class SleeperPlayerResolver(
 {
     private const int MinAcceptScore = 60;
 
+    // Name-equality boosts. Suffixes (Jr./III) are ignored on both sides, so "Kenneth Walker" and
+    // "Kenneth Walker III" are one same-name collision for position/team to break (#103). A
+    // smaller extra boost rewards a suffix-exact match without letting it override position/team.
+    private const int SameNameBoost = 100;
+    private const int ExactNameBoost = 15;
+
     public async Task<PlayerDto?> ResolveByInternalId(
         string playerId,
         CancellationToken ct = default
@@ -71,7 +77,8 @@ public sealed class SleeperPlayerResolver(
             return dstMatch;
         }
 
-        var scored = ScoreCandidates(snapshot.All, cleanedName, position, desiredTeam, isDstQuery);
+        var query = new NameQuery(cleanedName, fullName.Trim(), position, desiredTeam, isDstQuery);
+        var scored = ScoreCandidates(snapshot.All, query);
         if (scored.Count == 0)
         {
             return null;
@@ -81,14 +88,7 @@ public sealed class SleeperPlayerResolver(
 
         if (best.Score < MinAcceptScore)
         {
-            var retry = RetryWithLastName(
-                snapshot,
-                cleanedName,
-                position,
-                desiredTeam,
-                isDstQuery,
-                best.Score
-            );
+            var retry = RetryWithLastName(snapshot, query, best.Score);
             if (retry is not null)
             {
                 (best, runnerUpScore) = retry.Value;
@@ -173,10 +173,7 @@ public sealed class SleeperPlayerResolver(
     /// </summary>
     private List<(PlayerLite P, int Score)> ScoreCandidates(
         IEnumerable<PlayerLite> candidates,
-        string queryName,
-        string? position,
-        string desiredTeam,
-        bool isDstQuery
+        NameQuery query
     )
     {
         var scored = new List<(PlayerLite P, int Score)>();
@@ -184,7 +181,7 @@ public sealed class SleeperPlayerResolver(
         foreach (var p in candidates)
         {
             var baseScore = ranker.Score(
-                queryName,
+                query.Name,
                 p.FullName,
                 p.Position ?? "UNK",
                 p.NflTeam ?? string.Empty
@@ -194,22 +191,15 @@ public sealed class SleeperPlayerResolver(
                 continue;
             }
 
-            scored.Add(
-                (p, baseScore + ScoreBoost(p, queryName, position, desiredTeam, isDstQuery))
-            );
+            scored.Add((p, baseScore + ScoreBoost(p, query)));
         }
 
         return scored;
     }
 
-    private static int ScoreBoost(
-        PlayerLite p,
-        string queryName,
-        string? position,
-        string desiredTeam,
-        bool isDstQuery
-    )
+    private static int ScoreBoost(PlayerLite p, NameQuery query)
     {
+        var (_, _, position, desiredTeam, isDstQuery) = query;
         int boost = 0;
 
         // prefer team match if provided
@@ -240,13 +230,28 @@ public sealed class SleeperPlayerResolver(
             }
         }
 
-        // exact name equality on the cleaned query gets a big bump
-        if (string.Equals(p.FullName, queryName, StringComparison.OrdinalIgnoreCase))
+        return boost + NameBoost(p, query);
+    }
+
+    private static int NameBoost(PlayerLite p, NameQuery query)
+    {
+        // Cheap prefix gate first: suffix stripping allocates, and this runs per candidate.
+        if (
+            string.IsNullOrEmpty(p.FullName)
+            || !p.FullName.StartsWith(query.Name, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(
+                StripSuffixes(p.FullName),
+                query.Name,
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
         {
-            boost += 100;
+            return 0;
         }
 
-        return boost;
+        return string.Equals(p.FullName, query.RawName, StringComparison.OrdinalIgnoreCase)
+            ? SameNameBoost + ExactNameBoost
+            : SameNameBoost;
     }
 
     private static bool MatchesTeam(PlayerLite p, string desiredTeam) =>
@@ -279,23 +284,20 @@ public sealed class SleeperPlayerResolver(
     /// </summary>
     private ((PlayerLite P, int Score) Best, int RunnerUpScore)? RetryWithLastName(
         PlayersSnapshot snapshot,
-        string cleanedName,
-        string? position,
-        string desiredTeam,
-        bool isDstQuery,
+        NameQuery query,
         int currentBestScore
     )
     {
-        var last = ranker.ExtractLastName(cleanedName);
+        var last = ranker.ExtractLastName(query.Name);
         if (
             string.IsNullOrWhiteSpace(last)
-            || last.Equals(cleanedName, StringComparison.OrdinalIgnoreCase)
+            || last.Equals(query.Name, StringComparison.OrdinalIgnoreCase)
         )
         {
             return null;
         }
 
-        var scoredLast = ScoreCandidates(snapshot.All, last, position, desiredTeam, isDstQuery);
+        var scoredLast = ScoreCandidates(snapshot.All, query with { Name = last });
         if (scoredLast.Count == 0)
         {
             return null;
@@ -343,4 +345,14 @@ public sealed class SleeperPlayerResolver(
 
         return string.Join(' ', tokens);
     }
+
+    /// <param name="Name">Suffix-stripped query name scored against candidates.</param>
+    /// <param name="RawName">The ESPN name as given, for the suffix-exact boost.</param>
+    private sealed record NameQuery(
+        string Name,
+        string RawName,
+        string? Position,
+        string DesiredTeam,
+        bool IsDstQuery
+    );
 }
