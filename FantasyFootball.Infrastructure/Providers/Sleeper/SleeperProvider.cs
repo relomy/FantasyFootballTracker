@@ -158,7 +158,6 @@ public sealed class SleeperProvider : IFantasyProvider
                 var tokens = new[] { r.owner_id }
                     .Concat(r.co_owners ?? Enumerable.Empty<string>())
                     .Where(oid => !string.IsNullOrWhiteSpace(oid))
-                    .Select(oid => oid)
                     .ToList();
 
                 var team = new TeamDto($"r{r.roster_id}", teamName, ownerName)
