@@ -43,6 +43,9 @@ other/
 # dotenv
 .env
 
+# npm dependencies, wherever an install lands
+node_modules/
+
 # Python bytecode from running the script tests
 __pycache__/
 

@@ -3,9 +3,10 @@
 ## Frontend verification
 
 Run `npm run verify` in `web/`. `web/scripts/verify.mjs` is the step list, and CI's Frontend job
-calls the same command, so change steps there only. It stops at the first failure and names any
-step it skips (the touched-code ratchet skips without an `origin/main` ref). It has no `dotnet`
-steps; backend checks live in CI's Backend job (see `docs/agents/dotnet-sandbox.md`).
+calls the same command, so change steps there only. It stops first if `web/node_modules` is
+missing (run `npm ci`), then at the first failure, and names any step it skips (the touched-code
+ratchet skips without an `origin/main` ref). It has no `dotnet` steps; backend checks live in CI's
+Backend job (see `docs/agents/dotnet-sandbox.md`).
 
 ## Backend correctness checks
 
@@ -89,6 +90,12 @@ A deploy behaviour change updates these tests in the same diff, test first.
 Every file in `docs/adr/` has a unique numeric prefix, so `ADR-NNNN` citations are unambiguous. CI's
 Token budget job runs `sh scripts/check-adr-numbers.sh`, which fails when two ADR files share a
 prefix. Run it locally after adding an ADR; take the next free number from the highest existing one.
+
+## Glossary headings
+
+A `GLOSSARY.md` entry opens with its domain term in bold; code names stay out of that heading. The
+same CI job runs `sh scripts/check-glossary.sh`, which fails on a term heading holding a code span.
+Run it locally after editing the glossary.
 
 ## Token budget
 
