@@ -34,6 +34,31 @@ function mineChips(o: PlayerOwnership, meta: LeagueMetaMap, mine: MineTest) {
   });
 }
 
+/** Trending says the player is rostered in at least one league. */
+function rosteredSomewhere(d: TrendingPlayer): boolean {
+  return (d.ownership?.ownedIn.length ?? 0) > 0;
+}
+
+/** One row per candidate on my Viewing-as team; `owns[i]` belongs to `candidates[i]`. */
+function rowsOnMyTeam(
+  candidates: TrendingPlayer[],
+  owns: { data?: PlayerOwnership }[],
+  meta: LeagueMetaMap,
+  mine: MineTest,
+): TrendingRow[] {
+  const rows: TrendingRow[] = [];
+  for (const [i, c] of candidates.entries()) {
+    const data = owns[i]?.data;
+    if (data?.ownerships.some(mine))
+      rows.push({
+        player: c.player,
+        delta: { count: c.activityCount, dir: "drop" },
+        chips: mineChips(data, meta, mine),
+      });
+  }
+  return rows;
+}
+
 type Checks = {
   loading: boolean;
   failed: boolean;
@@ -70,21 +95,9 @@ export function BeingDropped({
   leagues: ConfiguredLeague[];
 }) {
   const { teams, rosters } = useViewingAsTeams(leagues);
-  const mine = mineTest(teams);
-  const candidates = drops
-    .filter((d) => (d.ownership?.ownedIn.length ?? 0) > 0)
-    .slice(0, MAX_CHECKED);
+  const candidates = drops.filter(rosteredSomewhere).slice(0, MAX_CHECKED);
   const owns = useOwnershipFor(candidates.map((c) => c.player.playerId));
-  const rows: TrendingRow[] = [];
-  candidates.forEach((c, i) => {
-    const data = owns[i]?.data;
-    if (data?.ownerships.some(mine))
-      rows.push({
-        player: c.player,
-        delta: { count: c.activityCount, dir: "drop" },
-        chips: mineChips(data, meta, mine),
-      });
-  });
+  const rows = rowsOnMyTeam(candidates, owns, meta, mineTest(teams));
   const checks = {
     loading: [...owns, ...rosters].some((q) => q.isLoading),
     failed: [...owns, ...rosters].some((q) => q.isError),
