@@ -24,11 +24,14 @@ public sealed class SleeperPlayerResolver(
     // - TeamMatchBoost + PositionMatchBoost < MatchConfidencePolicy.MinMargin <= that sum plus
     //   ExactNameBoost: namesakes separated by metadata alone stay Low (#21); a suffix-exact name
     //   backed by both team and position is confident.
-    // NamesakeBase exceeds any non-namesake score (ranker max 128 plus every boost below).
-    private const int NamesakeBase = 200;
+    // NamesakeBase exceeds any non-namesake score (FuzzyPlayerSearchRanker.MaxScore plus every
+    // boost below).
+    internal const int NamesakeBase = 200;
     internal const int ExactNameBoost = 5;
     internal const int TeamMatchBoost = 8;
     internal const int PositionMatchBoost = 7;
+    internal const int DstDefBoost = 25;
+    internal const int DstTeamBoost = 12;
 
     public async Task<PlayerDto?> ResolveByInternalId(
         string playerId,
@@ -204,8 +207,8 @@ public sealed class SleeperPlayerResolver(
                 continue;
             }
 
-            var nameScore = NamesakeScore(p, query) ?? rankerScore;
-            scored.Add(new Scored(p, nameScore + ScoreBoost(p, query), rankerScore));
+            var baseScore = NamesakeScore(p, query) ?? rankerScore;
+            scored.Add(new Scored(p, baseScore + ScoreBoost(p, query), rankerScore));
         }
 
         return scored;
@@ -235,12 +238,12 @@ public sealed class SleeperPlayerResolver(
         // Sleeper uses DEF; ESPN sends DST. Reward DEF when searching DST.
         if (isDstQuery && string.Equals(p.Position, "DEF", StringComparison.OrdinalIgnoreCase))
         {
-            boost += 25;
+            boost += DstDefBoost;
 
             // If we also have team, give another nudge so the correct city/franchise wins
             if (MatchesTeam(p, desiredTeam))
             {
-                boost += 12;
+                boost += DstTeamBoost;
             }
         }
 

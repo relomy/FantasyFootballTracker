@@ -123,6 +123,58 @@ public sealed class SleeperPlayerResolverTests : IAsyncLifetime
     }
 
     [Fact]
+    public void Namesake_base_exceeds_any_non_namesake_score()
+    {
+        // The ranker really can reach its declared max...
+        Assert.Equal(
+            FuzzyPlayerSearchRanker.MaxScore,
+            new FuzzyPlayerSearchRanker().Score(BaseName, BaseName, "RB", "KC")
+        );
+        // ...and no non-namesake, even with every boost, reaches a namesake's floor.
+        Assert.True(
+            SleeperPlayerResolver.NamesakeBase
+                > FuzzyPlayerSearchRanker.MaxScore
+                    + SleeperPlayerResolver.TeamMatchBoost
+                    + SleeperPlayerResolver.PositionMatchBoost
+                    + SleeperPlayerResolver.DstDefBoost
+                    + SleeperPlayerResolver.DstTeamBoost
+        );
+    }
+
+    public static TheoryData<string, bool> SuffixDirections()
+    {
+        var data = new TheoryData<string, bool>();
+        foreach (var suffix in Suffixes)
+        {
+            data.Add(suffix, true);
+            data.Add(suffix, false);
+        }
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(SuffixDirections))]
+    public async Task Namesake_matching_team_position_and_exact_suffix_resolves_high(
+        string suffix,
+        bool espnSuffixed
+    )
+    {
+        // The decoy is an active namesake that matches neither team nor position, so the margin
+        // is exactly ExactNameBoost + TeamMatchBoost + PositionMatchBoost: the learn boundary.
+        var suffixed = $"{BaseName} {suffix}";
+        var espnName = espnSuffixed ? suffixed : BaseName;
+        var otherName = espnSuffixed ? BaseName : suffixed;
+        await LoadAsync(Payload((Target, espnName, "RB", "KC"), (Decoy, otherName, "WR", "BUF")));
+
+        var match = await _resolver.ResolveByNameAndMeta(espnName, "RB", "KC");
+
+        Assert.NotNull(match);
+        Assert.Equal(Target, match.Player.PlayerId);
+        Assert.Equal(MatchConfidence.High, match.Confidence);
+    }
+
+    [Fact]
     public async Task Suffixed_espn_name_resolves_to_suffixed_player_not_suffixless_namesake()
     {
         await LoadAsync(KennethWalkerPayload);
