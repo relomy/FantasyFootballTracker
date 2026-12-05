@@ -78,7 +78,7 @@ public sealed class LeagueRosterSnapshotLeague
             leagueId,
             leagueId,
             Array.Empty<TeamWithPlayersDto>(),
-            dataComplete: true,
+            dataComplete: false, // unread: AvailabilityOf checks availability first
             dataAvailable: false
         );
 

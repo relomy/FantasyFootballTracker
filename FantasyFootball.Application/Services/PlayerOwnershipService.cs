@@ -68,17 +68,17 @@ public sealed class PlayerOwnershipService(
     ) =>
         availability switch
         {
-            LeagueAvailability.Owned owned => new PlayerOwnershipEntryDto(
+            LeagueAvailability.Owned { Team.Team: var team } => new PlayerOwnershipEntryDto(
                 Provider: league.Provider,
                 LeagueId: league.LeagueId,
                 LeagueName: league.LeagueName,
-                TeamId: owned.Team.Team.TeamId,
-                TeamName: owned.Team.Team.Name,
-                OwnerName: owned.Team.Team.Owner
+                TeamId: team.TeamId,
+                TeamName: team.Name,
+                OwnerName: team.Owner
             )
             {
-                OwnedByMe = _matcher.IsOwnedByMe(league.Provider, owned.Team.Team),
-                OwnerIdentityTokens = owned.Team.Team.OwnerIdentityTokens,
+                OwnedByMe = _matcher.IsOwnedByMe(league.Provider, team),
+                OwnerIdentityTokens = team.OwnerIdentityTokens,
             },
             LeagueAvailability.Free => TeamlessEntry(league, dataIncomplete: false),
             LeagueAvailability.Unknown => TeamlessEntry(league, dataIncomplete: true),

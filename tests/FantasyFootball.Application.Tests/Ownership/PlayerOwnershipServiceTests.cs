@@ -321,6 +321,7 @@ public sealed class PlayerOwnershipServiceTests
 
     [Theory]
     [InlineData(PlayerId, 0)] // Owned
+    [InlineData("other", 0)] // Free
     [InlineData("other", 2)] // Unknown, reason Incomplete roster: the league still loaded
     public async Task Loaded_league_whose_teams_miss_the_identity_logs_the_mismatch(
         string rosteredId,
