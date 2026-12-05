@@ -26,48 +26,65 @@ public static class QualifiedNameResolver
         }
 
         var position = text.Lines.GetPosition(linePosition);
-        var token = root.FindToken(position);
+        return NameOf(root.FindToken(position).Parent, fileName);
+    }
 
+    /// <summary>
+    /// The qualified name of every member declared in the file, measured by S1541 or not, so
+    /// the ratchet can tell a member that fell to complexity 1 from one that was removed.
+    /// </summary>
+    public static IReadOnlySet<string> DeclaredNames(string sourceText, string fileName)
+    {
+        var root = CSharpSyntaxTree.ParseText(sourceText).GetRoot();
+        var names = root.DescendantNodes()
+            .Where(node => MemberName(node) is not null)
+            .Select(node => NameOf(node, fileName))
+            .ToHashSet(StringComparer.Ordinal);
+        if (root.ChildNodes().OfType<GlobalStatementSyntax>().Any())
+        {
+            names.Add($"{FileToken(fileName)}.$TopLevelStatements");
+        }
+
+        return names;
+    }
+
+    private static string? MemberName(SyntaxNode node) =>
+        node switch
+        {
+            LocalFunctionStatementSyntax lf => lf.Identifier.Text,
+            MethodDeclarationSyntax m => m.Identifier.Text,
+            ConstructorDeclarationSyntax c => $"{c.Identifier.Text}()",
+            DestructorDeclarationSyntax d => $"~{d.Identifier.Text}()",
+            OperatorDeclarationSyntax op => $"operator {op.OperatorToken.Text}",
+            ConversionOperatorDeclarationSyntax conv => $"operator {conv.Type}",
+            IndexerDeclarationSyntax => "this[]",
+            PropertyDeclarationSyntax p => p.Identifier.Text,
+            AccessorDeclarationSyntax acc => acc.Keyword.Text,
+            _ => null,
+        };
+
+    private static string NameOf(SyntaxNode? start, string fileName)
+    {
         var memberNames = new List<string>();
         var typeNames = new List<string>();
         string? namespaceName = null;
 
-        for (var current = token.Parent; current is not null; current = current.Parent)
+        for (var current = start; current is not null; current = current.Parent)
         {
             switch (current)
             {
-                case LocalFunctionStatementSyntax lf:
-                    memberNames.Insert(0, lf.Identifier.Text);
-                    break;
-                case MethodDeclarationSyntax m:
-                    memberNames.Insert(0, m.Identifier.Text);
-                    break;
-                case ConstructorDeclarationSyntax c:
-                    memberNames.Insert(0, $"{c.Identifier.Text}()");
-                    break;
-                case DestructorDeclarationSyntax d:
-                    memberNames.Insert(0, $"~{d.Identifier.Text}()");
-                    break;
-                case OperatorDeclarationSyntax op:
-                    memberNames.Insert(0, $"operator {op.OperatorToken.Text}");
-                    break;
-                case ConversionOperatorDeclarationSyntax conv:
-                    memberNames.Insert(0, $"operator {conv.Type}");
-                    break;
-                case IndexerDeclarationSyntax:
-                    memberNames.Insert(0, "this[]");
-                    break;
-                case PropertyDeclarationSyntax p:
-                    memberNames.Insert(0, p.Identifier.Text);
-                    break;
-                case AccessorDeclarationSyntax acc:
-                    memberNames.Insert(0, acc.Keyword.Text);
-                    break;
                 case TypeDeclarationSyntax t:
                     typeNames.Insert(0, t.Identifier.Text);
                     break;
                 case BaseNamespaceDeclarationSyntax ns:
                     namespaceName = ns.Name.ToString();
+                    break;
+                default:
+                    if (MemberName(current) is { } member)
+                    {
+                        memberNames.Insert(0, member);
+                    }
+
                     break;
             }
         }
