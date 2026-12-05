@@ -21,9 +21,7 @@ public sealed class RosterOwnedByMeApiTests
         );
         var client = factory.CreateClient();
 
-        var roster = await client.GetFromJsonAsync<JsonElement>(
-            "/api/leagues/sleeper/123/roster"
-        );
+        var roster = await client.GetFromJsonAsync<JsonElement>("/api/leagues/sleeper/123/roster");
 
         return roster.GetProperty("teams")[0].GetProperty("team");
     }
