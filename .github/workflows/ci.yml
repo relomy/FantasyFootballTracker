@@ -17,6 +17,9 @@ jobs:
       - name: Check every tracked file
         run: sh scripts/check-token-budget.sh --tracked
 
+      - name: Check ADR numbers are unique
+        run: sh scripts/check-adr-numbers.sh
+
       - name: Test checker behavior
         run: python3 -m unittest tests.token_budget_checker_tests
 

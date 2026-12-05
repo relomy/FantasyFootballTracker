@@ -22,7 +22,7 @@ belongs in a check, not here. Each rule cites its source: a PR, an ADR or a repo
   "Availability"]
 - **Empty states name their cause.** UI copy separates truly none, not configured, failed and
   can't tell. [#83]
-- **Owned-by-me `false` is neutral.** It never renders or reasons as "not your team". [ADR 0003
+- **Owned-by-me `false` is neutral.** It never renders or reasons as "not your team". [ADR 0005
   Consequences; GLOSSARY.md "Owned-by-me"]
 - **Partial answers degrade visibly.** Leagues that could not be checked leave the denominator and
   appear as an unavailable count; a stale cache result carries a stale indicator. [GLOSSARY.md
@@ -37,7 +37,7 @@ belongs in a check, not here. Each rule cites its source: a PR, an ADR or a repo
 
 - **Providers surface, services decide.** Provider code exposes native data (identity tokens,
   rosters); ownership and "is this mine" decisions live in one application seam. Never infer
-  identity from team order, display names or the first configured team. [ADR 0003 Decision 1-2]
+  identity from team order, display names or the first configured team. [ADR 0005 Decision 1-2]
 - **Failure semantics follow the ADR.** A change to how an ADR-governed path fails (a new status
   code, a newly thrown case) updates that ADR in the same change. [ADR 0004; docs/agents/domain.md]
 - **Sequence over flags.** Follow ADR 0002 Decision 6 beyond the crosswalk: one operator controls

@@ -11,7 +11,7 @@ namespace FantasyFootball.Application.Configuration;
 /// </code>
 ///
 /// ESPN identity is derived from the existing <c>Espn.Swid</c> credential, so there is no
-/// <c>MyTeams.espn</c> entry for v1. See docs/adr/0003.
+/// <c>MyTeams.espn</c> entry for v1. See docs/adr/0005.
 /// </summary>
 public sealed class MyTeamsOptions
 {

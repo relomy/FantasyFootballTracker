@@ -106,7 +106,7 @@ Keeping *map* and *resolve* separate avoids two things both being called a "reso
 these are a `user_id` or a `username` (a team surfaces both for its owner and each co-owner); for
 ESPN it is an owner `SWID`. Tokens are *surfaced* by providers on the team projection (`TeamDto`) and
 never interpreted there — the ownership service is the only place that compares them. See
-`docs/adr/0003`.
+`docs/adr/0005`.
 
 **Owned-by-me** — the state in which the caller's configured identity for a provider matches one of a
 team's **owner identity tokens**. The caller's identity is configured for Sleeper (`MyTeams.sleeper`,
