@@ -30,9 +30,42 @@ fakes = Path(__file__).resolve().parent
 name = Path(__file__).name
 with open(fakes / "calls.jsonl", "a") as log:
     log.write(json.dumps({{"tool": name, "args": sys.argv[1:], "cwd": os.getcwd()}}) + "\\n")
-config = json.loads((fakes / "config.json").read_text()).get(name, {{}})
+configs = json.loads((fakes / "config.json").read_text())
+# A "<tool> <subcommand>" entry overrides the tool's entry. A list answers its calls in turn,
+# repeating its last answer.
+key = f"{{name}} {{sys.argv[1]}}" if len(sys.argv) > 1 else name
+key = key if key in configs else name
+config = configs.get(key, {{}})
+if isinstance(config, list):
+    counts_file = fakes / "counts.json"
+    counts = json.loads(counts_file.read_text()) if counts_file.exists() else {{}}
+    config = config[min(counts.get(key, 0), len(config) - 1)]
+    counts[key] = counts.get(key, 0) + 1
+    counts_file.write_text(json.dumps(counts))
 sys.stdout.write(config.get("stdout", ""))
+sys.stderr.write(config.get("stderr", ""))
 sys.exit(config.get("exit", 0))
+"""
+
+# launchctl print answers: a job that is not registered, one running, one that failed to spawn.
+JOB_GONE = {"stderr": "Could not find service in domain for user gui\n", "exit": 113}
+RUNNING = "gui/501/job = {\n\tstate = running\n}\n"
+# Shaped like launchctl print for the #124 failure: top-level fields are tab-indented.
+SPAWN_FAILED = """gui/501/com.relomy.fantasyfootball-web = {
+\tactive count = 0
+\tstate = spawn failed
+
+\tprogram = /opt/homebrew/bin/node
+\tstdout path = /dev/null
+\tstderr path = /dev/null
+
+\tevent triggers = {
+\t\tstate = 0
+\t}
+
+\tlast exit code = 78: EX_CONFIG
+\tproperties = needs LWCR update | managed LWCR
+}
 """
 
 SEED_FILES = {
@@ -57,7 +90,8 @@ class DeployLocalTests(unittest.TestCase):
         )
         self.fakes = root / "fakes"
         self.fakes.mkdir()
-        self.config = {}
+        # By default a job unloads as soon as it is booted out.
+        self.config: dict[str, dict | list] = {"launchctl print": JOB_GONE}
         self.save_config()
         for tool in FAKED_TOOLS:
             path = self.fakes / tool
@@ -101,8 +135,14 @@ class DeployLocalTests(unittest.TestCase):
         self.git(self.dev, "push", "-q", "origin", "HEAD:main")
         return self.git(self.dev, "rev-parse", "HEAD")
 
-    def fake(self, tool, *, stdout="", exit=0):
-        self.config[tool] = {"stdout": stdout, "exit": exit}
+    def fake(self, tool, *, stdout="", stderr="", exit=0):
+        """Set how a tool, or one subcommand of it ("launchctl print"), answers every call."""
+        self.config[tool] = {"stdout": stdout, "stderr": stderr, "exit": exit}
+        self.save_config()
+
+    def fake_in_turn(self, tool, *answers):
+        """Answer successive calls with these answers in order, then repeat the last."""
+        self.config[tool] = list(answers)
         self.save_config()
 
     def save_config(self):
@@ -138,6 +178,25 @@ class DeployLocalTests(unittest.TestCase):
     def uid_target(self, label):
         return f"gui/{os.getuid()}/{label}"
 
+    def restart_calls(self, label):
+        """launchctl calls of one restart whose job unloads at once: bootout, wait, bootstrap."""
+        return [
+            ["launchctl", "bootout", self.uid_target(label)],
+            ["launchctl", "print", self.uid_target(label)],
+            ["launchctl", "bootstrap", f"gui/{os.getuid()}", str(self.plist(label))],
+        ]
+
+    def plist(self, label):
+        return self.home / "Library" / "LaunchAgents" / f"{label}.plist"
+
+    def dry_run_restart(self, label):
+        target = self.uid_target(label)
+        return [
+            f"[dry-run] launchctl bootout {target}",
+            f"[dry-run] wait up to 30s until launchctl print {target} finds no job",
+            f"[dry-run] launchctl bootstrap gui/{os.getuid()} {self.plist(label)}",
+        ]
+
     def test_dry_run_with_nothing_upstream_prints_each_step_and_runs_no_tool(self):
         head = self.head()
 
@@ -150,7 +209,7 @@ class DeployLocalTests(unittest.TestCase):
                 f"[dry-run] git pull --ff-only (comparing {head[:7]} with upstream {head[:7]})",
                 "web/package-lock.json unchanged: skipping npm ci",
                 "No backend changes: skipping API build and restart",
-                f"[dry-run] launchctl kickstart -k {self.uid_target(WEB_LABEL)}",
+                *self.dry_run_restart(WEB_LABEL),
                 f"[dry-run] smoke check {SITE} and {HEALTH}",
             ],
         )
@@ -173,8 +232,8 @@ class DeployLocalTests(unittest.TestCase):
                 f"[dry-run] git pull --ff-only (comparing {head[:7]} with upstream {upstream[:7]})",
                 "[dry-run] npm ci",
                 "[dry-run] dotnet build FantasyFootball.Api",
-                f"[dry-run] launchctl kickstart -k {self.uid_target(API_LABEL)}",
-                f"[dry-run] launchctl kickstart -k {self.uid_target(WEB_LABEL)}",
+                *self.dry_run_restart(API_LABEL),
+                *self.dry_run_restart(WEB_LABEL),
                 f"[dry-run] smoke check {SITE} and {HEALTH}",
             ],
         )
@@ -225,7 +284,7 @@ class DeployLocalTests(unittest.TestCase):
         self.assertEqual(
             self.calls(),
             [
-                ["launchctl", "kickstart", "-k", self.uid_target(WEB_LABEL)],
+                *self.restart_calls(WEB_LABEL),
                 ["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", SITE],
                 ["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", HEALTH],
             ],
@@ -250,8 +309,8 @@ class DeployLocalTests(unittest.TestCase):
             [
                 ["npm", "ci"],
                 ["dotnet", "build", "FantasyFootball.Api"],
-                ["launchctl", "kickstart", "-k", self.uid_target(API_LABEL)],
-                ["launchctl", "kickstart", "-k", self.uid_target(WEB_LABEL)],
+                *self.restart_calls(API_LABEL),
+                *self.restart_calls(WEB_LABEL),
             ],
         )
         npm = next(e for e in self.call_entries() if e["tool"] == "npm")
@@ -268,8 +327,72 @@ class DeployLocalTests(unittest.TestCase):
         self.assertIn("No backend changes: skipping API build and restart", result.stdout)
         self.assertEqual(
             self.calls("launchctl", "npm", "dotnet"),
-            [["launchctl", "kickstart", "-k", self.uid_target(WEB_LABEL)]],
+            self.restart_calls(WEB_LABEL),
         )
+
+    def test_restart_waits_for_the_job_to_unload_before_bootstrapping(self):
+        self.fake_in_turn("launchctl print", {"stdout": RUNNING}, {"stdout": RUNNING}, JOB_GONE)
+        self.fake("curl", stdout="200")
+
+        result = self.deploy()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        target = self.uid_target(WEB_LABEL)
+        self.assertEqual(
+            self.calls("launchctl", "sleep"),
+            [
+                ["launchctl", "bootout", target],
+                ["launchctl", "print", target],
+                ["sleep", "1"],
+                ["launchctl", "print", target],
+                ["sleep", "1"],
+                ["launchctl", "print", target],
+                ["launchctl", "bootstrap", f"gui/{os.getuid()}", str(self.plist(WEB_LABEL))],
+            ],
+        )
+
+    def test_job_that_never_unloads_fails_deploy_without_bootstrapping(self):
+        self.fake("launchctl print", stdout=RUNNING)
+
+        result = self.deploy()
+
+        self.assertEqual(result.returncode, 1)
+        target = self.uid_target(WEB_LABEL)
+        self.assertEqual(
+            result.stderr.splitlines(),
+            [
+                f"FAILED {WEB_LABEL} still registered 30s after bootout.",
+                f"Check launchctl print {target}, then re-run this script.",
+            ],
+        )
+        self.assertEqual(self.calls("launchctl").count(["launchctl", "print", target]), 30)
+        self.assertEqual(self.calls("sleep"), [["sleep", "1"]] * 29)
+        self.assertEqual(self.calls("launchctl", "curl")[-1], ["launchctl", "print", target])
+
+    def test_job_not_registered_is_still_bootstrapped(self):
+        self.fake("launchctl bootout", stderr="Boot-out failed: 3: No such process\n", exit=3)
+        self.fake("curl", stdout="200")
+
+        result = self.deploy()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.calls("launchctl"), self.restart_calls(WEB_LABEL))
+
+    def test_failed_bootstrap_fails_deploy_naming_the_job_file(self):
+        self.fake("launchctl bootstrap", stderr="Bootstrap failed: 5: Input/output error\n", exit=5)
+
+        result = self.deploy()
+
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(
+            result.stderr.splitlines(),
+            [
+                "Bootstrap failed: 5: Input/output error",
+                f"FAILED to register {WEB_LABEL} from {self.plist(WEB_LABEL)};"
+                " the job is not running.",
+            ],
+        )
+        self.assertEqual(self.calls("curl"), [])
 
     def test_failed_api_build_stops_deploy_before_any_restart(self):
         self.push_change({"FantasyFootball.Api/Program.cs": "// broken\n"}, "api change")
@@ -281,13 +404,51 @@ class DeployLocalTests(unittest.TestCase):
         self.assertIn("error CS1002", result.stdout)
         self.assertEqual(self.calls("launchctl", "curl"), [])
 
+    def test_spawn_failure_fails_deploy_with_diagnostics_for_that_job_only(self):
+        # #124: the job is re-registered, but launchd still cannot spawn its program.
+        self.fake_in_turn("launchctl print", JOB_GONE, {"stdout": SPAWN_FAILED})
+        self.fake("curl", stdout="000")
+
+        result = self.deploy()
+
+        self.assertEqual(result.returncode, 1)
+        target = self.uid_target(WEB_LABEL)
+        self.assertEqual(
+            result.stderr.splitlines(),
+            [
+                f"FAILED {SITE} returned 000",
+                f"Diagnostics for {WEB_LABEL} (launchctl print {target}):",
+                "  state = spawn failed",
+                "  last exit code = 78: EX_CONFIG",
+                "  properties = needs LWCR update | managed LWCR",
+                "  log: no log file (stdout path = /dev/null)",
+                "Likely fix: launchd could not start the job's program, as after a Homebrew node or"
+                " dotnet upgrade. Re-run scripts/deploy-local.sh to re-register it; if it fails"
+                f" again, check the program path in {self.plist(WEB_LABEL)}.",
+            ],
+        )
+        self.assertEqual(
+            self.calls("launchctl")[-1:], [["launchctl", "print", target]], "diagnosed once"
+        )
+        self.assertNotIn(API_LABEL, result.stdout + result.stderr)
+
     def test_smoke_check_failure_reports_status_after_retrying(self):
         self.fake("curl", stdout="502")
 
         result = self.deploy()
 
         self.assertEqual(result.returncode, 1)
-        self.assertEqual(result.stderr.splitlines(), [f"FAILED {SITE} returned 502"])
+        # The default fake reports the job gone, as if it unloaded after failing.
+        self.assertEqual(
+            result.stderr.splitlines(),
+            [
+                f"FAILED {SITE} returned 502",
+                f"Diagnostics for {WEB_LABEL} (launchctl print {self.uid_target(WEB_LABEL)}):",
+                "  state: not registered (launchctl print found no job)",
+                "Likely fix: re-run scripts/deploy-local.sh to register it from"
+                f" {self.plist(WEB_LABEL)}.",
+            ],
+        )
         self.assertEqual(
             self.calls("curl"),
             [["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", SITE]] * 30,
@@ -300,7 +461,36 @@ class DeployLocalTests(unittest.TestCase):
         result = self.deploy()
 
         self.assertEqual(result.returncode, 1)
-        self.assertEqual(result.stderr.splitlines(), [f"FAILED {SITE} returned no response"])
+        self.assertEqual(result.stderr.splitlines()[0], f"FAILED {SITE} returned no response")
+
+    def test_failing_health_check_diagnoses_the_api_with_its_log_tail(self):
+        log = self.home / "api.log"
+        log.write_text("".join(f"line {n}\n" for n in range(1, 26)))
+        api_state = (
+            f"{API_LABEL} = {{\n\tstate = running\n\tstdout path = {log}\n"
+            f"\tstderr path = {log}\n\tlast exit code = (never exited)\n}}\n"
+        )
+        self.fake_in_turn("launchctl print", JOB_GONE, {"stdout": api_state})
+        self.fake_in_turn("curl", {"stdout": "200"}, {"stdout": "502"})
+
+        result = self.deploy()
+
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(
+            result.stderr.splitlines(),
+            [
+                f"FAILED {HEALTH} returned 502",
+                f"Diagnostics for {API_LABEL} (launchctl print {self.uid_target(API_LABEL)}):",
+                "  state = running",
+                "  last exit code = (never exited)",
+                "  properties = (not reported)",
+                f"  log: last 20 lines of {log}:",
+                *(f"    line {n}" for n in range(6, 26)),
+                "Likely fix: find the cause in the log above, fix it, then re-run"
+                " scripts/deploy-local.sh.",
+            ],
+        )
+        self.assertNotIn(WEB_LABEL, result.stderr)
 
 
 if __name__ == "__main__":

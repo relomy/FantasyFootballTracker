@@ -58,3 +58,14 @@ refuses and how to stop and restart the API around it.
 
 Run `scripts/deploy-local.sh` from the live checkout; `--help` lists its flags and steps. The
 live checkout lags `origin/main` until someone deploys, so a merged PR is not live yet.
+
+Deploy restarts an agent by unregistering it (`launchctl bootout`), waiting until launchd has
+dropped it, then registering it again (`launchctl bootstrap`); it never uses `kickstart`.
+Re-registering clears the stale registration a Homebrew node or dotnet upgrade leaves behind
+(`spawn failed`, `last exit code = 78: EX_CONFIG`, `needs LWCR update`; #124), so re-running
+deploy is the fix for it. To restart an agent by hand, use the same two commands.
+
+When a smoke check fails, deploy exits non-zero and prints, for the failed agent only, its
+`launchctl print` state, last exit code and properties, the tail of its log file, and a likely
+fix. A failing site check points at the web agent; a failing `/api/health` at the API agent.
+An agent logging to `/dev/null` shows `no log file` instead of a tail.
