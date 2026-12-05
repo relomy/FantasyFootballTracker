@@ -96,7 +96,7 @@ function readBlock(file, bytes, diagnostic) {
   if (diagnostic.code !== COMPLEXITY_CODE) {
     // Parse errors carry no code.
     const what = diagnostic.code ? `unexpected ${diagnostic.code}` : 'could not parse'
-    throw new Error(`${file}: oxlint ${what}: ${diagnostic.message} ${spanText(diagnostic)}`)
+    throw new Error(`${file}: oxlint ${what}: ${diagnostic.message} ${describeSpan(diagnostic)}`)
   }
 
   const match = COMPLEXITY_MESSAGE.exec(diagnostic.message)
@@ -128,7 +128,7 @@ function positionAt(file, bytes, offset) {
   return { line: before.split('\n').length, column: before.length - lineStart + 1 }
 }
 
-function spanText(diagnostic) {
+function describeSpan(diagnostic) {
   const span = diagnostic.labels?.[0]?.span
   return span ? `(line ${span.line}, column ${span.column})` : ''
 }

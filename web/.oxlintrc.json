@@ -9,7 +9,7 @@
     "react/exhaustive-deps": "warn",
     "react/only-export-components": ["error", { "allowConstantExport": true }],
     // Not in today's ESLint set; the react plugin's correctness category adds it, and it flags
-    // useRecents. Adopting it is a behaviour change, left to the ts-standard step (#158).
+    // src/features/player-search/useRecents.ts. Adopting it is a behaviour change, left to #158.
     "react/set-state-in-effect": "off",
     "eslint/no-restricted-properties": [
       "error",
