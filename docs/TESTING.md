@@ -30,7 +30,8 @@ another version.
 `Directory.Build.props` applies nullable analysis, the .NET 10.0 analysis wave, and the pinned
 SonarAnalyzer package to every project, including tests and complexity tooling. Nullable warnings
 fail builds. BannedApiAnalyzers fails builds (RS0030) on symbols listed in `BannedSymbols.txt`
-(string-built `ProcessStartInfo` arguments; use `ArgumentList`). `.editorconfig` additionally enforces these correctness diagnostics as errors:
+(string-built `ProcessStartInfo` arguments; use `ArgumentList`). `.editorconfig` additionally
+enforces these correctness diagnostics as errors:
 
 | Diagnostic | Defect checked |
 | --- | --- |
