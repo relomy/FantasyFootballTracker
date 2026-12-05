@@ -30,6 +30,30 @@ Agents keep the live checkout on `main` and leave these edits in place: no `git 
 `checkout -- <file>` or commit there. Doing any of those drops the edits and breaks hosting.
 Do feature work in a worktree.
 
+## Host data files
+
+The API keeps its state in `FantasyFootball.Api/data/` in the live checkout (gitignored).
+`dotnet run` starts in the project directory, so both path sources land there:
+`PlayersStore:Directory` (`./data`, relative to the working directory) and
+`IAppDataPathProvider` (`<ContentRoot>/data`).
+
+| File | Contents |
+| --- | --- |
+| `players-nfl.json.gz`, `players-nfl.meta.json` | Sleeper players snapshot and its fetch metadata |
+| `espn/espn-xwalk.json` | Learned ESPN→Sleeper crosswalk: ESPN id → internal id |
+| `espn/leagues/<season>-<leagueId>-website.json` | Cached ESPN league responses |
+
+Agents may read these, with care:
+
+- `players-nfl.json.gz` is a large gzip snapshot: query it with `gzip -dc ... | jq`, never open
+  it whole. A refresh deletes it and moves a `.tmp` file into place, so it can briefly be missing.
+- The other files are rewritten in place while the API runs, so a read can catch a partial write;
+  retry before treating invalid JSON as corruption.
+
+Do not edit them, with one exception: remove a wrong learned crosswalk entry with
+`scripts/xwalk-remove.sh <espnId>` from the live checkout. It needs jq; `--help` lists when it
+refuses and how to stop and restart the API around it.
+
 ## Deploying
 
 Run `scripts/deploy-local.sh` from the live checkout; `--help` lists its flags and steps. The
