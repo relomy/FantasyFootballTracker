@@ -14,6 +14,12 @@ namespace FantasyFootball.Infrastructure.Players;
 /// </summary>
 public sealed class FuzzyPlayerSearchRanker : IPlayerSearchRanker
 {
+    /// <summary>
+    /// Highest score <see cref="Score"/> can return: exact name (100) + active (15) + not FA (5)
+    /// + primary fantasy position (8).
+    /// </summary>
+    internal const int MaxScore = 100 + 15 + 5 + 8;
+
     private static readonly HashSet<string> IdpOrDef = new(StringComparer.OrdinalIgnoreCase)
     {
         "DL",
