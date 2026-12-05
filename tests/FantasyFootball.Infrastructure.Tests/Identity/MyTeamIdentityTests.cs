@@ -188,11 +188,6 @@ public sealed class MyTeamIdentityTests
         return (sut, http, handler);
     }
 
-    private sealed class FakeFactory(HttpClient http) : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => http;
-    }
-
     private sealed class FakeClock : TimeProvider
     {
         private DateTimeOffset _now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);

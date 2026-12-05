@@ -72,11 +72,6 @@ file sealed class FakePlayersCatalog(Dictionary<string, PlayerLite> seed) : IPla
 
 public class SleeperProviderTests
 {
-    private sealed class SingleClientFactory(HttpClient http) : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => http;
-    }
-
     private static (
         SleeperProvider sut,
         StubHttpMessageHandler stub,
@@ -289,7 +284,7 @@ public class SleeperProviderTests
         var identity = new MyTeamIdentity(
             Options.Create(new MyTeamsOptions { Sleeper = "made_up_handle" }),
             Options.Create(new EspnOptions { EspnS2 = "x", Swid = "" }),
-            new SingleClientFactory(http),
+            new FakeFactory(http),
             NullLoggerFactory.Instance,
             TimeProvider.System
         );
