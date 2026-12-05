@@ -2,6 +2,8 @@ using FantasyFootball.Application.Players;
 using FantasyFootball.Infrastructure.Players;
 using Xunit;
 
+namespace FantasyFootball.Infrastructure.Tests.Players;
+
 public sealed class FuzzyPlayerSearchRankerTests
 {
     private readonly FuzzyPlayerSearchRanker _ranker;
@@ -99,8 +101,7 @@ public sealed class FuzzyPlayerSearchRankerTests
         string team
     )
     {
-        var s = _ranker.Score(q, name, pos, team);
-        Assert.True(s > 0);
+        AssertScoresPositive(q, name, pos, team);
     }
 
     [Theory]
@@ -122,8 +123,7 @@ public sealed class FuzzyPlayerSearchRankerTests
         string team
     )
     {
-        var s = _ranker.Score(q, name, pos, team);
-        Assert.True(s > 0);
+        AssertScoresPositive(q, name, pos, team);
     }
 
     [Fact]
@@ -162,6 +162,11 @@ public sealed class FuzzyPlayerSearchRankerTests
         string pos,
         string team
     )
+    {
+        AssertScoresPositive(q, name, pos, team);
+    }
+
+    private void AssertScoresPositive(string q, string name, string pos, string team)
     {
         var s = _ranker.Score(q, name, pos, team);
         Assert.True(s > 0);

@@ -14,6 +14,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
+namespace FantasyFootball.Api.Tests;
+
 // End-to-end through the real pipeline (config → PlayerOwnershipService → MyTeamIdentity → JSON):
 // the owned-by-me flag appears when a MyTeams identity is configured, and unconfigured leagues stay
 // neutral. Mirrors the existing OwnershipApiTests prior art (a minimal self-hosted app) so the league
@@ -69,7 +71,7 @@ public class OwnershipIdentityApiTests
         var dto = await client.GetFromJsonAsync<PlayerOwnershipDto>("/api/players/p1/ownership");
 
         Assert.NotNull(dto);
-        var entry = Assert.Single(dto!.Ownerships);
+        var entry = Assert.Single(dto.Ownerships);
         Assert.Equal("L1", entry.LeagueId);
         Assert.True(entry.OwnedByMe);
         Assert.Contains("1000000000000000001", entry.OwnerIdentityTokens);
@@ -83,7 +85,7 @@ public class OwnershipIdentityApiTests
         var dto = await client.GetFromJsonAsync<PlayerOwnershipDto>("/api/players/p1/ownership");
 
         Assert.NotNull(dto);
-        var entry = Assert.Single(dto!.Ownerships);
+        var entry = Assert.Single(dto.Ownerships);
         Assert.Equal("L1", entry.LeagueId);
         Assert.False(entry.OwnedByMe); // unconfigured → neutral, exactly as before the feature
         // Tokens remain on the wire regardless; only the flag changes between the two cases.

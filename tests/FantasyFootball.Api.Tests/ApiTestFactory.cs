@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -16,6 +17,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+
+namespace FantasyFootball.Api.Tests;
 
 public sealed class ApiTestFactory : WebApplicationFactory<Program>
 {
@@ -229,7 +232,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
                     new LeagueRef("sleeper", "L2", "League Two"),
                     new LeagueRef("sleeper", "L3", "League Three"),
                 },
-                AsOfUtc: DateTimeOffset.Parse("2026-08-17T11:59:00Z")
+                AsOfUtc: DateTimeOffset.Parse("2026-08-17T11:59:00Z", CultureInfo.InvariantCulture)
             );
             return Task.FromResult(
                 new TrendingPlayersDto(
@@ -239,7 +242,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
                         query.LookbackHours,
                         query.Limit,
                         [new TrendingPlayerDto(player, 9, ownership)],
-                        DateTimeOffset.Parse("2026-08-17T12:00:00Z"),
+                        DateTimeOffset.Parse("2026-08-17T12:00:00Z", CultureInfo.InvariantCulture),
                         false,
                         false,
                         false,
@@ -251,7 +254,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
                         query.LookbackHours,
                         query.Limit,
                         [],
-                        DateTimeOffset.Parse("2026-08-17T12:00:00Z"),
+                        DateTimeOffset.Parse("2026-08-17T12:00:00Z", CultureInfo.InvariantCulture),
                         true,
                         false,
                         false,
@@ -278,7 +281,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
 
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
-            CancellationToken ct
+            CancellationToken cancellationToken
         )
         {
             if (
