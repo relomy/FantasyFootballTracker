@@ -2,9 +2,13 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { evaluate, keyBlocks, keyChangedBlocks, sourceFingerprint } from './comparer.mjs'
 
-/** A block as ratchet.mjs builds it from one ESLint complexity report. */
-function block(name, complexity, [line, column], [endLine, endColumn], fingerprint = '') {
-  return { name, complexity, line, column, endLine, endColumn, fingerprint }
+/**
+ * A block as ratchet.mjs builds it from one ESLint complexity report. Without a fingerprint it
+ * gets one unique to its name, position and complexity, so no two distinct blocks pair.
+ */
+function block(name, complexity, [line, column], [endLine, endColumn], fingerprint) {
+  const text = fingerprint ?? `${name} ${complexity} @${line}:${column}-${endLine}:${endColumn}`
+  return { name, complexity, line, column, endLine, endColumn, fingerprint: text }
 }
 
 /** An anonymous callback alone on line `line`, with `text` as its source. */
@@ -55,15 +59,32 @@ test('inserting an earlier anonymous sibling leaves unchanged later ones un-flag
   assert.deepEqual(ratchet(base, head), [])
 })
 
-test('a real regression in a shifted sibling is still caught', () => {
-  const base = [arrow(2, 1, '(v) => (v ? 1 : 0)'), arrow(2, 2, simple), arrow(3, 3, nested)]
+test('a regression in a shifted sibling is checked against its own baseline', () => {
+  const busy = '(b) => busy(b)'
   const grown = '(x) => (x ? (x > 1 ? (x > 2 ? 1 : 2) : 3) : 0)'
-  const head = [arrow(2, 1, simple), arrow(5, 2, grown)]
+  // `busy` moves above `nested` unchanged, and `nested` grows from 3 to 5.
+  const base = [arrow(3, 1, nested), arrow(9, 2, busy)]
+  const head = [arrow(9, 1, busy), arrow(5, 2, grown)]
 
   const violations = ratchet(base, head)
 
+  // By ordinal alone, `grown` would take `busy`'s baseline of 9 and pass; without recounting
+  // the unpaired blocks, it would read as new and pass under the ceiling.
   assert.equal(violations.length, 1)
+  assert.equal(violations[0].baseComplexity, 3)
   assert.equal(violations[0].headComplexity, 5)
+})
+
+test('known limit: deleting a sibling while editing another compares the edit with the deleted baseline', () => {
+  const busy = '(b) => busy(b)'
+  const grown = '(y) => (y ? (y > 1 ? 1 : 2) : 0)'
+  // `busy` is deleted and `simple` grows from 2 to 3 in the same enclosing block.
+  const base = [arrow(9, 1, busy), arrow(2, 2, simple)]
+  const head = [arrow(3, 1, grown)]
+
+  // The regression goes uncaught: `grown` is #1 among the unpaired blocks, so it takes
+  // `busy`'s baseline of 9. See the "Limit" in `keyChangedBlocks`.
+  assert.deepEqual(ratchet(base, head), [])
 })
 
 test('a copied callback pairs once, so the copy is checked as new', () => {

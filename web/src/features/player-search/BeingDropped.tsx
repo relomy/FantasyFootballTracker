@@ -31,6 +31,9 @@ function rosteredSomewhere(d: TrendingPlayer): boolean {
   return (d.ownership?.ownedIn.length ?? 0) > 0;
 }
 
+/** A candidate whose ownership check came back. */
+type CheckedCandidate = { candidate: TrendingPlayer; data: PlayerOwnership };
+
 type Checks = {
   loading: boolean;
   failed: boolean;
@@ -68,18 +71,20 @@ export function BeingDropped({
 }) {
   const { teams, rosters } = useViewingAsTeams(leagues);
   const candidates = drops.filter(rosteredSomewhere).slice(0, MAX_CHECKED);
-  const owns = useOwnershipFor(candidates.map((c) => c.player.playerId));
+  const owns = useOwnershipFor(
+    candidates.map((candidate) => candidate.player.playerId),
+  );
   const mine: MineTest = (e) => ownedByViewingAsTeam(e, teams);
   // `owns[i]` belongs to `candidates[i]`: useQueries returns results in query order.
   const rows: TrendingRow[] = candidates
-    .map((c, i) => ({ c, data: owns[i]?.data }))
+    .map((candidate, i) => ({ candidate, data: owns[i]?.data }))
     .filter(
-      (p): p is { c: TrendingPlayer; data: PlayerOwnership } =>
-        p.data?.ownerships.some(mine) === true,
+      (checked): checked is CheckedCandidate =>
+        checked.data?.ownerships.some(mine) === true,
     )
-    .map(({ c, data }) => ({
-      player: c.player,
-      delta: { count: c.activityCount, dir: "drop" },
+    .map(({ candidate, data }) => ({
+      player: candidate.player,
+      delta: { count: candidate.activityCount, dir: "drop" },
       chips: mineChips(data, meta, mine),
     }));
   const checks = {
