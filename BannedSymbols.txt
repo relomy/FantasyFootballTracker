@@ -1,0 +1,2 @@
+P:System.Diagnostics.ProcessStartInfo.Arguments;Build the command line with ProcessStartInfo.ArgumentList; one string invites inconsistent quoting.
+M:System.Diagnostics.ProcessStartInfo.#ctor(System.String,System.String);Use new ProcessStartInfo(fileName) and add each argument to ArgumentList.
