@@ -1,0 +1,79 @@
+# 4. A roster fetch failure throws; an empty roster means a league with no teams
+
+Date: 2026-12-05
+
+## Status
+
+Accepted
+
+## Context
+
+`IFantasyProvider.GetRostersAsync` returns a `RosterDto`. Before this decision, a fetch failure and a
+genuinely empty league could produce the same value:
+
+- **ESPN** caught every exception from its client and returned `Teams=[]`.
+- **Sleeper** returned `Teams=[]` when the rosters payload came back null (a 404 or a `null` body).
+  Its HTTP and network errors already propagated as exceptions.
+
+A swallowed failure therefore reached the **League roster snapshot** as `Teams=[]`,
+`UnmappedRemainder=0`, which reads as `DataComplete` with zero owners. Both ownership readers then
+reported the league as checked and the player as not owned. This contradicts **Availability** in
+`CONTEXT.md`: a league whose ownership could not be determined belongs in the unavailable count, not
+the checked denominator (#53).
+
+The snapshot already handles a thrown failure. `LeagueRosterSnapshots` catches a per-league exception
+and records `DataAvailable: false`, and both readers treat that league as unavailable (#61). The gap
+is only the failures that providers swallow.
+
+Two contract shapes were considered:
+
+1. **Throw on failure.** `GetRostersAsync` throws when it cannot load a league's rosters. A returned
+   `RosterDto` always describes rosters that loaded.
+2. **Flag on the result.** `RosterDto` gains a `DataAvailable` (or `FetchFailed`) field. Providers
+   return an empty roster with the flag cleared.
+
+## Decision
+
+Adopt option 1.
+
+- `GetRostersAsync` never returns an empty `RosterDto` to signal failure. An empty `Teams` means the
+  league loaded and has no teams.
+- When a provider detects the failure itself (ESPN's client threw; Sleeper's rosters payload is
+  null), it throws `ProviderUnavailableException` from `FantasyFootball.Application.Errors`. The
+  exception names the provider and league and wraps the cause. Other exceptions, such as Sleeper's
+  HTTP errors, may still propagate unwrapped; every non-cancellation exception means "unavailable".
+- Cancellation (`OperationCanceledException`) is never converted. It propagates unchanged.
+- `LeagueRosterSnapshots` remains the single place that converts a per-league failure into
+  `DataAvailable: false`. Ownership readers consult only that flag.
+- The global exception handler maps `ProviderUnavailableException` to **502 Bad Gateway**
+  ("Provider unavailable") instead of the generic 500.
+
+Option 2 was rejected for three reasons:
+
+- **It fails open.** Every consumer must remember to check the flag. A consumer that forgets
+  reproduces this bug silently. With an exception, a consumer that forgets fails loudly.
+- **It duplicates the existing mechanism.** Sleeper already throws on HTTP failure, and the snapshot
+  already converts exceptions into availability. Option 2 would add a second failure channel beside
+  that one.
+- **It widens the wire contract.** The roster endpoint would need a new field, and the web client
+  would need to read it, just to say "this response is not real".
+
+## Consequences
+
+- **Ownership:** during a provider outage, the trending **Ownership summary** counts the league as
+  unavailable rather than checked. `GET /api/players/{id}/ownership` flags its entry
+  `DataIncomplete`. Availability is no longer pushed toward "Available" by data that never loaded.
+- **Roster endpoint (user-visible):** during an ESPN outage, or when Sleeper returns no roster
+  payload, `GET /api/leagues/{provider}/{leagueId}/rosters` returns a 502 ProblemDetails instead of
+  `200` with no teams. **My team** then shows its existing load-error message instead of an empty
+  team list. Sleeper HTTP failures previously surfaced as 500 and still do; only the self-detected
+  null payload maps to 502. A Sleeper 404 on rosters is such a null payload, so it changes from an
+  empty `200` to a 502. This is accepted: the configured league could not be read. ESPN's malformed
+  or missing `teams` array also maps to 502.
+- **Users payload (not decided):** Sleeper's client turns a null users payload into an empty list,
+  so rosters whose owner is not among the users are dropped. This ADR does not treat that as a
+  failure.
+- **Provider authors** must not catch-and-empty in `GetRostersAsync`. A new provider that does so
+  reintroduces #53. Tests for each provider pin this contract.
+- **Reversible at moderate cost:** returning to a flag would change one DTO, two providers, the
+  snapshot, and the endpoint. No persisted data depends on this decision.

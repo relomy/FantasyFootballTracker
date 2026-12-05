@@ -1,4 +1,5 @@
 using FantasyFootball.Application.Dtos;
+using FantasyFootball.Application.Errors;
 using FantasyFootball.Infrastructure.Configuration;
 using FantasyFootball.Infrastructure.Providers.Espn;
 using Microsoft.Extensions.Logging;
@@ -59,6 +60,33 @@ public sealed class EspnProviderTests
         Assert.NotNull(roster);
         Assert.Equal("12345", roster.LeagueId);
         Assert.Empty(roster.Teams);
+    }
+
+    [Fact]
+    public async Task GetRosters_Throws_ProviderUnavailable_WhenClientFails()
+    {
+        // A fetch failure must not read as a loaded-but-empty league (docs/adr/0004).
+        var cause = new HttpRequestException("ESPN down");
+        var p = CreateProvider(client: new FakeEspnClient(rostersFailure: cause));
+
+        var ex = await Assert.ThrowsAsync<ProviderUnavailableException>(() =>
+            p.GetRostersAsync("12345", CancellationToken.None)
+        );
+
+        Assert.Same(cause, ex.InnerException);
+        Assert.Contains("12345", ex.Message);
+    }
+
+    [Fact]
+    public async Task GetRosters_PropagatesCancellation_Unwrapped()
+    {
+        var p = CreateProvider(
+            client: new FakeEspnClient(rostersFailure: new OperationCanceledException())
+        );
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            p.GetRostersAsync("12345", CancellationToken.None)
+        );
     }
 
     [Fact]
@@ -383,17 +411,21 @@ public sealed class EspnProviderTests
         private readonly EspnStatus? _status;
         private readonly IReadOnlyDictionary<int, List<EspnTransaction>> _transactionsByPeriod;
 
+        private readonly Exception? _rostersFailure;
+
         public List<int?> RequestedScoringPeriods { get; } = new();
 
         public FakeEspnClient(
             string leagueName = "Test League",
             IReadOnlyList<EspnTeamRoster>? rosters = null,
             EspnStatus? status = null,
-            IReadOnlyDictionary<int, List<EspnTransaction>>? transactionsByPeriod = null
+            IReadOnlyDictionary<int, List<EspnTransaction>>? transactionsByPeriod = null,
+            Exception? rostersFailure = null
         )
         {
             _leagueName = leagueName;
             _rosters = rosters ?? [];
+            _rostersFailure = rostersFailure;
             _status = status;
             _transactionsByPeriod =
                 transactionsByPeriod ?? new Dictionary<int, List<EspnTransaction>>();
@@ -419,7 +451,10 @@ public sealed class EspnProviderTests
             int season,
             string leagueId,
             CancellationToken ct
-        ) => Task.FromResult(_rosters);
+        ) =>
+            _rostersFailure is null
+                ? Task.FromResult(_rosters)
+                : Task.FromException<IReadOnlyList<EspnTeamRoster>>(_rostersFailure);
 
         public Task<List<EspnTransaction>> GetWaiversAsync(
             int season,

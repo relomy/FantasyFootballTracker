@@ -99,13 +99,16 @@ public sealed class EspnApiClient : IEspnClient
         using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
         var root = doc.RootElement;
 
-        // teams is an array
+        // A missing or malformed teams array is a failed load, never a league with no teams
+        // (docs/adr/0004); EspnProvider turns this into ProviderUnavailableException.
         if (
             !root.TryGetProperty("teams", out var teamsNode)
             || teamsNode.ValueKind != JsonValueKind.Array
         )
         {
-            return Array.Empty<EspnTeamRoster>();
+            throw new JsonException(
+                $"ESPN mRoster payload for league {leagueId} has no teams array."
+            );
         }
 
         var output = new List<EspnTeamRoster>(teamsNode.GetArrayLength());
