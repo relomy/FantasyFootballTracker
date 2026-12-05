@@ -75,17 +75,29 @@ others.
 for scanning a group of players. It is distinct from full ownership details, which identify the
 league, team, and owner for each configured league.
 
-**Availability** — the ownership summary's headline state, derived from the configured leagues whose
-ownership could actually be checked:
+**League availability** — the per-player, per-league ownership verdict, derived once from the
+**League roster snapshot**. It takes one of three forms:
+
+- **Owned** — the player is on the league's roster. Carries the owning team and its **Owned-by-me**
+  flag.
+- **Free** — the league's roster is complete and the player is not on it.
+- **Unknown** — the league's ownership cannot be determined, with a reason: an **Unavailable league**
+  or an **Incomplete roster**.
+
+**Incomplete roster** — a league roster that loaded but has an unmapped remainder (**Unmapped
+player**s that could not be mapped), so a player's absence from it does not prove the player is free.
+
+**Availability** — the ownership summary's headline state, derived from each **Configured league**'s
+**League availability**:
 
 - **Available** — owned in zero of the checked leagues.
 - **Available in some** — owned in some, but fewer than all, checked leagues.
 - **Owned** — owned in every checked league.
 - **Unknown** — no configured league's ownership could be determined.
 
-Leagues whose ownership could not be determined (a provider failure, or a roster with an unmapped
-remainder where the player is absent) are excluded from the denominator and reported separately as an
-unavailable count, so a partial answer is degraded honestly rather than hidden.
+Leagues whose **League availability** is **Unknown** (an **Unavailable league**, or an **Incomplete
+roster** where the player is absent) are excluded from the denominator and counted as unavailable, so
+a partial answer is degraded honestly rather than hidden.
 
 **Sleeper trending signal** — a market-activity signal sourced from Sleeper and enriched with
 ownership information from the tracker's configured leagues, which may include other providers.
@@ -105,12 +117,17 @@ Keeping *map* and *resolve* separate avoids two things both being called a "reso
 **Owner identity token** — a provider-native string that identifies an owner of a team. For Sleeper
 these are a `user_id` or a `username` (a team surfaces both for its owner and each co-owner); for
 ESPN it is an owner `SWID`. Tokens are *surfaced* by providers on the team projection (`TeamDto`) and
-never interpreted there — the ownership service is the only place that compares them. See
+never interpreted there — the **Owned-by-me matcher** is the only place that compares them. See
 `docs/adr/0005`.
 
 **Owned-by-me** — the state in which the caller's configured identity for a provider matches one of a
 team's **owner identity tokens**. The caller's identity is configured for Sleeper (`MyTeams.sleeper`,
 matched against both the `user_id` and `username` tokens) and derived from the existing `Espn.Swid`
-credential for ESPN. Owned-by-me is a plain boolean on each ownership entry: `true` only on a
+credential for ESPN. Owned-by-me is a plain boolean on each ownership entry and each roster team: `true` only on a
 configured match, `false` otherwise. A `false` reads **neutral** — never as an assertion that the
 team is *not* mine, since an unconfigured or unmatched identity produces `false` too.
+
+**Owned-by-me matcher** — the single Application module that answers "is this team mine?": it
+compares the caller's configured identity for a provider against a team's **owner identity tokens**.
+Both the ownership path and the roster path call it, so roster teams carry **Owned-by-me** too. It is
+the one decision seam for identity; provider code never compares tokens. See `docs/adr/0005`.
