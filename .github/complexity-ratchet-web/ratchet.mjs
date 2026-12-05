@@ -6,7 +6,7 @@
 // stdin from `git show` output — no worktree checkout or npm install per revision needed.
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
-import { evaluate } from './comparer.mjs'
+import { evaluate, keyChangedBlocks, sourceFingerprint } from './comparer.mjs'
 
 const sourceRoot = 'web/'
 
@@ -72,35 +72,52 @@ function lintContent(webDir, ratchetConfigPath, relativePath, content) {
   }
 }
 
-function buildComplexityMap(repoRoot, webDir, ratchetConfigPath, revision, changedFiles) {
-  const complexities = {}
-
-  for (const relativePath of changedFiles) {
-    const content = gitShow(repoRoot, revision, relativePath)
-    if (content === null) {
-      continue // file did not exist at this revision
-    }
-
-    const webRelativePath = path.relative(webDir, path.join(repoRoot, relativePath))
-    const messages = lintContent(webDir, ratchetConfigPath, webRelativePath, content)
-
-    for (const message of messages) {
-      if (message.ruleId !== 'complexity') {
-        continue
-      }
-
-      const match = /^(.*) has a complexity of (\d+)\./.exec(message.message)
-      if (!match) {
-        continue
-      }
-
-      const [, name, complexityStr] = match
-      const qualifiedName = `${relativePath}::${name}`
-      complexities[qualifiedName] = Number(complexityStr)
-    }
+function measureBlocks(repoRoot, webDir, ratchetConfigPath, revision, relativePath) {
+  const content = gitShow(repoRoot, revision, relativePath)
+  if (content === null) {
+    return [] // file did not exist at this revision
   }
 
-  return complexities
+  const webRelativePath = path.relative(webDir, path.join(repoRoot, relativePath))
+  const messages = lintContent(webDir, ratchetConfigPath, webRelativePath, content)
+  const blocks = []
+
+  for (const message of messages) {
+    if (message.ruleId !== 'complexity') {
+      continue
+    }
+
+    const match = /^(.*) has a complexity of (\d+)\./.exec(message.message)
+    if (!match) {
+      continue
+    }
+
+    // ESLint names every anonymous callback alike, so keyChangedBlocks pairs unchanged blocks
+    // by source text, then keys the rest by enclosing block and ordinal. The report spans the
+    // whole function, which gives both the text and the enclosing ranges.
+    const [, name, complexityStr] = match
+    const { line, column, endLine, endColumn } = message
+    const fingerprint = sourceFingerprint(content, message)
+    blocks.push({ name, complexity: Number(complexityStr), line, column, endLine, endColumn, fingerprint })
+  }
+
+  return blocks
+}
+
+function buildComplexityMaps(repoRoot, webDir, ratchetConfigPath, base, head, changedFiles) {
+  const maps = { base: {}, head: {} }
+
+  for (const relativePath of changedFiles) {
+    const keyed = keyChangedBlocks(
+      relativePath,
+      measureBlocks(repoRoot, webDir, ratchetConfigPath, base, relativePath),
+      measureBlocks(repoRoot, webDir, ratchetConfigPath, head, relativePath)
+    )
+    Object.assign(maps.base, keyed.base)
+    Object.assign(maps.head, keyed.head)
+  }
+
+  return maps
 }
 
 function main() {
@@ -136,11 +153,17 @@ function main() {
     console.log(`  ${f}`)
   }
 
-  const baseComplexities = buildComplexityMap(repoRoot, webDir, ratchetConfigPath, base, changedFiles)
-  const headComplexities = buildComplexityMap(repoRoot, webDir, ratchetConfigPath, head, changedFiles)
+  const { base: baseComplexities, head: headComplexities } = buildComplexityMaps(
+    repoRoot,
+    webDir,
+    ratchetConfigPath,
+    base,
+    head,
+    changedFiles
+  )
 
-  console.log(`[base] ${Object.keys(baseComplexities).length} symbol(s) measured in changed files.`)
-  console.log(`[head] ${Object.keys(headComplexities).length} symbol(s) measured in changed files.`)
+  console.log(`[base] ${Object.keys(baseComplexities).length} changed or removed symbol(s) in changed files.`)
+  console.log(`[head] ${Object.keys(headComplexities).length} changed or new symbol(s) in changed files.`)
 
   const violations = evaluate(baseComplexities, headComplexities)
 
