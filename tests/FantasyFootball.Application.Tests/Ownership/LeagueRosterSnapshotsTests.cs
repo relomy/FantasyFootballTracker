@@ -1,9 +1,6 @@
-using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Configuration;
 using FantasyFootball.Application.Dtos;
-using FantasyFootball.Application.Errors;
 using FantasyFootball.Application.Ownership;
-using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace FantasyFootball.Application.Tests.Ownership;
@@ -13,7 +10,7 @@ public sealed class LeagueRosterSnapshotsTests
     [Fact]
     public async Task Captures_configured_leagues_in_parallel_and_indexes_players()
     {
-        var provider = new FakeProvider(
+        var provider = new FakeRosterProvider(
             new Dictionary<string, RosterDto>
             {
                 ["L1"] = Roster("L1", "p1"),
@@ -21,26 +18,21 @@ public sealed class LeagueRosterSnapshotsTests
             },
             delay: TimeSpan.FromMilliseconds(25)
         );
-        var sut = Build(
-            provider,
-            new LeaguesOptions
-            {
-                ["sleeper"] = new() { "L1", "L2" },
-            }
-        );
 
-        var snapshot = await sut.CaptureAsync();
+        var snapshot = await provider.Snapshots("L1", "L2").CaptureAsync();
 
         Assert.Equal(2, provider.RosterCalls);
         Assert.Equal(2, snapshot.Leagues.Count);
-        Assert.Equal("p1", snapshot.Leagues.Single(l => l.LeagueId == "L1").Owners.Single().Key);
+        Assert.IsType<LeagueAvailability.Owned>(
+            snapshot.Leagues.Single(l => l.LeagueId == "L1").AvailabilityOf("p1")
+        );
         Assert.True(provider.MaximumConcurrentRosterCalls > 1);
     }
 
     [Fact]
     public async Task Skips_unknown_providers_and_falls_back_to_configured_league_id()
     {
-        var provider = new FakeProvider(
+        var provider = new FakeRosterProvider(
             new Dictionary<string, RosterDto> { ["L1"] = Roster("L1") }
         );
         var options = new LeaguesOptions
@@ -48,66 +40,92 @@ public sealed class LeagueRosterSnapshotsTests
             ["missing"] = new() { "bad" },
             ["sleeper"] = new() { "L1" },
         };
-        var snapshot = await Build(provider, options).CaptureAsync();
+        var snapshot = await provider.Snapshots(options).CaptureAsync();
 
         var league = Assert.Single(snapshot.Leagues);
         Assert.Equal("L1", league.LeagueName);
         Assert.Equal(1, provider.RosterCalls);
     }
 
-    [Fact]
-    public async Task Carries_unmapped_remainder_as_incomplete_but_empty_roster_as_complete()
-    {
-        var provider = new FakeProvider(
-            new Dictionary<string, RosterDto>
-            {
-                ["incomplete"] = new("incomplete", Array.Empty<TeamWithPlayersDto>(), 2),
-                ["empty"] = new("empty", Array.Empty<TeamWithPlayersDto>()),
-            }
-        );
-        var snapshot = await Build(
-                provider,
-                new LeaguesOptions
-                {
-                    ["sleeper"] = new() { "incomplete", "empty" },
-                }
-            )
-            .CaptureAsync();
-
-        Assert.False(snapshot.Leagues.Single(l => l.LeagueId == "incomplete").DataComplete);
-        Assert.True(snapshot.Leagues.Single(l => l.LeagueId == "empty").DataComplete);
-    }
+    // League availability rule, in order (GLOSSARY "League availability"; docs/adr/0004).
 
     [Fact]
-    public async Task Provider_failure_is_unavailable_and_excluded_from_checked_leagues()
+    public async Task Failed_roster_fetch_is_unknown_as_an_unavailable_league()
     {
-        // docs/adr/0004: a failed fetch throws, so it can never read as an empty, complete league.
-        var provider = new FakeProvider(
-            new Dictionary<string, RosterDto> { ["ok"] = Roster("ok", "someone-else") },
+        // A failed fetch throws, so it can never read as an empty, complete league.
+        var provider = new FakeRosterProvider(
+            new Dictionary<string, RosterDto>(),
             failing: new HashSet<string> { "down" }
         );
-        var snapshot = await Build(
-                provider,
-                new LeaguesOptions
-                {
-                    ["sleeper"] = new() { "ok", "down" },
-                }
-            )
-            .CaptureAsync();
+        var snapshot = await provider.Snapshots("down").CaptureAsync();
 
-        Assert.False(snapshot.Leagues.Single(l => l.LeagueId == "down").DataAvailable);
-
-        var summary = OwnershipSummaryAggregator.Summarize(
-            snapshot,
-            new[] { "p1" },
-            DateTimeOffset.UnixEpoch
-        )["p1"];
-        Assert.Equal(1, summary.CheckedLeagues);
-        Assert.Equal(1, summary.UnavailableLeagues);
+        Assert.Equal(
+            new LeagueAvailability.Unknown(LeagueAvailability.UnknownReason.UnavailableLeague),
+            Assert.Single(snapshot.Leagues).AvailabilityOf("p1")
+        );
     }
 
-    private static LeagueRosterSnapshots Build(FakeProvider provider, LeaguesOptions options) =>
-        new(new FakeResolver(provider), Options.Create(options));
+    [Fact]
+    public async Task Player_on_a_team_of_a_complete_roster_is_owned_by_that_team()
+    {
+        var league = await CaptureSingleAsync(Roster("L1", "p1"));
+
+        var owned = Assert.IsType<LeagueAvailability.Owned>(league.AvailabilityOf("p1"));
+        Assert.Equal("Team 1", owned.Team.Team.Name);
+    }
+
+    [Fact]
+    public async Task Player_on_a_team_of_an_incomplete_roster_is_still_owned()
+    {
+        var league = await CaptureSingleAsync(Roster("L1", "p1") with { UnmappedRemainder = 2 });
+
+        var owned = Assert.IsType<LeagueAvailability.Owned>(league.AvailabilityOf("p1"));
+        Assert.Equal("Team 1", owned.Team.Team.Name);
+    }
+
+    [Fact]
+    public async Task Player_absent_from_a_complete_roster_is_free()
+    {
+        var league = await CaptureSingleAsync(Roster("L1", "someone-else"));
+
+        Assert.IsType<LeagueAvailability.Free>(league.AvailabilityOf("p1"));
+    }
+
+    [Fact]
+    public async Task Player_in_a_loaded_league_with_no_teams_is_free()
+    {
+        // Pins the neighbour of an Unavailable league: a genuinely empty league is complete.
+        var league = await CaptureSingleAsync(
+            new RosterDto("L1", Array.Empty<TeamWithPlayersDto>())
+        );
+
+        Assert.IsType<LeagueAvailability.Free>(league.AvailabilityOf("p1"));
+    }
+
+    [Fact]
+    public async Task Player_absent_from_an_incomplete_roster_is_unknown()
+    {
+        var league = await CaptureSingleAsync(
+            Roster("L1", "someone-else") with
+            {
+                UnmappedRemainder = 2,
+            }
+        );
+
+        Assert.Equal(
+            new LeagueAvailability.Unknown(LeagueAvailability.UnknownReason.IncompleteRoster),
+            league.AvailabilityOf("p1")
+        );
+    }
+
+    private static async Task<LeagueRosterSnapshotLeague> CaptureSingleAsync(RosterDto roster)
+    {
+        var provider = new FakeRosterProvider(
+            new Dictionary<string, RosterDto> { [roster.LeagueId] = roster }
+        );
+        var snapshot = await provider.Snapshots(roster.LeagueId).CaptureAsync();
+        return Assert.Single(snapshot.Leagues);
+    }
 
     private static RosterDto Roster(string leagueId, string playerId = "p1") =>
         new(
@@ -120,61 +138,4 @@ public sealed class LeagueRosterSnapshotsTests
                 ),
             }
         );
-
-    private sealed class FakeResolver(IFantasyProvider provider) : IProviderResolver
-    {
-        public IFantasyProvider Resolve(string providerName) =>
-            providerName == "sleeper" ? provider : throw new ArgumentException("unknown provider");
-    }
-
-    private sealed class FakeProvider(
-        Dictionary<string, RosterDto> rosters,
-        TimeSpan? delay = null,
-        IReadOnlySet<string>? failing = null
-    ) : IFantasyProvider
-    {
-        private int _activeRosterCalls;
-        private readonly TimeSpan _delay = delay ?? TimeSpan.Zero;
-
-        public int RosterCalls { get; private set; }
-        public int MaximumConcurrentRosterCalls { get; private set; }
-
-        public async Task<LeagueDto?> GetLeagueAsync(
-            string leagueId,
-            CancellationToken ct = default
-        )
-        {
-            if (_delay > TimeSpan.Zero)
-                await Task.Delay(_delay, ct);
-            return null;
-        }
-
-        public async Task<RosterDto> GetRostersAsync(
-            string leagueId,
-            CancellationToken ct = default
-        )
-        {
-            RosterCalls++;
-            var active = Interlocked.Increment(ref _activeRosterCalls);
-            MaximumConcurrentRosterCalls = Math.Max(MaximumConcurrentRosterCalls, active);
-            try
-            {
-                if (_delay > TimeSpan.Zero)
-                    await Task.Delay(_delay, ct);
-                if (failing?.Contains(leagueId) == true)
-                    throw new ProviderUnavailableException($"sleeper league {leagueId} failed");
-                return rosters[leagueId];
-            }
-            finally
-            {
-                Interlocked.Decrement(ref _activeRosterCalls);
-            }
-        }
-
-        public Task<IReadOnlyList<WaiverEntryDto>> GetWaiversAsync(
-            string leagueId,
-            int? week = null,
-            CancellationToken ct = default
-        ) => Task.FromResult<IReadOnlyList<WaiverEntryDto>>(Array.Empty<WaiverEntryDto>());
-    }
 }

@@ -9,59 +9,48 @@ public sealed class OwnershipSummaryAggregatorTests
     private static readonly DateTimeOffset Now = new(2026, 8, 17, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public void Aggregates_owned_available_and_incomplete_leagues()
+    public async Task Maps_each_league_availability_to_counts_and_lists()
     {
-        var snapshot = new LeagueRosterSnapshot(
-            new[]
+        // One league per League availability; LeagueRosterSnapshotsTests pins which roster gives which.
+        var provider = new FakeRosterProvider(
+            new Dictionary<string, RosterDto>
             {
-                League("L1", Team("r1", "Team 1", "p1")),
-                League("L2"),
-                League("L3", dataComplete: false),
-            }
+                ["owned"] = Roster("owned", "p1"),
+                ["free"] = Roster("free", "someone-else"),
+                ["incomplete"] = Roster("incomplete", "someone-else") with
+                {
+                    UnmappedRemainder = 1,
+                },
+            },
+            failing: new HashSet<string> { "down" }
         );
+        var snapshot = await provider
+            .Snapshots("owned", "free", "incomplete", "down")
+            .CaptureAsync();
 
         var summary = OwnershipSummaryAggregator.Summarize(snapshot, new[] { "p1" }, Now)["p1"];
 
-        Assert.Equal(OwnershipAvailability.AvailableInSome, summary.Availability);
         Assert.Equal(1, summary.OwnedLeagues);
         Assert.Equal(2, summary.CheckedLeagues);
-        Assert.Equal(1, summary.UnavailableLeagues);
+        Assert.Equal(2, summary.UnavailableLeagues);
+        Assert.Equal(OwnershipAvailability.AvailableInSome, summary.Availability);
         Assert.Equal(Now, summary.AsOfUtc);
-        Assert.Equal("L1", Assert.Single(summary.OwnedIn).LeagueId);
-        Assert.Equal("L2", Assert.Single(summary.AvailableIn).LeagueId);
-    }
-
-    [Fact]
-    public void Unavailable_snapshot_leagues_are_not_checked()
-    {
-        var snapshot = new LeagueRosterSnapshot(
-            new[] { League("L1", dataAvailable: false), League("L2") }
+        Assert.Equal(
+            new OwnedLeagueRef("sleeper", "owned", "owned", "Team 1"),
+            Assert.Single(summary.OwnedIn)
         );
-
-        var summary = OwnershipSummaryAggregator.Summarize(snapshot, new[] { "p1" }, Now)["p1"];
-
-        Assert.Equal(OwnershipAvailability.Available, summary.Availability);
-        Assert.Equal(1, summary.CheckedLeagues);
-        Assert.Equal(1, summary.UnavailableLeagues);
+        Assert.Equal(new LeagueRef("sleeper", "free", "free"), Assert.Single(summary.AvailableIn));
     }
 
-    private static LeagueRosterSnapshotLeague League(
-        string id,
-        TeamWithPlayersDto? team = null,
-        bool dataComplete = true,
-        bool dataAvailable = true
-    )
-    {
-        var teams = team is null ? Array.Empty<TeamWithPlayersDto>() : new[] { team };
-        var owners = teams
-            .SelectMany(t => t.Players.Select(p => (p.PlayerId, Team: t)))
-            .ToDictionary(x => x.PlayerId, x => x.Team, StringComparer.Ordinal);
-        return new("sleeper", id, "League " + id, teams, owners, dataComplete, dataAvailable);
-    }
-
-    private static TeamWithPlayersDto Team(string id, string name, string playerId) =>
+    private static RosterDto Roster(string leagueId, string playerId) =>
         new(
-            new TeamDto(id, name, "Owner"),
-            new[] { new PlayerDto(playerId, playerId, "RB", "SF") }
+            leagueId,
+            new[]
+            {
+                new TeamWithPlayersDto(
+                    new TeamDto("r1", "Team 1", "Owner"),
+                    new[] { new PlayerDto(playerId, playerId, "RB", "SF") }
+                ),
+            }
         );
 }

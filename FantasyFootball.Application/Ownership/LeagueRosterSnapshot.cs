@@ -29,7 +29,26 @@ public sealed record LeagueRosterSnapshotLeague(
     IReadOnlyDictionary<string, TeamWithPlayersDto> Owners,
     bool DataComplete,
     bool DataAvailable = true
-);
+)
+{
+    /// <summary>
+    /// The player's League availability in this league, the one place that rule lives: a failed
+    /// fetch is Unknown (Unavailable league); a player on a team is Owned, even on an Incomplete
+    /// roster; otherwise a complete roster is Free and an incomplete one Unknown (Incomplete roster).
+    /// </summary>
+    public LeagueAvailability AvailabilityOf(string playerId)
+    {
+        if (!DataAvailable)
+            return new LeagueAvailability.Unknown(
+                LeagueAvailability.UnknownReason.UnavailableLeague
+            );
+        if (Owners.TryGetValue(playerId, out var team))
+            return new LeagueAvailability.Owned(team);
+        if (DataComplete)
+            return new LeagueAvailability.Free();
+        return new LeagueAvailability.Unknown(LeagueAvailability.UnknownReason.IncompleteRoster);
+    }
+}
 
 /// <summary>
 /// Captures every resolvable configured league once per request, in parallel.
