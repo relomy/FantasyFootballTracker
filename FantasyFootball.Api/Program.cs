@@ -375,9 +375,10 @@ app.MapGet(
             providerValidator.ValidateProvider(provider);
 
             var fantasyProvider = providerResolver.Resolve(provider);
-            var roster = matcher.WithOwnedByMe(
+            var roster = await matcher.WithOwnedByMeAsync(
                 provider,
-                await fantasyProvider.GetRostersAsync(leagueId, ct)
+                await fantasyProvider.GetRostersAsync(leagueId, ct),
+                ct
             );
 
             if (roster.Teams.Count == 0)

@@ -20,7 +20,7 @@ using Microsoft.Extensions.Logging;
 // set is deterministic rather than inherited from appsettings.
 public class OwnershipIdentityApiTests
 {
-    // The single configured league (L1) has one team owning player "p1", carrying tokens {me, u-alice}.
+    // The single configured league (L1) has one team owning player "p1", carrying tokens {1000000000000000001, u-alice}.
     private static async Task<HttpClient> CreateAppAsync(string? sleeperIdentity)
     {
         var builder = WebApplication.CreateBuilder();
@@ -38,6 +38,10 @@ public class OwnershipIdentityApiTests
         builder.Services.Configure<LeaguesOptions>(builder.Configuration.GetSection("Leagues"));
         builder.Services.Configure<MyTeamsOptions>(builder.Configuration.GetSection("MyTeams"));
         builder.Services.Configure<EspnOptions>(builder.Configuration.GetSection("Espn"));
+        // A numeric identity needs no lookup, so this client is never called here.
+        builder.Services.AddHttpClient<FantasyFootball.Infrastructure.Providers.Sleeper.SleeperApiClient>(
+            c => c.BaseAddress = new Uri("https://api.sleeper.app/")
+        );
         builder.Services.AddSingleton<IMyTeamIdentity, MyTeamIdentity>();
         builder.Services.AddSingleton<OwnedByMeMatcher>();
 
@@ -61,7 +65,7 @@ public class OwnershipIdentityApiTests
     [Fact]
     public async Task Ownership_marks_owned_by_me_when_sleeper_identity_configured()
     {
-        var client = await CreateAppAsync(sleeperIdentity: "me");
+        var client = await CreateAppAsync(sleeperIdentity: "1000000000000000001");
 
         var dto = await client.GetFromJsonAsync<PlayerOwnershipDto>("/api/players/p1/ownership");
 
@@ -69,7 +73,7 @@ public class OwnershipIdentityApiTests
         var entry = Assert.Single(dto!.Ownerships);
         Assert.Equal("L1", entry.LeagueId);
         Assert.True(entry.OwnedByMe);
-        Assert.Contains("me", entry.OwnerIdentityTokens);
+        Assert.Contains("1000000000000000001", entry.OwnerIdentityTokens);
     }
 
     [Fact]
@@ -84,7 +88,7 @@ public class OwnershipIdentityApiTests
         Assert.Equal("L1", entry.LeagueId);
         Assert.False(entry.OwnedByMe); // unconfigured → neutral, exactly as before the feature
         // Tokens remain on the wire regardless; only the flag changes between the two cases.
-        Assert.Contains("me", entry.OwnerIdentityTokens);
+        Assert.Contains("1000000000000000001", entry.OwnerIdentityTokens);
     }
 
     // ----- fakes -----
@@ -115,7 +119,7 @@ public class OwnershipIdentityApiTests
                         new TeamWithPlayersDto(
                             new TeamDto("r1", "Team 1", "Alice")
                             {
-                                OwnerIdentityTokens = new[] { "me", "u-alice" },
+                                OwnerIdentityTokens = new[] { "1000000000000000001", "u-alice" },
                             },
                             new[] { new PlayerDto("p1", "Player One", "RB", "SF") }
                         ),

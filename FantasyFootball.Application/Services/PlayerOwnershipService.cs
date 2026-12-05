@@ -52,9 +52,9 @@ public sealed class PlayerOwnershipService(
                     Reason: LeagueAvailability.UnknownReason.UnavailableLeague
                 }
             )
-                LogIdentityMismatch(league);
+                await LogIdentityMismatchAsync(league, ct);
 
-            entries.Add(Project(league, availability));
+            entries.Add(await ProjectAsync(league, availability, ct));
         }
 
         return new PlayerOwnershipDto(playerId, fullName, entries);
@@ -62,9 +62,10 @@ public sealed class PlayerOwnershipService(
 
     // One detail entry per verdict, sent as leagueAvailability. Only Owned names a team; Unknown
     // carries its reason and is never a trustworthy "not owned" (docs/adr/0004).
-    private PlayerOwnershipEntryDto Project(
+    private async Task<PlayerOwnershipEntryDto> ProjectAsync(
         LeagueRosterSnapshotLeague league,
-        LeagueAvailability availability
+        LeagueAvailability availability,
+        CancellationToken ct
     ) =>
         availability switch
         {
@@ -78,7 +79,7 @@ public sealed class PlayerOwnershipService(
                 LeagueAvailability: LeagueAvailabilityDto.Owned
             )
             {
-                OwnedByMe = _matcher.IsOwnedByMe(league.Provider, team),
+                OwnedByMe = await _matcher.IsOwnedByMeAsync(league.Provider, team, ct),
                 OwnerIdentityTokens = team.OwnerIdentityTokens,
             },
             LeagueAvailability.Free => TeamlessEntry(league, LeagueAvailabilityDto.Free),
@@ -92,13 +93,19 @@ public sealed class PlayerOwnershipService(
 
     // A configured identity that matches no team in this league is a normal neutral outcome (a
     // typo or a stale handle), logged for diagnosis — never an error.
-    private void LogIdentityMismatch(LeagueRosterSnapshotLeague league)
+    private async Task LogIdentityMismatchAsync(
+        LeagueRosterSnapshotLeague league,
+        CancellationToken ct
+    )
     {
-        if (
-            !_matcher.HasIdentity(league.Provider)
-            || league.Teams.Any(t => _matcher.IsOwnedByMe(league.Provider, t.Team))
-        )
+        if (!await _matcher.HasIdentityAsync(league.Provider, ct))
             return;
+
+        foreach (var t in league.Teams)
+        {
+            if (await _matcher.IsOwnedByMeAsync(league.Provider, t.Team, ct))
+                return;
+        }
 
         _logger.LogInformation(
             "Configured {Provider} identity did not match any team in league {LeagueId}; ownership reads neutrally.",

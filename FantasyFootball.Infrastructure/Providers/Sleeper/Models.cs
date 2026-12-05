@@ -10,12 +10,15 @@ internal sealed record SleeperLeague(
     string? previous_league_id = null
 );
 
+// Shape of GET /v1/league/{id}/users: carries user_id and display_name but no username.
 internal sealed record SleeperUser(
     string user_id,
     string? display_name,
-    string? username,
     SleeperUserMetadata? metadata
 );
+
+// Shape of GET /v1/user/{handle}: only the durable user_id is needed.
+internal sealed record SleeperUserLookup(string? user_id);
 
 internal sealed record SleeperUserMetadata(string? team_name);
 

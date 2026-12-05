@@ -135,15 +135,10 @@ public sealed class SleeperProvider : IFantasyProvider
             );
         }
 
-        // map user_id -> (owner display name, username handle, team name from metadata.team_name)
+        // map user_id -> (owner display name, team name from metadata.team_name)
         var usersById = users.ToDictionary(
             u => u.user_id,
-            u => new
-            {
-                OwnerName = u.display_name ?? u.username ?? u.user_id,
-                Username = u.username,
-                TeamName = u.metadata?.team_name,
-            },
+            u => new { OwnerName = u.display_name ?? u.user_id, TeamName = u.metadata?.team_name },
             StringComparer.Ordinal
         );
         var teams = new List<TeamWithPlayersDto>();
@@ -156,27 +151,15 @@ public sealed class SleeperProvider : IFantasyProvider
                 var ownerName = info.OwnerName ?? "Unassigned";
                 var teamName = info.TeamName ?? $"Team {ownerName}";
 
-                // Owner identity tokens: for the owner and each co-owner, surface BOTH the durable
-                // user_id and the (mutable) username, so a configured handle or id both match. The
-                // ownership service — not this provider — decides which team is the caller's.
-                var tokens = new List<string>();
-                foreach (
-                    var oid in new[] { r.owner_id }.Concat(
-                        r.co_owners ?? Enumerable.Empty<string>()
-                    )
-                )
-                {
-                    if (string.IsNullOrWhiteSpace(oid))
-                        continue;
-                    tokens.Add(oid); // user_id token
-                    if (
-                        usersById.TryGetValue(oid, out var ownerInfo)
-                        && !string.IsNullOrWhiteSpace(ownerInfo.Username)
-                    )
-                    {
-                        tokens.Add(ownerInfo.Username); // username token
-                    }
-                }
+                // Owner identity tokens: the durable user_id of the owner and each co-owner. The
+                // league users payload carries no username, so a configured handle is resolved to a
+                // user_id by IMyTeamIdentity. The matcher — not this provider — decides which team
+                // is the caller's.
+                var tokens = new[] { r.owner_id }
+                    .Concat(r.co_owners ?? Enumerable.Empty<string>())
+                    .Where(oid => !string.IsNullOrWhiteSpace(oid))
+                    .Select(oid => oid!)
+                    .ToList();
 
                 var team = new TeamDto($"r{r.roster_id}", teamName, ownerName)
                 {
@@ -277,11 +260,7 @@ public sealed class SleeperProvider : IFantasyProvider
         // user_id -> { OwnerName, TeamName }
         var usersById = users.ToDictionary(
             u => u.user_id,
-            u => new
-            {
-                OwnerName = u.display_name ?? u.username ?? u.user_id,
-                TeamName = u.metadata?.team_name,
-            },
+            u => new { OwnerName = u.display_name ?? u.user_id, TeamName = u.metadata?.team_name },
             StringComparer.Ordinal
         );
 

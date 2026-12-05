@@ -1,12 +1,17 @@
 using System.Collections.Generic;
 using System.Net.Http;
 using System.Threading.Tasks;
+using FantasyFootball.Application.Configuration;
 using FantasyFootball.Application.Errors;
+using FantasyFootball.Application.Ownership;
 using FantasyFootball.Application.Players;
+using FantasyFootball.Infrastructure.Configuration;
+using FantasyFootball.Infrastructure.Identity;
 using FantasyFootball.Infrastructure.Providers.Sleeper;
 using FantasyFootball.Infrastructure.Tests.Http;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace FantasyFootball.Infrastructure.Tests;
@@ -218,15 +223,17 @@ public class SleeperProviderTests
     }
 
     [Fact]
-    public async Task GetRostersAsync_Surfaces_Owner_Identity_Tokens_Including_CoOwners_And_Usernames()
+    public async Task GetRostersAsync_Surfaces_Owner_And_CoOwner_UserIds_As_Identity_Tokens()
     {
         var (sut, _, http) = BuildProviderWithStub(
             new Dictionary<string, string>
             {
                 ["v1/league/demo-league/users"] = """
                 [
-                  { "user_id":"u1", "display_name":"Alice", "username":"alice_h" },
-                  { "user_id":"u2", "display_name":"Bob",   "username":"bob_h" }
+                  { "user_id":"u1", "display_name":"Alice", "is_bot":false, "is_owner":true,
+                    "avatar":null, "league_id":"demo-league", "metadata":{}, "settings":null },
+                  { "user_id":"u2", "display_name":"Bob", "is_bot":false, "is_owner":false,
+                    "avatar":null, "league_id":"demo-league", "metadata":{}, "settings":null }
                 ]
                 """,
                 ["v1/league/demo-league/rosters"] = """
@@ -241,11 +248,54 @@ public class SleeperProviderTests
         var roster = await sut.GetRostersAsync("demo-league");
         var team = Assert.Single(roster.Teams);
 
-        // Owner and co-owner each contribute BOTH their user_id and their username as tokens.
-        Assert.Contains("u1", team.Team.OwnerIdentityTokens);
-        Assert.Contains("alice_h", team.Team.OwnerIdentityTokens);
-        Assert.Contains("u2", team.Team.OwnerIdentityTokens);
-        Assert.Contains("bob_h", team.Team.OwnerIdentityTokens);
+        // Owner and co-owner each contribute their user_id; display names are never tokens.
+        Assert.Equal(new[] { "u1", "u2" }, team.Team.OwnerIdentityTokens);
+    }
+
+    [Fact]
+    public async Task A_configured_handle_marks_my_team_owned_by_me_through_real_shaped_payloads()
+    {
+        var (sut, stub, http) = BuildProviderWithStub(
+            new Dictionary<string, string>
+            {
+                // Real league-users shape: no username key, and Bob's display_name looks like a handle.
+                ["v1/league/demo-league/users"] = """
+                [
+                  { "user_id":"1000000000000000001", "display_name":"Alice", "is_bot":false,
+                    "is_owner":true, "avatar":null, "league_id":"demo-league", "metadata":{},
+                    "settings":null },
+                  { "user_id":"1000000000000000002", "display_name":"made_up_handle",
+                    "is_bot":false, "is_owner":false, "avatar":null, "league_id":"demo-league",
+                    "metadata":{}, "settings":null }
+                ]
+                """,
+                ["v1/league/demo-league/rosters"] = """
+                [
+                  { "roster_id":1, "owner_id":"1000000000000000001", "players": ["p-101"] },
+                  { "roster_id":2, "owner_id":"1000000000000000002", "players": ["p-102"] }
+                ]
+                """,
+                ["v1/user/made_up_handle"] = """
+                { "user_id":"1000000000000000001", "username":"made_up_handle" }
+                """,
+            }
+        );
+        using var ownedHttp = http;
+        var api = new SleeperApiClient(http, NullLogger<SleeperApiClient>.Instance);
+        var identity = new MyTeamIdentity(
+            Options.Create(new MyTeamsOptions { Sleeper = "made_up_handle" }),
+            Options.Create(new EspnOptions { EspnS2 = "x", Swid = "" }),
+            api,
+            NullLogger<MyTeamIdentity>.Instance
+        );
+
+        var roster = await new OwnedByMeMatcher(identity).WithOwnedByMeAsync(
+            "sleeper",
+            await sut.GetRostersAsync("demo-league")
+        );
+
+        // The lookup's user_id selects Alice's team; Bob's display_name never matches.
+        Assert.Equal(new[] { true, false }, roster.Teams.Select(t => t.Team.OwnedByMe));
     }
 
     [Fact]
