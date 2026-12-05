@@ -311,9 +311,4 @@ public sealed class SleeperPlayerResolverTests : IAsyncLifetime
             )
         )
         + "}";
-
-    private sealed class FakeFactory(HttpClient http) : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => http;
-    }
 }

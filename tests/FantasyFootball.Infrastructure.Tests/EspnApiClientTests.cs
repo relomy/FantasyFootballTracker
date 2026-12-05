@@ -62,11 +62,6 @@ public sealed class EspnApiClientTests : IDisposable
         Assert.Empty(teams);
     }
 
-    private sealed class FakeFactory(HttpClient http) : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => http;
-    }
-
     private sealed class FakePaths(string dir) : IAppDataPathProvider
     {
         public string GetDataDirectory() => dir;
