@@ -65,7 +65,7 @@ and CA2200, respectively. Remove the probes and repeat the builds; no probe belo
 ## Deploy script
 
 `tests/deploy_local_tests.py` runs `scripts/deploy-local.sh` against a temporary live checkout
-cloned from a temporary origin. Fake `launchctl`, `npm`, `dotnet`, `curl` and `sleep` come first on
+cloned from a temporary origin; `tests/deploy_local_harness.py` builds that setup. Fake `launchctl`, `npm`, `dotnet`, `curl` and `sleep` come first on
 `PATH`, record each call in order, and can be set per test to print output or fail; `HOME` is
 temporary too. Tests assert only on recorded calls, exit codes and printed messages, so they never
 reach the real launchd jobs, LaunchAgents folder or live checkout. It needs Python 3, Git and bash,

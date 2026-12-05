@@ -1,0 +1,207 @@
+"""Harness for tests/deploy_local_tests.py: runs scripts/deploy-local.sh against a temporary live
+checkout.
+
+Fake launchctl, npm, dotnet, curl and sleep come first on PATH. Each records its arguments and
+working directory, then answers as the test configured it. HOME points into the temporary
+directory, so nothing reaches the real launchd jobs, LaunchAgents folder or live checkout.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "deploy-local.sh"
+FAKED_TOOLS = ("launchctl", "npm", "dotnet", "curl", "sleep")
+WEB_LABEL = "com.relomy.fantasyfootball-web"
+API_LABEL = "com.relomy.fantasyfootball-api"
+SITE = "http://127.0.0.1:5173/"
+HEALTH = "http://127.0.0.1:5173/api/health"
+
+FAKE_TOOL = """#!{python}
+import json, os, sys
+from pathlib import Path
+
+fakes = Path(__file__).resolve().parent
+name = Path(__file__).name
+with open(fakes / "calls.jsonl", "a") as log:
+    log.write(json.dumps({{"tool": name, "args": sys.argv[1:], "cwd": os.getcwd()}}) + "\\n")
+configs = json.loads((fakes / "config.json").read_text())
+# A "<tool> <subcommand>" entry overrides the tool's entry. A list answers its calls in turn,
+# repeating its last answer.
+key = f"{{name}} {{sys.argv[1]}}" if len(sys.argv) > 1 else name
+key = key if key in configs else name
+config = configs.get(key, {{}})
+if isinstance(config, list):
+    counts_file = fakes / "counts.json"
+    counts = json.loads(counts_file.read_text()) if counts_file.exists() else {{}}
+    config = config[min(counts.get(key, 0), len(config) - 1)]
+    counts[key] = counts.get(key, 0) + 1
+    counts_file.write_text(json.dumps(counts))
+sys.stdout.write(config.get("stdout", ""))
+sys.stderr.write(config.get("stderr", ""))
+sys.exit(config.get("exit", 0))
+"""
+
+# launchctl print answers: a job that is not registered, one running, one that failed to spawn.
+JOB_GONE = {"stderr": "Could not find service in domain for user gui\n", "exit": 113}
+RUNNING = "gui/501/job = {\n\tstate = running\n}\n"
+# Shaped like launchctl print for the #124 failure: top-level fields are tab-indented.
+SPAWN_FAILED = """gui/501/com.relomy.fantasyfootball-web = {
+\tactive count = 0
+\tstate = spawn failed
+
+\tprogram = /opt/homebrew/bin/node
+\tstdout path = /dev/null
+\tstderr path = /dev/null
+
+\tevent triggers = {
+\t\tstate = 0
+\t}
+
+\tlast exit code = 78: EX_CONFIG
+\tproperties = needs LWCR update | managed LWCR
+}
+"""
+
+SEED_FILES = {
+    "README.md": "seed\n",
+    "web/package.json": "{}\n",
+    "web/package-lock.json": "{}\n",
+    "web/vite.config.ts": "export default {}\n",
+    "FantasyFootball.Api/Program.cs": "// api\n",
+    "FantasyFootball.Api/appsettings.Development.json": "{}\n",
+}
+HOST_CONFIG = "host-config.env"
+HOST_CONFIG_TEXT = (
+    "# host values\n"
+    "\n"
+    "WEB_ALLOWED_HOSTS=host.example.ts.net\n"
+    "MyTeams__sleeper=example_handle\n"
+)
+
+
+class DeployLocalHarness(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        root = Path(self.temporary.name).resolve()
+        self.home = root / "home"
+        self.home.mkdir()
+        (self.home / ".gitconfig").write_text(
+            "[user]\n\tname = Deploy Tests\n\temail = deploy@example.invalid\n"
+            "[init]\n\tdefaultBranch = main\n"
+        )
+        self.fakes = root / "fakes"
+        self.fakes.mkdir()
+        # By default a job unloads as soon as it is booted out.
+        self.config: dict[str, dict | list] = {"launchctl print": JOB_GONE}
+        self.save_config()
+        for tool in FAKED_TOOLS:
+            path = self.fakes / tool
+            path.write_text(FAKE_TOOL.format(python=sys.executable))
+            path.chmod(0o755)
+        self.env = {
+            **os.environ,
+            "HOME": str(self.home),
+            "PATH": f"{self.fakes}{os.pathsep}{os.environ['PATH']}",
+            "GIT_CONFIG_GLOBAL": str(self.home / ".gitconfig"),
+            "GIT_CONFIG_NOSYSTEM": "1",
+        }
+        for tool in FAKED_TOOLS:
+            # Guard: a real launchctl here would restart the host's live jobs.
+            self.assertEqual(shutil.which(tool, path=self.env["PATH"]), str(self.fakes / tool))
+        self.origin = root / "origin.git"
+        self.git(root, "init", "-q", "--bare", str(self.origin))
+        self.dev = root / "dev"
+        self.git(root, "clone", "-q", str(self.origin), str(self.dev))
+        self.push_change(SEED_FILES, "seed")
+        self.live = root / "live"
+        self.git(root, "clone", "-q", str(self.origin), str(self.live))
+        (self.live / HOST_CONFIG).write_text(HOST_CONFIG_TEXT)
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def git(self, cwd, *args):
+        result = subprocess.run(
+            ["git", *args], cwd=cwd, env=self.env, check=True, capture_output=True, text=True
+        )
+        return result.stdout.strip()
+
+    def push_change(self, files, message):
+        """Commit files to origin from a separate clone, as a merged PR would."""
+        for name, text in files.items():
+            path = self.dev / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        self.git(self.dev, "add", "-A")
+        self.git(self.dev, "commit", "-qm", message)
+        self.git(self.dev, "push", "-q", "origin", "HEAD:main")
+        return self.git(self.dev, "rev-parse", "HEAD")
+
+    def fake(self, tool, *, stdout="", stderr="", exit=0):
+        """Set how a tool, or one subcommand of it ("launchctl print"), answers every call."""
+        self.config[tool] = {"stdout": stdout, "stderr": stderr, "exit": exit}
+        self.save_config()
+
+    def fake_in_turn(self, tool, *answers):
+        """Answer successive calls with these answers in order, then repeat the last."""
+        self.config[tool] = list(answers)
+        self.save_config()
+
+    def save_config(self):
+        (self.fakes / "config.json").write_text(json.dumps(self.config))
+
+    def call_entries(self):
+        """Every fake-tool call so far, in order: tool name, arguments and working directory."""
+        log = self.fakes / "calls.jsonl"
+        if not log.exists():
+            return []
+        return [json.loads(line) for line in log.read_text().splitlines()]
+
+    def calls(self, *tools):
+        """Recorded command lines, limited to the named tools when any are given."""
+        return [
+            [entry["tool"], *entry["args"]]
+            for entry in self.call_entries()
+            if not tools or entry["tool"] in tools
+        ]
+
+    def deploy(self, *args):
+        return subprocess.run(
+            ["bash", str(SCRIPT), *args],
+            cwd=self.live,
+            env=self.env,
+            capture_output=True,
+            text=True,
+        )
+
+    def head(self):
+        return self.git(self.live, "rev-parse", "HEAD")
+
+    def uid_target(self, label):
+        return f"gui/{os.getuid()}/{label}"
+
+    def restart_calls(self, label):
+        """launchctl calls of one restart whose job unloads at once: bootout, wait, bootstrap."""
+        return [
+            ["launchctl", "bootout", self.uid_target(label)],
+            ["launchctl", "print", self.uid_target(label)],
+            ["launchctl", "bootstrap", f"gui/{os.getuid()}", str(self.plist(label))],
+        ]
+
+    def plist(self, label):
+        return self.home / "Library" / "LaunchAgents" / f"{label}.plist"
+
+    def dry_run_restart(self, label):
+        target = self.uid_target(label)
+        return [
+            f"[dry-run] launchctl bootout {target}",
+            f"[dry-run] wait up to 30s until launchctl print {target} finds no job",
+            f"[dry-run] launchctl bootstrap gui/{os.getuid()} {self.plist(label)}",
+        ]
