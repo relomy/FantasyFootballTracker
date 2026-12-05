@@ -1,6 +1,7 @@
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Configuration;
 using FantasyFootball.Application.Dtos;
+using FantasyFootball.Application.Errors;
 using FantasyFootball.Application.Ownership;
 using Microsoft.Extensions.Options;
 using Xunit;
@@ -77,6 +78,34 @@ public sealed class LeagueRosterSnapshotsTests
         Assert.True(snapshot.Leagues.Single(l => l.LeagueId == "empty").DataComplete);
     }
 
+    [Fact]
+    public async Task Provider_failure_is_unavailable_and_excluded_from_checked_leagues()
+    {
+        // docs/adr/0004: a failed fetch throws, so it can never read as an empty, complete league.
+        var provider = new FakeProvider(
+            new Dictionary<string, RosterDto> { ["ok"] = Roster("ok", "someone-else") },
+            failing: new HashSet<string> { "down" }
+        );
+        var snapshot = await Build(
+                provider,
+                new LeaguesOptions
+                {
+                    ["sleeper"] = new() { "ok", "down" },
+                }
+            )
+            .CaptureAsync();
+
+        Assert.False(snapshot.Leagues.Single(l => l.LeagueId == "down").DataAvailable);
+
+        var summary = OwnershipSummaryAggregator.Summarize(
+            snapshot,
+            new[] { "p1" },
+            DateTimeOffset.UnixEpoch
+        )["p1"];
+        Assert.Equal(1, summary.CheckedLeagues);
+        Assert.Equal(1, summary.UnavailableLeagues);
+    }
+
     private static LeagueRosterSnapshots Build(FakeProvider provider, LeaguesOptions options) =>
         new(new FakeResolver(provider), Options.Create(options));
 
@@ -98,8 +127,11 @@ public sealed class LeagueRosterSnapshotsTests
             providerName == "sleeper" ? provider : throw new ArgumentException("unknown provider");
     }
 
-    private sealed class FakeProvider(Dictionary<string, RosterDto> rosters, TimeSpan? delay = null)
-        : IFantasyProvider
+    private sealed class FakeProvider(
+        Dictionary<string, RosterDto> rosters,
+        TimeSpan? delay = null,
+        IReadOnlySet<string>? failing = null
+    ) : IFantasyProvider
     {
         private int _activeRosterCalls;
         private readonly TimeSpan _delay = delay ?? TimeSpan.Zero;
@@ -129,6 +161,8 @@ public sealed class LeagueRosterSnapshotsTests
             {
                 if (_delay > TimeSpan.Zero)
                     await Task.Delay(_delay, ct);
+                if (failing?.Contains(leagueId) == true)
+                    throw new ProviderUnavailableException($"sleeper league {leagueId} failed");
                 return rosters[leagueId];
             }
             finally

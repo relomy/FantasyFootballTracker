@@ -101,8 +101,8 @@ public sealed class LeagueRosterSnapshots(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // Providers are intentionally allowed to degrade to an empty, complete roster. The
-            // availability bit keeps the trending projection's existing failure accounting honest.
+            // Providers throw when a league's rosters could not be loaded (docs/adr/0004). This is
+            // the single place that failure becomes "unavailable" for every ownership reader.
             return new LeagueRosterSnapshotLeague(
                 providerName,
                 leagueId,
