@@ -4,6 +4,9 @@ set -eu
 
 CDPATH= cd "$(dirname "$0")/.."
 
+# Per-test hang bound for every test step (see docs/TESTING.md#backend-correctness-checks).
+HANG_TIMEOUT=2m
+
 if ! git rev-parse --verify --quiet origin/main >/dev/null; then
     printf '%s\n' 'Backend verification requires origin/main; run git fetch origin first.' >&2
     exit 1
@@ -28,9 +31,11 @@ run_step 'Restore tools' dotnet tool restore
 run_step 'Build' dotnet build FantasyFootballTracker.sln --no-restore --configuration Release
 run_step 'Complexity floor (cyclomatic complexity <= 20)' \
     dotnet build FantasyFootballTracker.sln --no-restore --configuration Release -warnaserror:S1541
-run_step 'Test' dotnet test FantasyFootballTracker.sln --no-build --configuration Release
+run_step 'Test' dotnet test FantasyFootballTracker.sln --no-build --configuration Release \
+    --blame-hang-timeout "$HANG_TIMEOUT"
 run_step 'Complexity ratchet unit tests' \
-    dotnet test .github/ComplexityRatchet.Tests/ComplexityRatchet.Tests.csproj --configuration Release
+    dotnet test .github/ComplexityRatchet.Tests/ComplexityRatchet.Tests.csproj --configuration Release \
+    --blame-hang-timeout "$HANG_TIMEOUT"
 run_step 'Complexity ratchet (touched code)' \
     dotnet run --project .github/ComplexityRatchet --configuration Release
 run_step 'Format check' dotnet csharpier check .
