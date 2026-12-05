@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { NameWithInjury } from "@/components/NameWithInjury";
 import { PositionPill } from "@/components/PositionPill";
 import { StatusPill } from "@/components/StatusPill";
 import { sectionLabel } from "@/components/sectionLabel";
@@ -18,12 +19,14 @@ const POS_LABEL: Record<string, string> = {
 function PlayerRow({ p, status }: { p: Player; status: PlayerStatus }) {
   return (
     <li className="flex items-center gap-3 border-t border-border py-2 text-sm first:border-t-0">
-      <Link
-        to={playerLink(p.playerId)}
-        className="min-w-0 flex-1 font-medium hover:underline"
-      >
-        {p.fullName}
-      </Link>
+      <NameWithInjury injuryStatus={p.injuryStatus}>
+        <Link
+          to={playerLink(p.playerId)}
+          className="min-w-0 font-medium hover:underline"
+        >
+          {p.fullName}
+        </Link>
+      </NameWithInjury>
       <span className="w-9 font-mono text-xs text-muted-foreground">
         {p.nflTeam || "FA"}
       </span>

@@ -13,6 +13,7 @@ public sealed record PlayerDetail(
     // Mirrors PlayerLite for shape-compatibility with ToLite(); the catalog leaves it null
     // (search ranking is computed by the index, not carried on the projection).
     int? SearchRank = null,
+    // Injury status code (see InjuryVocabulary), normalized once when the catalog is built.
     string? InjuryStatus = null,
     int? ByeWeek = null,
     int? Age = null,
@@ -20,5 +21,6 @@ public sealed record PlayerDetail(
 )
 {
     /// <summary>Projects down to the lightweight search hit.</summary>
-    public PlayerLite ToLite() => new(PlayerId, FullName, Position, NflTeam, SearchRank);
+    public PlayerLite ToLite() =>
+        new(PlayerId, FullName, Position, NflTeam, SearchRank, InjuryStatus);
 }

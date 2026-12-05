@@ -59,11 +59,12 @@ resolution: the values here win.
 | `scrim` | Modal backdrop behind dialogs, used at partial alpha (`bg-scrim/50`) |
 | `positive` | **Adds** — a positive Sleeper market signal |
 | `negative` | **Drops** — a negative Sleeper market signal |
-| `attention` | **Attention** — stale/degraded data, warnings |
+| `attention` | **Attention** — stale/degraded data, warnings, *warn* injuries |
+| `serious` | **Serious** — a *serious* injury: the player won't play |
 
-`positive`, `negative`, and `attention` are product-status colours and are
+`positive`, `negative`, `attention`, and `serious` are product-status colours and are
 deliberately distinct from the brand palette. They exist to communicate distinct
-Sleeper-market and data-quality states and must remain readable on both themes.
+Sleeper-market, data-quality and injury states and must remain readable on both themes.
 `destructive` is reserved for system failures (a failed request), not for the
 Drops product state.
 
@@ -115,7 +116,7 @@ checkpoints:
   `Input`, `Badge`, `Select`, `Dialog`, `Table`). Do not introduce a second local
   component language.
 - `local/no-raw-colour` rejects raw hex and Tailwind palette classes (`docs/TESTING.md`, "Frontend lint rules").
-- Reach for `positive`/`negative`/`attention` for product state; reach for
+- Reach for `positive`/`negative`/`attention`/`serious` for product state; reach for
   `primary` for brand emphasis; reach for `destructive` only for system errors.
 - Add or change a colour only in `tokens.css`, then expose it through
   `tailwind.config.js`. Never hardcode a themed colour in a component.

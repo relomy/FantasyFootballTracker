@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { NameWithInjury } from "@/components/NameWithInjury";
 import { PositionPill } from "@/components/PositionPill";
 import { leagueKey, type LeagueMetaMap } from "@/lib/leagueMeta";
 import { leagueStates } from "@/lib/ownershipStates";
@@ -46,9 +47,11 @@ export function ResultsList({
           >
             <span className="flex items-center gap-2">
               <PositionPill position={h.position} />
-              <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                {h.fullName}
-              </span>
+              <NameWithInjury injuryStatus={h.injuryStatus}>
+                <span className="min-w-0 truncate text-sm font-medium">
+                  {h.fullName}
+                </span>
+              </NameWithInjury>
               <span className="text-xs text-muted-foreground">{h.nflTeam}</span>
               <DeltaTag delta={deltas.get(h.playerId)} />
             </span>

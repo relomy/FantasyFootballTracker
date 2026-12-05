@@ -1,7 +1,9 @@
 import { Link } from "react-router-dom";
 import { Clock } from "lucide-react";
+import { NameWithInjury } from "@/components/NameWithInjury";
 import { PositionPill } from "@/components/PositionPill";
 import type { Recent } from "@/lib/recents";
+import { usePlayersFor } from "@/queries/playerSearch";
 import { playersUrl } from "./playersUrl";
 
 export function Recents({
@@ -11,6 +13,10 @@ export function Recents({
   recents: Recent[];
   onClear: () => void;
 }) {
+  // Injury comes from the current catalog, never the stored copy, so it stays fresh.
+  const injuries = usePlayersFor(recents.map((r) => r.playerId)).map(
+    (q) => q.data?.injuryStatus,
+  );
   if (recents.length === 0) return null;
   return (
     <section className="rounded-xl border border-border bg-card p-5">
@@ -26,18 +32,20 @@ export function Recents({
         </button>
       </div>
       <ul>
-        {recents.map((r) => (
+        {recents.map((r, i) => (
           <li
             key={r.playerId}
             className="flex items-center gap-2 border-b border-border py-2 text-sm last:border-0"
           >
             {r.position && <PositionPill position={r.position} />}
-            <Link
-              to={playersUrl("", r.playerId)}
-              className="min-w-0 flex-1 truncate font-medium hover:underline"
-            >
-              {r.fullName}
-            </Link>
+            <NameWithInjury injuryStatus={injuries[i]}>
+              <Link
+                to={playersUrl("", r.playerId)}
+                className="min-w-0 truncate font-medium hover:underline"
+              >
+                {r.fullName}
+              </Link>
+            </NameWithInjury>
             <span className="text-xs text-muted-foreground">{r.nflTeam}</span>
           </li>
         ))}

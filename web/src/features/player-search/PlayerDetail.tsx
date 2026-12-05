@@ -1,5 +1,6 @@
 import { ArrowLeft } from "lucide-react";
 import { PositionPill } from "@/components/PositionPill";
+import { injuryOf } from "@/lib/injury";
 import type { LeagueMetaMap } from "@/lib/leagueMeta";
 import { freeCount, leagueStates } from "@/lib/ownershipStates";
 import { useGetOwnership, useGetPlayer } from "@/queries/playerSearch";
@@ -14,8 +15,10 @@ function experience(years: number | null | undefined): string {
   return `${years} yr${years === 1 ? "" : "s"}`;
 }
 
-const text = (v: string | number | null | undefined, none = "—") =>
-  v == null ? none : String(v);
+const text = (v: number | null | undefined) => (v == null ? "—" : String(v));
+
+const injuryText = (code: string | null | undefined) =>
+  injuryOf(code)?.label ?? "None reported";
 
 function Field({ label, value }: { label: string; value: string }) {
   return (
@@ -78,10 +81,7 @@ export function PlayerDetail({
       <section className="rounded-xl border border-border bg-card p-5">
         <Identity p={p} delta={delta} />
         <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-border pt-4 sm:grid-cols-4">
-          <Field
-            label="Injury"
-            value={text(p?.injuryStatus, "None reported")}
-          />
+          <Field label="Injury" value={injuryText(p?.injuryStatus)} />
           <Field label="Bye week" value={text(p?.byeWeek)} />
           <Field label="Age" value={text(p?.age)} />
           <Field label="Experience" value={experience(p?.yearsExperience)} />

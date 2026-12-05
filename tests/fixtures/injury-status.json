@@ -1,0 +1,11 @@
+[
+  { "sleeper": "Questionable", "code": "Q", "severity": "warn", "label": "Questionable" },
+  { "sleeper": "Doubtful", "code": "D", "severity": "warn", "label": "Doubtful" },
+  { "sleeper": "Out", "code": "O", "severity": "serious", "label": "Out" },
+  { "sleeper": "IR", "code": "IR", "severity": "serious", "label": "Injured reserve" },
+  { "sleeper": "PUP", "code": "PUP", "severity": "serious", "label": "Physically unable to perform" },
+  { "sleeper": "Sus", "code": "SUS", "severity": "serious", "label": "Suspended" },
+  { "sleeper": "NA", "code": "NA", "severity": "serious", "label": "Not active" },
+  { "sleeper": "DNR", "code": "DNR", "severity": "serious", "label": "Did not report" },
+  { "sleeper": "COV", "code": "COV", "severity": "serious", "label": "COVID-19 list" }
+]

@@ -63,7 +63,7 @@ internal static class SleeperPlayersSnapshotBuilder
             NflTeam: player.team ?? "FA",
             // SearchRank stays null here (as before); the index below ranks separately.
             SearchRank: null,
-            InjuryStatus: player.injury_status,
+            InjuryStatus: InjuryVocabulary.Normalize(player.injury_status),
             ByeWeek: null, // not in the bulk payload; see #36
             Age: player.age,
             YearsExperience: player.years_exp

@@ -368,6 +368,7 @@ app.MapGet(
             [FromServices] ILeagueValidator validator,
             [FromServices] IProviderValidator providerValidator,
             [FromServices] OwnedByMeMatcher matcher,
+            [FromServices] IPlayersCatalog catalog,
             ILogger<Program> log,
             CancellationToken ct
         ) =>
@@ -378,6 +379,7 @@ app.MapGet(
             var fantasyProvider = providerResolver.Resolve(provider);
             var me = await matcher.ForAsync(provider, ct);
             var roster = me.WithOwnedByMe(await fantasyProvider.GetRostersAsync(leagueId, ct));
+            roster = await RosterInjuries.AttachAsync(roster, catalog, ct);
 
             if (roster.Teams.Count == 0)
             {

@@ -249,7 +249,8 @@ public class FileBackedPlayersCatalogTests
         Assert.Equal("Trey McBride", detail.FullName);
         Assert.Equal("TE", detail.Position);
         Assert.Equal("ARI", detail.NflTeam);
-        Assert.Equal("Questionable", detail.InjuryStatus);
+        // Normalized once at build time to the injury status code (GLOSSARY.md "Injury status").
+        Assert.Equal("Q", detail.InjuryStatus);
         Assert.Equal(26, detail.Age);
         Assert.Equal(4, detail.YearsExperience);
         // Bye week has no source in the bulk payload yet (see #36) — stays null.

@@ -15,11 +15,17 @@ vi.mock("@/queries/roster", () => ({ useRostersQuery: () => rosters() }));
 vi.mock("@/queries/waivers", () => ({ useWaiversQuery: () => waivers() }));
 vi.mock("@/queries/trending", () => ({ useTrendingPlayers: () => trending() }));
 
-const player = (id: string, name: string, position: string): Player => ({
+const player = (
+  id: string,
+  name: string,
+  position: string,
+  injuryStatus: string | null = null,
+): Player => ({
   playerId: id,
   fullName: name,
   position,
   nflTeam: "SF",
+  injuryStatus,
 });
 const team = (
   id: string,
@@ -187,5 +193,60 @@ describe("LeaguePage (My team)", () => {
     expect(within(pulse).getAllByText("Team Two")).toHaveLength(1);
     expect(within(pulse).getByText(/Added A/)).toBeInTheDocument();
     expect(within(pulse).getByText(/Added B/)).toBeInTheDocument();
+  });
+});
+
+describe("LeaguePage injury badges", () => {
+  const injured = () => [
+    team("t1", "Team One", [
+      player("p1", "Quarter Back", "QB", "Q"),
+      player("p2", "Walker", "RB"),
+    ]),
+    team("t2", "Team Two", [player("p9", "Other Guy", "WR", "IR")]),
+  ];
+  const badges = (el: HTMLElement) =>
+    within(el)
+      .queryAllByText(/^Injury: /)
+      .map((b) => b.textContent);
+
+  it("badges injured players on my roster and leaves healthy ones bare", async () => {
+    setup(injured());
+    await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
+    const roster = screen.getByRole("region", { name: "Your roster" });
+    const qb = within(roster).getByText("Quarter Back").closest("li")!;
+    const rb = within(roster).getByText("Walker").closest("li")!;
+    expect(badges(qb)).toEqual(["Injury: Questionable"]);
+    expect(badges(rb)).toEqual([]);
+  });
+
+  it("badges injured players on other teams", async () => {
+    setup(injured());
+    await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
+    await userEvent.click(screen.getByRole("button", { name: /Team Two/ }));
+    const others = screen.getByRole("region", { name: /other teams/i });
+    expect(badges(others)).toEqual(["Injury: Injured reserve"]);
+  });
+
+  it("badges injured trending targets under Worth a look", async () => {
+    const free = { availableIn: [{ provider: "sleeper", leagueId: "L1" }] };
+    setup(
+      injured(),
+      [],
+      [
+        {
+          player: player("f1", "Hurt Target", "WR", "O"),
+          activityCount: 9,
+          ownership: free,
+        },
+        {
+          player: player("f2", "Fit Target", "WR"),
+          activityCount: 8,
+          ownership: free,
+        },
+      ],
+    );
+    await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
+    const worth = screen.getByRole("region", { name: "Worth a look" });
+    expect(badges(worth)).toEqual(["Injury: Out"]);
   });
 });
