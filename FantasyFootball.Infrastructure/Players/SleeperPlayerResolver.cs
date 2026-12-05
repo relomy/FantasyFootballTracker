@@ -207,12 +207,19 @@ public sealed class SleeperPlayerResolver(
                 continue;
             }
 
-            var baseScore = NamesakeScore(p, query) ?? rankerScore;
+            var baseScore = BaseScore(p, query, rankerScore);
             scored.Add(new Scored(p, baseScore + ScoreBoost(p, query), rankerScore));
         }
 
         return scored;
     }
+
+    /// <summary>
+    /// Name score before boosts: the namesake score when <paramref name="p"/> is a namesake
+    /// of the query, otherwise the ranker score.
+    /// </summary>
+    private static int BaseScore(PlayerLite p, NameQuery query, int rankerScore) =>
+        NamesakeScore(p, query) ?? rankerScore;
 
     private static int ScoreBoost(PlayerLite p, NameQuery query)
     {
