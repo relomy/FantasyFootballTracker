@@ -42,42 +42,49 @@ public sealed class PlayerOwnershipService(
 
         foreach (var league in rosterSnapshot.Leagues)
         {
-            // An unavailable league (its roster fetch failed) has no teams to judge ownership or
-            // identity against: report it as incomplete, never as a trustworthy "not owned".
-            if (!league.DataAvailable)
-            {
-                entries.Add(TeamlessEntry(league, dataIncomplete: true));
-                continue;
-            }
+            var availability = league.AvailabilityOf(playerId);
 
-            LogIdentityMismatch(league);
-
-            if (!league.Owners.TryGetValue(playerId, out var owningTeam))
-            {
-                entries.Add(TeamlessEntry(league, dataIncomplete: !league.DataComplete));
-                continue;
-            }
-
-            var tokens = owningTeam.Team.OwnerIdentityTokens;
-            var ownedByMe = _matcher.IsOwnedByMe(league.Provider, owningTeam.Team);
-            entries.Add(
-                new PlayerOwnershipEntryDto(
-                    Provider: league.Provider,
-                    LeagueId: league.LeagueId,
-                    LeagueName: league.LeagueName,
-                    TeamId: owningTeam.Team.TeamId,
-                    TeamName: owningTeam.Team.Name,
-                    OwnerName: owningTeam.Team.Owner
-                )
+            // An Unavailable league loaded no teams to judge identity against.
+            if (
+                availability
+                is not LeagueAvailability.Unknown
                 {
-                    OwnedByMe = ownedByMe,
-                    OwnerIdentityTokens = tokens,
+                    Reason: LeagueAvailability.UnknownReason.UnavailableLeague
                 }
-            );
+            )
+                LogIdentityMismatch(league);
+
+            entries.Add(Project(league, availability));
         }
 
         return new PlayerOwnershipDto(playerId, fullName, entries);
     }
+
+    // One detail entry per verdict. Only Owned names a team; the detail wire reports Unknown, for
+    // either reason, as DataIncomplete, never as a trustworthy "not owned" (docs/adr/0004).
+    private PlayerOwnershipEntryDto Project(
+        LeagueRosterSnapshotLeague league,
+        LeagueAvailability availability
+    ) =>
+        availability switch
+        {
+            LeagueAvailability.Owned owned => new PlayerOwnershipEntryDto(
+                Provider: league.Provider,
+                LeagueId: league.LeagueId,
+                LeagueName: league.LeagueName,
+                TeamId: owned.Team.Team.TeamId,
+                TeamName: owned.Team.Team.Name,
+                OwnerName: owned.Team.Team.Owner
+            )
+            {
+                OwnedByMe = _matcher.IsOwnedByMe(league.Provider, owned.Team.Team),
+                OwnerIdentityTokens = owned.Team.Team.OwnerIdentityTokens,
+            },
+            LeagueAvailability.Free => TeamlessEntry(league, dataIncomplete: false),
+            LeagueAvailability.Unknown => TeamlessEntry(league, dataIncomplete: true),
+            // A new verdict must be projected on purpose, never skipped silently.
+            _ => throw new System.Diagnostics.UnreachableException(),
+        };
 
     // A configured identity that matches no team in this league is a normal neutral outcome (a
     // typo or a stale handle), logged for diagnosis — never an error.
@@ -96,7 +103,7 @@ public sealed class PlayerOwnershipService(
         );
     }
 
-    // An entry naming no owning team: "not owned" when the league is complete, otherwise unknown.
+    // An entry naming no owning team: Free, or Unknown when dataIncomplete.
     private static PlayerOwnershipEntryDto TeamlessEntry(
         LeagueRosterSnapshotLeague league,
         bool dataIncomplete

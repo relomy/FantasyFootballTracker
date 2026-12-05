@@ -19,18 +19,69 @@ public interface ILeagueRosterSnapshots
 public sealed record LeagueRosterSnapshot(IReadOnlyList<LeagueRosterSnapshotLeague> Leagues);
 
 /// <summary>
-/// The indexed roster data for one configured league.
+/// The indexed roster data for one configured league. Its player index and completeness stay
+/// private: readers ask <see cref="AvailabilityOf"/> for the verdict instead of re-deriving it.
 /// </summary>
-public sealed record LeagueRosterSnapshotLeague(
-    string Provider,
-    string LeagueId,
-    string LeagueName,
-    IReadOnlyList<TeamWithPlayersDto> Teams,
-    IReadOnlyDictionary<string, TeamWithPlayersDto> Owners,
-    bool DataComplete,
-    bool DataAvailable = true
-)
+public sealed class LeagueRosterSnapshotLeague
 {
+    private readonly Dictionary<string, TeamWithPlayersDto> _owners = new(StringComparer.Ordinal);
+    private readonly bool _dataComplete;
+    private readonly bool _dataAvailable;
+
+    private LeagueRosterSnapshotLeague(
+        string provider,
+        string leagueId,
+        string leagueName,
+        IReadOnlyList<TeamWithPlayersDto> teams,
+        bool dataComplete,
+        bool dataAvailable
+    )
+    {
+        Provider = provider;
+        LeagueId = leagueId;
+        LeagueName = leagueName;
+        Teams = teams;
+        _dataComplete = dataComplete;
+        _dataAvailable = dataAvailable;
+        foreach (var team in teams)
+        {
+            foreach (var player in team.Players)
+                _owners.TryAdd(player.PlayerId, team);
+        }
+    }
+
+    public string Provider { get; }
+    public string LeagueId { get; }
+    public string LeagueName { get; }
+    public IReadOnlyList<TeamWithPlayersDto> Teams { get; }
+
+    /// <summary>A league whose rosters loaded; a non-zero unmapped remainder leaves it incomplete.</summary>
+    internal static LeagueRosterSnapshotLeague Loaded(
+        string provider,
+        string leagueId,
+        string leagueName,
+        RosterDto roster
+    ) =>
+        new(
+            provider,
+            leagueId,
+            leagueName,
+            roster.Teams,
+            dataComplete: roster.UnmappedRemainder == 0,
+            dataAvailable: true
+        );
+
+    /// <summary>A league whose roster fetch failed (docs/adr/0004).</summary>
+    internal static LeagueRosterSnapshotLeague Unavailable(string provider, string leagueId) =>
+        new(
+            provider,
+            leagueId,
+            leagueId,
+            Array.Empty<TeamWithPlayersDto>(),
+            dataComplete: true,
+            dataAvailable: false
+        );
+
     /// <summary>
     /// The player's League availability in this league, the one place that rule lives: a failed
     /// fetch is Unknown (Unavailable league); a player on a team is Owned, even on an Incomplete
@@ -38,13 +89,13 @@ public sealed record LeagueRosterSnapshotLeague(
     /// </summary>
     public LeagueAvailability AvailabilityOf(string playerId)
     {
-        if (!DataAvailable)
+        if (!_dataAvailable)
             return new LeagueAvailability.Unknown(
                 LeagueAvailability.UnknownReason.UnavailableLeague
             );
-        if (Owners.TryGetValue(playerId, out var team))
+        if (_owners.TryGetValue(playerId, out var team))
             return new LeagueAvailability.Owned(team);
-        if (DataComplete)
+        if (_dataComplete)
             return new LeagueAvailability.Free();
         return new LeagueAvailability.Unknown(LeagueAvailability.UnknownReason.IncompleteRoster);
     }
@@ -101,36 +152,18 @@ public sealed class LeagueRosterSnapshots(
             var nameTask = ResolveLeagueNameAsync(provider, leagueId, ct);
             await Task.WhenAll(rosterTask, nameTask);
 
-            var roster = rosterTask.Result;
-            var owners = new Dictionary<string, TeamWithPlayersDto>(StringComparer.Ordinal);
-            foreach (var team in roster.Teams)
-            {
-                foreach (var player in team.Players)
-                    owners.TryAdd(player.PlayerId, team);
-            }
-
-            return new LeagueRosterSnapshotLeague(
+            return LeagueRosterSnapshotLeague.Loaded(
                 providerName,
                 leagueId,
                 nameTask.Result,
-                roster.Teams,
-                owners,
-                DataComplete: roster.UnmappedRemainder == 0
+                rosterTask.Result
             );
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // Providers throw when a league's rosters could not be loaded (docs/adr/0004). This is
             // the single place that failure becomes "unavailable" for every ownership reader.
-            return new LeagueRosterSnapshotLeague(
-                providerName,
-                leagueId,
-                leagueId,
-                Array.Empty<TeamWithPlayersDto>(),
-                new Dictionary<string, TeamWithPlayersDto>(StringComparer.Ordinal),
-                DataComplete: true,
-                DataAvailable: false
-            );
+            return LeagueRosterSnapshotLeague.Unavailable(providerName, leagueId);
         }
     }
 

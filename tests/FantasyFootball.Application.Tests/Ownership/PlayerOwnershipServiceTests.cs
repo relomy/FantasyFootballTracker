@@ -59,25 +59,93 @@ public sealed class PlayerOwnershipServiceTests
         Assert.Equal(PlayerId, dto.PlayerId);
         Assert.Equal(PlayerName, dto.FullName);
 
-        // Two entries (one per league)
+        // One entry per league, each naming its league.
         Assert.Equal(2, dto.Ownerships.Count);
 
         var l1 = dto.Ownerships.Single(o => o.LeagueId == "L1");
         Assert.Equal("sleeper", l1.Provider);
         Assert.Equal("League One", l1.LeagueName);
         Assert.Equal("r9", l1.TeamId);
-        Assert.Equal("Team 9", l1.TeamName);
-        Assert.Equal("Schneidey9", l1.OwnerName);
-        Assert.False(l1.OwnedByMe); // no identity configured
 
         var l2 = dto.Ownerships.Single(o => o.LeagueId == "L2");
         Assert.Equal("sleeper", l2.Provider);
         Assert.Equal("League Two", l2.LeagueName);
-        Assert.Null(l2.TeamId); // free agent
-        Assert.Null(l2.TeamName);
-        Assert.Null(l2.OwnerName);
-        Assert.False(l2.OwnedByMe);
-        Assert.Empty(l2.OwnerIdentityTokens);
+        Assert.Null(l2.TeamId);
+    }
+
+    // ----- one projection per League availability verdict -----
+
+    [Fact]
+    public async Task Owned_league_entry_names_the_owning_team()
+    {
+        var leagues = new LeaguesOptions { ["sleeper"] = new() { "L1" } };
+        var provider = OwnedByTeam("L1", tokens: new[] { "u1", "shady" });
+
+        var entry = Single(
+            await BuildSut(leagues, ("sleeper", provider)).GetOwnershipAsync(PlayerId)
+        );
+
+        Assert.Equal("r1", entry.TeamId);
+        Assert.Equal("Team 1", entry.TeamName);
+        Assert.Equal("Owner", entry.OwnerName);
+        Assert.Equal(new[] { "u1", "shady" }, entry.OwnerIdentityTokens);
+        Assert.False(entry.DataIncomplete);
+    }
+
+    [Fact]
+    public async Task Free_league_entry_names_no_team()
+    {
+        var leagues = new LeaguesOptions { ["sleeper"] = new() { "L1" } };
+        var provider = new FakeProvider(
+            new Dictionary<string, RosterDto>
+            {
+                ["L1"] = new RosterDto("L1", new List<TeamWithPlayersDto>()),
+            }
+        );
+
+        var entry = Single(
+            await BuildSut(leagues, ("sleeper", provider)).GetOwnershipAsync(PlayerId)
+        );
+
+        AssertNamesNoTeam(entry);
+        Assert.False(entry.DataIncomplete);
+    }
+
+    [Theory]
+    [InlineData("incompleteRoster")]
+    [InlineData("unavailableLeague")]
+    public async Task Unknown_league_entry_names_no_team_and_reads_incomplete(string reason)
+    {
+        var leagues = new LeaguesOptions { ["sleeper"] = new() { "L1" } };
+        IFantasyProvider provider =
+            reason == "unavailableLeague"
+                ? new FailingProvider()
+                : new FakeProvider(
+                    new Dictionary<string, RosterDto>
+                    {
+                        ["L1"] = new RosterDto(
+                            "L1",
+                            new List<TeamWithPlayersDto>(),
+                            UnmappedRemainder: 2
+                        ),
+                    }
+                );
+
+        var entry = Single(
+            await BuildSut(leagues, ("sleeper", provider)).GetOwnershipAsync(PlayerId)
+        );
+
+        AssertNamesNoTeam(entry);
+        Assert.True(entry.DataIncomplete); // the detail wire reports Unknown as DataIncomplete
+    }
+
+    private static void AssertNamesNoTeam(PlayerOwnershipEntryDto entry)
+    {
+        Assert.Null(entry.TeamId);
+        Assert.Null(entry.TeamName);
+        Assert.Null(entry.OwnerName);
+        Assert.False(entry.OwnedByMe);
+        Assert.Empty(entry.OwnerIdentityTokens);
     }
 
     [Fact]
@@ -233,61 +301,6 @@ public sealed class PlayerOwnershipServiceTests
     }
 
     [Fact]
-    public async Task GetOwnershipAsync_NotFound_WithUnmappedRemainder_FlagsIncomplete_NotAsserted()
-    {
-        var leagues = new LeaguesOptions { ["sleeper"] = new() { "L1" } };
-
-        // Player is in no team's roster, but 2 references in this league could not be mapped.
-        // The service must not assert "not owned" — the player may be one of the dropped references.
-        var provider = new FakeProvider(
-            new Dictionary<string, RosterDto>
-            {
-                ["L1"] = new RosterDto("L1", new List<TeamWithPlayersDto>(), UnmappedRemainder: 2),
-            }
-        );
-
-        var sut = BuildSut(leagues, ("sleeper", provider));
-
-        var entry = Single(await sut.GetOwnershipAsync(PlayerId));
-        Assert.Null(entry.TeamId); // still not attributed to a team
-        Assert.True(entry.DataIncomplete); // but flagged: not a trustworthy "not owned"
-    }
-
-    [Fact]
-    public async Task GetOwnershipAsync_NotFound_FullyMapped_IsNotFlaggedIncomplete()
-    {
-        var leagues = new LeaguesOptions { ["sleeper"] = new() { "L1" } };
-
-        // Fully mapped league (no remainder): a genuine, trustworthy "not owned".
-        var provider = new FakeProvider(
-            new Dictionary<string, RosterDto>
-            {
-                ["L1"] = new RosterDto("L1", new List<TeamWithPlayersDto>(), UnmappedRemainder: 0),
-            }
-        );
-
-        var sut = BuildSut(leagues, ("sleeper", provider));
-
-        var entry = Single(await sut.GetOwnershipAsync(PlayerId));
-        Assert.Null(entry.TeamId);
-        Assert.False(entry.DataIncomplete);
-    }
-
-    [Fact]
-    public async Task GetOwnershipAsync_ProviderFailure_FlagsIncomplete_NotAsserted()
-    {
-        var leagues = new LeaguesOptions { ["sleeper"] = new() { "L1" } };
-
-        // The roster fetch fails: the league is unavailable, so the service must not assert a
-        // trustworthy "not owned" for it (GLOSSARY.md "Availability").
-        var sut = BuildSut(leagues, ("sleeper", new FailingProvider()));
-
-        var entry = Single(await sut.GetOwnershipAsync(PlayerId));
-        Assert.Null(entry.TeamId);
-        Assert.True(entry.DataIncomplete);
-    }
-
-    [Fact]
     public async Task GetOwnershipAsync_ProviderFailure_DoesNotLogIdentityMismatch()
     {
         var leagues = new LeaguesOptions { ["sleeper"] = new() { "L1" } };
@@ -304,6 +317,34 @@ public sealed class PlayerOwnershipServiceTests
 
         // No teams were loaded, so "identity matched no team" would be a spurious diagnostic.
         Assert.Empty(logger.Messages);
+    }
+
+    [Theory]
+    [InlineData(PlayerId, 0)] // Owned
+    [InlineData("other", 2)] // Unknown, reason Incomplete roster: the league still loaded
+    public async Task Loaded_league_whose_teams_miss_the_identity_logs_the_mismatch(
+        string rosteredId,
+        int unmapped
+    )
+    {
+        var leagues = new LeaguesOptions { ["sleeper"] = new() { "L1" } };
+        var logger = new RecordingLogger();
+        var team = new TeamWithPlayersDto(
+            new TeamDto("r1", "Team 1", "Owner") { OwnerIdentityTokens = new[] { "u2" } },
+            new List<PlayerDto> { new(rosteredId, rosteredId, "TE", "DET") }
+        );
+        var provider = new FakeProvider(
+            new Dictionary<string, RosterDto>
+            {
+                ["L1"] = new RosterDto("L1", new[] { team }, UnmappedRemainder: unmapped),
+            }
+        );
+
+        var sut = BuildSut(leagues, identity: ("sleeper", "ghost"), logger, ("sleeper", provider));
+
+        await sut.GetOwnershipAsync(PlayerId);
+
+        Assert.Contains(logger.Messages, m => m.Contains("did not match any team in league L1"));
     }
 
     // ----- fakes -----
