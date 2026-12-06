@@ -15,9 +15,10 @@ public sealed class SleeperLeagueReaderScheduleTests : IDisposable
     {
         _sleeper.TimeOutSchedule();
 
-        await Assert.ThrowsAsync<TimeoutException>(() =>
+        var timedOut = await Assert.ThrowsAsync<TimeoutException>(() =>
             _sleeper.Reader.GetScheduleAsync("2026", CancellationToken.None)
         );
+        Assert.IsAssignableFrom<OperationCanceledException>(timedOut.InnerException);
         await Assert.ThrowsAsync<TimeoutException>(() =>
             _sleeper.Reader.GetScheduleAsync("2026", CancellationToken.None)
         );
@@ -34,6 +35,8 @@ public sealed class SleeperLeagueReaderScheduleTests : IDisposable
         await cts.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled);
         _sleeper.Stub.ResponseGate = null;
+        // The stub counts a request as it arrives, so the cancelled one is the first of the two.
+        Assert.Equal(1, _sleeper.Requests(SchedulePath));
 
         var games = await _sleeper.Reader.GetScheduleAsync("2026", CancellationToken.None);
 

@@ -71,28 +71,27 @@ internal sealed class SleeperFixture : IDisposable
             ["b"] = "KC",
         };
 
-    public SleeperWaiverStatusLookup Lookup() =>
-        new(
-            Reader,
-            Games,
-            new TeamCatalog(Teams),
-            Clock,
-            NullLogger<SleeperWaiverStatusLookup>.Instance
-        );
+    public SleeperWaiverStatusLookup Lookup() => LookupWith(_ => Games);
 
     /// <summary>A lookup whose game lock reads Sleeper's schedule, sharing this fixture's reader.</summary>
     public SleeperWaiverStatusLookup LookupOnSleeperSchedule() =>
-        new(
+        LookupWith(catalog => new SleeperScheduleGameStartedSignal(
             Reader,
-            new SleeperScheduleGameStartedSignal(
-                Reader,
-                new TeamCatalog(Teams),
-                NullLogger<SleeperScheduleGameStartedSignal>.Instance
-            ),
-            new TeamCatalog(Teams),
+            catalog,
+            NullLogger<SleeperScheduleGameStartedSignal>.Instance
+        ));
+
+    private SleeperWaiverStatusLookup LookupWith(Func<TeamCatalog, IGameStartedSignal> games)
+    {
+        var catalog = new TeamCatalog(Teams);
+        return new(
+            Reader,
+            games(catalog),
+            catalog,
             Clock,
             NullLogger<SleeperWaiverStatusLookup>.Instance
         );
+    }
 
     public void FailSchedule(HttpStatusCode status) => Fail(Schedule, status);
 

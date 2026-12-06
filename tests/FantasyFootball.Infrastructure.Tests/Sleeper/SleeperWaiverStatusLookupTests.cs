@@ -117,29 +117,24 @@ public sealed class SleeperWaiverStatusLookupTests : IDisposable
         Assert.Equal(2, _sleeper.Requests("v1/league/L1"));
     }
 
-    [Fact]
-    public async Task A_schedule_it_cannot_read_keeps_a_release_on_waivers_and_leaves_a_game_lock_unknown()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_schedule_the_lookup_cannot_read_keeps_a_release_on_waivers_and_leaves_a_game_lock_unknown(
+        bool timesOut
+    )
     {
         _sleeper.ServeRound(13, Move.Drop("p", 1, Pt(12, 3, 10)));
-        _sleeper.FailSchedule(HttpStatusCode.InternalServerError);
+        if (timesOut)
+            _sleeper.TimeOutSchedule();
+        else
+            _sleeper.FailSchedule(HttpStatusCode.InternalServerError);
 
-        var statuses = await _sleeper.Lookup().GetAsync(League, ["p", "a"]);
+        var statuses = await _sleeper.LookupOnSleeperSchedule().GetAsync(League, ["p", "a"]);
 
         // The release holds, though the lock (and so the clear time) is unknown.
         Assert.Equal(new WaiverStatus.OnWaivers(null), statuses["p"]);
         // "a" has only a game lock to go on: Waiver status unavailable.
-        Assert.False(statuses.ContainsKey("a"));
-    }
-
-    [Fact]
-    public async Task A_schedule_that_times_out_reads_like_one_it_cannot_read()
-    {
-        _sleeper.ServeRound(13, Move.Drop("p", 1, Pt(12, 3, 10)));
-        _sleeper.TimeOutSchedule();
-
-        var statuses = await _sleeper.LookupOnSleeperSchedule().GetAsync(League, ["p", "a"]);
-
-        Assert.Equal(new WaiverStatus.OnWaivers(null), statuses["p"]);
         Assert.False(statuses.ContainsKey("a"));
     }
 

@@ -117,4 +117,46 @@ public sealed class TtlCacheTests
         Assert.Equal("load 2", await Get(Load));
         Assert.Equal(2, _loads);
     }
+
+    [Fact]
+    public async Task A_live_success_wins_over_a_remembered_failure()
+    {
+        Task<string> Get(Func<Task<string>> load) =>
+            _cache.GetOrLoadAsync(
+                "k",
+                load,
+                _ => TimeSpan.FromMinutes(1),
+                TimeSpan.FromSeconds(10),
+                _ => true
+            );
+        await Assert.ThrowsAsync<HttpRequestException>(() => Get(FailingLoad));
+        _cache.Set("k", "v", TimeSpan.FromMinutes(1));
+
+        Assert.Equal("v", await Get(Load));
+        Assert.Equal(1, _loads);
+    }
+
+    [Fact]
+    public async Task A_remembered_failure_does_not_touch_another_key()
+    {
+        await Assert.ThrowsAsync<HttpRequestException>(() =>
+            _cache.GetOrLoadAsync(
+                "bad",
+                FailingLoad,
+                _ => TimeSpan.FromMinutes(1),
+                TimeSpan.FromSeconds(10),
+                _ => true
+            )
+        );
+
+        var other = await _cache.GetOrLoadAsync(
+            "good",
+            Load,
+            _ => TimeSpan.FromMinutes(1),
+            TimeSpan.FromSeconds(10),
+            _ => true
+        );
+
+        Assert.Equal("load 2", other);
+    }
 }

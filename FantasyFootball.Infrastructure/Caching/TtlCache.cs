@@ -48,14 +48,29 @@ public sealed class TtlCache<TValue>(TimeProvider clock)
     }
 
     /// <summary>
-    /// As above, but a failed load is also kept, opt-in, for <paramref name="failureTtl"/>: while it
-    /// lives each call rethrows it without loading. <paramref name="remember"/> picks which failures
-    /// are kept; one that is not stores nothing, as in the overloads above.
+    /// As above, but a failed load is also kept, opt-in, for <paramref name="failureTtl"/>: on a
+    /// miss, while it lives each call rethrows the same exception instance without loading.
+    /// <paramref name="remember"/> picks which failures are kept; one that is not stores nothing, as
+    /// in the overloads above. A live value always wins over a remembered failure, a successful load
+    /// clears it, and an expired one is dropped when read. Failures are kept per key, independent of
+    /// every other key, and <see cref="TryGet"/> and <see cref="Set"/> ignore them.
     /// </summary>
-    public async Task<TValue> GetOrLoadAsync(
+    public Task<TValue> GetOrLoadAsync(
         string key,
         Func<Task<TValue>> load,
         Func<TValue, TimeSpan> ttlOf,
+        TimeSpan failureTtl,
+        Func<Exception, bool> remember
+    ) =>
+        GetOrLoadAsync(
+            key,
+            () => LoadRememberingFailureAsync(key, load, failureTtl, remember),
+            ttlOf
+        );
+
+    private async Task<TValue> LoadRememberingFailureAsync(
+        string key,
+        Func<Task<TValue>> load,
         TimeSpan failureTtl,
         Func<Exception, bool> remember
     )
@@ -63,7 +78,9 @@ public sealed class TtlCache<TValue>(TimeProvider clock)
         RethrowRememberedFailure(key);
         try
         {
-            return await GetOrLoadAsync(key, load, ttlOf).ConfigureAwait(false);
+            var value = await load().ConfigureAwait(false);
+            _failures.TryRemove(key, out _);
+            return value;
         }
         catch (Exception ex) when (remember(ex))
         {
@@ -74,8 +91,11 @@ public sealed class TtlCache<TValue>(TimeProvider clock)
 
     private void RethrowRememberedFailure(string key)
     {
-        if (_failures.TryGetValue(key, out var failure) && clock.GetUtcNow() < failure.Until)
+        if (!_failures.TryGetValue(key, out var failure))
+            return;
+        if (clock.GetUtcNow() < failure.Until)
             ExceptionDispatchInfo.Throw(failure.Error);
+        _failures.TryRemove(new KeyValuePair<string, Failure>(key, failure));
     }
 
     private sealed record Failure(Exception Error, DateTimeOffset Until);

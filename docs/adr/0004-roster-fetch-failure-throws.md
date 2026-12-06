@@ -42,7 +42,10 @@ Adopt option 1.
   null), it throws `ProviderUnavailableException` from `FantasyFootball.Application.Errors`. The
   exception names the provider and league and wraps the cause. Other exceptions, such as Sleeper's
   HTTP errors, may still propagate unwrapped; every non-cancellation exception means "unavailable".
-- Cancellation (`OperationCanceledException`) is never converted. It propagates unchanged. This
+- Cancellation (`OperationCanceledException`) is never converted. It propagates unchanged. The one
+  carve-out: a cancellation the caller did not request (an HttpClient timeout) is a failure, not
+  cancellation. The Sleeper reader converts it to a `TimeoutException`, keeping the original as
+  the inner exception; the caller's own cancellation still propagates unchanged. This
   holds for every provider catch-all, including the ones that degrade other failures to a fallback
   (league name, waivers, league website cache, ESPN player-name fallback); an architecture test
   enforces it.
@@ -120,7 +123,8 @@ every ownership reader works from that verdict instead of the snapshot's flags (
   cannot decode, a daily-waiver day coded 2 or 3, a transaction round Sleeper answers 404, or a
   game lock no source can tell gives no answer, so the player reads Unknown (Waiver status
   unavailable). A failed settings or transactions read throws to the snapshot, which catches it as
-  above; a failed schedule or catalog read is caught and leaves only the game lock unknown (a
+  above; a failed schedule or catalog read, a schedule timeout included (read as a failure, per
+  the cancellation rule above), is caught and leaves only the game lock unknown (a
   release-based On waivers still holds). A failed schedule read, a timeout included, is remembered
   process-wide for 10 seconds, so the signal and the lookup share one fetch of a down feed across
   requests in that window. A read the caller itself cancelled is never remembered, and still
