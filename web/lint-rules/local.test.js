@@ -1,4 +1,4 @@
-import { RuleTester } from "eslint";
+import { RuleTester } from "oxlint/plugins-dev";
 import { describe, it } from "vitest";
 import local from "./local.js";
 
@@ -7,11 +7,11 @@ RuleTester.describe = describe;
 RuleTester.it = it;
 RuleTester.itOnly = it.only;
 
+// oxlint's own tester and parser: the same engine `npm run lint` runs these rules under.
 const tester = new RuleTester({
   languageOptions: {
-    ecmaVersion: 2022,
     sourceType: "module",
-    parserOptions: { ecmaFeatures: { jsx: true } },
+    parserOptions: { lang: "tsx" },
   },
 });
 
@@ -25,6 +25,8 @@ tester.run(
       "const x = 1; // eslint-disable-line no-unused-vars -- kept for the docs example",
       "// just a comment about eslint\nconst x = 1;",
       "// eslint-enable-ish prose is not a directive\nconst x = 1;",
+      "// oxlint-disable-next-line no-console -- logging is the feature here\nconsole.log(1);",
+      "/* oxlint-disable no-console -- scratch file */\nconsole.log(1);",
     ],
     invalid: [
       {
@@ -41,6 +43,18 @@ tester.run(
       },
       {
         code: "// eslint-disable-next-line no-console --   \nconsole.log(1);",
+        errors: [{ messageId: "missing" }],
+      },
+      {
+        code: "// oxlint-disable-next-line no-console\nconsole.log(1);",
+        errors: [{ messageId: "missing" }],
+      },
+      {
+        code: "/* oxlint-disable no-console */\nconsole.log(1);",
+        errors: [{ messageId: "missing" }],
+      },
+      {
+        code: "const x = 1; // oxlint-disable-line no-unused-vars",
         errors: [{ messageId: "missing" }],
       },
     ],

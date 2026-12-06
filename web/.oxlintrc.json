@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["eslint", "typescript", "unicorn", "oxc", "react"],
+  "jsPlugins": [{ "name": "local", "specifier": "./lint-rules/local.js" }],
   "categories": { "correctness": "error" },
   "ignorePatterns": ["dist"],
   "rules": {
@@ -8,7 +9,7 @@
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "warn",
     "react/only-export-components": ["error", { "allowConstantExport": true }],
-    // Not in today's ESLint set; the react plugin's correctness category adds it, and it flags
+    // Not in the former ESLint set; the react plugin's correctness category adds it, and it flags
     // src/features/player-search/useRecents.ts. Adopting it is a behaviour change, left to #158.
     "react/set-state-in-effect": "off",
     "eslint/no-restricted-properties": [
@@ -20,6 +21,80 @@
     ]
   },
   "overrides": [
+    {
+      // The rules ESLint enforced on TypeScript (#167): js and typescript-eslint recommended sets
+      // outside the correctness category, options where oxlint's default differs, and the bans.
+      "files": ["**/*.{ts,tsx}"],
+      "rules": {
+        "eslint/no-array-constructor": "error",
+        "eslint/no-case-declarations": "error",
+        "eslint/no-cond-assign": ["error", "except-parens"],
+        "eslint/no-empty": ["error", { "allowEmptyCatch": false }],
+        "eslint/no-fallthrough": "error",
+        "eslint/no-irregular-whitespace": [
+          "error",
+          {
+            "skipComments": false,
+            "skipJSXText": false,
+            "skipRegExps": false,
+            "skipStrings": true,
+            "skipTemplates": false
+          }
+        ],
+        "eslint/no-prototype-builtins": "error",
+        "eslint/no-regex-spaces": "error",
+        "eslint/no-shadow-restricted-names": [
+          "error",
+          { "reportGlobalThis": false }
+        ],
+        "eslint/no-unused-vars": ["error", { "caughtErrors": "all" }],
+        "eslint/no-var": "error",
+        "eslint/prefer-const": "error",
+        "eslint/prefer-rest-params": "error",
+        "eslint/prefer-spread": "error",
+        "typescript/ban-ts-comment": [
+          "error",
+          {
+            "ts-check": false,
+            "ts-expect-error": "allow-with-description",
+            "ts-ignore": true,
+            "ts-nocheck": true,
+            "minimumDescriptionLength": 3
+          }
+        ],
+        "typescript/no-empty-object-type": "error",
+        "typescript/no-explicit-any": "error",
+        "typescript/no-namespace": "error",
+        "typescript/no-require-imports": "error",
+        "typescript/no-unnecessary-type-constraint": "error",
+        "typescript/no-unsafe-function-type": "error",
+        // Casts hide type errors; narrow, validate or annotate instead. `as const` stays allowed.
+        "typescript/consistent-type-assertions": [
+          "error",
+          { "assertionStyle": "never" }
+        ],
+        "local/require-disable-description": "error",
+        "local/no-raw-colour": "error"
+      }
+    },
+    {
+      "files": ["src/**/*.tsx"],
+      "rules": { "local/default-export-matches-file": "error" }
+    },
+    {
+      // The entry point has no component to name; tests are covered by the next override.
+      "files": ["src/main.tsx"],
+      "rules": { "local/default-export-matches-file": "off" }
+    },
+    {
+      // Tests build fixtures and mocks with casts; the bans target shipped code.
+      "files": ["**/*.test.{ts,tsx}", "src/test/**"],
+      "rules": {
+        "typescript/consistent-type-assertions": "off",
+        "local/no-raw-colour": "off",
+        "local/default-export-matches-file": "off"
+      }
+    },
     {
       "files": ["src/hooks/useViewingAs.ts"],
       "rules": { "eslint/no-restricted-properties": "off" }

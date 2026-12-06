@@ -1,4 +1,5 @@
-// Project-local ESLint rules (issue #114). Dependency-free so `npm run lint` needs no plugin.
+// Project-local lint rules (issues #114, #167), loaded by oxlint as a JS plugin named `local`
+// (web/.oxlintrc.json `jsPlugins`). They use the ESLint rule API, which oxlint implements.
 // Tested by local.test.js (run by `npm run test:run`). Policy: docs/TESTING.md "Frontend lint rules".
 import path from "node:path";
 
@@ -8,14 +9,16 @@ function ruleMeta(messages) {
 
 // ---------------------------------------------------------------- require-disable-description
 
-const DISABLE_DIRECTIVE = /^\s*eslint-disable(?:-next-line|-line)?(?=\s|$)/;
+// oxlint honours both spellings, so both must carry a reason.
+const DISABLE_DIRECTIVE =
+  /^\s*(?:eslint|oxlint)-disable(?:-next-line|-line)?(?=\s|$)/;
 const REASON_SEPARATOR = /\s--(?:\s|$)/;
 
-/** Every eslint-disable directive must say why, after ` -- `. */
+/** Every eslint-disable or oxlint-disable directive must say why, after ` -- `. */
 const requireDisableDescription = {
   meta: ruleMeta({
     missing:
-      "eslint-disable needs a reason: append ` -- <why>` to the directive.",
+      "A lint-disable directive needs a reason: append ` -- <why>` to the directive.",
   }),
   create(context) {
     return {
@@ -216,6 +219,7 @@ const noRawColour = {
 };
 
 export default {
+  meta: { name: "local" },
   rules: {
     "require-disable-description": requireDisableDescription,
     "default-export-matches-file": defaultExportMatchesFile,
