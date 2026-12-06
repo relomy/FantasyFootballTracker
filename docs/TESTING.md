@@ -50,9 +50,13 @@ with oxlint's `RuleTester` in `local.test.js` (run by `npm run test:run`):
 
 The touched-code ratchet (`.github/complexity-ratchet-web/`) measures with oxlint and
 `web/oxlint.ratchet.json`. It fails, naming the file, on a parse error, an unreadable complexity
-report, or any other diagnostic, rather than measuring nothing. `ratchet.test.mjs` commits an
-over-limit function in a temporary repo and fails unless `ratchet.mjs` rejects it. The ratchet
-skips the deliberate violations in `web/lint-rules/fixtures/`, as lint does.
+report, or any other diagnostic, rather than measuring nothing. Like the backend ratchet, it
+compares the working tree, staged, unstaged and untracked files included, with its merge-base with
+`origin/main`, so `npm run verify` before committing answers as CI will; CI checks out a clean
+commit, so there it reads the commit. `--head <rev>` compares a committed revision instead.
+`ratchet.test.mjs` puts an over-limit function in a temporary repo, committed, uncommitted, staged
+and in a new untracked file, and fails unless `ratchet.mjs` rejects each. The ratchet skips the
+deliberate violations in `web/lint-rules/fixtures/`, as lint does.
 
 ## Backend correctness checks
 

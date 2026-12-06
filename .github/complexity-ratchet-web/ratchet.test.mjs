@@ -16,7 +16,14 @@ function git(cwd, ...args) {
   return execFileSync('git', ['-c', 'user.name=canary', '-c', 'user.email=canary@example.invalid', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8' }).trim()
 }
 
-test('a new function over the limit fails the ratchet', () => {
+// Complexity 11: new code must be 10 or less.
+const overLimitSource = (name) => {
+  const ifs = Array.from({ length: 10 }, (_, i) => `  if (n === ${i}) return ${i}\n`).join('')
+  return `export function ${name}(n: number) {\n${ifs}  return -1\n}\n`
+}
+
+/** A temp repo with one committed `web/src/a.ts` (the base); `body(repo, base)` runs the scenario. */
+function withBaseRepo(body) {
   const repo = mkdtempSync(path.join(os.tmpdir(), 'ratchet-canary-'))
   try {
     git(repo, 'init', '--quiet')
@@ -26,19 +33,81 @@ test('a new function over the limit fails the ratchet', () => {
     writeFileSync(path.join(repo, 'web/src/a.ts'), 'export const a = 1\n')
     git(repo, 'add', 'web/src')
     git(repo, 'commit', '--quiet', '-m', 'base')
-    const base = git(repo, 'rev-parse', 'HEAD')
-
-    // Complexity 11: new code must be 10 or less.
-    const ifs = Array.from({ length: 10 }, (_, i) => `  if (n === ${i}) return ${i}\n`).join('')
-    writeFileSync(path.join(repo, 'web/src/features/b.tsx'), `export function overLimit(n: number) {\n${ifs}  return -1\n}\n`)
-    git(repo, 'add', 'web/src')
-    git(repo, 'commit', '--quiet', '-m', 'head')
-
-    const result = spawnSync('node', [path.join(here, 'ratchet.mjs'), '--base', base, '--head', 'HEAD'], { cwd: repo, encoding: 'utf8' })
-    const output = `exit ${result.status}\n${result.stdout}\n${result.stderr}`
-    assert.equal(result.status, 1, output)
-    assert.match(result.stdout, /Complexity ratchet FAILED \(1 violation\(s\)\):\n.*overLimit.*11/, output)
+    body(repo, git(repo, 'rev-parse', 'HEAD'))
   } finally {
     rmSync(repo, { recursive: true, force: true })
   }
+}
+
+function runRatchet(repo, ...args) {
+  const result = spawnSync('node', [path.join(here, 'ratchet.mjs'), ...args], { cwd: repo, encoding: 'utf8' })
+  return { result, output: `exit ${result.status}\n${result.stdout}\n${result.stderr}` }
+}
+
+function assertRejectsOverLimit(repo, ...args) {
+  const { result, output } = runRatchet(repo, ...args)
+  assert.equal(result.status, 1, output)
+  assert.match(result.stdout, /Complexity ratchet FAILED \(1 violation\(s\)\):\n.*overLimit.*11/, output)
+}
+
+test('a new function over the limit fails the ratchet', () => {
+  withBaseRepo((repo, base) => {
+    writeFileSync(path.join(repo, 'web/src/features/b.tsx'), overLimitSource('overLimit'))
+    git(repo, 'add', 'web/src')
+    git(repo, 'commit', '--quiet', '-m', 'head')
+
+    assertRejectsOverLimit(repo, '--base', base, '--head', 'HEAD')
+  })
+})
+
+test('an uncommitted modification that adds an over-limit function fails the ratchet', () => {
+  withBaseRepo((repo, base) => {
+    writeFileSync(path.join(repo, 'web/src/a.ts'), `export const a = 1\n${overLimitSource('overLimit')}`)
+
+    assertRejectsOverLimit(repo, '--base', base)
+  })
+})
+
+test('a staged but uncommitted over-limit function fails the ratchet', () => {
+  withBaseRepo((repo, base) => {
+    writeFileSync(path.join(repo, 'web/src/a.ts'), `export const a = 1\n${overLimitSource('overLimit')}`)
+    git(repo, 'add', 'web/src')
+
+    assertRejectsOverLimit(repo, '--base', base)
+  })
+})
+
+test('a new untracked file with an over-limit function fails the ratchet', () => {
+  withBaseRepo((repo, base) => {
+    writeFileSync(path.join(repo, 'web/src/features/b.tsx'), overLimitSource('overLimit'))
+
+    assertRejectsOverLimit(repo, '--base', base)
+  })
+})
+
+test('a clean working tree passes the ratchet', () => {
+  withBaseRepo((repo, base) => {
+    const { result, output } = runRatchet(repo, '--base', base)
+    assert.equal(result.status, 0, output)
+    assert.match(result.stdout, /No changed TS\/TSX files/, output)
+  })
+})
+
+test('an untracked file under web/lint-rules/fixtures is skipped', () => {
+  withBaseRepo((repo, base) => {
+    mkdirSync(path.join(repo, 'web/lint-rules/fixtures'), { recursive: true })
+    writeFileSync(path.join(repo, 'web/lint-rules/fixtures/bad.ts'), overLimitSource('overLimit'))
+
+    const { result, output } = runRatchet(repo, '--base', base)
+    assert.equal(result.status, 0, output)
+  })
+})
+
+test('a deleted tracked file does not break the ratchet', () => {
+  withBaseRepo((repo, base) => {
+    rmSync(path.join(repo, 'web/src/a.ts'))
+
+    const { result, output } = runRatchet(repo, '--base', base)
+    assert.equal(result.status, 0, output)
+  })
 })
