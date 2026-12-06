@@ -76,6 +76,8 @@ belongs in a check, not here. Each rule cites its source: a PR, an ADR or a repo
   #99]
 - **Fail loudly.** A script or check fails, or names what it skips, on input it cannot handle;
   silently passing hides defects. [#74; #90]
+- **Every gate has a canary.** A new or changed gate ships with a test that feeds the real tool a
+  known violation and fails if the gate lets it pass; a green gate proves nothing alone. [#170; #175]
 - **One step list.** CI and local runs call the same script; docs point to it instead of restating
   its steps. [#90; #101]
 - **Docs move with behaviour.** A behaviour change updates the doc that owns it in the same diff,
