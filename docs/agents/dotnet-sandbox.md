@@ -97,5 +97,5 @@ SonarAnalyzer on switch expressions, pattern-matching `when` clauses, or other m
 no known number it produces that CI is guaranteed to reproduce. Keep it out of the repo's
 dependency tree, same as the CSharpier WASM fallback.
 
-The frontend equivalents (ESLint's `complexity` rule, `.github/complexity-ratchet-web/`) run on
+The frontend equivalents (oxlint's `complexity` rule, `.github/complexity-ratchet-web/`) run on
 plain Node — no workaround needed.

@@ -2,11 +2,12 @@
 // Touched-code complexity ratchet for the frontend (web/). New code must be grade B or
 // better (complexity <= 10); changed existing code cannot become more complex than it was
 // at the merge-base. Mirrors .github/ComplexityRatchet (the C# backend ratchet), but is much
-// lighter: ESLint's 'complexity' rule is purely syntactic, so files are linted directly via
-// stdin from `git show` output — no worktree checkout or npm install per revision needed.
+// lighter: oxlint's 'complexity' rule is purely syntactic, so files are linted straight from
+// `git show` output — no worktree checkout or npm install per revision needed.
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
-import { evaluate, keyChangedBlocks, sourceFingerprint } from './comparer.mjs'
+import { evaluate, keyChangedBlocks } from './comparer.mjs'
+import { measureFiles } from './oxlint-adapter.mjs'
 
 const sourceRoot = 'web/'
 
@@ -28,90 +29,44 @@ function run(command, args, options = {}) {
   })
 }
 
-function tryRun(command, args, options = {}) {
-  try {
-    return { ok: true, stdout: run(command, args, options) }
-  } catch (err) {
-    return { ok: false, stdout: err.stdout ?? '', stderr: err.stderr ?? String(err) }
-  }
-}
-
+/** The file's bytes at `revision`, or null when it did not exist there. */
 function gitShow(repoRoot, revision, filePath) {
-  const result = tryRun('git', ['show', `${revision}:${filePath}`], { cwd: repoRoot })
-  return result.ok ? result.stdout : null
-}
-
-function lintContent(webDir, ratchetConfigPath, relativePath, content) {
-  const result = tryRun(
-    'node_modules/.bin/eslint',
-    [
-      '--no-config-lookup',
-      '--config',
-      ratchetConfigPath,
-      '--format',
-      'json',
-      '--stdin',
-      '--stdin-filename',
-      relativePath,
-    ],
-    { cwd: webDir, input: content }
-  )
-
-  // ESLint exits non-zero when it reports any message (even at 'warn' severity via --max-warnings
-  // handling elsewhere), so both branches may carry valid JSON on stdout.
-  const raw = result.stdout.trim()
-  if (!raw) {
-    return []
-  }
-
   try {
-    const parsed = JSON.parse(raw)
-    return parsed.flatMap((fileResult) => fileResult.messages ?? [])
+    return execFileSync('git', ['show', `${revision}:${filePath}`], {
+      cwd: repoRoot,
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    })
   } catch {
-    return []
+    return null
   }
 }
 
-function measureBlocks(repoRoot, webDir, ratchetConfigPath, revision, relativePath) {
-  const content = gitShow(repoRoot, revision, relativePath)
-  if (content === null) {
-    return [] // file did not exist at this revision
-  }
-
-  const webRelativePath = path.relative(webDir, path.join(repoRoot, relativePath))
-  const messages = lintContent(webDir, ratchetConfigPath, webRelativePath, content)
-  const blocks = []
-
-  for (const message of messages) {
-    if (message.ruleId !== 'complexity') {
-      continue
+/** Blocks of every changed file that exists at `revision`, keyed by repo-relative path. */
+function measureRevision(repoRoot, webDir, revision, changedFiles) {
+  const sources = new Map()
+  for (const relativePath of changedFiles) {
+    const bytes = gitShow(repoRoot, revision, relativePath)
+    if (bytes !== null) {
+      sources.set(relativePath, bytes)
     }
-
-    const match = /^(.*) has a complexity of (\d+)\./.exec(message.message)
-    if (!match) {
-      continue
-    }
-
-    // ESLint names every anonymous callback alike, so keyChangedBlocks pairs unchanged blocks
-    // by source text, then keys the rest by enclosing block and ordinal. The report spans the
-    // whole function, which gives both the text and the enclosing ranges.
-    const [, name, complexityStr] = match
-    const { line, column, endLine, endColumn } = message
-    const fingerprint = sourceFingerprint(content, message)
-    blocks.push({ name, complexity: Number(complexityStr), line, column, endLine, endColumn, fingerprint })
   }
-
-  return blocks
+  return measureFiles(webDir, sources)
 }
 
-function buildComplexityMaps(repoRoot, webDir, ratchetConfigPath, base, head, changedFiles) {
+function buildComplexityMaps(repoRoot, webDir, base, head, changedFiles) {
   const maps = { base: {}, head: {} }
+  const baseBlocks = measureRevision(repoRoot, webDir, base, changedFiles)
+  const headBlocks = measureRevision(repoRoot, webDir, head, changedFiles)
 
   for (const relativePath of changedFiles) {
+    // oxlint names every anonymous function alike, so keyChangedBlocks pairs unchanged blocks
+    // by source text, then keys the rest by enclosing block and ordinal. The span covers the
+    // whole function, which gives both the text and the enclosing ranges.
     const keyed = keyChangedBlocks(
       relativePath,
-      measureBlocks(repoRoot, webDir, ratchetConfigPath, base, relativePath),
-      measureBlocks(repoRoot, webDir, ratchetConfigPath, head, relativePath)
+      baseBlocks.get(relativePath) ?? [],
+      headBlocks.get(relativePath) ?? []
     )
     Object.assign(maps.base, keyed.base)
     Object.assign(maps.head, keyed.head)
@@ -125,7 +80,6 @@ function main() {
 
   const repoRoot = run('git', ['rev-parse', '--show-toplevel']).trim()
   const webDir = path.join(repoRoot, 'web')
-  const ratchetConfigPath = path.join(webDir, 'eslint.ratchet.config.mjs')
 
   const head = headArg ?? run('git', ['rev-parse', 'HEAD'], { cwd: repoRoot }).trim()
   const base =
@@ -153,14 +107,15 @@ function main() {
     console.log(`  ${f}`)
   }
 
-  const { base: baseComplexities, head: headComplexities } = buildComplexityMaps(
-    repoRoot,
-    webDir,
-    ratchetConfigPath,
-    base,
-    head,
-    changedFiles
-  )
+  let maps
+  try {
+    maps = buildComplexityMaps(repoRoot, webDir, base, head, changedFiles)
+  } catch (err) {
+    console.log(`Complexity ratchet FAILED: could not measure changed files: ${err.message}`)
+    console.log('::error::complexity ratchet (web) could not measure changed files; see log above')
+    process.exit(1)
+  }
+  const { base: baseComplexities, head: headComplexities } = maps
 
   console.log(`[base] ${Object.keys(baseComplexities).length} changed or removed symbol(s) in changed files.`)
   console.log(`[head] ${Object.keys(headComplexities).length} changed or new symbol(s) in changed files.`)

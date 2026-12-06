@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { evaluate, keyBlocks, keyChangedBlocks, sourceFingerprint } from './comparer.mjs'
 
 /**
- * A block as ratchet.mjs builds it from one ESLint complexity report. Without a fingerprint it
+ * A block as the oxlint adapter builds it from one complexity report. Without a fingerprint it
  * gets one unique to its name, position and complexity, so no two distinct blocks pair.
  */
 function block(name, complexity, [line, column], [endLine, endColumn], fingerprint) {
@@ -19,7 +19,7 @@ function arrow(complexity, line, text) {
 const simple = '(y) => (y ? 1 : 0)'
 const nested = '(x) => (x ? (x > 1 ? 1 : 2) : 0)'
 
-/** ESLint's reports for #151's base revision: two anonymous callbacks, in source order. */
+/** The complexity reports for #151's base revision: two anonymous callbacks, in source order. */
 function issueBase() {
   return [arrow(3, 1, nested), arrow(2, 2, simple)]
 }
@@ -101,7 +101,7 @@ test('a fingerprint is the block\'s source text with whitespace collapsed', () =
   const oneLine = 'const a = [1].map((x) => { return x ? 1 : 0 })\n'
   const reflowed = 'const a = [1].map((x) => {\n  return x ?\n    1 : 0\n})\n'
 
-  // Positions as ESLint reports them for these sources.
+  // Block positions for these sources: 1-based lines and columns, end column exclusive.
   const inline = sourceFingerprint(oneLine, { line: 1, column: 19, endLine: 1, endColumn: 46 })
   const spread = sourceFingerprint(reflowed, { line: 1, column: 19, endLine: 4, endColumn: 2 })
 

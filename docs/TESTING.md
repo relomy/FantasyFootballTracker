@@ -21,6 +21,17 @@ custom ones, tested in `local.test.js` (run by `npm run test:run`). Fix the code
 - `local/default-export-matches-file`: a `.tsx` default export is named after its file.
 - `consistent-type-assertions` set to never: no `as` outside tests (`as const` is fine).
 
+`npm run lint` also runs oxlint, pinned exactly, with `web/.oxlintrc.json`: its correctness set,
+complexity 20, the React hooks and only-export-components rules, and an owned-by-me guard:
+`no-restricted-properties` allows `.ownedByMe` reads only in `src/hooks/useViewingAs.ts`, the
+single Viewing-as rule (ADR-0005). Its message shows as `help:` in the default output, not with
+`-f unix`.
+ESLint stays until #167.
+
+The touched-code ratchet (`.github/complexity-ratchet-web/`) measures with oxlint and
+`web/oxlint.ratchet.json`. It fails, naming the file, on a parse error, an unreadable complexity
+report, or any other diagnostic, rather than measuring nothing.
+
 ## Backend correctness checks
 
 Run the same backend verification command used by CI, from the repository root:

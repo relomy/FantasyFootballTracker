@@ -42,7 +42,12 @@ const steps = [
   { name: "Test", cmd: ["npm", "run", "test:run"] },
   {
     name: "Complexity ratchet unit tests",
-    cmd: ["node", "--test", ".github/complexity-ratchet-web/comparer.test.mjs"],
+    cmd: [
+      "node",
+      "--test",
+      ".github/complexity-ratchet-web/comparer.test.mjs",
+      ".github/complexity-ratchet-web/oxlint-adapter.test.mjs",
+    ],
     cwd: repoRoot,
   },
   {

@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // Used only by the complexity ratchet (.github/complexity-ratchet-web). Complexity at 1 reports
+  // every function's real complexity, not just floor breaches. No other rule runs, so the ratchet
+  // never fails on unrelated lint in old revisions, and any other diagnostic is a parse error.
+  "plugins": [],
+  "categories": {
+    "correctness": "off",
+    "suspicious": "off",
+    "pedantic": "off",
+    "perf": "off",
+    "style": "off",
+    "restriction": "off",
+    "nursery": "off"
+  },
+  "rules": {
+    "eslint/complexity": ["warn", 1]
+  }
+}

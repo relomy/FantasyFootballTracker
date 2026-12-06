@@ -1,0 +1,28 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "react"],
+  "categories": { "correctness": "error" },
+  "ignorePatterns": ["dist"],
+  "rules": {
+    "eslint/complexity": ["error", 20],
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "warn",
+    "react/only-export-components": ["error", { "allowConstantExport": true }],
+    // Not in today's ESLint set; the react plugin's correctness category adds it, and it flags
+    // src/features/player-search/useRecents.ts. Adopting it is a behaviour change, left to #158.
+    "react/set-state-in-effect": "off",
+    "eslint/no-restricted-properties": [
+      "error",
+      {
+        "property": "ownedByMe",
+        "message": "Read owned-by-me only through src/hooks/useViewingAs.ts, the single Viewing-as rule (ADR-0005)."
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["src/hooks/useViewingAs.ts"],
+      "rules": { "eslint/no-restricted-properties": "off" }
+    }
+  ]
+}
