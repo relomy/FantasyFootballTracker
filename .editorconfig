@@ -75,3 +75,5 @@ dotnet_diagnostic.CA1861.severity = none
 dotnet_diagnostic.CA1859.severity = none
 # Forward the caller's CancellationToken; set explicitly so the rule holds whatever the analysis mode.
 dotnet_diagnostic.CA2016.severity = warning
+# Blocking calls (Task.Result, Wait) inside async methods tie up request threads; await instead.
+dotnet_diagnostic.CA1849.severity = warning
