@@ -114,6 +114,15 @@ every ownership reader works from that verdict instead of the snapshot's flags (
 - The game-started signal (for **Game lock**) reads the lock flags from the same read and never
   throws: a failed read, a player absent from every ESPN league's read, or lock flags that disagree
   is unknown for that player, never "not started". Cancellation propagates.
+- Sleeper leagues derive the answer from the league's waiver settings (kept an hour), its
+  transactions for the current and previous NFL week (kept 5 minutes, shared with the waiver
+  list), the schedule's game days for this week and last, and the game-started signal. Settings it
+  cannot decode, a daily-waiver day coded 2 or 3, a transaction round Sleeper answers 404, or a
+  game lock no source can tell gives no answer, so the player reads Unknown (Waiver status
+  unavailable). A failed settings or transactions read throws to the snapshot, which catches it as
+  above; a failed schedule or catalog read is caught and leaves only the game lock unknown.
+- The game-started signal asks Sleeper's schedule feed about the players ESPN leaves unknown. A
+  failed or unusable schedule read is unknown for those players and never throws.
 
 Preserved:
 

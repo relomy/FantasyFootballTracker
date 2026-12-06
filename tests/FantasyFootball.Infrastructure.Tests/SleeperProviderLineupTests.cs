@@ -1,4 +1,5 @@
 using FantasyFootball.Infrastructure.Tests.Http;
+using FantasyFootball.Infrastructure.Tests.Sleeper;
 
 namespace FantasyFootball.Infrastructure.Tests;
 
@@ -48,6 +49,44 @@ public partial class SleeperProviderTests
         );
 
         Assert.Single(stub.RequestedPaths, p => p == "v1/league/demo-league");
+    }
+
+    [Fact]
+    public async Task GetLineupPositionsAsync_Follows_A_Rollover_Once_It_Resolves()
+    {
+        // The configured 2025 league answers until its successor shows up and the hour-long
+        // rollover memo lapses; then the 2026 league's lineup does, never last season's again.
+        var clock = new SleeperFixture.SettableClock();
+        var (sut, stub, http) = BuildProviderWithStub(
+            new Dictionary<string, string>
+            {
+                ["v1/state/nfl"] =
+                    """{ "season_type":"regular", "week":1, "league_season":"2026" }""",
+                ["v1/league/old"] =
+                    """{ "league_id":"old", "name":"Old", "season":2025, "sport":"nfl", "roster_positions":["QB","BN"] }""",
+                ["v1/league/old/users"] = """[ { "user_id":"u1" } ]""",
+                ["v1/user/u1/leagues/nfl/2026"] = "[]",
+                ["v1/league/new"] =
+                    """{ "league_id":"new", "name":"New", "season":2026, "sport":"nfl", "roster_positions":["QB","K","BN"] }""",
+            },
+            clock
+        );
+        using var ownedHttp = http;
+
+        var before = await sut.GetLineupPositionsAsync("old");
+        stub.AddJson(
+            "v1/user/u1/leagues/nfl/2026",
+            """[ { "league_id":"new", "name":"New", "season":2026, "sport":"nfl", "previous_league_id":"old" } ]"""
+        );
+        clock.Now += TimeSpan.FromMinutes(30);
+        await sut.GetLeagueAsync("old"); // reads the league name, as the ownership snapshot does
+        clock.Now += TimeSpan.FromMinutes(31);
+        var after = await sut.GetLineupPositionsAsync("old");
+
+        Assert.NotNull(before);
+        Assert.DoesNotContain("K", before);
+        Assert.NotNull(after);
+        Assert.Contains("K", after);
     }
 
     private static async Task<(
