@@ -18,6 +18,7 @@ async function waitForServer(base, hasExited, attemptsLeft) {
   if (await isUp(base)) return;
   if (attemptsLeft <= 0)
     throw new Error(`the mock dev server did not answer at ${base}`);
+  // The poll interval between readiness checks, not a startup sleep.
   await new Promise((resolve) => setTimeout(resolve, 300));
   await waitForServer(base, hasExited, attemptsLeft - 1);
 }

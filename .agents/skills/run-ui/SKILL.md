@@ -11,18 +11,18 @@ The contract (what the specs assert, mock-data mode, fixture rules) is in
 
 ## Before merging a UI PR
 
-Run `npm run verify` and `npm run e2e`. `e2e` starts the mock-data UI itself, needs no API or
-credentials, and exits non-zero on any failure. `verify` does not include it.
+Run `npm run verify` and `npm run e2e`. `e2e` starts the mock-data UI itself and needs no API or
+credentials.
 
-When the PR adds or changes UI, extend `web/e2e/` and the fixtures in the same diff, then break the
-new behaviour once and watch its spec fail.
+When the PR adds or changes UI, extend `web/e2e/` and the fixtures in the same diff (rules for both,
+and for proving a spec can fail: `docs/TESTING.md#browser-checks`).
 
 ## Screenshots in the PR (required for UI PRs)
 
 A UI PR's body has a `## Screenshots` section. The repo is private and GitHub's API cannot upload
 attachments, so images live on the orphan branch `pr-screenshots` under `pr-<number>/`, and the
 body embeds `![caption](https://github.com/<owner>/<repo>/blob/pr-screenshots/pr-<n>/<file>.png?raw=true)`.
-The feature branch and main get no PNGs. Mock data only, never real data.
+The feature branch and main get no PNGs.
 
 After opening the PR: `npm run pr:screens -- <pr-number> [/extra/route ...] --edit`.
 
@@ -47,7 +47,7 @@ Real data: start only what is not already up; stop only what you started.
 3. `npm run capture:ui`. Env: `BASE_URL` (default `http://localhost:5173`).
 4. Stop the API and Vite only if step 1 or 2 started them.
 
-Both write PNGs to `OUT_DIR` (default `web/ui-captures/<date>`, gitignored). Done when the script prints the saved file list and exits 0; a failed step prints `FAIL` and exits 1. Read the PNGs to verify.
+Both write PNGs to `OUT_DIR` (default `web/ui-captures/<date>`, gitignored). Done when the script prints the saved file list and exits 0 (failure behaviour: `docs/TESTING.md#browser-checks`). Read the PNGs to verify.
 
 For before/after, run once on the base commit and once on your change with distinct `OUT_DIR`s.
 

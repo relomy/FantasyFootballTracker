@@ -81,6 +81,7 @@ const ROUTES: Route[] = [
     "leagues",
     /^\/api\/leagues$/,
     () => "leagues",
+    // A mutable copy: `configuredLeagues` is a readonly tuple (`as const`), the DTO a mutable array.
     () => [...configuredLeagues],
   ),
   endpoint(

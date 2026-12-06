@@ -8,9 +8,9 @@ import type {
   PlayerOwnership,
   PlayerOwnershipEntry,
 } from "@/types/dtos";
-import { configuredLeagues, type MockLeagueId } from "./leagues";
-import { MOCK_NOW, playerById } from "./players";
-import { isMineTeam, rosters } from "./rosters";
+import { configuredLeagues, type MockLeagueId } from "./leagues.ts";
+import { MOCK_NOW, playerById } from "./players.ts";
+import { isMineTeam, rosters } from "./rosters.ts";
 
 /** The next day's 08:00 UTC: "W · Thu" against MOCK_NOW. */
 export const WAIVERS_CLEAR_AT = "2026-11-05T08:00:00Z";

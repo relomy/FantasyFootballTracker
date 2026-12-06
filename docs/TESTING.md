@@ -23,7 +23,7 @@ when, is in the `run-ui` skill (`.agents/skills/run-ui/SKILL.md`); this section 
   `MOCK_NOW`, and fails on an uncaught page error or an `/api` answer of 400 or more.
 - **A spec that cannot fail checks nothing.** Break the behaviour it covers, watch it fail, then
   restore.
-- **`capture:ui`** exits 1 when any step fails, and never skips one.
+- **`capture:ui`** (screenshots) prints `FAIL` and exits 1 when any step fails, and never skips one.
 
 Mock-data mode is `VITE_USE_MOCK=true`, set by `web/.env.mock` (`vite --mode mock`). The dev
 server answers `/api/*` from `web/src/mock/`. It is dev-server only: `vite build` fails while the
@@ -33,8 +33,8 @@ flag is set, and the server refuses a non-empty `VITE_API_BASE`. Each route's DT
 - Typed against `src/types/dtos.ts`, so a DTO change that leaves a fixture stale fails `tsc -b`.
 - Named for the API contract: one file per endpoint family under `src/mock/fixtures/`. League
   states derive from the rosters; a variant is a minimal delta (one entry in `verdicts`), not a copy.
-- Synthetic data only: invented names, `mock-` league ids. Never a real league id, team, user or
-  email.
+- Synthetic data only, in fixtures, screenshots and PR text: invented names, `mock-` league ids.
+  Never a real league id, team, user or email.
 - A path with no fixture answers a 404 that names it, and a spec fails on it.
 - A new DTO field or availability state goes into the fixtures and a spec in the same diff.
 - Scripts read pages and players from the fixtures (`defaultLeague`, `featuredPlayer`), never

@@ -1,7 +1,7 @@
 // GET /api/leagues/{provider}/{leagueId}/roster and .../waivers. Synthetic teams and owners.
 import type { Roster, TeamWithPlayers, WaiverEntry } from "@/types/dtos";
-import type { MockLeagueId } from "./leagues";
-import { fixturePlayer, lite } from "./players";
+import type { MockLeagueId } from "./leagues.ts";
+import { fixturePlayer, lite } from "./players.ts";
 
 /** The teams a configured identity matches: one in Maple Street, one in Office Gridiron. */
 const MINE_TEAM_IDS: ReadonlySet<string> = new Set(["t1", "e1"]);
