@@ -24,7 +24,7 @@ jobs:
         run: sh scripts/check-glossary.sh
 
       - name: Test checker behavior
-        run: python3 -m unittest tests.token_budget_checker_tests
+        run: python3 -m unittest tests.token_budget_checker_tests tests.doc_checker_tests
 
   deploy-script:
     name: Deploy script
