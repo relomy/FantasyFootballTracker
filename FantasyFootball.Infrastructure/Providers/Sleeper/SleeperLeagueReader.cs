@@ -1,11 +1,12 @@
+using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.Logging;
 
 namespace FantasyFootball.Infrastructure.Providers.Sleeper;
 
 /// <summary>
 /// Sleeper reads shared by the provider, the waiver status lookup and the schedule signal, each
-/// kept in the process-wide <see cref="SleeperCache"/>. Failures throw (and are not kept), except
-/// the rollover, which falls back to the configured id.
+/// kept in the process-wide <see cref="SleeperCache"/>. Failures throw (and are not kept, except a
+/// schedule failure, briefly), except the rollover, which falls back to the configured id.
 /// </summary>
 public sealed class SleeperLeagueReader(
     SleeperApiClient api,
@@ -113,14 +114,30 @@ public sealed class SleeperLeagueReader(
             SleeperCache.TransactionsFor
         );
 
-    /// <summary>The season's regular-season games, kept briefly on a game day.</summary>
-    internal Task<IReadOnlyList<SleeperScheduleGame>> GetScheduleAsync(
+    /// <summary>
+    /// The season's regular-season games, kept briefly on a game day. A failed read is remembered
+    /// for <see cref="SleeperCache.ScheduleFailureFor"/> and rethrown, so the signal and the lookup
+    /// of one request fetch a down feed once between them.
+    /// </summary>
+    internal async Task<IReadOnlyList<SleeperScheduleGame>> GetScheduleAsync(
         string season,
         CancellationToken ct
-    ) =>
-        cache.Schedules.GetOrLoadAsync(
-            season,
-            () => api.GetScheduleAsync(season, ct),
-            cache.ScheduleLifetime
-        );
+    )
+    {
+        if (cache.ScheduleFailures.TryGet(season, out var failure))
+            ExceptionDispatchInfo.Capture(failure).Throw();
+        try
+        {
+            return await cache.Schedules.GetOrLoadAsync(
+                season,
+                () => api.GetScheduleAsync(season, ct),
+                cache.ScheduleLifetime
+            );
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            cache.ScheduleFailures.Set(season, ex, SleeperCache.ScheduleFailureFor);
+            throw;
+        }
+    }
 }

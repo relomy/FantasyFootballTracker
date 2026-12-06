@@ -120,7 +120,14 @@ every ownership reader works from that verdict instead of the snapshot's flags (
   cannot decode, a daily-waiver day coded 2 or 3, a transaction round Sleeper answers 404, or a
   game lock no source can tell gives no answer, so the player reads Unknown (Waiver status
   unavailable). A failed settings or transactions read throws to the snapshot, which catches it as
-  above; a failed schedule or catalog read is caught and leaves only the game lock unknown.
+  above; a failed schedule or catalog read is caught and leaves only the game lock unknown (a
+  release-based On waivers still holds). A failed schedule read is remembered for 10 seconds, so
+  an outage costs one fetch per request, not one each for the signal and the lookup.
+- The postseason (`season_type` other than `regular`) applies no Game lock: only releases and the
+  daily calendar do, as in the off-season. The schedule feed covers the regular season only.
+- The Sleeper waiver list (`GetWaiversAsync`) starts its rounds from the state's `leg`, else its
+  `week`, never below 1 (formerly `week`, else 1), so it follows the round Sleeper files
+  transactions under.
 - The game-started signal asks Sleeper's schedule feed about the players ESPN leaves unknown. A
   failed or unusable schedule read is unknown for those players and never throws.
 

@@ -126,6 +126,52 @@ public sealed class SleeperWaiverStatusLookupTests : IDisposable
     }
 
     [Fact]
+    public async Task A_schedule_it_cannot_read_still_holds_a_release_on_waivers()
+    {
+        _sleeper.ServeRound(13, Move.Drop("p", 1, Pt(12, 3, 10)));
+        _sleeper.FailSchedule(HttpStatusCode.InternalServerError);
+
+        var statuses = await _sleeper.Lookup().GetAsync(League, ["p"]);
+
+        // On waivers, though the lock (and so the clear time) is unknown.
+        Assert.Equal(new WaiverStatus.OnWaivers(null), statuses["p"]);
+    }
+
+    [Fact]
+    public async Task A_schedule_outage_is_fetched_once_for_the_signal_and_the_lookup()
+    {
+        _sleeper.FailSchedule(HttpStatusCode.InternalServerError);
+        var lookup = new SleeperWaiverStatusLookup(
+            _sleeper.Reader,
+            new SleeperScheduleGameStartedSignal(
+                _sleeper.Reader,
+                new TeamCatalog(_sleeper.Teams),
+                NullLogger<SleeperScheduleGameStartedSignal>.Instance
+            ),
+            new TeamCatalog(_sleeper.Teams),
+            _sleeper.Clock,
+            NullLogger<SleeperWaiverStatusLookup>.Instance
+        );
+
+        await lookup.GetAsync(League, ["p"]);
+
+        Assert.Equal(1, _sleeper.Requests("schedule/nfl/regular/2026"));
+    }
+
+    [Fact]
+    public async Task A_schedule_outage_is_fetched_again_after_it_has_been_kept_briefly()
+    {
+        _sleeper.FailSchedule(HttpStatusCode.InternalServerError);
+        var lookup = _sleeper.Lookup();
+        await lookup.GetAsync(League, ["p"]);
+        _sleeper.Clock.Now += SleeperCache.ScheduleFailureFor + TimeSpan.FromSeconds(1);
+
+        await lookup.GetAsync(League, ["p"]);
+
+        Assert.Equal(2, _sleeper.Requests("schedule/nfl/regular/2026"));
+    }
+
+    [Fact]
     public async Task A_player_without_a_catalog_row_has_an_unknown_game_lock()
     {
         _sleeper.Teams.Remove("p");

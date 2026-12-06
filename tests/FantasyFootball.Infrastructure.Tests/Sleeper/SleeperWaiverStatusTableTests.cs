@@ -114,6 +114,14 @@ public sealed class SleeperWaiverStatusTableTests : IDisposable
             null,
             GameStart.Started
         ),
+        // 06:00 PT is 09:00 ET, before the earliest kickoff, so a game that day came after the run.
+        new(
+            "weekly run on game day before the first kickoff: the game is locked",
+            new(1, Hour: 6, WeeklyDay: 6),
+            Pt(12, 7, 12),
+            Until(Utc(12, 13, 14)),
+            GameStart.Started
+        ),
         new(
             "week turned over before a 06:00 weekly run: last week's lock holds",
             new(1, Hour: 6),
