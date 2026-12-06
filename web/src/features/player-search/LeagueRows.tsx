@@ -3,7 +3,7 @@ import { LeagueDot } from "@/components/LeagueTag";
 import { WaiverTag } from "@/components/WaiverTag";
 import { leagueKey, type LeagueMetaMap } from "@/lib/leagueMeta";
 import { leaguePath } from "@/lib/leaguePrefs";
-import { LEAGUE_STATE, type LeagueState } from "@/lib/ownershipStates";
+import { LEAGUE_STATE, textOf, type LeagueState } from "@/lib/ownershipStates";
 import { cn } from "@/lib/utils";
 import type { ConfiguredLeague } from "@/types/dtos";
 
@@ -15,7 +15,7 @@ function Shown({ s }: { s: LeagueState }) {
   return look.shows === "waivers" ? (
     <WaiverTag clearsAt={s.clearsAt} />
   ) : (
-    look.row
+    textOf(s).row
   );
 }
 
@@ -50,7 +50,7 @@ function Status({ league, s }: { league: ConfiguredLeague; s: LeagueState }) {
         <Shown s={s} />
       </span>
     );
-  return <span className="text-xs text-muted-foreground">{look.row}</span>;
+  return <span className="text-xs text-muted-foreground">{textOf(s).row}</span>;
 }
 
 /** One row per configured league: full name and code, and where the player stands there. */

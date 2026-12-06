@@ -104,6 +104,16 @@ every ownership reader works from that verdict instead of the snapshot's flags (
   agent, or On waivers with `waiverClearsAt` when known (#172). A lookup that throws, or gives no
   answer for a player, is League availability Unknown with reason **Waiver status unavailable**;
   the endpoint still answers 200. Cancellation propagates.
+- ESPN leagues answer from ESPN's own `status` and `waiverProcessDate`: one status-filtered
+  `kona_player_info` read of the league's free agents and players on waivers, mapped to canonical
+  players through the ESPN player mapper in read-only lookup mode (it learns nothing into the
+  crosswalk) and reused for 5 minutes. A player absent from that read,
+  or claimed by two entries, gets no answer and reads Unknown (Waiver status unavailable). A 401 or
+  other failure of the read is caught and gives no answer for every player; a failed league is not
+  read again for a minute.
+- The game-started signal (for **Game lock**) reads the lock flags from the same read and never
+  throws: a failed read, a player absent from every ESPN league's read, or lock flags that disagree
+  is unknown for that player, never "not started". Cancellation propagates.
 
 Preserved:
 

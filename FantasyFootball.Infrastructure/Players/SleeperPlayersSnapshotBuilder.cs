@@ -69,16 +69,27 @@ internal static class SleeperPlayersSnapshotBuilder
             YearsExperience: player.years_exp
         );
 
+    // ESPN id -> internal id. A DEF row has no espn_id, so its ESPN D/ST id comes from its team.
+    // When two rows share an ESPN id, the first in the payload keeps it, in both directions.
     private static void AddEspnMapping(
         string id,
         SleeperPlayer player,
         Dictionary<string, string> espnMap
     )
     {
-        if (!string.IsNullOrEmpty(player.espn_id))
+        if (EspnIdOf(id, player) is { } espnId)
         {
-            espnMap[player.espn_id] = id;
+            espnMap.TryAdd(espnId, id);
         }
+    }
+
+    private static string? EspnIdOf(string id, SleeperPlayer player)
+    {
+        if (!string.IsNullOrEmpty(player.espn_id))
+            return player.espn_id;
+        return string.Equals(player.position, "DEF", StringComparison.OrdinalIgnoreCase)
+            ? EspnDefenseIds.ForTeam(player.team ?? id)
+            : null;
     }
 
     private static void AddIndexRow(

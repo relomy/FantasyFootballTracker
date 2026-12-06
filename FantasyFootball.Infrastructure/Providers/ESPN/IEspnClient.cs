@@ -19,4 +19,14 @@ public interface IEspnClient
         string leagueId,
         CancellationToken ct
     );
+
+    /// <summary>
+    /// Every free agent and player on waivers in the league (kona_player_info filtered by status),
+    /// read a page at a time. Throws on a non-2xx response or a malformed payload.
+    /// </summary>
+    Task<IReadOnlyList<EspnPoolPlayer>> GetFreeAgentsAndWaiversAsync(
+        int season,
+        string leagueId,
+        CancellationToken ct
+    );
 }

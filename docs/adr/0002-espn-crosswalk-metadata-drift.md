@@ -80,3 +80,20 @@ Detection is source-agnostic; the *response* branches by provenance. In order:
   keeping them apart keeps each reversible.
 - **Depends on the normalization work item.** Until step 1 lands, the drift signal is noise and none of
   the later steps are safe to build on.
+
+## Note (2026-12-05): the reject step never landed
+
+Steps 1 and 5 (normalized detection and the `drift.hard` / `drift.soft` counters) shipped. Steps 3 and
+4 (provenance on a hit, reject on hard drift) were never built: `EspnPlayerMapper` counts drift and
+still returns the hit.
+
+Measured for #172 on one live public league's 885 free agents and waivers, mapped through the mapper
+against the same-day Sleeper snapshot: 19 mapped entries had a hard position drift, and 18 of them
+were the right player (11 are ESPN RB vs Sleeper FB; the rest are two-way or converted players).
+Only 1 was a wrong match. A reject would have cost 18 correct maps to stop that one.
+
+The waiver status lookup tolerates this without a reject. A wrong map can only matter for a player
+our own roster snapshot already has off every roster in that ESPN league, and then only as Free agent
+vs On waivers. A player two entries map to reads Unknown. The lookup also maps read-only
+(`EspnMappingMode.Lookup`), so a wrong name match is never learned from it. Before building step 4,
+treat RB ≡ FB, or the reject will mostly discard correct maps.

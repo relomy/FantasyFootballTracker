@@ -285,6 +285,12 @@ public sealed class EspnCancellationTests : IDisposable
 
         public Exception? LeagueWebsite { get; init; }
 
+        public Task<IReadOnlyList<EspnPoolPlayer>> GetFreeAgentsAndWaiversAsync(
+            int season,
+            string leagueId,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
         public Task<EspnLeague> GetLeagueAsync(int season, string leagueId, CancellationToken ct) =>
             League is null
                 ? Task.FromResult(
@@ -326,6 +332,12 @@ public sealed class EspnCancellationTests : IDisposable
     {
         public Task<EspnMapping> Map(EspnPlayerRef reference, CancellationToken ct = default) =>
             Task.FromResult(new EspnMapping(null, EspnMappingOutcome.Unmapped));
+
+        public Task<EspnMapping> Map(
+            EspnPlayerRef reference,
+            EspnMappingMode mode,
+            CancellationToken ct = default
+        ) => Map(reference, ct);
     }
 
     private sealed class EmptyCrosswalk : IPlayerIdCrosswalk

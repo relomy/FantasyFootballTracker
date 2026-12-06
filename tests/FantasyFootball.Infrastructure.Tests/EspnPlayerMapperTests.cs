@@ -2,6 +2,7 @@ using System.Diagnostics.Metrics;
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Dtos;
 using FantasyFootball.Infrastructure.Providers.Espn;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FantasyFootball.Infrastructure.Tests;
@@ -229,6 +230,36 @@ public sealed class EspnPlayerMapperTests
         Assert.Equal(EspnMappingOutcome.FallbackHit, result.Outcome);
         Assert.True(result.Learned);
         Assert.Equal(1, crosswalk.LearnCalls);
+    }
+
+    // Lookup mode (ESPN's free agents and waivers, read in bulk): the same mapping, but read-only
+    // and quiet. Roster mode keeps learning and logging each mapping at Information.
+    [Theory]
+    [InlineData(EspnMappingMode.Roster, 1, LogLevel.Information)]
+    [InlineData(EspnMappingMode.Lookup, 0, LogLevel.Debug)]
+    public async Task The_mode_decides_learning_and_the_per_mapping_log_level(
+        EspnMappingMode mode,
+        int learnCalls,
+        LogLevel loudest
+    )
+    {
+        var crosswalk = new FakeCrosswalk(new() { ["111"] = "pA" });
+        var resolver = new FakeResolver(
+            byId: new() { ["pA"] = Player("pA") },
+            byName: new() { ["Bob Catcher"] = Player("pB") }
+        );
+        var logger = new RecordingLogger<EspnPlayerMapper>();
+        var mapper = new EspnPlayerMapper(crosswalk, resolver, logger);
+
+        var byId = await mapper.Map(new EspnPlayerRef("111", "Alice Runner", "RB", "SF"), mode);
+        var byName = await mapper.Map(new EspnPlayerRef("222", "Bob Catcher", "RB", "SF"), mode);
+        var none = await mapper.Map(new EspnPlayerRef("333", "Nobody Here", "RB", "SF"), mode);
+
+        Assert.Equal("pA", byId.Player?.PlayerId);
+        Assert.Equal("pB", byName.Player?.PlayerId);
+        Assert.Null(none.Player);
+        Assert.Equal(learnCalls, crosswalk.LearnCalls);
+        Assert.Equal(loudest, logger.Entries.Max(e => e.Level));
     }
 
     private static PlayerDto Player(string id) => new(id, $"Player {id}", "RB", "SF");

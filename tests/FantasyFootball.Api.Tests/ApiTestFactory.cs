@@ -35,18 +35,37 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
     /// </summary>
     public IReadOnlyList<EspnTeamRoster>? EspnRosters { get; set; }
 
+    /// <summary>
+    /// Registers ESPN as production does (Providers:Espn:Enabled), so its waiver status lookup and
+    /// game-started signal run for real over the stubbed "espn" HTTP client. Off by default.
+    /// </summary>
+    public bool EspnEnabled { get; init; }
+
+    /// <summary>
+    /// The ESPN league pool the stubbed "espn" client serves to kona_player_info reads, filtered by
+    /// the X-Fantasy-Filter's status and paged by its limit and offset.
+    /// </summary>
+    public List<EspnPoolPlayer> EspnPoolEntries { get; } = [];
+
+    /// <summary>When set, every kona_player_info read answers this status, as a 401 or outage does.</summary>
+    public HttpStatusCode? EspnPoolStatus { get; set; }
+
+    /// <summary>The kona_player_info reads the stubbed "espn" client has served.</summary>
+    public int EspnPoolReads => _espnPoolReads;
+
+    private int _espnPoolReads;
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
+        // A host setting, so Program.cs sees it when it decides whether to register ESPN.
+        builder.UseSetting("Providers:Espn:Enabled", EspnEnabled ? "true" : "false");
 
         builder.ConfigureAppConfiguration(
             (ctx, cfg) =>
             {
                 var dict = new Dictionary<string, string?>
                 {
-                    // keep ESPN fully disabled in tests
-                    ["Providers:Espn:Enabled"] = "false",
-
                     // Point the players catalog at an isolated, uncompressed on-disk cache.
                     // NOTE: the app binds SleeperStoreOptions from the "PlayersStore" section
                     // (see Program.cs), so these keys must use that prefix — not "Sleeper".
@@ -96,7 +115,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
             services.RemoveAll<IProviderResolver>();
             services.AddSingleton<IProviderResolver>(sp => new FakeResolver(
                 SleeperProvider,
-                () => EspnRosters is null ? null : CreateEspnProvider(sp, EspnRosters)
+                () => EspnRosters is null ? null : CreateEspnProvider(sp, this)
             ));
             services.RemoveAll<ITrendingPlayersService>();
             services.AddSingleton<ITrendingPlayersService>(TrendingService);
@@ -129,12 +148,11 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
                 )
             );
 
-            // 3) If your app registers ESPN HttpClient unconditionally, ensure it won't break:
+            // 3) The "espn" client never leaves the process: it serves kona_player_info from
+            // EspnPoolEntries and 404s everything else.
             services
                 .AddHttpClient("espn")
-                .ConfigurePrimaryHttpMessageHandler(() =>
-                    new StaticJsonHandler(path: "/", status: HttpStatusCode.NotFound, json: "{}")
-                );
+                .ConfigurePrimaryHttpMessageHandler(() => new EspnPoolHandler(this));
         });
     }
 
@@ -146,17 +164,15 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
             {
               "p1": { "full_name": "Player One", "position": "RB", "team": "SF",  "espn_id": "111", "injury_status": "Questionable", "age": 27, "years_exp": 5 },
               "p2": { "full_name": "Player Two", "position": "WR", "team": "MIN", "espn_id": "222" },
-              "k3": { "full_name": "Kicker Three", "position": "K", "team": "KC" }
+              "k3": { "full_name": "Kicker Three", "position": "K", "team": "KC" },
+              "HOU": { "first_name": "Houston", "last_name": "Texans", "position": "DEF", "team": "HOU" }
             }
             """;
     }
 
-    private static EspnProvider CreateEspnProvider(
-        IServiceProvider sp,
-        IReadOnlyList<EspnTeamRoster> rosters
-    ) =>
+    private static EspnProvider CreateEspnProvider(IServiceProvider sp, ApiTestFactory factory) =>
         new(
-            new FakeEspnClient(rosters),
+            new FakeEspnClient(factory),
             Options.Create(new EspnOptions { EspnS2 = "", Swid = "" }),
             new EspnPlayerMapper(
                 sp.GetRequiredService<IPlayerIdCrosswalk>(),
@@ -197,7 +213,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
         }
     }
 
-    private sealed class FakeEspnClient(IReadOnlyList<EspnTeamRoster> rosters) : IEspnClient
+    private sealed class FakeEspnClient(ApiTestFactory factory) : IEspnClient
     {
         public Task<EspnLeague> GetLeagueAsync(int season, string leagueId, CancellationToken ct) =>
             throw new NotSupportedException();
@@ -206,7 +222,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
             int season,
             string leagueId,
             CancellationToken ct
-        ) => Task.FromResult(rosters);
+        ) => Task.FromResult(factory.EspnRosters ?? []);
 
         public Task<List<EspnTransaction>> GetWaiversAsync(
             int season,
@@ -216,6 +232,13 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
         ) => throw new NotSupportedException();
 
         public Task<EspnLeagueWebsite?> GetLeagueWebsiteAsync(
+            int season,
+            string leagueId,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
+        // The waiver status lookup reads the pool through the stubbed "espn" HTTP client.
+        public Task<IReadOnlyList<EspnPoolPlayer>> GetFreeAgentsAndWaiversAsync(
             int season,
             string leagueId,
             CancellationToken ct
@@ -347,6 +370,47 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
                         "Showing stale data."
                     )
                 )
+            );
+        }
+    }
+
+    /// <summary>Serves kona_player_info from the factory's pool entries; 404s anything else.</summary>
+    private sealed class EspnPoolHandler(ApiTestFactory factory) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
+        {
+            if (request.RequestUri?.Query.Contains("view=kona_player_info") != true)
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+            Interlocked.Increment(ref factory._espnPoolReads);
+            if (factory.EspnPoolStatus is { } status)
+                return Task.FromResult(new HttpResponseMessage(status));
+
+            // Like ESPN: the entries whose status the filter asks for, one page of them.
+            var filter = JsonDocument
+                .Parse(request.Headers.GetValues("X-Fantasy-Filter").Single())
+                .RootElement.GetProperty("players");
+            var statuses = filter
+                .GetProperty("filterStatus")
+                .GetProperty("value")
+                .EnumerateArray()
+                .Select(v => v.GetString())
+                .ToHashSet();
+            var players = factory
+                .EspnPoolEntries.Where(e => statuses.Contains(e.Status))
+                .Skip(filter.GetProperty("offset").GetInt32())
+                .Take(filter.GetProperty("limit").GetInt32());
+            return Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        JsonSerializer.Serialize(new { players }),
+                        Encoding.UTF8,
+                        "application/json"
+                    ),
+                }
             );
         }
     }

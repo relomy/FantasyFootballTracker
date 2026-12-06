@@ -6,16 +6,20 @@ import type {
   LeagueAvailability,
   PlayerOwnership,
   PlayerOwnershipEntry,
+  UnknownReason,
 } from "@/types/dtos";
 
 export type LeagueState = {
   provider: string;
   leagueId: string;
-  state: "freeAgent" | "waivers" | "owned" | "mine" | "unknown" | "noSlot";
+  state:
+    "freeAgent" | "waivers" | "owned" | "mine" | "unknown" | "noRosterSlot";
   team?: string;
   owner?: string;
   /** When a waivers player clears (UTC), if the server knows. */
   clearsAt?: string;
+  /** Why an unknown league is unknown, when the server said. */
+  reason?: UnknownReason;
 };
 
 type Ref = { provider: string; leagueId: string };
@@ -57,6 +61,8 @@ export type StateLook = {
   pill: boolean;
   /** The server verdict that maps straight to this state; owned and mine need the team. */
   verdict?: Verdict;
+  /** Row text naming each Unknown reason, in place of the bare row text. */
+  reasons?: Record<UnknownReason, string>;
 };
 
 const MUTED = "bg-muted text-muted-foreground";
@@ -104,13 +110,18 @@ export const LEAGUE_STATE: Record<StateKey, StateLook> = {
     available: false,
     counted: true,
     shows: "text",
-    chip: "…",
+    chip: "?",
     row: "Unknown",
     tone: MUTED,
     pill: false,
     verdict: "unknown",
+    reasons: {
+      waiverStatusUnavailable: "Unknown · waiver status",
+      unavailableLeague: "Unknown · league unavailable",
+      incompleteRoster: "Unknown · incomplete roster",
+    },
   },
-  noSlot: {
+  noRosterSlot: {
     available: false,
     counted: false,
     shows: "text",
@@ -128,13 +139,21 @@ const STATE_KEYS: StateKey[] = Object.keys(LEAGUE_STATE).filter(isStateKey);
 /** The state a server verdict (or an Available in entry's state) maps to. */
 const fromVerdict = (
   base: Ref,
-  v: { state: Verdict; waiverClearsAt?: string },
+  v: { state: Verdict; waiverClearsAt?: string; reason?: UnknownReason },
 ): LeagueState => ({
   ...base,
   state:
     STATE_KEYS.find((k) => LEAGUE_STATE[k].verdict === v.state) ?? "unknown",
   clearsAt: v.waiverClearsAt,
+  reason: v.reason,
 });
+
+/** A state's fixed chip and row text; the row names an Unknown reason where the table has one. */
+export function textOf(s: LeagueState): { chip: string; row: string } {
+  const look = LEAGUE_STATE[s.state];
+  const named = s.reason ? look.reasons?.[s.reason] : undefined;
+  return { chip: look.chip, row: named ?? look.row };
+}
 
 export const isAvailable = (state: StateKey): boolean =>
   LEAGUE_STATE[state].available;

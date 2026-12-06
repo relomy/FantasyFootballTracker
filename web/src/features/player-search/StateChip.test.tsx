@@ -37,7 +37,14 @@ describe("StateChip", () => {
   });
 
   it("labels a league with no roster slot for the player", () => {
-    chip({ state: "noSlot" });
+    chip({ state: "noRosterSlot" });
     expect(screen.getByText("No slot")).toBeVisible();
+  });
+
+  it("shows a plain ? for an unknown league, naming the reason for hover and screen readers", () => {
+    chip({ state: "unknown", reason: "waiverStatusUnavailable" });
+    expect(screen.getByText("?")).toBeVisible();
+    expect(screen.getByText("Unknown · waiver status")).toHaveClass("sr-only");
+    expect(screen.getByTitle("Unknown · waiver status")).toBeInTheDocument();
   });
 });
