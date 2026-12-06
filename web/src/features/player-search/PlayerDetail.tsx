@@ -2,7 +2,11 @@ import { ArrowLeft } from "lucide-react";
 import { PositionPill } from "@/components/PositionPill";
 import { injuryOf } from "@/lib/injury";
 import type { LeagueMetaMap } from "@/lib/leagueMeta";
-import { availableCount, leagueStates } from "@/lib/ownershipStates";
+import {
+  availableCount,
+  countedCount,
+  leagueStates,
+} from "@/lib/ownershipStates";
 import { useGetOwnership, useGetPlayer } from "@/queries/playerSearch";
 import type { ConfiguredLeague, PlayerDetail as Detail } from "@/types/dtos";
 import { DeltaTag, type Delta } from "./StateChip";
@@ -69,7 +73,7 @@ export function PlayerDetail({
   const states = leagueStates(leagues, own.data, teams);
   const available = availableCount(states);
   // A league with no roster slot for the player is left out of the count (GLOSSARY.md).
-  const usable = states.filter((s) => s.state !== "noSlot").length;
+  const counted = countedCount(states);
   const mine = states.filter((s) => s.state === "mine").length;
   return (
     <div className="space-y-4">
@@ -99,7 +103,7 @@ export function PlayerDetail({
             <span className="text-xs text-muted-foreground">
               {mine > 0 ? `On your roster in ${mine} · ` : ""}
               {available > 0
-                ? `Available in ${available} of ${usable}`
+                ? `Available in ${available} of ${counted}`
                 : "Not available in any league"}
             </span>
           )}

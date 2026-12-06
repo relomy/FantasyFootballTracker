@@ -3,6 +3,7 @@
 import { leagueKey } from "@/lib/leagueMeta";
 import type {
   AvailableLeagueRef,
+  LeagueAvailability,
   PlayerOwnership,
   PlayerOwnershipEntry,
 } from "@/types/dtos";
@@ -35,11 +36,107 @@ export function ownedByViewingAsTeam(
   return team != null && entry.teamId === team;
 }
 
-// Verdicts that map one-to-one; owned and onWaivers carry more and are handled first.
-const PLAIN: Record<
-  "freeAgent" | "unknown" | "noRosterSlot",
-  LeagueState["state"]
-> = { freeAgent: "freeAgent", unknown: "unknown", noRosterSlot: "noSlot" };
+type StateKey = LeagueState["state"];
+type Verdict = Exclude<LeagueAvailability["state"], "owned">;
+
+/** How one league state reads, and what it counts toward. The one place these live. */
+export type StateLook = {
+  /** The player can be got there: a free agent or on waivers. */
+  available: boolean;
+  /** The league can use the player, so it joins "Available in X of Y"; No roster slot cannot. */
+  counted: boolean;
+  /** Fixed text, the waiver tag with its clear time, or the owning team's name. */
+  shows: "text" | "waivers" | "team";
+  /** Compact chip text; for a team, the text when the team has no name. */
+  chip: string;
+  /** League row text; for a team, the text when the team has no name. */
+  row: string;
+  /** Background and text colours, shared by the chip and the row's pill. */
+  tone: string;
+  /** The league row shows a pill (a link when available) rather than plain text. */
+  pill: boolean;
+  /** The server verdict that maps straight to this state; owned and mine need the team. */
+  verdict?: Verdict;
+};
+
+const MUTED = "bg-muted text-muted-foreground";
+
+export const LEAGUE_STATE: Record<StateKey, StateLook> = {
+  freeAgent: {
+    available: true,
+    counted: true,
+    shows: "text",
+    chip: "Free agent",
+    row: "Free agent",
+    tone: "bg-positive/15 text-positive",
+    pill: true,
+    verdict: "freeAgent",
+  },
+  waivers: {
+    available: true,
+    counted: true,
+    shows: "waivers",
+    chip: "On waivers",
+    row: "On waivers",
+    tone: "bg-attention/15 text-attention",
+    pill: true,
+    verdict: "onWaivers",
+  },
+  mine: {
+    available: false,
+    counted: true,
+    shows: "text",
+    chip: "You",
+    row: "On your roster",
+    tone: "bg-primary/15 text-primary font-semibold",
+    pill: true,
+  },
+  owned: {
+    available: false,
+    counted: true,
+    shows: "team",
+    chip: "Rostered",
+    row: "Rostered",
+    tone: "bg-muted text-foreground",
+    pill: false,
+  },
+  unknown: {
+    available: false,
+    counted: true,
+    shows: "text",
+    chip: "…",
+    row: "Unknown",
+    tone: MUTED,
+    pill: false,
+    verdict: "unknown",
+  },
+  noSlot: {
+    available: false,
+    counted: false,
+    shows: "text",
+    chip: "No slot",
+    row: "No roster slot",
+    tone: MUTED,
+    pill: false,
+    verdict: "noRosterSlot",
+  },
+};
+
+const STATE_KEYS = Object.keys(LEAGUE_STATE) as StateKey[];
+
+/** The state a server verdict (or an Available in entry's state) maps to. */
+const fromVerdict = (
+  base: Ref,
+  v: { state: Verdict; waiverClearsAt?: string },
+): LeagueState => ({
+  ...base,
+  state:
+    STATE_KEYS.find((k) => LEAGUE_STATE[k].verdict === v.state) ?? "unknown",
+  clearsAt: v.waiverClearsAt,
+});
+
+export const isAvailable = (state: StateKey): boolean =>
+  LEAGUE_STATE[state].available;
 
 function stateOf(
   ref: Ref,
@@ -51,9 +148,7 @@ function stateOf(
   if (!entry) return { ...base, state: "unknown" };
   const verdict = entry.leagueAvailability;
   if (verdict.state === "owned") return ownedState(base, entry, viewingAs);
-  if (verdict.state === "onWaivers")
-    return { ...base, state: "waivers", clearsAt: verdict.waiverClearsAt };
-  return { ...base, state: PLAIN[verdict.state] };
+  return fromVerdict(base, verdict);
 }
 
 function ownedState(
@@ -71,9 +166,7 @@ function ownedState(
 
 /** The state of a trending summary's Available in entry. */
 export const availableState = (a: AvailableLeagueRef): LeagueState =>
-  a.state === "onWaivers"
-    ? { ...a, state: "waivers", clearsAt: a.waiverClearsAt }
-    : { ...a, state: "freeAgent" };
+  fromVerdict({ provider: a.provider, leagueId: a.leagueId }, a);
 
 /** One state per requested league; every league is "unknown" until ownership loads. */
 export function leagueStates(
@@ -92,4 +185,8 @@ export function leagueStates(
 
 /** Leagues where the player can be got: a free agent or on waivers. */
 export const availableCount = (states: LeagueState[]): number =>
-  states.filter((s) => s.state === "freeAgent" || s.state === "waivers").length;
+  states.filter((s) => isAvailable(s.state)).length;
+
+/** Leagues that can use the player: the "of Y" in "Available in X of Y". */
+export const countedCount = (states: LeagueState[]): number =>
+  states.filter((s) => LEAGUE_STATE[s.state].counted).length;

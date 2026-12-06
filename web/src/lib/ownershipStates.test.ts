@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   availableCount,
+  availableState,
+  countedCount,
+  isAvailable,
+  LEAGUE_STATE,
   leagueStates,
   ownedByViewingAsTeam,
   type ViewingAsTeams,
@@ -173,5 +177,44 @@ describe("availableCount", () => {
       NONE,
     );
     expect(availableCount(states)).toBe(2);
+  });
+});
+
+describe("countedCount", () => {
+  it("counts every league that can use the player, leaving out no roster slot", () => {
+    const states = leagueStates(
+      [ref("a"), ref("b"), ref("c")],
+      ownership([
+        ownedBy("a", "t"),
+        entry("b", { leagueAvailability: { state: "noRosterSlot" } }),
+      ]),
+      NONE,
+    );
+    expect(countedCount(states)).toBe(2);
+  });
+});
+
+describe("LEAGUE_STATE", () => {
+  it("marks only free agent and waivers available", () => {
+    const available = (
+      Object.keys(LEAGUE_STATE) as (keyof typeof LEAGUE_STATE)[]
+    ).filter(isAvailable);
+    expect(available.sort()).toEqual(["freeAgent", "waivers"]);
+  });
+});
+
+describe("availableState", () => {
+  it("maps a trending Available in entry through the same verdict table", () => {
+    const base = { provider: "sleeper", leagueId: "a", leagueName: "A" };
+    expect(availableState({ ...base, state: "freeAgent" }).state).toBe(
+      "freeAgent",
+    );
+    expect(
+      availableState({
+        ...base,
+        state: "onWaivers",
+        waiverClearsAt: "2026-12-07T08:00:00Z",
+      }),
+    ).toMatchObject({ state: "waivers", clearsAt: "2026-12-07T08:00:00Z" });
   });
 });

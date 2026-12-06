@@ -1,29 +1,14 @@
 import { LeagueDot } from "@/components/LeagueTag";
 import { WaiverTag } from "@/components/WaiverTag";
 import type { LeagueMeta } from "@/lib/leagueMeta";
-import type { LeagueState } from "@/lib/ownershipStates";
+import { LEAGUE_STATE, type LeagueState } from "@/lib/ownershipStates";
 import { compact } from "@/lib/format";
 
-const TONE: Record<LeagueState["state"], string> = {
-  freeAgent: "bg-positive/15 text-positive",
-  waivers: "bg-attention/15 text-attention",
-  mine: "bg-primary/15 text-primary font-semibold",
-  owned: "bg-muted text-foreground",
-  unknown: "bg-muted text-muted-foreground",
-  noSlot: "bg-muted text-muted-foreground",
-};
-
-const LABEL: Record<"freeAgent" | "mine" | "noSlot" | "unknown", string> = {
-  freeAgent: "Free agent",
-  mine: "You",
-  noSlot: "No slot",
-  unknown: "…",
-};
-
 function label(s: LeagueState) {
-  if (s.state === "waivers") return <WaiverTag clearsAt={s.clearsAt} />;
-  if (s.state === "owned") return s.team ?? "Rostered";
-  return LABEL[s.state];
+  const look = LEAGUE_STATE[s.state];
+  if (look.shows === "waivers") return <WaiverTag clearsAt={s.clearsAt} />;
+  if (look.shows === "team") return s.team ?? look.chip;
+  return look.chip;
 }
 
 /** One league's state for a player: coloured league code plus free agent / waivers / team / you. */
@@ -36,7 +21,7 @@ export function StateChip({
 }) {
   return (
     <span
-      className={`inline-flex max-w-full items-center gap-1.5 rounded-md py-0.5 pl-1.5 pr-2 text-[11px] ${TONE[state.state]}`}
+      className={`inline-flex max-w-full items-center gap-1.5 rounded-md py-0.5 pl-1.5 pr-2 text-[11px] ${LEAGUE_STATE[state.state].tone}`}
     >
       <LeagueDot hue={meta.hue} />
       <b className="font-semibold">{meta.code}</b>
