@@ -13,4 +13,4 @@ The React Compiler is not enabled on this template because of its impact on dev 
 
 ## Linting
 
-`npm run lint` runs [oxlint](https://oxc.rs/docs/guide/usage/linter) with `.oxlintrc.json`. The rules and the local plugin in `lint-rules/` are described in `docs/TESTING.md` ("Frontend lint rules").
+`npm run lint` runs [oxlint](https://oxc.rs/docs/guide/usage/linter) with `.oxlintrc.json`. The rules and the local plugin in `lint-rules/` are described in [`docs/TESTING.md`](../docs/TESTING.md) ("Frontend lint rules").
