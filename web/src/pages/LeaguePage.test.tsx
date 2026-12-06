@@ -73,16 +73,11 @@ const DEFAULT_ADDS = [
   { player: player("p2", "Walker", "RB"), activityCount: 5 },
 ];
 
-function setup(
-  teams: TeamWithPlayers[],
-  moves: WaiverEntry[] = [],
-  adds: unknown[] = DEFAULT_ADDS,
-) {
+function mockData(teams: TeamWithPlayers[], adds: unknown[]) {
   league.mockReturnValue({
     data: { leagueId: "L1", name: "Alpha League", season: 2025 },
   });
   rosters.mockReturnValue({ data: { leagueId: "L1", teams } });
-  waivers.mockReturnValue({ data: moves });
   trending.mockReturnValue({
     data: {
       adds: { items: adds },
@@ -91,12 +86,25 @@ function setup(
       },
     },
   });
+}
+
+function renderLeague() {
   return renderWithProviders(
     <Routes>
       <Route path="league/:provider/:leagueId" element={<LeaguePage />} />
     </Routes>,
     "/league/sleeper/L1",
   );
+}
+
+function setup(
+  teams: TeamWithPlayers[],
+  moves: WaiverEntry[] = [],
+  adds: unknown[] = DEFAULT_ADDS,
+) {
+  mockData(teams, adds);
+  waivers.mockReturnValue({ data: moves });
+  return renderLeague();
 }
 
 const two = () => [
@@ -306,6 +314,21 @@ const badges = (el: HTMLElement) =>
   within(el)
     .queryAllByText(/^Injury: /)
     .map((b) => b.textContent);
+
+describe("LeaguePage (waivers failure)", () => {
+  it("shows an error instead of a silently empty roster statuses when moves fail to load", () => {
+    mockData(two(), DEFAULT_ADDS);
+    waivers.mockReturnValue({
+      data: undefined,
+      error: { message: "Provider unavailable" },
+    });
+    renderLeague();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /recent moves.*unavailable.*roster statuses such as just added.*incomplete/i,
+    );
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/league pulse/i);
+  });
+});
 
 describe("LeaguePage injury badges", () => {
   it("badges injured players on my roster and leaves healthy ones bare", async () => {
