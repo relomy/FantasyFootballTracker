@@ -483,6 +483,7 @@ describe("TrendingPlayersPage yours marker", () => {
     const row = renderRostered("t2", rosterWith("t2"));
     expect(within(row).getByText("Rostered in")).toBeVisible();
     expect(within(row).getByText("Yours: on your team")).toBeInTheDocument();
+    expect(within(row).getByText("Yours")).toBeVisible();
   });
 
   it("does not mark it when another team owns the player", () => {
