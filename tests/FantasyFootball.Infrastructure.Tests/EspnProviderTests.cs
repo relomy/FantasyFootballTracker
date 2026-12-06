@@ -1,7 +1,5 @@
-using System.Globalization;
 using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Errors;
-using FantasyFootball.Application.Ownership;
 using FantasyFootball.Infrastructure.Configuration;
 using FantasyFootball.Infrastructure.Providers.Espn;
 using Microsoft.Extensions.Logging;
