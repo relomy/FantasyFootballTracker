@@ -61,7 +61,10 @@ const STANDARD_PAGES = [
         page.getByRole("region", { name: "Worth a look" }),
       ).toBeVisible();
       await expect(
-        page.getByRole("region", { name: "League pulse" }),
+        page
+          .getByRole("region", { name: "Recent activity" })
+          .getByRole("listitem")
+          .first(),
       ).toBeVisible();
     },
   },
