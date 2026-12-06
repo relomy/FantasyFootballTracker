@@ -39,12 +39,9 @@ function Field({ label, value }: { label: string; value: string }) {
 function ByeWeek({ p }: { p?: Detail }) {
   if (p?.byeWeek == null) return null;
   return (
-    <span
-      role="group"
-      aria-label="Bye week"
-      className="text-sm text-muted-foreground"
-    >
-      Bye {p.byeWeek}
+    <span className="text-sm text-muted-foreground">
+      <span aria-hidden="true">Bye {p.byeWeek}</span>
+      <span className="sr-only">Bye week {p.byeWeek}</span>
     </span>
   );
 }

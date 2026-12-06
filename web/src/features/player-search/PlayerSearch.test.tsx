@@ -370,7 +370,7 @@ describe("Players: detail", () => {
     mineInL3();
     renderPlayers("/player?playerId=p1");
     expect(await screen.findByText("Questionable")).toBeInTheDocument();
-    expect(screen.getByLabelText("Bye week")).toHaveTextContent("Bye 9");
+    expect(screen.getByText("Bye week 9")).toBeInTheDocument();
     expect(screen.getByText("24")).toBeInTheDocument();
     expect(screen.getByText("Rookie")).toBeInTheDocument();
     expect(await screen.findByText(/available in 1 of 3/i)).toBeInTheDocument();
@@ -379,11 +379,11 @@ describe("Players: detail", () => {
   });
 });
 
-it("detail omits unknown bye", async () => {
+it("detail omits an unknown bye week", async () => {
   mocked.getPlayer.mockResolvedValue(player("p1", { byeWeek: null }));
   renderPlayers("/player?playerId=p1");
   await screen.findByText("Age");
-  expect(screen.queryByLabelText("Bye week")).toBeNull();
+  expect(screen.queryByText(/^Bye/)).toBeNull();
 });
 
 describe("Players: detail per-league status", () => {
