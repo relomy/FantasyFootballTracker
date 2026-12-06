@@ -51,7 +51,8 @@ with oxlint's `RuleTester` in `local.test.js` (run by `npm run test:run`):
 The touched-code ratchet (`.github/complexity-ratchet-web/`) measures with oxlint and
 `web/oxlint.ratchet.json`. It fails, naming the file, on a parse error, an unreadable complexity
 report, or any other diagnostic, rather than measuring nothing. `ratchet.test.mjs` commits an
-over-limit function in a temporary repo and fails unless `ratchet.mjs` rejects it.
+over-limit function in a temporary repo and fails unless `ratchet.mjs` rejects it. The ratchet
+skips the deliberate violations in `web/lint-rules/fixtures/`, as lint does.
 
 ## Backend correctness checks
 
