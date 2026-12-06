@@ -34,5 +34,5 @@ function Badge({ className, variant, ...props }: BadgeProps) {
   );
 }
 
-// eslint-disable-next-line react-refresh/only-export-components -- shadcn primitive exports its cva variants next to the component
+// oxlint-disable-next-line react/only-export-components -- shadcn primitive exports its cva variants next to the component
 export { Badge, badgeVariants };

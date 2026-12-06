@@ -10,23 +10,24 @@ Backend job (see `docs/agents/dotnet-sandbox.md`).
 
 ## Frontend lint rules
 
-`web/eslint.config.js` adds these beyond the recommended sets; `web/eslint-rules/local.js` holds the
-custom ones, tested in `local.test.js` (run by `npm run test:run`). Fix the code before disabling.
+`npm run lint` runs oxlint, pinned exactly, with `web/.oxlintrc.json`: its correctness set,
+complexity 20, the React hooks and only-export-components rules, and an owned-by-me guard:
+`no-restricted-properties` allows `.ownedByMe` reads only in `src/hooks/useViewingAs.ts`, the
+single Viewing-as rule (ADR-0005). Its message shows as `help:` in the default output, not with
+`-f unix`. On `.ts`/`.tsx` it also enforces the rules ESLint did until #167, with ESLint's options.
+Fix the code before disabling.
+
+`web/lint-rules/local.js` holds the custom rules, loaded as the oxlint JS plugin `local` and tested
+with oxlint's `RuleTester` in `local.test.js` (run by `npm run test:run`):
 
 - `local/no-raw-colour`: no Tailwind palette classes or raw hex; use semantic tokens. Hex is flagged
   when a string is exactly a 6 or 8 digit hex, inside a bracketed class (`bg-[#fff]`, any length), or
   a 3, 4, 6 or 8 digit hex used as a JSX attribute value or object property value (`fill="#fff"`,
   `{ color: "#fff" }`). Other text such as "Rank #123" is not flagged.
-- `local/require-disable-description`: every `eslint-disable` ends with ` -- <reason>`.
-- `local/default-export-matches-file`: a `.tsx` default export is named after its file.
+- `local/require-disable-description`: every `eslint-disable` or `oxlint-disable` ends with
+  ` -- <reason>`.
+- `local/default-export-matches-file`: a `.tsx` default export under `src/` is named after its file.
 - `consistent-type-assertions` set to never: no `as` outside tests (`as const` is fine).
-
-`npm run lint` also runs oxlint, pinned exactly, with `web/.oxlintrc.json`: its correctness set,
-complexity 20, the React hooks and only-export-components rules, and an owned-by-me guard:
-`no-restricted-properties` allows `.ownedByMe` reads only in `src/hooks/useViewingAs.ts`, the
-single Viewing-as rule (ADR-0005). Its message shows as `help:` in the default output, not with
-`-f unix`.
-ESLint stays until #167.
 
 The touched-code ratchet (`.github/complexity-ratchet-web/`) measures with oxlint and
 `web/oxlint.ratchet.json`. It fails, naming the file, on a parse error, an unreadable complexity
