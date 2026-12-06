@@ -23,8 +23,13 @@ jobs:
       - name: Check glossary term headings
         run: sh scripts/check-glossary.sh
 
+      - name: Check for real-looking long IDs
+        run: sh scripts/check-long-ids.sh
+
       - name: Test checker behavior
-        run: python3 -m unittest tests.token_budget_checker_tests tests.doc_checker_tests
+        run: >-
+          python3 -m unittest tests.token_budget_checker_tests tests.doc_checker_tests
+          tests.long_id_checker_tests
 
   deploy-script:
     name: Deploy script

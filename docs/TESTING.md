@@ -200,6 +200,15 @@ same CI job runs `sh scripts/check-glossary.sh`, which fails on a term heading h
 Run it locally after editing the glossary. `python3 -m unittest tests.doc_checker_tests` feeds
 both checkers a known violation; CI runs it in the same job.
 
+## Long IDs
+
+Real Sleeper user and league IDs are 15-20 digit numbers and must never be committed.
+`sh scripts/check-long-ids.sh` fails when any tracked text file holds such a run of digits,
+skipping lockfiles and binaries. The only allowlist is the fake fixture shape: 19 digits, a `1`,
+fifteen zeros, then three digits (the fixtures already in the tests). Use those in tests, docs and
+config examples. Spell the prefix in pieces if you must write it into a script. The rule cannot catch 6-digit ESPN league IDs or names; review diffs for
+those. CI runs it in the token-budget job; `python3 -m unittest tests.long_id_checker_tests` tests it.
+
 ## Token budget
 
 Every maintained text file has a maximum of **5,000 estimated tokens**. The estimate is the
