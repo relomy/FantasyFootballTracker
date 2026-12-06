@@ -10,9 +10,9 @@ namespace FantasyFootball.Infrastructure.Providers.Sleeper;
 /// <item>A release keeps the player on waivers until it clears (24-hour rule: never).</item>
 /// <item>On a daily waiver day every such player is on waivers until the next run; a day coded
 /// 2 or 3 has no answer.</item>
-/// <item>In the regular season, a player whose game has started is locked until the next weekly
-/// run. "Has started" describes the NFL week from Wednesday 00:00 Pacific, so it only clears a
-/// player once the league's weekly run has passed in that week.</item>
+/// <item>In the regular season, a player whose game kicked off after the league's last weekly run
+/// is locked until its next one: last week's game from the schedule's game days, this week's when
+/// it has also started. Without the player's games the lock cannot be told.</item>
 /// <item>The latest clear time wins; a lock that cannot be told leaves it unknown.</item>
 /// </list>
 /// </summary>
@@ -22,7 +22,7 @@ internal static class SleeperWaiverRules
         SleeperWaiverRuns runs,
         SleeperRelease release,
         bool inSeason,
-        GameStart game,
+        SleeperPlayerGames? games,
         DateTimeOffset now
     )
     {
@@ -30,7 +30,7 @@ internal static class SleeperWaiverRules
         if (release.Kind == SleeperReleaseKind.Unsettled || code > 1)
             return null;
 
-        var lockState = inSeason ? LockOf(runs, game, now) : Lock.None;
+        var lockState = inSeason ? LockOf(runs.LastWeeklyRun(now), games) : Lock.None;
         var latest = ClearTimes(runs, release, code == 1, lockState, now)
             .Where(c => c > now)
             .DefaultIfEmpty()
@@ -66,13 +66,24 @@ internal static class SleeperWaiverRules
         Unknown,
     }
 
-    private static Lock LockOf(SleeperWaiverRuns runs, GameStart game, DateTimeOffset now) =>
-        game switch
+    private static Lock LockOf(DateTimeOffset lastRun, SleeperPlayerGames? games)
+    {
+        if (games is not { } g)
+            return Lock.Unknown;
+        // Last week's game has been played; this week's locks only once it has started.
+        var lastWeek = After(g.LastWeek, lastRun);
+        var thisWeek = g.ThisWeekStart switch
         {
-            GameStart.Started => Lock.Locked,
-            // Last week's lock holds until the weekly run; "not started" speaks of this week.
-            GameStart.NotStarted when runs.LastWeeklyRun(now) >= NflTime.WeekStart(now) =>
-                Lock.None,
-            _ => Lock.Unknown,
+            GameStart.NotStarted => false,
+            GameStart.Started => After(g.ThisWeek, lastRun),
+            _ => After(g.ThisWeek, lastRun) is false ? false : null,
         };
+        if (lastWeek is true || thisWeek is true)
+            return Lock.Locked;
+        return lastWeek is null || thisWeek is null ? Lock.Unknown : Lock.None;
+    }
+
+    // A bye never locks; a run on the game day after the first kickoff can't be ordered with it.
+    private static bool? After(DateOnly? gameDay, DateTimeOffset run) =>
+        gameDay is { } day ? NflTime.KickedOffAfter(day, run) : false;
 }

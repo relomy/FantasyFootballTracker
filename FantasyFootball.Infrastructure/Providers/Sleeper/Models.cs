@@ -65,7 +65,20 @@ internal sealed record SleeperScheduleGame(
     string? status,
     string? home,
     string? away
-);
+)
+{
+    /// <summary>The Eastern game day; null when <c>date</c> is missing or not yyyy-MM-dd.</summary>
+    public DateOnly? Day =>
+        DateOnly.TryParseExact(
+            date,
+            "yyyy-MM-dd",
+            System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.None,
+            out var day
+        )
+            ? day
+            : null;
+}
 
 public sealed record SleeperTransaction(
     string status,

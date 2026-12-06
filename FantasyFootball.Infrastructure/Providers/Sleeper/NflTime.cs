@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace FantasyFootball.Infrastructure.Providers.Sleeper;
 
 /// <summary>
@@ -19,11 +17,26 @@ internal static class NflTime
     public static DateOnly PacificDate(DateTimeOffset instant) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, Pacific).DateTime);
 
-    /// <summary>The Eastern calendar day of <paramref name="instant"/>, as the schedule writes it.</summary>
-    public static string EasternDate(DateTimeOffset instant) =>
-        TimeZoneInfo
-            .ConvertTime(instant, Eastern)
-            .ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    /// <summary>The earliest kickoff on any game day: 09:30 Eastern, a London game.</summary>
+    public static readonly TimeOnly EarliestKickoff = new(9, 30);
+
+    /// <summary>The Eastern day of <paramref name="instant"/>, as the schedule dates games.</summary>
+    public static DateOnly EasternDate(DateTimeOffset instant) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, Eastern).DateTime);
+
+    /// <summary>
+    /// Whether a game on Eastern day <paramref name="gameDay"/> kicked off after
+    /// <paramref name="instant"/>. The schedule has no kickoff times, so an instant on the game day
+    /// itself, after <see cref="EarliestKickoff"/>, has no answer (null).
+    /// </summary>
+    public static bool? KickedOffAfter(DateOnly gameDay, DateTimeOffset instant)
+    {
+        var eastern = TimeZoneInfo.ConvertTime(instant, Eastern).DateTime;
+        var day = DateOnly.FromDateTime(eastern);
+        if (gameDay != day)
+            return gameDay > day;
+        return TimeOnly.FromDateTime(eastern) < EarliestKickoff ? true : null;
+    }
 
     /// <summary>
     /// <paramref name="hour"/>:00 Pacific on <paramref name="date"/>. An hour the spring-forward

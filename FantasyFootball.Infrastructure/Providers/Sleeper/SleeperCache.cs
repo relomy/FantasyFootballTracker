@@ -4,18 +4,19 @@ namespace FantasyFootball.Infrastructure.Providers.Sleeper;
 
 /// <summary>
 /// The process-wide memory of Sleeper reads (a singleton; <see cref="SleeperLeagueReader"/> fills
-/// it). Leagues and their rollover are kept <see cref="LeagueFor"/>, the NFL state and each
-/// league's transactions <see cref="TransactionsFor"/>, and the NFL schedule
-/// <see cref="ScheduleOnGameDayFor"/> on a game day, else <see cref="ScheduleFor"/>.
+/// it). Leagues and their rollover are kept <see cref="LeagueFor"/> (a league Sleeper does not know,
+/// <see cref="UnknownLeagueFor"/>), the NFL state <see cref="StateFor"/>, each league's transactions
+/// <see cref="TransactionsFor"/>, and the NFL schedule <see cref="ScheduleOnGameDayFor"/> on a game
+/// day, else <see cref="ScheduleFor"/>.
 /// </summary>
 public sealed class SleeperCache(TimeProvider clock)
 {
     public static readonly TimeSpan LeagueFor = TimeSpan.FromHours(1);
+    public static readonly TimeSpan UnknownLeagueFor = TimeSpan.FromMinutes(5);
+    public static readonly TimeSpan StateFor = TimeSpan.FromMinutes(5);
     public static readonly TimeSpan TransactionsFor = TimeSpan.FromMinutes(5);
     public static readonly TimeSpan ScheduleOnGameDayFor = TimeSpan.FromMinutes(1);
     public static readonly TimeSpan ScheduleFor = TimeSpan.FromHours(1);
-
-    public TimeProvider Clock => clock;
 
     /// <summary>Configured league id → its current-season successor.</summary>
     internal TtlCache<string> Rollover { get; } = new(clock);
@@ -30,4 +31,14 @@ public sealed class SleeperCache(TimeProvider clock)
 
     /// <summary>Season → its regular-season games.</summary>
     internal TtlCache<IReadOnlyList<SleeperScheduleGame>> Schedules { get; } = new(clock);
+
+    internal static TimeSpan LeagueLifetime(SleeperLeague? league) =>
+        league is null ? UnknownLeagueFor : LeagueFor;
+
+    /// <summary>Briefly while any of <paramref name="games"/> is on today's Eastern date.</summary>
+    internal TimeSpan ScheduleLifetime(IReadOnlyList<SleeperScheduleGame> games)
+    {
+        var today = NflTime.EasternDate(clock.GetUtcNow());
+        return games.Any(g => g.Day == today) ? ScheduleOnGameDayFor : ScheduleFor;
+    }
 }

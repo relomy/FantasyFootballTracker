@@ -11,8 +11,6 @@ public sealed class TtlCache<TValue>(TimeProvider clock)
 {
     private readonly ConcurrentDictionary<string, Entry> _entries = new(StringComparer.Ordinal);
 
-    public TimeProvider Clock => clock;
-
     public bool TryGet(string key, out TValue value)
     {
         if (_entries.TryGetValue(key, out var entry) && clock.GetUtcNow() < entry.Until)

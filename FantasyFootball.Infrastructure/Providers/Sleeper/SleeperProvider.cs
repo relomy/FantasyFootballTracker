@@ -214,7 +214,7 @@ public sealed class SleeperProvider : IFantasyProvider
 
         // Current week -> last 3 weeks (down to 0)
         var state = await _leagues.GetStateAsync(ct);
-        var weekNow = state?.week ?? 1;
+        var weekNow = SleeperRounds.Current(state);
 
         var weeksToFetch = new List<int>(3);
         for (int w = weekNow; w >= 0 && weeksToFetch.Count < 3; w--)

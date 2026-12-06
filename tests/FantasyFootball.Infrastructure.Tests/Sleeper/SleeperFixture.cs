@@ -12,10 +12,29 @@ namespace FantasyFootball.Infrastructure.Tests.Sleeper;
 /// A stubbed Sleeper (NFL state, league L1, its transaction rounds, the NFL schedule) behind the
 /// real client, reader and process-wide cache, on a clock the test sets. Times are written in
 /// Pacific (<see cref="Pt"/>); expected instants are written in UTC, so they pin the time zone.
+/// The schedule is <see cref="Weeks12To14"/> until a test serves another.
 /// </summary>
 internal sealed class SleeperFixture : IDisposable
 {
     public const string League = "L1";
+
+    /// <summary>
+    /// Weeks 12-14 of 2026 for five teams. KC plays Sundays; DET Thursdays; MIA Mondays; LAR has
+    /// a bye in week 12 and NE in week 13.
+    /// </summary>
+    public const string Weeks12To14 = """
+        [
+          { "status":"complete", "date":"2026-11-26", "home":"DET", "away":"CHI", "week":12, "game_id":"1" },
+          { "status":"complete", "date":"2026-11-29", "home":"KC", "away":"NE", "week":12, "game_id":"2" },
+          { "status":"complete", "date":"2026-11-30", "home":"MIA", "away":"NYJ", "week":12, "game_id":"3" },
+          { "status":"complete", "date":"2026-12-03", "home":"DET", "away":"GB", "week":13, "game_id":"4" },
+          { "status":"pre_game", "date":"2026-12-06", "home":"KC", "away":"LAR", "week":13, "game_id":"5" },
+          { "status":"pre_game", "date":"2026-12-07", "home":"MIA", "away":"BUF", "week":13, "game_id":"6" },
+          { "status":"pre_game", "date":"2026-12-13", "home":"NE", "away":"KC", "week":14, "game_id":"7" }
+        ]
+        """;
+
+    private const string Schedule = "schedule/nfl/regular/2026";
 
     private static readonly TimeZoneInfo Pacific = TimeZoneInfo.FindSystemTimeZoneById(
         "America/Los_Angeles"
@@ -33,6 +52,7 @@ internal sealed class SleeperFixture : IDisposable
         Cache = new SleeperCache(Clock);
         Reader = new SleeperLeagueReader(Api, Cache, NullLogger<SleeperLeagueReader>.Instance);
         ServeState();
+        Stub.AddJson(Schedule, Weeks12To14);
     }
 
     public StubHttpMessageHandler Stub { get; } = new();
@@ -42,7 +62,25 @@ internal sealed class SleeperFixture : IDisposable
     public SleeperLeagueReader Reader { get; }
     public FakeGameStartedSignal Games { get; } = new();
 
-    public SleeperWaiverStatusLookup Lookup() => new(Reader, Games, Clock);
+    /// <summary>Each player's NFL team in the Sleeper catalog.</summary>
+    public Dictionary<string, string> Teams { get; } =
+        new()
+        {
+            ["p"] = "KC",
+            ["a"] = "KC",
+            ["b"] = "KC",
+        };
+
+    public SleeperWaiverStatusLookup Lookup() =>
+        new(
+            Reader,
+            Games,
+            new TeamCatalog(Teams),
+            Clock,
+            NullLogger<SleeperWaiverStatusLookup>.Instance
+        );
+
+    public void FailSchedule(HttpStatusCode status) => Fail(Schedule, status);
 
     /// <summary>Pacific wall-clock time in 2026 (DST as Pacific keeps it), as an instant.</summary>
     public static DateTimeOffset Pt(int month, int day, int hour, int minute = 0)
@@ -180,7 +218,7 @@ internal sealed class SleeperFixture : IDisposable
         }
     }
 
-    /// <summary>A catalog of players with an NFL team each, for the schedule signal.</summary>
+    /// <summary>A catalog of players with an NFL team each.</summary>
     internal sealed class TeamCatalog(Dictionary<string, string> teamByPlayer) : IPlayersCatalog
     {
         public Task<PlayersSnapshot> GetSnapshotAsync(CancellationToken ct = default) =>

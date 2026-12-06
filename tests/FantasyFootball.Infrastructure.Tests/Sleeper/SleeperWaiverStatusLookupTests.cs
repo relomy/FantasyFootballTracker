@@ -103,6 +103,37 @@ public sealed class SleeperWaiverStatusLookupTests : IDisposable
     }
 
     [Fact]
+    public async Task A_league_sleeper_does_not_know_is_asked_again_after_five_minutes()
+    {
+        _sleeper.Fail("v1/league/L1", HttpStatusCode.NotFound);
+        var lookup = _sleeper.Lookup();
+        await lookup.GetAsync(League, ["p"]);
+        _sleeper.Clock.Now += TimeSpan.FromMinutes(4);
+        await lookup.GetAsync(League, ["p"]);
+        Assert.Equal(1, _sleeper.Requests("v1/league/L1"));
+
+        _sleeper.Clock.Now += TimeSpan.FromMinutes(2);
+        await lookup.GetAsync(League, ["p"]);
+        Assert.Equal(2, _sleeper.Requests("v1/league/L1"));
+    }
+
+    [Fact]
+    public async Task A_schedule_it_cannot_read_leaves_the_game_lock_unknown()
+    {
+        _sleeper.FailSchedule(HttpStatusCode.InternalServerError);
+
+        Assert.Empty(await _sleeper.Lookup().GetAsync(League, ["p"]));
+    }
+
+    [Fact]
+    public async Task A_player_without_a_catalog_row_has_an_unknown_game_lock()
+    {
+        _sleeper.Teams.Remove("p");
+
+        Assert.Empty(await _sleeper.Lookup().GetAsync(League, ["p"]));
+    }
+
+    [Fact]
     public async Task A_round_sleeper_will_not_return_answers_no_player()
     {
         _sleeper.Fail("v1/league/L1/transactions/12", HttpStatusCode.NotFound);

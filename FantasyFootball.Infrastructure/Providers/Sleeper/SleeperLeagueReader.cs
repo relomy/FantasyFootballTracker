@@ -95,15 +95,11 @@ public sealed class SleeperLeagueReader(
         cache.Leagues.GetOrLoadAsync(
             resolvedLeagueId,
             () => api.GetLeagueAsync(resolvedLeagueId, ct),
-            SleeperCache.LeagueFor
+            SleeperCache.LeagueLifetime
         );
 
     internal Task<SleeperState?> GetStateAsync(CancellationToken ct) =>
-        cache.State.GetOrLoadAsync(
-            "nfl",
-            () => api.GetNflStateAsync(ct),
-            SleeperCache.TransactionsFor
-        );
+        cache.State.GetOrLoadAsync("nfl", () => api.GetNflStateAsync(ct), SleeperCache.StateFor);
 
     /// <summary>One round's transactions; null when Sleeper answers 404.</summary>
     internal Task<IReadOnlyList<SleeperTransaction>?> GetTransactionsAsync(
@@ -125,9 +121,6 @@ public sealed class SleeperLeagueReader(
         cache.Schedules.GetOrLoadAsync(
             season,
             () => api.GetScheduleAsync(season, ct),
-            games =>
-                games.Any(g => g.date == NflTime.EasternDate(cache.Clock.GetUtcNow()))
-                    ? SleeperCache.ScheduleOnGameDayFor
-                    : SleeperCache.ScheduleFor
+            cache.ScheduleLifetime
         );
 }
