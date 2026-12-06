@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { Clock } from "lucide-react";
-import { NameWithInjury } from "@/components/NameWithInjury";
+import { NameWithBadges } from "@/components/NameWithBadges";
 import { PositionPill } from "@/components/PositionPill";
 import type { Recent } from "@/lib/recents";
 import { usePlayersFor } from "@/queries/playerSearch";
@@ -38,7 +38,7 @@ export function Recents({
             className="flex items-center gap-2 border-b border-border py-2 text-sm last:border-0 pointer-coarse:py-3"
           >
             {r.position && <PositionPill position={r.position} />}
-            <NameWithInjury injuryStatus={injuries[i]}>
+            <NameWithBadges injuryStatus={injuries[i]}>
               <Link
                 to={playersUrl("", r.playerId)}
                 className="flex min-w-0 font-medium hover:underline"
@@ -46,7 +46,7 @@ export function Recents({
                 {/* Truncate inside the link: overflow on the link would clip its touch hit box. */}
                 <span className="truncate">{r.fullName}</span>
               </Link>
-            </NameWithInjury>
+            </NameWithBadges>
             <span className="text-xs text-muted-foreground">{r.nflTeam}</span>
           </li>
         ))}

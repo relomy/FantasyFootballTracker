@@ -62,7 +62,7 @@ public sealed class EspnProTeamScheduleReader(IHttpClientFactory http, TimeProvi
 internal sealed record EspnKickoff(DateTimeOffset At, bool TimeToBeDecided);
 
 /// <summary>
-/// Each NFL team's kickoff by week, found by team code. ESPN and Sleeper spell some teams
+/// Each NFL team's kickoff by week and its bye week, found by team code. ESPN and Sleeper spell some teams
 /// differently (ESPN writes Washington "Wsh", Sleeper "WAS"), so both sides are compared by
 /// <see cref="EspnCrosswalkDrift.NormalizeTeam"/>.
 /// </summary>
@@ -70,8 +70,21 @@ internal sealed class EspnProTeamSchedule
 {
     private readonly Dictionary<(string Team, int Week), EspnKickoff> _kickoffs;
 
-    private EspnProTeamSchedule(Dictionary<(string Team, int Week), EspnKickoff> kickoffs) =>
+    private EspnProTeamSchedule(
+        Dictionary<(string Team, int Week), EspnKickoff> kickoffs,
+        Dictionary<string, int> byeWeeks
+    )
+    {
         _kickoffs = kickoffs;
+        ByeWeeks = byeWeeks;
+    }
+
+    /// <summary>
+    /// Each team's bye week by team code, compared ignoring case. A team is listed under ESPN's
+    /// spelling and under <see cref="EspnCrosswalkDrift.NormalizeTeam"/>'s (Washington as both "WSH"
+    /// and "WAS"); a team ESPN gives no bye week is absent.
+    /// </summary>
+    public IReadOnlyDictionary<string, int> ByeWeeks { get; }
 
     /// <summary>The team's kickoff in <paramref name="week"/>; null for a bye or a team ESPN does not list.</summary>
     public EspnKickoff? KickoffOf(string team, int week) =>
@@ -99,7 +112,20 @@ internal sealed class EspnProTeamSchedule
                 }
             }
         }
-        return new EspnProTeamSchedule(kickoffs);
+        return new EspnProTeamSchedule(kickoffs, ByeWeeksOf(teams));
+    }
+
+    private static Dictionary<string, int> ByeWeeksOf(IEnumerable<EspnProTeamDto> teams)
+    {
+        var byes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var team in teams)
+        {
+            if (team.Abbrev is not { } abbrev || team.ByeWeek <= 0)
+                continue;
+            byes[abbrev] = team.ByeWeek;
+            byes[EspnCrosswalkDrift.NormalizeTeam(abbrev)] = team.ByeWeek;
+        }
+        return byes;
     }
 }
 
@@ -117,6 +143,9 @@ internal sealed class EspnProTeamDto
 {
     public int Id { get; set; }
     public string? Abbrev { get; set; }
+
+    /// <summary>The team's bye week; 0 or absent when ESPN gives none.</summary>
+    public int ByeWeek { get; set; }
     public Dictionary<string, List<EspnProGameDto>>? ProGamesByScoringPeriod { get; set; }
 }
 

@@ -1,0 +1,40 @@
+using FantasyFootball.Application.Players;
+using FantasyFootball.Infrastructure.Providers.Espn;
+using Microsoft.Extensions.Logging;
+
+namespace FantasyFootball.Infrastructure.Providers.Sleeper;
+
+/// <summary>
+/// The NFL bye weeks (#36): each team's <c>byeWeek</c> from ESPN's public pro-team schedule, the
+/// same read and cache the kickoff guard uses (<see cref="EspnProTeamScheduleReader"/>), joined to a
+/// player's NFL team by the crosswalk's team code. The season and current week come from
+/// <see cref="SleeperLeagueReader.GetNflSeasonAsync"/>, as the kickoff guard's do; the state names a
+/// current week only in the regular season. A failed read, a timeout
+/// included, answers <see cref="ByeWeeks.Unknown"/>, so a bye week only decorates a response
+/// (docs/adr/0004). Cancellation propagates.
+/// </summary>
+public sealed class NflByeWeekSource(
+    SleeperLeagueReader sleeper,
+    EspnProTeamScheduleReader schedules,
+    ILogger<NflByeWeekSource> logger
+) : IByeWeekSource
+{
+    public async Task<ByeWeeks> GetAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            if (
+                await sleeper.GetNflSeasonAsync(ct).ConfigureAwait(false) is not { } nfl
+                || !int.TryParse(nfl.Season, out var year)
+            )
+                return ByeWeeks.Unknown;
+            var schedule = await schedules.GetAsync(year, ct).ConfigureAwait(false);
+            return new ByeWeeks(schedule.ByeWeeks, nfl.RegularSeasonWeek);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "ESPN bye weeks unavailable; none are shown.");
+            return ByeWeeks.Unknown;
+        }
+    }
+}

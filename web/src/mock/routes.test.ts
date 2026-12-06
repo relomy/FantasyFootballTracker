@@ -61,6 +61,16 @@ describe("mock API routes", () => {
     });
   });
 
+  it("flags my roster's players whose team is on a bye this week, and only them", () => {
+    const mine = rosterOf("mock-sl-1").teams[0]?.players ?? [];
+    expect(mine.filter((p) => p.byeThisWeek).map((p) => p.fullName)).toEqual([
+      "Jonah Pike",
+      "Darius Cole",
+    ]);
+    expect(mine.every((p) => typeof p.byeThisWeek === "boolean")).toBe(true);
+    expect(get("/api/players/m-203").body).toMatchObject({ byeWeek: 9 });
+  });
+
   it("derives a player's league states from the rosters", () => {
     const states = ownershipOf("m-301").ownerships.map((o) => [
       o.leagueId,

@@ -36,6 +36,9 @@ export type Player = {
   nflTeam: string;
   // Injury status code (GLOSSARY.md "Injury status"); null or absent when healthy.
   injuryStatus?: string | null;
+  // True when the player's NFL team is on its bye week this week (GLOSSARY.md "Bye week");
+  // sent on roster rows only, false or absent otherwise.
+  byeThisWeek?: boolean;
 };
 
 export type Team = {

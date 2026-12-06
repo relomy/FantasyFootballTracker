@@ -48,6 +48,7 @@ public static class SleeperServiceCollectionExtensions
             )
             .AddPolicyHandler(Policy.TimeoutAsync<HttpResponseMessage>(TimeSpan.FromSeconds(5)));
         services.AddSingleton<EspnProTeamScheduleReader>(); // kickoff times, kept an hour
+        services.AddTransient<IByeWeekSource, NflByeWeekSource>(); // byeWeek, from the same read
         services.AddTransient<SleeperScheduleGameStartedSignal>();
         services.AddTransient<SleeperKickoffGuardGameStartedSignal>(sp =>
             new(

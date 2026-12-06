@@ -12,4 +12,11 @@ public sealed record PlayerDto(
     /// catalog. Set by <see cref="Players.RosterInjuries"/> on the roster path, never by a provider.
     /// </summary>
     public string? InjuryStatus { get; init; }
+
+    /// <summary>
+    /// True when the player's NFL team is on its bye week this week (GLOSSARY.md "Bye week"), in the
+    /// regular season only; false when not, or when the bye weeks are unknown. Set by
+    /// <see cref="Players.RosterByeWeeks"/> on the roster path, never by a provider.
+    /// </summary>
+    public bool ByeThisWeek { get; init; }
 }

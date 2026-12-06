@@ -103,13 +103,24 @@ public sealed class SleeperLeagueReader(
         cache.State.GetOrLoadAsync("nfl", () => api.GetNflStateAsync(ct), SleeperCache.StateFor);
 
     /// <summary>
+    /// The NFL season the state names, and the current week only in the regular season; null when
+    /// the state names no season.
+    /// </summary>
+    internal async Task<SleeperNflSeason?> GetNflSeasonAsync(CancellationToken ct)
+    {
+        if (await GetStateAsync(ct).ConfigureAwait(false) is not { season: { } season } state)
+            return null;
+        int? week = state is { season_type: "regular", week: int current } ? current : null;
+        return new SleeperNflSeason(season, week);
+    }
+
+    /// <summary>
     /// The regular season's current week; null outside the regular season or when the state names no
     /// week or season, so there is no week to judge by.
     /// </summary>
     internal async Task<SleeperSeasonWeek?> GetRegularSeasonWeekAsync(CancellationToken ct) =>
-        await GetStateAsync(ct).ConfigureAwait(false)
-            is { season_type: "regular", week: int week, season: { } season }
-            ? new SleeperSeasonWeek(season, week)
+        await GetNflSeasonAsync(ct).ConfigureAwait(false) is { RegularSeasonWeek: int week } nfl
+            ? new SleeperSeasonWeek(nfl.Season, week)
             : null;
 
     /// <summary>One round's transactions; null when Sleeper answers 404.</summary>
@@ -150,3 +161,6 @@ public sealed class SleeperLeagueReader(
 
 /// <summary>A week of a Sleeper season: the season as Sleeper spells it (a year).</summary>
 internal readonly record struct SleeperSeasonWeek(string Season, int Week);
+
+/// <summary>The NFL season, and its current week when it is the regular season.</summary>
+internal readonly record struct SleeperNflSeason(string Season, int? RegularSeasonWeek);

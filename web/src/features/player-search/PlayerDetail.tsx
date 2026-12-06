@@ -35,6 +35,17 @@ function Field({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** "Bye N" beside the team; nothing when the bye week is unknown. */
+function ByeWeek({ p }: { p?: Detail }) {
+  if (p?.byeWeek == null) return null;
+  return (
+    <span className="text-sm text-muted-foreground">
+      <span aria-hidden="true">Bye {p.byeWeek}</span>
+      <span className="sr-only">Bye week {p.byeWeek}</span>
+    </span>
+  );
+}
+
 function Identity({ p, delta }: { p?: Detail; delta?: Delta }) {
   return (
     <div className="flex items-start justify-between gap-4">
@@ -42,6 +53,7 @@ function Identity({ p, delta }: { p?: Detail; delta?: Delta }) {
         <div className="flex items-center gap-2">
           {p && <PositionPill position={p.position} />}
           <span className="text-sm text-muted-foreground">{p?.nflTeam}</span>
+          <ByeWeek p={p} />
         </div>
         <h2 className="mt-1.5 text-2xl font-semibold tracking-tight">
           {p?.fullName ?? "…"}
@@ -90,9 +102,8 @@ export function PlayerDetail({
 
       <section className="rounded-xl border border-border bg-card p-5">
         <Identity p={p} delta={delta} />
-        <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-border pt-4 sm:grid-cols-4">
+        <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-border pt-4 sm:grid-cols-3">
           <Field label="Injury" value={injuryText(p?.injuryStatus)} />
-          <Field label="Bye week" value={text(p?.byeWeek)} />
           <Field label="Age" value={text(p?.age)} />
           <Field label="Experience" value={experience(p?.yearsExperience)} />
         </dl>

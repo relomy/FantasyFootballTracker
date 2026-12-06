@@ -76,7 +76,7 @@ resolution: the values here win.
 | `scrim` | Modal backdrop behind dialogs, used at partial alpha (`bg-scrim/50`) |
 | `positive` | **Adds** — a positive Sleeper market signal |
 | `negative` | **Drops** — a negative Sleeper market signal |
-| `attention` | **Attention** — stale/degraded data, warnings, *warn* injuries |
+| `attention` | **Attention** — stale/degraded data, warnings, *warn* injuries, a bye this week |
 | `serious` | **Serious** — a *serious* injury: the player won't play |
 
 `positive`, `negative`, `attention`, and `serious` are product-status colours and are
@@ -84,6 +84,13 @@ deliberately distinct from the brand palette. They exist to communicate distinct
 Sleeper-market, data-quality and injury states and must remain readable on both themes.
 `destructive` is reserved for system failures (a failed request), not for the
 Drops product state.
+
+Compact status badges share `components/badgeTone.ts`: `BADGE_BASE` (size and shape) and
+`BADGE_TONE`, keyed by tone (`attention`, `serious`), not by injury severity.
+`InjuryBadge` maps a *warn* severity to `attention` and a *serious* one to `serious`
+through `SEVERITY_TONE`. `ByeBadge` shows "BYE" in the `attention` tone for a roster
+player on a bye this week: a lineup warning, not an injury. `NameWithBadges` renders a
+name followed by both badges.
 
 ## Foundations
 

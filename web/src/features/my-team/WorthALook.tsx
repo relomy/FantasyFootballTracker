@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { NameWithInjury } from "@/components/NameWithInjury";
+import { NameWithBadges } from "@/components/NameWithBadges";
 import { PositionPill } from "@/components/PositionPill";
 import { sectionLabel } from "@/components/sectionLabel";
 import { WaiverTag } from "@/components/WaiverTag";
@@ -45,14 +45,14 @@ export function WorthALook({
               className="flex items-center gap-2 border-t border-border py-2 text-sm pointer-coarse:py-3"
             >
               <PositionPill position={player.position} />
-              <NameWithInjury injuryStatus={player.injuryStatus}>
+              <NameWithBadges injuryStatus={player.injuryStatus}>
                 <Link
                   to={playerLink(player.playerId)}
                   className="min-w-0 font-medium hover:underline"
                 >
                   {player.fullName}
                 </Link>
-              </NameWithInjury>
+              </NameWithBadges>
               <span className="text-xs text-muted-foreground">
                 {player.nflTeam}
               </span>

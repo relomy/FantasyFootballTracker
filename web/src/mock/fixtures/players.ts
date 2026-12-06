@@ -4,6 +4,9 @@ import type { Player, PlayerDetail } from "@/types/dtos";
 /** The instant the fixtures describe; browser checks pin the page clock to it (a Wednesday). */
 export const MOCK_NOW = "2026-11-04T15:00:00Z";
 
+/** The NFL week the fixtures describe (the week of MOCK_NOW); a player on a bye is idle in it. */
+export const MOCK_NFL_WEEK = 9;
+
 const p = (
   playerId: string,
   fullName: string,
@@ -17,7 +20,7 @@ const p = (
   nflTeam,
   searchRank: null,
   injuryStatus: null,
-  byeWeek: 9,
+  byeWeek: 7,
   age: 26,
   yearsExperience: 4,
   ...extra,
@@ -30,7 +33,7 @@ export const players: PlayerDetail[] = [
   p("m-103", "Silas Grant", "QB", "CIN", { yearsExperience: 0, age: 22 }),
   p("m-201", "Marcus Reed", "RB", "DET", { searchRank: 8 }),
   p("m-202", "Theo Vance", "RB", "ATL", { injuryStatus: "Q", byeWeek: 12 }),
-  p("m-203", "Jonah Pike", "RB", "MIA"),
+  p("m-203", "Jonah Pike", "RB", "MIA", { byeWeek: MOCK_NFL_WEEK }),
   p("m-204", "Rico Alvarez", "RB", "SEA", { injuryStatus: "O" }),
   p("m-301", "Jalen Brooks", "WR", "LAR", {
     injuryStatus: "Q",
@@ -41,7 +44,10 @@ export const players: PlayerDetail[] = [
   }),
   p("m-302", "Calvin Hart", "WR", "MIN"),
   p("m-303", "Owen Fischer", "WR", "PHI", { injuryStatus: "IR" }),
-  p("m-304", "Darius Cole", "WR", "NYJ", { yearsExperience: 1 }),
+  p("m-304", "Darius Cole", "WR", "NYJ", {
+    yearsExperience: 1,
+    byeWeek: MOCK_NFL_WEEK,
+  }),
   p("m-305", "Miles Booker", "WR", "DAL"),
   p("m-306", "Nolan Price", "WR", "GB", { yearsExperience: 0, age: 21 }),
   p("m-307", "Kai Mercer", "WR", "HOU"),

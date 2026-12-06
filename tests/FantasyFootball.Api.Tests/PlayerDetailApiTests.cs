@@ -27,7 +27,7 @@ public class PlayerDetailApiTests : IClassFixture<ApiTestFactory>
         Assert.Equal("Q", detail.InjuryStatus); // the normalized code, not Sleeper's raw string
         Assert.Equal(27, detail.Age);
         Assert.Equal(5, detail.YearsExperience);
-        // No bye-week source in the bulk payload yet (see #36).
+        // The default test host has no ESPN schedule to read (ByeWeekApiTests covers the rest).
         Assert.Null(detail.ByeWeek);
     }
 

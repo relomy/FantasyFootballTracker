@@ -314,3 +314,46 @@ describe("LeaguePage injury badges", () => {
     expect(badges(worth)).toEqual(["Injury: Out"]);
   });
 });
+
+const onBye = (id: string, name: string, byeThisWeek?: boolean): Player => ({
+  ...player(id, name, "WR"),
+  byeThisWeek,
+});
+const byeBadges = (el: HTMLElement) =>
+  within(el)
+    .queryAllByText(/^Bye week: /)
+    .map((b) => b.textContent);
+
+describe("LeaguePage bye badges", () => {
+  it("badges only the roster players whose team is on a bye this week", async () => {
+    setup([
+      team("t1", "Team One", [
+        onBye("b1", "Resting Rex", true),
+        onBye("b2", "Playing Pat", false),
+        onBye("b3", "Unknown Uma"), // the API sent no flag
+      ]),
+    ]);
+    await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
+    const roster = screen.getByRole("region", { name: "Your roster" });
+    const rex = closestOrThrow(within(roster).getByText("Resting Rex"), "li");
+    const pat = closestOrThrow(within(roster).getByText("Playing Pat"), "li");
+    const uma = closestOrThrow(within(roster).getByText("Unknown Uma"), "li");
+    expect(byeBadges(rex)).toEqual(["Bye week: no game this week"]);
+    expect(within(rex).getByText("BYE")).toBeVisible();
+    expect(byeBadges(pat)).toEqual([]);
+    expect(byeBadges(uma)).toEqual([]);
+    expect(within(pat).queryByText("BYE")).not.toBeInTheDocument();
+  });
+
+  it("shows the bye badge beside an injury badge", async () => {
+    setup([
+      team("t1", "Team One", [
+        { ...onBye("b1", "Hurt Rex", true), injuryStatus: "Q" },
+      ]),
+    ]);
+    await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
+    const row = closestOrThrow(screen.getByText("Hurt Rex"), "li");
+    expect(badges(row)).toEqual(["Injury: Questionable"]);
+    expect(byeBadges(row)).toEqual(["Bye week: no game this week"]);
+  });
+});
