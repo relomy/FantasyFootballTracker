@@ -231,11 +231,19 @@ file sealed class ViaArrayElement
     public IMyTeamIdentity[]? Identities { get; set; }
 }
 
-file class GenericBase<T>;
+// Members use T so the generics are real; they are inherited, and the checker reads declared members
+// only, so the probes below are still flagged purely through the closed base type or interface.
+file class GenericBase<T>
+{
+    public T? Value { get; set; }
+}
 
 file sealed class ViaBaseType : GenericBase<IMyTeamIdentity>;
 
-file interface IGenericContract<T>;
+file interface IGenericContract<T>
+{
+    T? Create() => default;
+}
 
 file sealed class ViaInterface : IGenericContract<IMyTeamIdentity>;
 
@@ -248,6 +256,9 @@ file sealed record ViaPositionalRecord(IMyTeamIdentity Identity);
 
 file sealed class ViaNestedType
 {
+    // Exposed so Inner is used; its type does not mention the seam, so Inner alone carries the dependency.
+    public Inner? Nested { get; set; }
+
     public sealed class Inner(IMyTeamIdentity identity)
     {
         public Task<string?> Token() => identity.GetIdentityTokenAsync("sleeper");
