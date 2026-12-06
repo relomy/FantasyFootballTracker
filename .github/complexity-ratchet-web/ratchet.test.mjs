@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -100,14 +100,43 @@ test('an untracked file under web/lint-rules/fixtures is skipped', () => {
 
     const { result, output } = runRatchet(repo, '--base', base)
     assert.equal(result.status, 0, output)
+    assert.match(result.stdout, /No changed TS\/TSX files/, output)
+    assert.doesNotMatch(result.stdout, /fixtures/, output)
   })
 })
 
-test('a deleted tracked file does not break the ratchet', () => {
+test('an untracked file under a gitignored directory is ignored', () => {
   withBaseRepo((repo, base) => {
-    rmSync(path.join(repo, 'web/src/a.ts'))
+    writeFileSync(path.join(repo, '.gitignore'), 'web/dist/\n')
+    mkdirSync(path.join(repo, 'web/dist'), { recursive: true })
+    writeFileSync(path.join(repo, 'web/dist/x.ts'), overLimitSource('overLimit'))
 
     const { result, output } = runRatchet(repo, '--base', base)
     assert.equal(result.status, 0, output)
+    assert.match(result.stdout, /No changed TS\/TSX files/, output)
+    assert.doesNotMatch(result.stdout, /dist/, output)
+  })
+})
+
+test('a deleted tracked file is skipped while other changed files are still measured', () => {
+  withBaseRepo((repo, base) => {
+    rmSync(path.join(repo, 'web/src/a.ts'))
+    writeFileSync(path.join(repo, 'web/src/features/b.tsx'), overLimitSource('overLimit'))
+
+    assertRejectsOverLimit(repo, '--base', base)
+    const { result } = runRatchet(repo, '--base', base)
+    assert.match(result.stdout, /Changed files \(2\):\n  web\/src\/a\.ts\n  web\/src\/features\/b\.tsx/)
+  })
+})
+
+test('an unreadable file fails the ratchet instead of passing as deleted', { skip: process.platform === 'win32' || process.getuid?.() === 0 }, () => {
+  withBaseRepo((repo, base) => {
+    const unreadable = path.join(repo, 'web/src/features/b.tsx')
+    writeFileSync(unreadable, 'export const b = 2\n')
+    chmodSync(unreadable, 0o000)
+
+    const { result, output } = runRatchet(repo, '--base', base)
+    assert.equal(result.status, 1, output)
+    assert.match(result.stdout, /could not measure changed files.*EACCES/, output)
   })
 })

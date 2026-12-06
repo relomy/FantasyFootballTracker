@@ -48,12 +48,44 @@ function gitShow(repoRoot, revision, filePath) {
   }
 }
 
-/** The file's bytes in the working tree, or null when it is not there (deleted). */
+/** The file's bytes in the working tree, or null when it is not there (deleted). Other errors
+ * (permissions, a directory in the way) propagate rather than pass as a deletion. */
 function readWorkingTree(repoRoot, filePath) {
   try {
     return readFileSync(path.join(repoRoot, filePath))
-  } catch {
-    return null
+  } catch (err) {
+    if (err.code === 'ENOENT') return null
+    throw err
+  }
+}
+
+const sourcePathspec = ['web/**/*.ts', 'web/**/*.tsx']
+
+/** Output lines of a git command run in `repoRoot`. */
+function gitLines(repoRoot, ...args) {
+  return run('git', args, { cwd: repoRoot }).split('\n')
+}
+
+/**
+ * How head is read, chosen once. Without `--head` it is the working tree: tracked files that
+ * differ from base (staged or not) plus new untracked, non-ignored files. With `--head <rev>`
+ * it is that committed revision.
+ */
+function headStrategy(repoRoot, base, headArg) {
+  if (headArg) {
+    return {
+      label: headArg,
+      listChanged: () => gitLines(repoRoot, 'diff', '--name-only', base, headArg, '--', ...sourcePathspec),
+      readHead: (filePath) => gitShow(repoRoot, headArg, filePath),
+    }
+  }
+  return {
+    label: 'working tree',
+    listChanged: () => [
+      ...gitLines(repoRoot, 'diff', '--name-only', base, '--', ...sourcePathspec),
+      ...gitLines(repoRoot, 'ls-files', '--others', '--exclude-standard', '--', ...sourcePathspec),
+    ],
+    readHead: (filePath) => readWorkingTree(repoRoot, filePath),
   }
 }
 
@@ -98,24 +130,12 @@ function main() {
 
   const base =
     baseArg ?? run('git', ['merge-base', 'origin/main', 'HEAD'], { cwd: repoRoot }).trim()
-  const sourcePathspec = ['web/**/*.ts', 'web/**/*.tsx']
-
-  // Without --head, head is the working tree: tracked files that differ from base (staged or
-  // not) plus new untracked files. With --head, it is that committed revision.
-  const diffArgs = headArg
-    ? ['diff', '--name-only', base, headArg, '--', ...sourcePathspec]
-    : ['diff', '--name-only', base, '--', ...sourcePathspec]
-  const diffOutput = run('git', diffArgs, { cwd: repoRoot })
-  const untrackedOutput = headArg
-    ? ''
-    : run('git', ['ls-files', '--others', '--exclude-standard', '--', ...sourcePathspec], {
-        cwd: repoRoot,
-      })
-  const changedFiles = [...new Set([...diffOutput.split('\n'), ...untrackedOutput.split('\n')])]
+  const { label, listChanged, readHead } = headStrategy(repoRoot, base, headArg)
+  const changedFiles = [...new Set(listChanged())]
     .map((f) => f.trim())
     .filter((f) => f.length > 0 && f.startsWith(sourceRoot) && !f.startsWith(fixtureRoot))
 
-  console.log(`Complexity ratchet (web): base=${base} head=${headArg ?? 'working tree'}`)
+  console.log(`Complexity ratchet (web): base=${base} head=${label}`)
 
   if (changedFiles.length === 0) {
     console.log('No changed TS/TSX files under web/. Ratchet passes.')
@@ -130,9 +150,6 @@ function main() {
   let maps
   try {
     const readBase = (filePath) => gitShow(repoRoot, base, filePath)
-    const readHead = headArg
-      ? (filePath) => gitShow(repoRoot, headArg, filePath)
-      : (filePath) => readWorkingTree(repoRoot, filePath)
     maps = buildComplexityMaps(webDir, readBase, readHead, changedFiles)
   } catch (err) {
     console.log(`Complexity ratchet FAILED: could not measure changed files: ${err.message}`)
