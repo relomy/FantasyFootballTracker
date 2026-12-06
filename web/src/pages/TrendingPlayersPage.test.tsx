@@ -21,6 +21,7 @@ import {
   freeIn,
   onWaiversIn,
 } from "@/test/marketFixtures";
+import { closestOrThrow } from "@/test/dom";
 import type { Roster } from "@/types/dtos";
 
 // Mock the query seam to drive visible states directly; assert user-visible behaviour.
@@ -190,7 +191,7 @@ describe("TrendingPlayersPage rising", () => {
         ),
       });
       renderPage();
-      const row = screen.getByText("Claim Carl").closest("li")!;
+      const row = closestOrThrow(screen.getByText("Claim Carl"), "li");
       expect(within(row).getByText("Available in")).toBeVisible();
       expect(within(row).queryByText("Free in")).not.toBeInTheDocument();
       expect(within(row).getByText("W · Mon")).toBeVisible();
@@ -433,7 +434,7 @@ describe("TrendingPlayersPage injury badges", () => {
     });
     renderPage();
     const badges = (name: string) =>
-      within(screen.getByText(name).closest("li")!)
+      within(closestOrThrow(screen.getByText(name), "li"))
         .queryAllByText(/^Injury: /)
         .map((b) => b.textContent);
     expect(badges("Hurt Hal")).toEqual(["Injury: Doubtful"]);

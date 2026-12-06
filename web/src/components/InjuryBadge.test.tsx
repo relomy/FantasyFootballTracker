@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { parentOrThrow } from "@/test/dom";
 import { InjuryBadge } from "./InjuryBadge";
 
 // Labels for every code are pinned by lib/injury.test.ts against the shared fixture.
@@ -18,7 +19,7 @@ describe("InjuryBadge", () => {
     render(<InjuryBadge status="IR" />);
     const spoken = screen.getByText("Injury: Injured reserve");
     expect(spoken).toHaveClass("sr-only");
-    const badge = spoken.parentElement!;
+    const badge = parentOrThrow(spoken);
     expect(badge).toHaveAttribute("title", "Injured reserve");
     expect(screen.getByText("IR")).toBeVisible();
     expect(badge).not.toHaveAttribute("role");
@@ -35,7 +36,7 @@ describe("InjuryBadge", () => {
       </>,
     );
     const tone = (label: string) =>
-      screen.getByText(`Injury: ${label}`).parentElement!.className;
+      parentOrThrow(screen.getByText(`Injury: ${label}`)).className;
     expect(tone("Questionable")).toBe(tone("Doubtful"));
     expect(tone("Out")).toBe(tone("Injured reserve"));
     expect(tone("Questionable")).not.toBe(tone("Out"));
