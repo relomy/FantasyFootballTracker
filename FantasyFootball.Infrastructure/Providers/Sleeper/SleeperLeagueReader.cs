@@ -1,4 +1,3 @@
-using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.Logging;
 
 namespace FantasyFootball.Infrastructure.Providers.Sleeper;
@@ -115,29 +114,20 @@ public sealed class SleeperLeagueReader(
         );
 
     /// <summary>
-    /// The season's regular-season games, kept briefly on a game day. A failed read is remembered
-    /// for <see cref="SleeperCache.ScheduleFailureFor"/> and rethrown, so the signal and the lookup
-    /// of one request fetch a down feed once between them.
+    /// The season's regular-season games, kept briefly on a game day. A failed read, a timeout
+    /// included, is remembered for <see cref="SleeperCache.ScheduleFailureFor"/> and rethrown, so
+    /// the signal and the lookup fetch a down feed once between them. A read the caller cancelled
+    /// is never remembered.
     /// </summary>
-    internal async Task<IReadOnlyList<SleeperScheduleGame>> GetScheduleAsync(
+    internal Task<IReadOnlyList<SleeperScheduleGame>> GetScheduleAsync(
         string season,
         CancellationToken ct
-    )
-    {
-        if (cache.ScheduleFailures.TryGet(season, out var failure))
-            ExceptionDispatchInfo.Capture(failure).Throw();
-        try
-        {
-            return await cache.Schedules.GetOrLoadAsync(
-                season,
-                () => api.GetScheduleAsync(season, ct),
-                cache.ScheduleLifetime
-            );
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            cache.ScheduleFailures.Set(season, ex, SleeperCache.ScheduleFailureFor);
-            throw;
-        }
-    }
+    ) =>
+        cache.Schedules.GetOrLoadAsync(
+            season,
+            () => api.GetScheduleAsync(season, ct),
+            cache.ScheduleLifetime,
+            SleeperCache.ScheduleFailureFor,
+            _ => !ct.IsCancellationRequested
+        );
 }

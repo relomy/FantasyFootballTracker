@@ -80,7 +80,28 @@ internal sealed class SleeperFixture : IDisposable
             NullLogger<SleeperWaiverStatusLookup>.Instance
         );
 
+    /// <summary>A lookup whose game lock reads Sleeper's schedule, sharing this fixture's reader.</summary>
+    public SleeperWaiverStatusLookup LookupOnSleeperSchedule() =>
+        new(
+            Reader,
+            new SleeperScheduleGameStartedSignal(
+                Reader,
+                new TeamCatalog(Teams),
+                NullLogger<SleeperScheduleGameStartedSignal>.Instance
+            ),
+            new TeamCatalog(Teams),
+            Clock,
+            NullLogger<SleeperWaiverStatusLookup>.Instance
+        );
+
     public void FailSchedule(HttpStatusCode status) => Fail(Schedule, status);
+
+    /// <summary>The schedule request times out as HttpClient reports it: a cancellation nobody asked for.</summary>
+    public void TimeOutSchedule() =>
+        Stub.AddResponder(
+            Schedule,
+            _ => throw new TaskCanceledException("Timed out.", new TimeoutException())
+        );
 
     /// <summary>Pacific wall-clock time in 2026 (DST as Pacific keeps it), as an instant.</summary>
     public static DateTimeOffset Pt(int month, int day, int hour, int minute = 0)

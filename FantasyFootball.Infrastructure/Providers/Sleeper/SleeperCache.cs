@@ -35,9 +35,6 @@ public sealed class SleeperCache(TimeProvider clock)
     /// <summary>Season → its regular-season games.</summary>
     internal TtlCache<IReadOnlyList<SleeperScheduleGame>> Schedules { get; } = new(clock);
 
-    /// <summary>Season → why its last schedule read failed, for <see cref="ScheduleFailureFor"/>.</summary>
-    internal TtlCache<Exception> ScheduleFailures { get; } = new(clock);
-
     internal static TimeSpan LeagueLifetime(SleeperLeague? league) =>
         league is null ? UnknownLeagueFor : LeagueFor;
 

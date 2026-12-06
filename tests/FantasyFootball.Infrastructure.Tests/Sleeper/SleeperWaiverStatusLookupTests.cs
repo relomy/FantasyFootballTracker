@@ -118,40 +118,24 @@ public sealed class SleeperWaiverStatusLookupTests : IDisposable
     }
 
     [Fact]
-    public async Task A_schedule_it_cannot_read_leaves_the_game_lock_unknown()
-    {
-        _sleeper.FailSchedule(HttpStatusCode.InternalServerError);
-
-        Assert.Empty(await _sleeper.Lookup().GetAsync(League, ["p"]));
-    }
-
-    [Fact]
-    public async Task A_schedule_it_cannot_read_still_holds_a_release_on_waivers()
+    public async Task A_schedule_it_cannot_read_keeps_a_release_on_waivers_and_leaves_a_game_lock_unknown()
     {
         _sleeper.ServeRound(13, Move.Drop("p", 1, Pt(12, 3, 10)));
         _sleeper.FailSchedule(HttpStatusCode.InternalServerError);
 
-        var statuses = await _sleeper.Lookup().GetAsync(League, ["p"]);
+        var statuses = await _sleeper.Lookup().GetAsync(League, ["p", "a"]);
 
-        // On waivers, though the lock (and so the clear time) is unknown.
+        // The release holds, though the lock (and so the clear time) is unknown.
         Assert.Equal(new WaiverStatus.OnWaivers(null), statuses["p"]);
+        // "a" has only a game lock to go on: Waiver status unavailable.
+        Assert.False(statuses.ContainsKey("a"));
     }
 
     [Fact]
     public async Task A_schedule_outage_is_fetched_once_for_the_signal_and_the_lookup()
     {
         _sleeper.FailSchedule(HttpStatusCode.InternalServerError);
-        var lookup = new SleeperWaiverStatusLookup(
-            _sleeper.Reader,
-            new SleeperScheduleGameStartedSignal(
-                _sleeper.Reader,
-                new TeamCatalog(_sleeper.Teams),
-                NullLogger<SleeperScheduleGameStartedSignal>.Instance
-            ),
-            new TeamCatalog(_sleeper.Teams),
-            _sleeper.Clock,
-            NullLogger<SleeperWaiverStatusLookup>.Instance
-        );
+        var lookup = _sleeper.LookupOnSleeperSchedule();
 
         await lookup.GetAsync(League, ["p"]);
 
