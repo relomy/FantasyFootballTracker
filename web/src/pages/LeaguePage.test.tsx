@@ -5,12 +5,19 @@ import { Route, Routes } from "react-router-dom";
 import LeaguePage from "./LeaguePage";
 import { closestOrThrow } from "@/test/dom";
 import { renderWithProviders } from "@/test/renderWithProviders";
-import type { Player, TeamWithPlayers, WaiverEntry } from "@/types/dtos";
+import type {
+  ActivityEntry,
+  Player,
+  TeamWithPlayers,
+  WaiverEntry,
+} from "@/types/dtos";
 
 const league = vi.fn();
 const rosters = vi.fn();
 const waivers = vi.fn();
 const trending = vi.fn();
+const activity = vi.fn();
+vi.mock("@/queries/activity", () => ({ useActivityQuery: () => activity() }));
 vi.mock("@/queries/league", () => ({ useLeagueQuery: () => league() }));
 vi.mock("@/queries/roster", () => ({ useRostersQuery: () => rosters() }));
 vi.mock("@/queries/waivers", () => ({ useWaiversQuery: () => waivers() }));
@@ -46,13 +53,20 @@ const inL1 = (
   availableIn: [{ provider: "sleeper", leagueId: "L1", ...availability }],
 });
 
-/** A Team Two claim of player `id`. */
-const mv = (id: string, name: string): WaiverEntry => ({
-  playerAdded: player(id, name, "WR"),
-  playerDropped: null,
-  status: "claimed",
-  addedByTeamId: "t2",
-  addedByTeamName: "Team Two",
+/** A free-agent add by a team, as the activity feed lists it. */
+const moved = (teamId: string, teamName: string): ActivityEntry => ({
+  id: `a-${teamId}`,
+  at: "2026-11-03T15:42:00Z",
+  type: "freeAgentAdd",
+  status: "complete",
+  moves: [
+    {
+      kind: "add",
+      player: player(`p-${teamId}`, `Added by ${teamName}`, "WR"),
+      teamId,
+      teamName,
+    },
+  ],
 });
 
 const DEFAULT_ADDS = [
@@ -97,6 +111,7 @@ const two = () => [
 beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
+  activity.mockReturnValue({ data: [] });
 });
 
 describe("LeaguePage (My team)", () => {
@@ -240,19 +255,43 @@ describe("LeaguePage (My team)", () => {
     expect(screen.getByText("Other Guy")).toBeInTheDocument();
   });
 
-  it("groups league pulse by team and skips empty moves", () => {
-    const empty: WaiverEntry = {
-      playerAdded: null,
-      playerDropped: null,
-      status: "claimed",
-      addedByTeamId: "t2",
-      addedByTeamName: "Team Two",
-    };
-    setup(two(), [mv("a", "Added A"), empty, mv("b", "Added B")]);
-    const pulse = screen.getByRole("region", { name: "League pulse" });
-    expect(within(pulse).getAllByText("Team Two")).toHaveLength(1);
-    expect(within(pulse).getByText(/Added A/)).toBeInTheDocument();
-    expect(within(pulse).getByText(/Added B/)).toBeInTheDocument();
+  it("lists recent activity in place of League pulse, marking the Viewing as team (you)", async () => {
+    activity.mockReturnValue({
+      data: [moved("t1", "Team One"), moved("t2", "Team Two")],
+    });
+    setup(two());
+    expect(
+      screen.queryByRole("region", { name: "League pulse" }),
+    ).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
+    const feed = screen.getByRole("region", { name: "Recent activity" });
+    const mine = closestOrThrow(
+      within(feed).getByText("Added by Team One"),
+      "li",
+    );
+    const theirs = closestOrThrow(
+      within(feed).getByText("Added by Team Two"),
+      "li",
+    );
+    expect(within(mine).getByText("(you)")).toBeInTheDocument();
+    expect(within(theirs).queryByText("(you)")).not.toBeInTheDocument();
+  });
+
+  it("shows recent activity before a team is picked, with no (you) mark", () => {
+    activity.mockReturnValue({ data: [moved("t2", "Team Two")] });
+    setup(two());
+    const feed = screen.getByRole("region", { name: "Recent activity" });
+    expect(within(feed).getByText("Added by Team Two")).toBeInTheDocument();
+    expect(within(feed).queryByText("(you)")).not.toBeInTheDocument();
+  });
+
+  it("shows the activity failure rather than an empty feed", () => {
+    activity.mockReturnValue({ error: { message: "Provider unavailable" } });
+    setup(two());
+    const feed = screen.getByRole("region", { name: "Recent activity" });
+    expect(within(feed).getByRole("alert")).toHaveTextContent(
+      "Provider unavailable",
+    );
   });
 });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type {
+  ActivityEntry,
   PlayerOwnership,
   Player,
   ProblemDetails,
@@ -120,6 +121,26 @@ describe("mock API routes", () => {
     );
     expect(trending.adds.items).toHaveLength(2);
     expect(trending.drops.items).toHaveLength(2);
+  });
+
+  it("serves recent activity newest first, covering every type, pending and a trade with picks", () => {
+    const feed = bodyOf<ActivityEntry[]>(
+      get("/api/leagues/sleeper/mock-sl-1/activity?weeks=2"),
+    );
+    expect(new Set(feed.map((e) => e.type))).toEqual(
+      new Set(["waiverClaim", "freeAgentAdd", "drop", "trade", "commissioner"]),
+    );
+    expect(feed.some((e) => e.status === "pending")).toBe(true);
+    expect(feed.find((e) => e.type === "trade")?.picks?.length).toBeGreaterThan(
+      0,
+    );
+    const times = feed.map((e) => Date.parse(e.at));
+    expect(times).toEqual(times.toSorted((a, b) => b - a));
+  });
+
+  it("serves an empty activity feed for Harbor League and a 404 for an unknown league", () => {
+    expect(get("/api/leagues/sleeper/mock-sl-2/activity").body).toEqual([]);
+    expect(get("/api/leagues/sleeper/nope/activity").status).toBe(404);
   });
 
   it("suggests by name, case-insensitively, and nothing for a short query", () => {

@@ -4,6 +4,7 @@ import type {
   League,
   ConfiguredLeague,
   WaiverEntry,
+  ActivityEntry,
   ProblemDetails,
   Player,
   PlayerOwnership,
@@ -42,6 +43,21 @@ export async function getWaivers(
     `/api/leagues/${encodeURIComponent(provider)}/${encodeURIComponent(
       leagueId,
     )}/waivers${q}`,
+    signal,
+  );
+}
+
+/** The league's Recent activity for the last `weeks` NFL weeks, newest first. */
+export async function getActivity(
+  provider: string,
+  leagueId: string,
+  weeks = 2,
+  signal?: AbortSignal,
+): Promise<ActivityEntry[]> {
+  return getJson<ActivityEntry[]>(
+    `/api/leagues/${encodeURIComponent(provider)}/${encodeURIComponent(
+      leagueId,
+    )}/activity?weeks=${encodeURIComponent(weeks)}`,
     signal,
   );
 }

@@ -1,6 +1,7 @@
 // Mock-data mode's API: maps a GET /api/* request to a fixture response. A path with no
 // fixture answers 404 with a problem body naming it, never an empty success.
 import type {
+  ActivityEntry,
   ConfiguredLeague,
   League,
   Player,
@@ -11,6 +12,7 @@ import type {
   TrendingPlayers,
   WaiverEntry,
 } from "@/types/dtos";
+import { activityFor } from "./fixtures/activity";
 import { configuredLeagues, leagueDetail } from "./fixtures/leagues";
 import { ownershipFor } from "./fixtures/ownership";
 import { playerById, suggest } from "./fixtures/players";
@@ -23,6 +25,7 @@ type Wire = {
   league: League;
   roster: Roster;
   waivers: WaiverEntry[];
+  activity: ActivityEntry[];
   suggest: Player[];
   ownership: PlayerOwnership;
   player: PlayerDetail;
@@ -101,6 +104,12 @@ const ROUTES: Route[] = [
     /^\/api\/leagues\/([^/]+)\/([^/]+)\/waivers$/,
     ([, id = ""]) => `waivers ${id}`,
     ([, id = ""]) => waiversFor(id),
+  ),
+  endpoint(
+    "activity",
+    /^\/api\/leagues\/([^/]+)\/([^/]+)\/activity$/,
+    ([, id = ""]) => `activity ${id}`,
+    ([, id = ""]) => activityFor(id),
   ),
   endpoint(
     "suggest",

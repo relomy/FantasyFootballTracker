@@ -70,6 +70,32 @@ export type WaiverEntry = {
   bidAmount?: number | null;
 };
 
+// One transaction of a league's Recent activity (GET .../activity), newest first. `at` is ISO 8601.
+export type ActivityType =
+  "waiverClaim" | "freeAgentAdd" | "drop" | "trade" | "commissioner";
+export type ActivityMove = {
+  kind: "add" | "drop";
+  player: Player;
+  teamId: string;
+  teamName: string;
+  fromTeamId?: string | null; // a trade's giving team
+};
+export type ActivityPick = {
+  season: number;
+  round: number;
+  fromTeamId: string;
+  toTeamId: string;
+};
+export type ActivityEntry = {
+  id: string;
+  at: string;
+  type: ActivityType;
+  status: "complete" | "pending";
+  moves: ActivityMove[];
+  bidAmount?: number | null;
+  picks?: ActivityPick[] | null;
+};
+
 // The server's League availability verdict for one league (GLOSSARY.md). `reason` comes only with
 // unknown; `waiverClearsAt` (UTC) only with onWaivers, and only when the clear time is known.
 export type UnknownReason =

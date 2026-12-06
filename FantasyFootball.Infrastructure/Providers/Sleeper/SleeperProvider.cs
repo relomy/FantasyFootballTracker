@@ -188,11 +188,7 @@ public sealed class SleeperProvider : IFantasyProvider
         {
             var txns = await tTask ?? Array.Empty<SleeperTransaction>();
 
-            foreach (
-                var t in txns.Where(x =>
-                    string.Equals(x.type, "waiver", StringComparison.OrdinalIgnoreCase)
-                )
-            )
+            foreach (var t in txns.Where(IsLiveWaiverClaim))
             {
                 // de-dupe by transaction id (defensive)
                 if (!string.IsNullOrEmpty(t.transaction_id) && !seenTxnIds.Add(t.transaction_id))
@@ -204,6 +200,60 @@ public sealed class SleeperProvider : IFantasyProvider
 
         return result;
     }
+
+    public async Task<IReadOnlyList<ActivityEntryDto>> GetActivityAsync(
+        string leagueId,
+        int weeks = 2,
+        CancellationToken ct = default
+    )
+    {
+        leagueId = await _leagues.ResolveCurrentLeagueIdAsync(leagueId, ct);
+
+        // The current leg and the ones before it, from the same round the waiver list starts at.
+        var state = await _leagues.GetStateAsync(ct);
+        var current = SleeperRounds.Current(state);
+        var legs = Enumerable
+            .Range(0, Math.Max(1, weeks))
+            .Select(i => current - i)
+            .Where(l => l >= 0);
+
+        var usersTask = _api.GetUsersAsync(leagueId, ct);
+        var rostersTask = _api.GetRostersAsync(leagueId, ct);
+        var snapshotTask = _catalog.GetSnapshotAsync(ct);
+        var legTasks = legs.Select(l => _leagues.GetTransactionsAsync(leagueId, l, ct)).ToArray();
+        await Task.WhenAll(new Task[] { usersTask, rostersTask, snapshotTask }.Concat(legTasks));
+
+        var teamNames = BuildTeamInfoByRosterId(
+                await usersTask ?? new List<SleeperUser>(),
+                await rostersTask ?? new List<SleeperRoster>()
+            )
+            .ToDictionary(kv => kv.Key, kv => kv.Value.teamName);
+        var snapshot = await snapshotTask;
+
+        var entries = new List<ActivityEntryDto>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var legTask in legTasks)
+        {
+            foreach (var t in await legTask ?? Array.Empty<SleeperTransaction>())
+            {
+                if (
+                    SleeperActivityMapper.Map(t, teamNames, snapshot) is { } entry
+                    && seen.Add(entry.Id)
+                )
+                    entries.Add(entry);
+            }
+        }
+
+        return entries
+            .OrderByDescending(e => e.At)
+            .ThenBy(e => e.Id, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    // A failed or cancelled claim never happened, so it is neither claimed nor pending.
+    private static bool IsLiveWaiverClaim(SleeperTransaction t) =>
+        string.Equals(t.type, "waiver", StringComparison.OrdinalIgnoreCase)
+        && !SleeperActivityMapper.IsLeftOut(t.status);
 
     private async Task<List<int>> ResolveWeeksToFetch(int? week, CancellationToken ct)
     {

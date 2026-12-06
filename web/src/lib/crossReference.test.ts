@@ -4,7 +4,6 @@ import {
   buildStatusLookup,
   droppedOnRoster,
   availableInLabel,
-  groupMovesByTeam,
   rosteredEverywhere,
   worthALook,
 } from "./crossReference";
@@ -109,15 +108,6 @@ const waiver = (teamId: string, added: string): WaiverEntry => ({
   addedByTeamId: teamId,
 });
 
-/** A claim whose team id and name are both `team`. */
-const namedClaim = (team: string | null, id: string): WaiverEntry => ({
-  playerAdded: player(id),
-  playerDropped: null,
-  status: "claimed",
-  addedByTeamId: team,
-  addedByTeamName: team,
-});
-
 describe("buildStatusLookup", () => {
   const lookup = buildStatusLookup({
     drops: [tp("1", null), tp("2", null)],
@@ -150,21 +140,5 @@ describe("buildStatusLookup", () => {
       teamId: null,
     });
     expect(none("3").label).toBe("Active");
-  });
-});
-
-describe("groupMovesByTeam", () => {
-  it("groups consecutive moves by team name", () => {
-    const groups = groupMovesByTeam([
-      namedClaim("A", "1"),
-      namedClaim("A", "2"),
-      namedClaim("B", "3"),
-      namedClaim("A", "4"),
-    ]);
-    expect(groups.map((g) => [g.team, g.moves.length])).toEqual([
-      ["A", 2],
-      ["B", 1],
-      ["A", 1],
-    ]);
   });
 });

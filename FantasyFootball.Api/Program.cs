@@ -442,6 +442,8 @@ app.MapGet(
     .ProducesProblem(StatusCodes.Status400BadRequest)
     .ProducesProblem(StatusCodes.Status404NotFound);
 
+app.MapActivityEndpoint();
+
 app.MapGet(
         "/api/players/{playerId}/ownership",
         async Task<IResult> (

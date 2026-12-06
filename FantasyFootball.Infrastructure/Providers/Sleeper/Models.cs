@@ -90,7 +90,18 @@ public sealed record SleeperTransaction(
     List<int>? roster_ids,
     string? transaction_id = null,
     long? created = null,
-    long? status_updated = null
+    long? status_updated = null,
+    List<SleeperDraftPick>? draft_picks = null
+);
+
+/// <summary>
+/// A draft pick a trade moved: <c>previous_owner_id</c> gave it to <c>owner_id</c> (roster ids).
+/// </summary>
+public sealed record SleeperDraftPick(
+    [property: JsonConverter(typeof(FlexibleStringConverter))] string? season,
+    int round,
+    int? previous_owner_id,
+    int? owner_id
 );
 
 public sealed record SleeperTransactionSettings(

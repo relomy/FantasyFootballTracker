@@ -5,7 +5,7 @@ import { useRostersQuery } from "@/queries/roster";
 import { useTrendingPlayers } from "@/queries/trending";
 import { useWaiversQuery } from "@/queries/waivers";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { LeaguePulse } from "./LeaguePulse";
+import { ActivityFeed } from "./ActivityFeed";
 import { OtherTeams } from "./OtherTeams";
 import { RosterList } from "./RosterList";
 import { StatCards } from "./StatCards";
@@ -87,7 +87,12 @@ export function MyTeam({ provider, leagueId }: Props) {
               items={targets.slice(0, WORTH_A_LOOK_ROWS)}
               leagueId={leagueId}
             />
-            <LeaguePulse waivers={moves} viewingTeamId={viewing.teamId} />
+            <ActivityFeed
+              provider={provider}
+              leagueId={leagueId}
+              viewingTeamId={viewing.teamId}
+              teams={teams}
+            />
           </div>
         </div>
       ) : (
@@ -96,7 +101,12 @@ export function MyTeam({ provider, leagueId }: Props) {
             Pick your team above to see your roster. We do not guess which team
             is yours.
           </p>
-          <LeaguePulse waivers={moves} viewingTeamId={null} />
+          <ActivityFeed
+            provider={provider}
+            leagueId={leagueId}
+            viewingTeamId={null}
+            teams={teams}
+          />
         </div>
       )}
       <OtherTeams

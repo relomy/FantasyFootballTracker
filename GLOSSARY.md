@@ -76,6 +76,17 @@ players*, not a list of transactions. When two ESPN ids collapse to the same can
 duplicate is suppressed. The unit is "which players", not "how many moves" — a waiver batch is not a
 faithful record of individual transactions.
 
+**Activity entry** — one transaction in a league's **Recent activity**: a waiver claim, free-agent
+add, drop, trade or commissioner move, complete or pending. Unlike the **Waiver player set**, it is
+a faithful record of one transaction: its time, its type, the team each player moved to, a waiver
+claim's bid and a trade's draft picks. Failed and cancelled transactions are not entries. A move
+whose player cannot be mapped is left out, and a transaction left with no moves is left out
+whole (a trade of picks alone stays).
+
+**Recent activity** — the feed of a league's **Activity entry**s from the current NFL week and the
+one before, newest first, shown on My Team. A provider read that fails leaves it unavailable, never
+empty. ESPN's feed is not built yet, so it reads as unavailable.
+
 ## Trending and ownership
 
 **League roster snapshot** — the per-request, identity-agnostic indexed view of every configured

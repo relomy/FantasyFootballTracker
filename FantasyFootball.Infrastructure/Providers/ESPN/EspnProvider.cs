@@ -483,4 +483,17 @@ public sealed class EspnProvider(
 
         return all;
     }
+
+    /// <summary>
+    /// ESPN's Recent activity is not built yet (#206 ticket 2). It reads as unavailable, never as
+    /// an empty feed (docs/adr/0004), so the route answers 502.
+    /// </summary>
+    public Task<IReadOnlyList<ActivityEntryDto>> GetActivityAsync(
+        string leagueId,
+        int weeks = 2,
+        CancellationToken ct = default
+    ) =>
+        throw new ProviderUnavailableException(
+            $"ESPN activity for league {leagueId} is not available yet."
+        );
 }

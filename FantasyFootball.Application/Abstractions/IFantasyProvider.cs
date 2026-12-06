@@ -29,4 +29,17 @@ public interface IFantasyProvider
         int? week = null,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// The league's Recent activity: one entry per complete or pending transaction from the
+    /// current NFL week and the <paramref name="weeks"/> - 1 before it, newest first. Failed and
+    /// cancelled transactions are left out. Throws (<c>ProviderUnavailableException</c> or a read
+    /// failure) when the activity could not be read; never returns an empty feed to signal failure
+    /// (docs/adr/0004).
+    /// </summary>
+    Task<IReadOnlyList<ActivityEntryDto>> GetActivityAsync(
+        string leagueId,
+        int weeks = 2,
+        CancellationToken ct = default
+    );
 }
