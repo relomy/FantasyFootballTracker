@@ -12,7 +12,14 @@ import { Toaster } from "@/components/ui/sonner";
 
 const enableDevtools = import.meta.env.VITE_ENABLE_QUERY_DEVTOOLS === "true";
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
+const rootElement = document.getElementById("root");
+if (rootElement === null) {
+  throw new Error(
+    'main.tsx: index.html has no element with id "root" to mount the app into.',
+  );
+}
+
+ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />

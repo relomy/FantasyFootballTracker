@@ -3,6 +3,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import LeaguePage from "./LeaguePage";
+import { closestOrThrow } from "@/test/dom";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import type { Player, TeamWithPlayers, WaiverEntry } from "@/types/dtos";
 
@@ -265,8 +266,8 @@ describe("LeaguePage injury badges", () => {
     setup(injured());
     await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
     const roster = screen.getByRole("region", { name: "Your roster" });
-    const qb = within(roster).getByText("Quarter Back").closest("li")!;
-    const rb = within(roster).getByText("Walker").closest("li")!;
+    const qb = closestOrThrow(within(roster).getByText("Quarter Back"), "li");
+    const rb = closestOrThrow(within(roster).getByText("Walker"), "li");
     expect(badges(qb)).toEqual(["Injury: Questionable"]);
     expect(badges(rb)).toEqual([]);
   });
