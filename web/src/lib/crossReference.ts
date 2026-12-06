@@ -65,13 +65,19 @@ export function splitAdds(
 
 export function availableInLabel(o: OwnershipSummary | null): string | null {
   if (!o) return null;
-  // No league counted: each was Unknown or had No roster slot, so "0 of 0" would say nothing.
-  if (o.checkedLeagues === 0)
-    return o.unavailableLeagues > 0
-      ? "Availability unknown"
-      : "No roster slot in your leagues";
-  return `Available in ${o.availableIn.length} of ${o.checkedLeagues}`;
+  return countedLabel(o);
 }
+
+const countedLabel = (o: OwnershipSummary): string =>
+  o.checkedLeagues > 0
+    ? `Available in ${o.availableIn.length} of ${o.checkedLeagues}`
+    : noLeagueCounted(o);
+
+// Each league was Unknown or had No roster slot, so "0 of 0" would say nothing.
+const noLeagueCounted = (o: OwnershipSummary): string =>
+  o.unavailableLeagues > 0
+    ? "Availability unknown"
+    : "No roster slot in your leagues";
 
 /** Trending drops that are on the given roster. */
 export const droppedOnRoster = (

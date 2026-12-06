@@ -8,9 +8,13 @@ function label(s: LeagueState) {
   const look = LEAGUE_STATE[s.state];
   if (look.shows === "waivers") return <WaiverTag clearsAt={s.clearsAt} />;
   if (look.shows === "team") return s.team ?? look.chip;
+  return <FixedText s={s} />;
+}
+
+// The state's chip text; a named Unknown reason also gives its full text for hover and screen readers.
+function FixedText({ s }: { s: LeagueState }) {
   const { chip, row } = textOf(s);
-  if (chip === look.chip) return chip;
-  // A named Unknown reason: the short chip, with the full reason for hover and screen readers.
+  if (chip === LEAGUE_STATE[s.state].chip) return chip;
   return (
     <span title={row}>
       <span aria-hidden="true">{chip}</span>
