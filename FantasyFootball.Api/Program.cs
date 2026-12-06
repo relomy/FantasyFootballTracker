@@ -174,7 +174,7 @@ builder.Services.AddSingleton<IPlayerResolver, SleeperPlayerResolver>();
 builder.Services.AddSingleton<IPlayerIdCrosswalk, SleeperBackedPlayerIdCrosswalk>();
 
 // Options
-builder.Services.Configure<LeaguesOptions>(builder.Configuration.GetSection("Leagues"));
+builder.Services.AddLeaguesOptions(builder.Configuration);
 
 // Identity-aware ownership: MyTeams config (Sleeper handle/id; ESPN identity derives from Espn.Swid).
 builder.Services.Configure<MyTeamsOptions>(builder.Configuration.GetSection("MyTeams"));

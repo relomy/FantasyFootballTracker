@@ -12,7 +12,7 @@ BASE_URL="http://127.0.0.1:5173"
 API_ROUTE="/api/health"
 # Gitignored host config file in the live checkout; host-config.example.env documents the keys.
 HOST_CONFIG="host-config.env"
-HOST_CONFIG_KEYS=("WEB_ALLOWED_HOSTS" "MyTeams__sleeper")
+HOST_CONFIG_KEYS=("WEB_ALLOWED_HOSTS" "MyTeams__sleeper" "LEAGUE_IDS_SLEEPER" "LEAGUE_IDS_ESPN")
 # Seconds to wait for a booted-out job to leave launchd; launchd itself waits 20s before SIGKILL.
 UNLOAD_TIMEOUT=30
 # A job's log rotates at deploy, while the job is stopped, once it reaches this size; rotation
