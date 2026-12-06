@@ -77,19 +77,20 @@ internal static class SleeperPlayersSnapshotBuilder
         Dictionary<string, string> espnMap
     )
     {
-        var espnId = !string.IsNullOrEmpty(player.espn_id)
-            ? player.espn_id
-            : DefenseEspnId(id, player);
-        if (espnId is not null)
+        if (EspnIdOf(id, player) is { } espnId)
         {
             espnMap.TryAdd(espnId, id);
         }
     }
 
-    private static string? DefenseEspnId(string id, SleeperPlayer player) =>
-        string.Equals(player.position, "DEF", StringComparison.OrdinalIgnoreCase)
+    private static string? EspnIdOf(string id, SleeperPlayer player)
+    {
+        if (!string.IsNullOrEmpty(player.espn_id))
+            return player.espn_id;
+        return string.Equals(player.position, "DEF", StringComparison.OrdinalIgnoreCase)
             ? EspnDefenseIds.ForTeam(player.team ?? id)
             : null;
+    }
 
     private static void AddIndexRow(
         string id,
