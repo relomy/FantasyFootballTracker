@@ -34,7 +34,7 @@ public sealed record PlayerOwnershipEntryDto(
     public bool OwnedByMe { get; init; }
 
     /// <summary>
-    /// The owning team's owner identity token(s); empty for a free agent. Surfaced so future tooling
+    /// The owning team's owner identity token(s); empty unless Owned. Surfaced so future tooling
     /// can reason about ownership without re-deriving it (see the "owner identity token" glossary term).
     /// </summary>
     public IReadOnlyList<string> OwnerIdentityTokens { get; init; } = Array.Empty<string>();
@@ -42,36 +42,52 @@ public sealed record PlayerOwnershipEntryDto(
 
 /// <summary>
 /// The wire form of a <see cref="Ownership.LeagueAvailability"/> verdict (GLOSSARY "League
-/// availability"). <paramref name="Reason"/> is sent only when <paramref name="State"/> is Unknown.
+/// availability"). <see cref="Reason"/> is sent only when Unknown, and <see cref="WaiverClearsAt"/>
+/// only when On waivers with a known clear time.
 /// </summary>
 public sealed record LeagueAvailabilityDto
 {
     [JsonConstructor]
     private LeagueAvailabilityDto(
         LeagueAvailabilityState state,
-        LeagueAvailability.UnknownReason? reason
+        LeagueAvailability.UnknownReason? reason,
+        DateTimeOffset? waiverClearsAt
     )
     {
         State = state;
         Reason = reason;
+        WaiverClearsAt = waiverClearsAt;
     }
 
-    public static LeagueAvailabilityDto Owned { get; } = new(LeagueAvailabilityState.Owned, null);
+    public static LeagueAvailabilityDto Owned { get; } =
+        new(LeagueAvailabilityState.Owned, null, null);
 
-    public static LeagueAvailabilityDto Free { get; } = new(LeagueAvailabilityState.Free, null);
+    public static LeagueAvailabilityDto FreeAgent { get; } =
+        new(LeagueAvailabilityState.FreeAgent, null, null);
+
+    public static LeagueAvailabilityDto NoRosterSlot { get; } =
+        new(LeagueAvailabilityState.NoRosterSlot, null, null);
+
+    public static LeagueAvailabilityDto OnWaivers(DateTimeOffset? clearsAt) =>
+        new(LeagueAvailabilityState.OnWaivers, null, clearsAt);
 
     public static LeagueAvailabilityDto Unknown(LeagueAvailability.UnknownReason reason) =>
-        new(LeagueAvailabilityState.Unknown, reason);
+        new(LeagueAvailabilityState.Unknown, reason, null);
 
     public LeagueAvailabilityState State { get; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LeagueAvailability.UnknownReason? Reason { get; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? WaiverClearsAt { get; }
 }
 
 public enum LeagueAvailabilityState
 {
     Owned,
-    Free,
+    FreeAgent,
+    OnWaivers,
     Unknown,
+    NoRosterSlot,
 }

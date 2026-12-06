@@ -1,7 +1,9 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Ownership;
 using FantasyFootball.Application.Trending;
 
@@ -9,7 +11,7 @@ namespace FantasyFootball.Api.Tests;
 
 public sealed class TrendingApiTests : IClassFixture<ApiTestFactory>
 {
-    // Mirror the API's JSON contract: camelCase strings for enums (e.g. ownership availability).
+    // Mirror the API's JSON contract: camelCase strings for enums (e.g. the ownership headline).
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
@@ -41,10 +43,18 @@ public sealed class TrendingApiTests : IClassFixture<ApiTestFactory>
         var ownership = body!.Adds.Items.Single().Ownership;
 
         Assert.NotNull(ownership);
-        Assert.Equal(OwnershipAvailability.AvailableInSome, ownership.Availability);
+        Assert.Equal(OwnershipHeadline.OwnedInSome, ownership.Headline);
         Assert.Equal(1, ownership.OwnedLeagues);
         Assert.Equal(3, ownership.CheckedLeagues);
         Assert.Equal("League One", ownership.OwnedIn.Single().LeagueName);
+        Assert.Equal(
+            [LeagueAvailabilityState.FreeAgent, LeagueAvailabilityState.OnWaivers],
+            ownership.AvailableIn.Select(a => a.State)
+        );
+        Assert.Equal(
+            [null, DateTimeOffset.Parse("2026-08-18T07:00:00Z", CultureInfo.InvariantCulture)],
+            ownership.AvailableIn.Select(a => a.WaiverClearsAt)
+        );
         // Ownership freshness is carried separately from the trending signal's freshness.
         Assert.NotEqual(body.Adds.FetchedAtUtc, ownership.AsOfUtc);
     }

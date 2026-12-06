@@ -96,7 +96,7 @@ public sealed class PlayerOwnershipServiceTests
     }
 
     [Fact]
-    public async Task Free_league_entry_names_no_team()
+    public async Task Free_agent_league_entry_names_no_team()
     {
         var leagues = new LeaguesOptions { ["sleeper"] = new() { "L1" } };
         var provider = new FakeRosterProvider(
@@ -111,7 +111,7 @@ public sealed class PlayerOwnershipServiceTests
         );
 
         AssertNamesNoTeam(entry);
-        Assert.Equal(LeagueAvailabilityDto.Free, entry.LeagueAvailability);
+        Assert.Equal(LeagueAvailabilityDto.FreeAgent, entry.LeagueAvailability);
     }
 
     [Theory]
@@ -291,7 +291,11 @@ public sealed class PlayerOwnershipServiceTests
 
         return new PlayerOwnershipService(
             new FakeCatalog(snapshot),
-            new LeagueRosterSnapshots(resolver, Options.Create(leagues)),
+            new LeagueRosterSnapshots(
+                resolver,
+                Options.Create(leagues),
+                new FreeAgentWaiverStatusLookup()
+            ),
             new OwnedByMeMatcher(fakeIdentity),
             logger
         );
@@ -318,7 +322,7 @@ public sealed class PlayerOwnershipServiceTests
 
     [Theory]
     [InlineData(PlayerId, 0)] // Owned
-    [InlineData("other", 0)] // Free
+    [InlineData("other", 0)] // Free agent
     [InlineData("other", 2)] // Unknown, reason Incomplete roster: the league still loaded
     public async Task Loaded_league_whose_teams_miss_the_identity_logs_the_mismatch(
         string rosteredId,

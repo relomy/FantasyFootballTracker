@@ -66,6 +66,16 @@ public sealed class EspnCancellationTests : IDisposable
     }
 
     [Fact]
+    public async Task Provider_GetLineupPositions_propagates_cancellation_from_the_settings_read()
+    {
+        var provider = CreateProvider(new ScriptedClient { LeagueWebsite = Cancelled() });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            provider.GetLineupPositionsAsync("123", CancellationToken.None)
+        );
+    }
+
+    [Fact]
     public async Task Provider_GetLeague_still_falls_back_to_a_placeholder_on_other_failures()
     {
         var provider = CreateProvider(new ScriptedClient { League = Failure() });

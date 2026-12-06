@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 
 namespace FantasyFootball.Infrastructure.Tests;
 
-public sealed class EspnProviderTests
+public sealed partial class EspnProviderTests
 {
     private static EspnProvider CreateProvider(
         IEspnClient? client = null,
@@ -414,6 +414,10 @@ public sealed class EspnProviderTests
         private readonly IReadOnlyDictionary<int, List<EspnTransaction>> _transactionsByPeriod;
 
         private readonly Exception? _rostersFailure;
+        private readonly Dictionary<string, int>? _lineupSlotCounts;
+        private readonly bool _website;
+
+        public int WebsiteCalls { get; private set; }
 
         public List<int?> RequestedScoringPeriods { get; } = new();
 
@@ -422,9 +426,13 @@ public sealed class EspnProviderTests
             IReadOnlyList<EspnTeamRoster>? rosters = null,
             EspnStatus? status = null,
             IReadOnlyDictionary<int, List<EspnTransaction>>? transactionsByPeriod = null,
-            Exception? rostersFailure = null
+            Exception? rostersFailure = null,
+            Dictionary<string, int>? lineupSlotCounts = null,
+            bool website = false
         )
         {
+            _lineupSlotCounts = lineupSlotCounts;
+            _website = website || lineupSlotCounts is not null;
             _leagueName = leagueName;
             _rosters = rosters ?? [];
             _rostersFailure = rostersFailure;
@@ -447,7 +455,24 @@ public sealed class EspnProviderTests
             int season,
             string leagueId,
             CancellationToken ct
-        ) => throw new NotImplementedException();
+        )
+        {
+            WebsiteCalls++;
+            if (!_website)
+                throw new HttpRequestException("settings unavailable");
+            return Task.FromResult<EspnLeagueWebsite?>(
+                new EspnLeagueWebsite
+                {
+                    Settings = new EspnSettings
+                    {
+                        RosterSettings = new EspnRosterSettings
+                        {
+                            LineupSlotCounts = _lineupSlotCounts,
+                        },
+                    },
+                }
+            );
+        }
 
         public Task<IReadOnlyList<EspnTeamRoster>> GetRostersAsync(
             int season,

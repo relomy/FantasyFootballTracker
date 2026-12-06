@@ -1,40 +1,56 @@
 import { Link } from "react-router-dom";
 import { LeagueDot } from "@/components/LeagueTag";
+import { WaiverTag } from "@/components/WaiverTag";
 import { leagueKey, type LeagueMetaMap } from "@/lib/leagueMeta";
 import { leaguePath } from "@/lib/leaguePrefs";
-import type { LeagueState } from "@/lib/ownershipStates";
+import { LEAGUE_STATE, type LeagueState } from "@/lib/ownershipStates";
+import { cn } from "@/lib/utils";
 import type { ConfiguredLeague } from "@/types/dtos";
 
 const PILL = "rounded-full px-2.5 py-0.5 text-xs font-medium";
 
+// What the row says: fixed text, or the waiver tag with its clear time.
+function Shown({ s }: { s: LeagueState }) {
+  const look = LEAGUE_STATE[s.state];
+  return look.shows === "waivers" ? (
+    <WaiverTag clearsAt={s.clearsAt} />
+  ) : (
+    look.row
+  );
+}
+
+function OwnedBy({ s }: { s: LeagueState }) {
+  return (
+    <>
+      <span className="block truncate text-sm font-medium">
+        {s.team ?? LEAGUE_STATE.owned.row}
+      </span>
+      {s.owner && s.owner !== s.team && (
+        <span className="block truncate text-xs text-muted-foreground">
+          {s.owner}
+        </span>
+      )}
+    </>
+  );
+}
+
 function Status({ league, s }: { league: ConfiguredLeague; s: LeagueState }) {
-  if (s.state === "free")
+  const look = LEAGUE_STATE[s.state];
+  // A league where the player can be got links to it.
+  if (look.available)
     return (
-      <Link
-        to={leaguePath(league)}
-        className={`${PILL} bg-positive/15 text-positive`}
-      >
-        Free agent
+      <Link to={leaguePath(league)} className={cn(PILL, look.tone)}>
+        <Shown s={s} />
       </Link>
     );
-  if (s.state === "mine")
+  if (look.shows === "team") return <OwnedBy s={s} />;
+  if (look.pill)
     return (
-      <span className={`${PILL} bg-primary/15 text-primary`}>
-        On your roster
+      <span className={cn(PILL, look.tone)}>
+        <Shown s={s} />
       </span>
     );
-  if (s.state === "owned")
-    return (
-      <>
-        <span className="block truncate text-sm font-medium">{s.team}</span>
-        {s.owner && s.owner !== s.team && (
-          <span className="block truncate text-xs text-muted-foreground">
-            {s.owner}
-          </span>
-        )}
-      </>
-    );
-  return <span className="text-xs text-muted-foreground">Unknown</span>;
+  return <span className="text-xs text-muted-foreground">{look.row}</span>;
 }
 
 /** One row per configured league: full name and code, and where the player stands there. */

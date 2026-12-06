@@ -52,12 +52,12 @@ public sealed class OwnershipLeagueAvailabilityApiTests
     }
 
     [Fact]
-    public async Task Teamless_entries_send_free_or_unknown_with_its_reason()
+    public async Task Teamless_entries_send_free_agent_or_unknown_with_its_reason()
     {
         var entries = await EntriesByLeagueAsync("p2");
 
         Assert.Equal(
-            """{"state":"free"}""",
+            """{"state":"freeAgent"}""",
             entries["L-complete"].GetProperty("leagueAvailability").GetRawText()
         );
         Assert.Equal(

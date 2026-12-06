@@ -36,14 +36,31 @@ internal sealed class FakeRosterProvider(
     private readonly TimeSpan _delay = delay ?? TimeSpan.Zero;
 
     public int RosterCalls { get; private set; }
+
+    /// <summary>Leagues whose lineup positions are known; any other league's are unknown.</summary>
+    public Dictionary<string, IReadOnlySet<string>> Lineups { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>When set, every lineup read throws it.</summary>
+    public Exception? LineupFailure { get; init; }
     public int MaximumConcurrentRosterCalls { get; private set; }
 
     /// <summary>Snapshots over this provider for every league id in <paramref name="leagueIds"/>.</summary>
     public LeagueRosterSnapshots Snapshots(params string[] leagueIds) =>
         Snapshots(new LeaguesOptions { ["sleeper"] = leagueIds.ToList() });
 
-    public LeagueRosterSnapshots Snapshots(LeaguesOptions options) =>
-        new(new Resolver(this), Options.Create(options));
+    public LeagueRosterSnapshots Snapshots(
+        LeaguesOptions options,
+        IWaiverStatusLookup? waiverStatuses = null
+    ) =>
+        new(
+            new Resolver(this),
+            Options.Create(options),
+            waiverStatuses ?? new FreeAgentWaiverStatusLookup()
+        );
+
+    /// <summary>Players to capture, each a running back (a position every lineup here uses).</summary>
+    public static IReadOnlyCollection<PlayerPosition> RunningBacks(params string[] playerIds) =>
+        playerIds.Select(id => new PlayerPosition(id, "RB")).ToArray();
 
     public async Task<LeagueDto?> GetLeagueAsync(string leagueId, CancellationToken ct = default)
     {
@@ -53,6 +70,14 @@ internal sealed class FakeRosterProvider(
             ? new LeagueDto(leagueId, name, 2025, "sleeper", "nfl")
             : null;
     }
+
+    public Task<IReadOnlySet<string>?> GetLineupPositionsAsync(
+        string leagueId,
+        CancellationToken ct = default
+    ) =>
+        LineupFailure is null
+            ? Task.FromResult(Lineups.GetValueOrDefault(leagueId))
+            : Task.FromException<IReadOnlySet<string>?>(LineupFailure);
 
     public async Task<RosterDto> GetRostersAsync(string leagueId, CancellationToken ct = default)
     {
