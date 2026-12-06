@@ -28,4 +28,6 @@ it("reports the fixture's floating promise through the type-aware rules", () => 
   const report = JSON.parse(result.stdout);
   const codes = report.diagnostics.map((diagnostic) => diagnostic.code);
   expect(codes, output).toEqual(["typescript(no-floating-promises)"]);
+  // A warning would not fail `npm run lint`.
+  expect(report.diagnostics[0].severity, output).toBe("error");
 }, 60_000);

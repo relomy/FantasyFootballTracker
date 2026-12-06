@@ -47,6 +47,7 @@ const steps = [
       "--test",
       ".github/complexity-ratchet-web/comparer.test.mjs",
       ".github/complexity-ratchet-web/oxlint-adapter.test.mjs",
+      ".github/complexity-ratchet-web/ratchet.test.mjs",
     ],
     cwd: repoRoot,
   },
