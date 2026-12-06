@@ -6,7 +6,8 @@
  * (values from prototype D `.proto-d`; dark is its own palette with a brighter
  * accent and lifted status hues, not an inversion). Light lives on `:root`, dark
  * on `.dark`, which lib/theme.ts toggles on <html>. Both pairs are contrast-
- * checked by tokens.test.ts (WCAG AA).
+ * checked by tokens.test.ts (WCAG AA). `.theme-mocha` is an alternative dark
+ * palette (Catppuccin Mocha); lib/theme.ts adds it next to `.dark`, never alone.
  *
  * Colours are HSL channel triplets ("H S% L%") so Tailwind can compose alpha via
  * `hsl(var(--token) / <alpha>)`. tailwind.config.js maps them to semantic colours.
@@ -116,5 +117,51 @@
     --attention-foreground: 144 19% 5%;
     --serious: 4 90% 70%;
     --serious-foreground: 144 19% 5%;
+  }
+
+  /*
+   * Alternative dark palette: Catppuccin Mocha (https://github.com/catppuccin/palette,
+   * MIT, (c) Catppuccin). Applied together with `.dark` when the user picks Mocha, so it
+   * must stay after `.dark` and overrides every token `.dark` sets. Mapping: Base
+   * background, Mantle card, Surface0 popover/muted, Surface1 border/accent, Surface2
+   * input, Text foreground, Subtext0 muted text, Green primary, Teal positive, Maroon
+   * negative, Yellow attention, Red serious/destructive, Crust on filled colours.
+   */
+  .theme-mocha {
+    --background: 240 21% 15%;
+    --foreground: 226 64% 88%;
+    --card: 240 21% 12%;
+    --card-foreground: 226 64% 88%;
+    --popover: 237 16% 23%;
+    --popover-foreground: 226 64% 88%;
+
+    --primary: 115 54% 76%;
+    --primary-foreground: 240 23% 9%;
+
+    --secondary: 234 13% 31%;
+    --secondary-foreground: 115 54% 76%;
+
+    --muted: 237 16% 23%;
+    --muted-foreground: 228 24% 72%;
+    --accent: 234 13% 31%;
+    --accent-foreground: 226 64% 88%;
+
+    --border: 234 13% 31%;
+    --input: 233 12% 39%;
+    --ring: 115 54% 76%;
+
+    --destructive: 343 81% 75%;
+    --destructive-foreground: 240 23% 9%;
+
+    --scrim: 0 0% 0%;
+
+    --positive: 170 57% 73%;
+    --positive-foreground: 240 23% 9%;
+    --negative: 350 65% 77%;
+    --negative-foreground: 240 23% 9%;
+    --attention: 41 86% 83%;
+    --attention-foreground: 240 23% 9%;
+    --serious: 343 81% 75%;
+    --serious-foreground: 240 23% 9%;
   }
 }

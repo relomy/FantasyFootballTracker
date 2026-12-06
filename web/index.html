@@ -8,8 +8,9 @@
     <title>Fantasy Football Tracker</title>
     <script>
       // No-flash bootstrap: apply the resolved theme before first paint. Unset or
-      // invalid storage means System (follow the OS). Mirrors theme.ts and its
-      // storage key; never writes storage (only an explicit pick does).
+      // invalid storage means System (follow the OS), and the dark palette is
+      // Forest unless Mocha is stored. Mirrors theme.ts and its storage keys;
+      // never writes storage (only an explicit pick does).
       (function () {
         try {
           var saved = null;
@@ -22,6 +23,11 @@
             : false;
           var resolved =
             saved === "system" ? (prefersDark ? "dark" : "light") : saved;
+          var palette = null;
+          try {
+            palette = localStorage.getItem("fft-dark-palette");
+          } catch (e) {}
+          var mocha = resolved === "dark" && palette === "mocha";
           var root = document.documentElement;
           root.dataset.theme = resolved;
           root.style.colorScheme = resolved;
@@ -29,9 +35,10 @@
           if (chrome)
             chrome.setAttribute(
               "content",
-              resolved === "dark" ? "#0b100d" : "#f3f5ef",
+              mocha ? "#1e1e2e" : resolved === "dark" ? "#0b100d" : "#f3f5ef",
             );
           if (resolved === "dark") root.classList.add("dark");
+          if (mocha) root.classList.add("theme-mocha");
         } catch (e) {
           document.documentElement.classList.add("dark");
         }
