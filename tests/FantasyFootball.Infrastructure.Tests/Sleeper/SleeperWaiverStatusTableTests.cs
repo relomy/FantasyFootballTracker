@@ -107,11 +107,20 @@ public sealed class SleeperWaiverStatusTableTests : IDisposable
             Team: "MIA"
         ),
         new("Monday weekly run: Sunday's game came before it", OnMonday, Saturday, Free),
+        // The earliest kickoff is 09:30 ET (NflTime.EarliestKickoff) and runs are on the hour:
+        // 07:00 PT is 10:00 ET, the first run after it, and 06:00 PT is 09:00 ET, the last before.
         new(
-            "weekly run on game day after the first kickoff: unknown",
-            new(1, Hour: 12, WeeklyDay: 6),
+            "weekly run on game day, first hour after 09:30 ET: unknown",
+            new(1, Hour: 7, WeeklyDay: 6),
             Pt(12, 7, 12),
             null,
+            GameStart.Started
+        ),
+        new(
+            "weekly run on game day, last hour before 09:30 ET: the game is locked",
+            new(1, Hour: 6, WeeklyDay: 6),
+            Pt(12, 7, 12),
+            Until(Utc(12, 13, 14)),
             GameStart.Started
         ),
         new(

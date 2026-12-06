@@ -71,16 +71,36 @@ internal sealed class SleeperFixture : IDisposable
             ["b"] = "KC",
         };
 
-    public SleeperWaiverStatusLookup Lookup() =>
-        new(
+    public SleeperWaiverStatusLookup Lookup() => LookupWith(_ => Games);
+
+    /// <summary>A lookup whose game lock reads Sleeper's schedule, sharing this fixture's reader.</summary>
+    public SleeperWaiverStatusLookup LookupOnSleeperSchedule() =>
+        LookupWith(catalog => new SleeperScheduleGameStartedSignal(
             Reader,
-            Games,
-            new TeamCatalog(Teams),
+            catalog,
+            NullLogger<SleeperScheduleGameStartedSignal>.Instance
+        ));
+
+    private SleeperWaiverStatusLookup LookupWith(Func<TeamCatalog, IGameStartedSignal> games)
+    {
+        var catalog = new TeamCatalog(Teams);
+        return new(
+            Reader,
+            games(catalog),
+            catalog,
             Clock,
             NullLogger<SleeperWaiverStatusLookup>.Instance
         );
+    }
 
     public void FailSchedule(HttpStatusCode status) => Fail(Schedule, status);
+
+    /// <summary>The schedule request times out as HttpClient reports it: a cancellation nobody asked for.</summary>
+    public void TimeOutSchedule() =>
+        Stub.AddResponder(
+            Schedule,
+            _ => throw new TaskCanceledException("Timed out.", new TimeoutException())
+        );
 
     /// <summary>Pacific wall-clock time in 2026 (DST as Pacific keeps it), as an instant.</summary>
     public static DateTimeOffset Pt(int month, int day, int hour, int minute = 0)
