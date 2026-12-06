@@ -27,7 +27,8 @@ pinned exactly, against `web/tsconfig.json`; an invalid tsconfig shows as `tscon
 code before disabling. `web/lint-rules/type-aware.test.js` lints a floating-promise fixture in
 `web/lint-rules/fixtures/type-aware/` (excluded from `npm run lint`) and fails unless the type-aware
 rule reports it. `web/lint-rules/preserved.test.js` does the same for the local rules the presets
-lack: the owned-by-me guard, `no-non-null-assertion` and the cast ban.
+lack: the owned-by-me guard, the complexity floor of 20, `no-non-null-assertion` and the cast ban.
+Both also fail if a rule reports below error, which `npm run lint` would pass.
 
 `web/tsconfig.json` extends ts-standard's base tsconfig, including `noUncheckedIndexedAccess`, for
 tests too: narrow or handle a missing element; tests can use vitest's `assert` to narrow. Prettier
@@ -49,7 +50,8 @@ with oxlint's `RuleTester` in `local.test.js` (run by `npm run test:run`):
 
 The touched-code ratchet (`.github/complexity-ratchet-web/`) measures with oxlint and
 `web/oxlint.ratchet.json`. It fails, naming the file, on a parse error, an unreadable complexity
-report, or any other diagnostic, rather than measuring nothing.
+report, or any other diagnostic, rather than measuring nothing. `ratchet.test.mjs` commits an
+over-limit function in a temporary repo and fails unless `ratchet.mjs` rejects it.
 
 ## Backend correctness checks
 
@@ -102,7 +104,9 @@ when a block's complexity rises or a new block exceeds 10. When exactly one bloc
 a file and exactly one appeared, it reads them as a rename and fails if the new one is more
 complex. A block that fell to complexity 1 still counts as present. Any other mix uses only the
 new-block limit, so a rename alongside an unrelated removal in the same file is not caught. It
-also fails when either build fails or reports no S1541 warning at all.
+also fails when either build fails or reports no S1541 warning at all. `ComplexityFloorCanaryTests`
+builds a method of complexity 21 under the repo's analyzer settings and fails unless the floor
+build rejects it.
 
 To verify enforcement after changing this policy, temporarily introduce a nullable dereference and
 a caught-exception `throw exception;` in each project category. Each build must fail with CS8602
@@ -138,7 +142,8 @@ prefix. Run it locally after adding an ADR; take the next free number from the h
 
 A `GLOSSARY.md` entry opens with its domain term in bold; code names stay out of that heading. The
 same CI job runs `sh scripts/check-glossary.sh`, which fails on a term heading holding a code span.
-Run it locally after editing the glossary.
+Run it locally after editing the glossary. `python3 -m unittest tests.doc_checker_tests` feeds
+both checkers a known violation; CI runs it in the same job.
 
 ## Token budget
 
