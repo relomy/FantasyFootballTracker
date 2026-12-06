@@ -12,7 +12,10 @@ public enum OwnershipHeadline
     /// <summary>Ownership could not be determined for any configured league.</summary>
     Unknown,
 
-    /// <summary>Owned in zero of the configured leagues we could check.</summary>
+    /// <summary>
+    /// Owned in zero of the configured leagues we could check, including when every league that
+    /// answered has No roster slot for the player.
+    /// </summary>
     Unowned,
 
     /// <summary>Owned in some, but not verifiably all, of the configured leagues.</summary>
@@ -82,7 +85,8 @@ public sealed record AvailableLeagueRef
 /// The compact ownership summary attached to a trending player. The <see cref="Headline"/> is
 /// derived from the configured leagues whose ownership we could actually check;
 /// <see cref="UnavailableLeagues"/> surfaces how many were Unknown so a partial answer is honest
-/// rather than hidden. Leagues with No roster slot for the player count nowhere.
+/// rather than hidden. Leagues with No roster slot for the player join neither count, but they
+/// did answer, so they make the headline Unowned rather than Unknown.
 /// <see cref="OwnedIn"/> names where the player is rostered; <see cref="AvailableIn"/> where they
 /// are a Free agent or On waivers. <see cref="AsOfUtc"/> is the ownership
 /// snapshot time, reported separately from the trending signal's own freshness.
@@ -103,10 +107,11 @@ public sealed record OwnershipSummary(
         int unavailableLeagues,
         IReadOnlyList<OwnedLeagueRef> ownedIn,
         IReadOnlyList<AvailableLeagueRef> availableIn,
-        DateTimeOffset? asOfUtc
+        DateTimeOffset? asOfUtc,
+        int noRosterSlotLeagues = 0
     ) =>
         new(
-            Derive(ownedLeagues, checkedLeagues, unavailableLeagues),
+            Derive(ownedLeagues, checkedLeagues, unavailableLeagues, noRosterSlotLeagues),
             ownedLeagues,
             checkedLeagues,
             unavailableLeagues,
@@ -120,14 +125,17 @@ public sealed record OwnershipSummary(
     /// denominator so a provider outage degrades one league without hiding the rest — but reserves
     /// <see cref="OwnershipHeadline.Owned"/> for the case where every configured league was
     /// verified (<paramref name="unavailableLeagues"/> is zero), so "Owned" never overstates.
+    /// A league with No roster slot (<paramref name="noRosterSlotLeagues"/>) is known not to roster
+    /// the player, so it alone is enough for Unowned, though it never joins the denominator.
     /// </summary>
     public static OwnershipHeadline Derive(
         int ownedLeagues,
         int checkedLeagues,
-        int unavailableLeagues
+        int unavailableLeagues,
+        int noRosterSlotLeagues = 0
     )
     {
-        if (checkedLeagues <= 0)
+        if (checkedLeagues + noRosterSlotLeagues <= 0)
             return OwnershipHeadline.Unknown;
         if (ownedLeagues <= 0)
             return OwnershipHeadline.Unowned;

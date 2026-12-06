@@ -23,6 +23,27 @@ public sealed class OwnershipSummaryTests
         Assert.Equal(expected, OwnershipSummary.Derive(owned, checkedLeagues, unavailable));
     }
 
+    [Theory]
+    [InlineData(2, 0, OwnershipHeadline.Unowned)] // every league answered No roster slot
+    [InlineData(1, 1, OwnershipHeadline.Unowned)] // the rest Unknown: still a partial answer
+    [InlineData(0, 2, OwnershipHeadline.Unknown)]
+    public void No_roster_slot_leagues_answer_the_headline_without_joining_the_denominator(
+        int noRosterSlot,
+        int unavailable,
+        OwnershipHeadline expected
+    )
+    {
+        Assert.Equal(
+            expected,
+            OwnershipSummary.Derive(
+                ownedLeagues: 0,
+                checkedLeagues: 0,
+                unavailableLeagues: unavailable,
+                noRosterSlotLeagues: noRosterSlot
+            )
+        );
+    }
+
     [Fact]
     public void Owned_requires_every_configured_league_verified()
     {

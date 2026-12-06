@@ -28,6 +28,7 @@ public static class OwnershipSummaryAggregator
     )
     {
         var unavailable = 0;
+        var noRosterSlot = 0;
         var ownedIn = new List<OwnedLeagueRef>();
         var availableIn = new List<AvailableLeagueRef>();
 
@@ -69,7 +70,9 @@ public static class OwnershipSummaryAggregator
                     unavailable++;
                     break;
                 case LeagueAvailability.NoRosterSlot:
-                    // The league cannot use the player: neither checked nor unavailable.
+                    // The league cannot use the player: neither checked nor unavailable, but it
+                    // answered, so the headline is Unowned rather than Unknown.
+                    noRosterSlot++;
                     break;
                 default:
                     // A new verdict must be counted on purpose, never skipped silently.
@@ -84,7 +87,8 @@ public static class OwnershipSummaryAggregator
             unavailable,
             ownedIn,
             availableIn,
-            checkedLeagues > 0 ? now : null
+            checkedLeagues + noRosterSlot > 0 ? now : null,
+            noRosterSlot
         );
     }
 }

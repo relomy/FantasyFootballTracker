@@ -120,10 +120,12 @@ absence from it does not prove the player is free.
 league**'s **League availability**. It says only whether the player is rostered, never whether they
 can be added; that is each league's **Free agent** or **On waivers** answer:
 
-- **Unowned** — owned in zero of the checked leagues.
+- **Unowned** — owned in zero of the checked leagues, including when every league that answered is
+  **No roster slot**.
 - **Owned in some** — owned in some, but fewer than all, checked leagues.
 - **Owned** — owned in every checked league, and no league is **Unknown**.
-- **Unknown** — no configured league's ownership could be determined.
+- **Unknown** — no configured league's ownership could be determined. A **No roster slot** league
+  counts as determined: it is known not to roster the player.
 
 Leagues whose **League availability** is **Unknown** or **No roster slot** are excluded from the
 denominator, so a partial answer is degraded honestly rather than hidden.

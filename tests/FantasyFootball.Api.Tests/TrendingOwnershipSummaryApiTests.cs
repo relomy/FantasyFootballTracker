@@ -16,12 +16,15 @@ namespace FantasyFootball.Api.Tests;
 // provider rosters p1 in every league that loads; p2 (WR) and k3 (K) are on no team.
 public sealed class TrendingOwnershipSummaryApiTests
 {
-    private static async Task<Dictionary<string, JsonElement>> SummariesAsync()
+    private static async Task<Dictionary<string, JsonElement>> SummariesAsync(
+        Action<ApiTestFactory.FakeSleeperProvider>? arrange = null
+    )
     {
         await using var baseFactory = new ApiTestFactory();
         baseFactory.SleeperProvider.FailingLeagues.Add("L-down");
         baseFactory.SleeperProvider.LineupPositions["L-fa"] = Positions("QB", "WR", "K");
         baseFactory.SleeperProvider.LineupPositions["L-w"] = Positions("QB", "WR");
+        arrange?.Invoke(baseFactory.SleeperProvider);
         var lookup = new FakeWaiverStatusLookup
         {
             ByLeague =
@@ -120,6 +123,21 @@ public sealed class TrendingOwnershipSummaryApiTests
                 .GetProperty("leagueId")
                 .GetString()
         );
+    }
+
+    [Fact]
+    public async Task A_player_no_answered_league_has_a_slot_for_is_unowned_not_unknown()
+    {
+        // L-w and now L-fa start no kicker; L-down is unavailable.
+        var k3 = (
+            await SummariesAsync(sleeper => sleeper.LineupPositions["L-fa"] = Positions("QB", "WR"))
+        )["k3"];
+
+        Assert.Equal("unowned", k3.GetProperty("headline").GetString());
+        Assert.Equal(0, k3.GetProperty("checkedLeagues").GetInt32());
+        Assert.Equal(1, k3.GetProperty("unavailableLeagues").GetInt32());
+        Assert.Empty(k3.GetProperty("availableIn").EnumerateArray());
+        Assert.NotEqual(JsonValueKind.Null, k3.GetProperty("asOfUtc").ValueKind);
     }
 
     private static HashSet<string> Positions(params string[] positions) =>
