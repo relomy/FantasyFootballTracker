@@ -17,7 +17,9 @@ single Viewing-as rule (ADR-0005). Its message shows as `help:` in the default o
 `-f unix`. On `.ts`/`.tsx` it also enforces the rules ESLint did until #167, with ESLint's options.
 `options.typeAware` runs the type-aware rules (such as `no-implied-eval`) through `oxlint-tsgolint`,
 pinned exactly, against `web/tsconfig.json`; an invalid tsconfig shows as `tsconfig-error`. Fix the
-code before disabling.
+code before disabling. `web/lint-rules/type-aware.test.js` lints a floating-promise fixture in
+`web/lint-rules/fixtures/type-aware/` (excluded from `npm run lint`) and fails unless the type-aware
+rule reports it.
 
 `web/tsconfig.json` copies the ts-standard base settings, including `noUncheckedIndexedAccess`, for
 tests too: narrow or handle a missing element; tests can use vitest's `assert` to narrow.

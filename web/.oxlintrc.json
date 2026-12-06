@@ -3,7 +3,8 @@
   "plugins": ["eslint", "typescript", "unicorn", "oxc", "react"],
   "jsPlugins": [{ "name": "local", "specifier": "./lint-rules/local.js" }],
   "categories": { "correctness": "error" },
-  "ignorePatterns": ["dist"],
+  // lint-rules/fixtures hold deliberate violations; lint-rules/*.test.js lints them directly.
+  "ignorePatterns": ["dist", "lint-rules/fixtures"],
   // Type-aware rules run through oxlint-tsgolint against tsconfig.json (#157).
   "options": { "typeAware": true },
   "rules": {
