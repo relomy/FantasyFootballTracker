@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Errors;
+using FantasyFootball.Application.Ownership;
 using FantasyFootball.Application.Players;
 using Microsoft.Extensions.Logging;
 
@@ -113,8 +114,36 @@ public sealed class SleeperProvider : IFantasyProvider
             league.season,
             Platform: "sleeper",
             Sport: "nfl"
-        );
+        )
+        {
+            LineupPositions = league.roster_positions is { } slots
+                ? LineupPositions.FromSlots(slots, SlotEligibility)
+                : null,
+        };
     }
+
+    // Decided positions each roster_positions token can start. Flex eligibility follows
+    // ffverse/ffscrapr's Sleeper starter positions; bench and IDP slots start none of them.
+    private static readonly Dictionary<string, string[]> SlotEligibility = new(
+        StringComparer.Ordinal
+    )
+    {
+        ["QB"] = ["QB"],
+        ["RB"] = ["RB"],
+        ["WR"] = ["WR"],
+        ["TE"] = ["TE"],
+        ["K"] = ["K"],
+        ["DEF"] = ["DEF"],
+        ["FLEX"] = ["RB", "WR", "TE"],
+        ["WRRB_FLEX"] = ["RB", "WR"],
+        ["REC_FLEX"] = ["WR", "TE"],
+        ["SUPER_FLEX"] = ["QB", "RB", "WR", "TE"],
+        ["DL"] = [],
+        ["LB"] = [],
+        ["DB"] = [],
+        ["IDP_FLEX"] = [],
+        ["BN"] = [],
+    };
 
     public async Task<RosterDto> GetRostersAsync(string leagueId, CancellationToken ct = default)
     {

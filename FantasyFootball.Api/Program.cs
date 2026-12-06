@@ -157,6 +157,9 @@ builder.Services.AddSingleton<TrendingPlayersService>(sp => new TrendingPlayersS
 
 // Cross-league roster snapshot, shared by both ownership readers.
 builder.Services.AddTransient<ILeagueRosterSnapshots, LeagueRosterSnapshots>();
+
+// Until a provider reports waiver status, every player off a complete roster is a Free agent.
+builder.Services.AddSingleton<IWaiverStatusLookup, FreeAgentWaiverStatusLookup>();
 builder.Services.AddSingleton<ITrendingPlayersService>(
     sp => new OwnershipEnrichingTrendingPlayersService(
         sp.GetRequiredService<TrendingPlayersService>(),

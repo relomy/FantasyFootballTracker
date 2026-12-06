@@ -25,20 +25,24 @@ public sealed class OwnershipEnrichingTrendingPlayersService(
     {
         var dto = await _inner.GetAsync(query, ct);
 
-        var ids = dto
+        var players = dto
             .Adds.Items.Concat(dto.Drops.Items)
-            .Select(item => item.Player.PlayerId)
-            .Distinct(StringComparer.Ordinal)
+            .Select(item => new PlayerPosition(item.Player.PlayerId, item.Player.Position))
+            .DistinctBy(player => player.PlayerId, StringComparer.Ordinal)
             .ToArray();
 
-        if (ids.Length == 0)
+        if (players.Length == 0)
             return dto;
 
         IReadOnlyDictionary<string, OwnershipSummary> summaries;
         try
         {
-            var snapshot = await _snapshots.CaptureAsync(ct);
-            summaries = OwnershipSummaryAggregator.Summarize(snapshot, ids, _clock.Now);
+            var snapshot = await _snapshots.CaptureAsync(players, ct);
+            summaries = OwnershipSummaryAggregator.Summarize(
+                snapshot,
+                players.Select(player => player.PlayerId).ToArray(),
+                _clock.Now
+            );
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

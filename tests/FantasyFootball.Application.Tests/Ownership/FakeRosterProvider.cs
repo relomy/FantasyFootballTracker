@@ -42,8 +42,19 @@ internal sealed class FakeRosterProvider(
     public LeagueRosterSnapshots Snapshots(params string[] leagueIds) =>
         Snapshots(new LeaguesOptions { ["sleeper"] = leagueIds.ToList() });
 
-    public LeagueRosterSnapshots Snapshots(LeaguesOptions options) =>
-        new(new Resolver(this), Options.Create(options));
+    public LeagueRosterSnapshots Snapshots(
+        LeaguesOptions options,
+        IWaiverStatusLookup? waiverStatuses = null
+    ) =>
+        new(
+            new Resolver(this),
+            Options.Create(options),
+            waiverStatuses ?? new FreeAgentWaiverStatusLookup()
+        );
+
+    /// <summary>Players to capture, each a running back (a position every lineup here uses).</summary>
+    public static IReadOnlyCollection<PlayerPosition> RunningBacks(params string[] playerIds) =>
+        playerIds.Select(id => new PlayerPosition(id, "RB")).ToArray();
 
     public async Task<LeagueDto?> GetLeagueAsync(string leagueId, CancellationToken ct = default)
     {

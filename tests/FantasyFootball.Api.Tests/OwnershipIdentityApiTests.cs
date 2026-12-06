@@ -50,6 +50,7 @@ public class OwnershipIdentityApiTests
         builder.Services.AddSingleton<IProviderResolver>(new FakeResolver());
         builder.Services.AddSingleton<IPlayersCatalog>(new FakeCatalog());
         builder.Services.AddTransient<ILeagueRosterSnapshots, LeagueRosterSnapshots>();
+        builder.Services.AddSingleton<IWaiverStatusLookup, FreeAgentWaiverStatusLookup>();
         builder.Services.AddTransient<IPlayerOwnershipService, PlayerOwnershipService>();
 
         var app = builder.Build();

@@ -1,3 +1,4 @@
+using System.Globalization;
 using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Errors;
 using FantasyFootball.Infrastructure.Configuration;
@@ -50,6 +51,56 @@ public sealed class EspnProviderTests
         Assert.Equal(2030, league.Season);
         Assert.Equal("Unit Test League", league.Name);
     }
+
+    // Slot ids per cwendt94/espn-api POSITION_MAP; OP starts QB/RB/WR/TE per ffmwr's ESPN mapping
+    // (see the wiki's 2026-12-05 roster slot evidence). Zero-count slots are not in the lineup.
+    [Theory]
+    [InlineData("0:1,2:2,4:2,6:1,23:1,16:1,17:0,20:7,21:1", "DEF,QB,RB,TE,WR")]
+    [InlineData("7:1,3:1,5:1,17:1,20:6", "K,QB,RB,TE,WR")]
+    [InlineData("0:1,10:2,14:2,15:1,18:1,19:1,25:0", "QB")]
+    public async Task GetLeague_Surfaces_The_Positions_Its_Lineup_Can_Start(
+        string slotCounts,
+        string expected
+    )
+    {
+        var p = CreateProvider(client: new FakeEspnClient(lineupSlotCounts: Counts(slotCounts)));
+
+        var league = await p.GetLeagueAsync("12345", CancellationToken.None);
+
+        Assert.NotNull(league?.LineupPositions);
+        Assert.Equal(
+            expected,
+            string.Join(",", league.LineupPositions.Order(StringComparer.Ordinal))
+        );
+    }
+
+    [Fact]
+    public async Task GetLeague_Leaves_Lineup_Positions_Unknown_For_A_Slot_With_No_Known_Eligibility()
+    {
+        // 25 ("Rookie") could start any position, so the lineup is unknown rather than guessed.
+        var p = CreateProvider(client: new FakeEspnClient(lineupSlotCounts: Counts("0:1,25:1")));
+
+        var league = await p.GetLeagueAsync("12345", CancellationToken.None);
+
+        Assert.Null(league?.LineupPositions);
+    }
+
+    [Fact]
+    public async Task GetLeague_Leaves_Lineup_Positions_Unknown_When_Settings_Fail_To_Load()
+    {
+        var p = CreateProvider(client: new FakeEspnClient());
+
+        var league = await p.GetLeagueAsync("12345", CancellationToken.None);
+
+        Assert.NotNull(league);
+        Assert.Null(league.LineupPositions);
+    }
+
+    private static Dictionary<string, int> Counts(string pairs) =>
+        pairs
+            .Split(',')
+            .Select(pair => pair.Split(':'))
+            .ToDictionary(kv => kv[0], kv => int.Parse(kv[1], CultureInfo.InvariantCulture));
 
     [Fact]
     public async Task GetRosters_ReturnsEmptyTeams_WhenClientReturnsNone()
@@ -414,6 +465,7 @@ public sealed class EspnProviderTests
         private readonly IReadOnlyDictionary<int, List<EspnTransaction>> _transactionsByPeriod;
 
         private readonly Exception? _rostersFailure;
+        private readonly Dictionary<string, int>? _lineupSlotCounts;
 
         public List<int?> RequestedScoringPeriods { get; } = new();
 
@@ -422,9 +474,11 @@ public sealed class EspnProviderTests
             IReadOnlyList<EspnTeamRoster>? rosters = null,
             EspnStatus? status = null,
             IReadOnlyDictionary<int, List<EspnTransaction>>? transactionsByPeriod = null,
-            Exception? rostersFailure = null
+            Exception? rostersFailure = null,
+            Dictionary<string, int>? lineupSlotCounts = null
         )
         {
+            _lineupSlotCounts = lineupSlotCounts;
             _leagueName = leagueName;
             _rosters = rosters ?? [];
             _rostersFailure = rostersFailure;
@@ -447,7 +501,21 @@ public sealed class EspnProviderTests
             int season,
             string leagueId,
             CancellationToken ct
-        ) => throw new NotImplementedException();
+        ) =>
+            _lineupSlotCounts is null
+                ? throw new HttpRequestException("settings unavailable")
+                : Task.FromResult<EspnLeagueWebsite?>(
+                    new EspnLeagueWebsite
+                    {
+                        Settings = new EspnSettings
+                        {
+                            RosterSettings = new EspnRosterSettings
+                            {
+                                LineupSlotCounts = _lineupSlotCounts,
+                            },
+                        },
+                    }
+                );
 
         public Task<IReadOnlyList<EspnTeamRoster>> GetRostersAsync(
             int season,

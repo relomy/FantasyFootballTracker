@@ -7,7 +7,8 @@ internal sealed record SleeperLeague(
     string name,
     int season,
     string sport,
-    string? previous_league_id = null
+    string? previous_league_id = null,
+    List<string>? roster_positions = null
 );
 
 // Shape of GET /v1/league/{id}/users: carries user_id and display_name but no username.

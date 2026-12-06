@@ -327,8 +327,10 @@ public sealed class EspnApiClient : IEspnClient
             {
                 var json = await File.ReadAllTextAsync(path, ct);
                 var disk = JsonSerializer.Deserialize<EspnLeagueWebsiteCache>(json);
+                // A file written before slot counts were kept is refetched, not trusted for 7 days.
                 if (
                     disk is not null
+                    && disk.LineupSlotCounts is not null
                     && (DateTimeOffset.UtcNow - disk.FetchedAtUtc) < TimeSpan.FromDays(7)
                 )
                 {
@@ -393,7 +395,11 @@ public sealed class EspnApiClient : IEspnClient
         {
             Id = int.TryParse(c.LeagueId, out var lid) ? lid : (int?)null,
             SeasonId = c.Season,
-            Settings = new EspnSettings { Name = c.LeagueName },
+            Settings = new EspnSettings
+            {
+                Name = c.LeagueName,
+                RosterSettings = new EspnRosterSettings { LineupSlotCounts = c.LineupSlotCounts },
+            },
             Members = c
                 .SwidToEspnMember.Select(kv => new EspnMember
                 {
@@ -424,6 +430,7 @@ public sealed class EspnApiClient : IEspnClient
             Season = season,
             LeagueId = leagueId,
             LeagueName = site.Settings?.Name ?? "",
+            LineupSlotCounts = site.Settings?.RosterSettings?.LineupSlotCounts ?? new(),
             FetchedAtUtc = DateTimeOffset.UtcNow,
         };
 
@@ -484,6 +491,9 @@ public sealed class EspnApiClient : IEspnClient
         public string LeagueName { get; set; } = "";
         public Dictionary<string, EspnMember> SwidToEspnMember { get; set; } = new();
         public Dictionary<string, TeamMeta> TeamMeta { get; set; } = new(); // "1".."N"
+
+        // Lineup slot id -> count. Null only in files written before it was kept.
+        public Dictionary<string, int>? LineupSlotCounts { get; set; }
         public DateTimeOffset FetchedAtUtc { get; set; } = DateTimeOffset.UtcNow;
     }
 

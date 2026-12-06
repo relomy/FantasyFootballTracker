@@ -95,29 +95,43 @@ for scanning a group of players. It is distinct from full ownership details, whi
 league, team, and owner for each configured league.
 
 **League availability** — the per-player, per-league ownership verdict, derived once from the
-**League roster snapshot**. It is one league's answer; the headline **Availability** summarizes them
-across leagues. It takes one of three forms:
+**League roster snapshot**. It is one league's answer; the **Ownership headline** summarizes them
+across leagues. It takes one of five forms (the fifth is **No roster slot**):
 
 - **Owned** — the player is on the league's roster. Carries the owning team. Whether that team is
   **Owned-by-me** is a separate answer, decided from the caller's identity and given alongside.
-- **Free** — the league's roster is complete and the player is not on it.
-- **Unknown** — the league's ownership cannot be determined, with a reason: an **Unavailable league**
-  or an **Incomplete roster**.
+- **Free agent** — the league's roster is complete, the player is not on it, and the player can be
+  added right now.
+- **On waivers** — the league's roster is complete and the player is not on it, but the player can
+  only be claimed. Carries the **Waiver clear time** when it is known.
+- **Unknown** — the league's ownership cannot be determined, with a reason: an **Unavailable league**,
+  an **Incomplete roster**, or **Waiver status unavailable**. Never reported as **Free agent**.
+
+**Waiver clear time** — when an **On waivers** player stops being claim-only in a league and becomes
+a **Free agent**.
+
+**Waiver status unavailable** — the player is absent from a complete roster, but whether they are a
+**Free agent** or **On waivers** cannot be determined.
 
 **Incomplete roster** — a league roster that loaded with **Unmapped player**s in it, so a player's
 absence from it does not prove the player is free.
 
-**Availability** — the ownership summary's headline state, derived from each **Configured league**'s
-**League availability**:
+**Ownership headline** — the ownership summary's headline state, derived from each **Configured
+league**'s **League availability**. It says only whether the player is rostered, never whether they
+can be added; that is each league's **Free agent** or **On waivers** answer:
 
-- **Available** — owned in zero of the checked leagues.
-- **Available in some** — owned in some, but fewer than all, checked leagues.
+- **Unowned** — owned in zero of the checked leagues.
+- **Owned in some** — owned in some, but fewer than all, checked leagues.
 - **Owned** — owned in every checked league, and no league is **Unknown**.
 - **Unknown** — no configured league's ownership could be determined.
 
-Leagues whose **League availability** is **Unknown** (an **Unavailable league**, or an **Incomplete
-roster** where the player is absent) are excluded from the denominator and counted as unavailable, so
-a partial answer is degraded honestly rather than hidden.
+Leagues whose **League availability** is **Unknown** or **No roster slot** are excluded from the
+denominator, so a partial answer is degraded honestly rather than hidden.
+_Avoid_: Available, Available in some (they read as "can be added").
+
+**No roster slot** — a **League availability** for a player whose position the league's lineup does
+not use (e.g. a kicker in a league without a kicker slot). That league is left out of the player's
+**Ownership headline** and its free-player lists.
 
 **Sleeper trending signal** — a market-activity signal sourced from Sleeper and enriched with
 ownership information from the tracker's configured leagues, which may include other providers.
