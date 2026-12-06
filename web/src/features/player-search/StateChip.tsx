@@ -13,21 +13,17 @@ const TONE: Record<LeagueState["state"], string> = {
   noSlot: "bg-muted text-muted-foreground",
 };
 
+const LABEL: Record<"freeAgent" | "mine" | "noSlot" | "unknown", string> = {
+  freeAgent: "Free agent",
+  mine: "You",
+  noSlot: "No slot",
+  unknown: "…",
+};
+
 function label(s: LeagueState) {
-  switch (s.state) {
-    case "freeAgent":
-      return "Free agent";
-    case "waivers":
-      return <WaiverTag clearsAt={s.clearsAt} />;
-    case "mine":
-      return "You";
-    case "owned":
-      return s.team ?? "Rostered";
-    case "noSlot":
-      return "No slot";
-    case "unknown":
-      return "…";
-  }
+  if (s.state === "waivers") return <WaiverTag clearsAt={s.clearsAt} />;
+  if (s.state === "owned") return s.team ?? "Rostered";
+  return LABEL[s.state];
 }
 
 /** One league's state for a player: coloured league code plus free agent / waivers / team / you. */

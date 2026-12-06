@@ -8,47 +8,53 @@ import type { ConfiguredLeague } from "@/types/dtos";
 
 const PILL = "rounded-full px-2.5 py-0.5 text-xs font-medium";
 
+// A link to the league for a player who can be got there: a free agent or on waivers.
+function AvailableLink({
+  league,
+  s,
+}: {
+  league: ConfiguredLeague;
+  s: LeagueState;
+}) {
+  const waivers = s.state === "waivers";
+  return (
+    <Link
+      to={leaguePath(league)}
+      className={`${PILL} ${waivers ? "bg-attention/15 text-attention" : "bg-positive/15 text-positive"}`}
+    >
+      {waivers ? <WaiverTag clearsAt={s.clearsAt} /> : "Free agent"}
+    </Link>
+  );
+}
+
+function OwnedBy({ s }: { s: LeagueState }) {
+  return (
+    <>
+      <span className="block truncate text-sm font-medium">{s.team}</span>
+      {s.owner && s.owner !== s.team && (
+        <span className="block truncate text-xs text-muted-foreground">
+          {s.owner}
+        </span>
+      )}
+    </>
+  );
+}
+
 function Status({ league, s }: { league: ConfiguredLeague; s: LeagueState }) {
-  if (s.state === "freeAgent")
-    return (
-      <Link
-        to={leaguePath(league)}
-        className={`${PILL} bg-positive/15 text-positive`}
-      >
-        Free agent
-      </Link>
-    );
-  if (s.state === "waivers")
-    return (
-      <Link
-        to={leaguePath(league)}
-        className={`${PILL} bg-attention/15 text-attention`}
-      >
-        <WaiverTag clearsAt={s.clearsAt} />
-      </Link>
-    );
-  if (s.state === "noSlot")
-    return (
-      <span className="text-xs text-muted-foreground">No roster slot</span>
-    );
+  if (s.state === "freeAgent" || s.state === "waivers")
+    return <AvailableLink league={league} s={s} />;
   if (s.state === "mine")
     return (
       <span className={`${PILL} bg-primary/15 text-primary`}>
         On your roster
       </span>
     );
-  if (s.state === "owned")
-    return (
-      <>
-        <span className="block truncate text-sm font-medium">{s.team}</span>
-        {s.owner && s.owner !== s.team && (
-          <span className="block truncate text-xs text-muted-foreground">
-            {s.owner}
-          </span>
-        )}
-      </>
-    );
-  return <span className="text-xs text-muted-foreground">Unknown</span>;
+  if (s.state === "owned") return <OwnedBy s={s} />;
+  return (
+    <span className="text-xs text-muted-foreground">
+      {s.state === "noSlot" ? "No roster slot" : "Unknown"}
+    </span>
+  );
 }
 
 /** One row per configured league: full name and code, and where the player stands there. */

@@ -1,6 +1,6 @@
 import { availableInLabel, worthALook } from "@/lib/crossReference";
 import { leagueKey, type LeagueMetaMap } from "@/lib/leagueMeta";
-import type { LeagueState } from "@/lib/ownershipStates";
+import { availableState } from "@/lib/ownershipStates";
 import type { Recent } from "@/lib/recents";
 import type { ConfiguredLeague, TrendingPlayers } from "@/types/dtos";
 import { BeingDropped } from "./BeingDropped";
@@ -28,12 +28,12 @@ function worthRows(t: TrendingPlayers | undefined, meta: LeagueMetaMap) {
           </span>
           {i.ownership?.availableIn.map((a) => {
             const m = meta[leagueKey(a.provider, a.leagueId)];
-            const state: LeagueState =
-              a.state === "onWaivers"
-                ? { ...a, state: "waivers", clearsAt: a.waiverClearsAt }
-                : { ...a, state: "freeAgent" };
             return m ? (
-              <StateChip key={a.provider + a.leagueId} meta={m} state={state} />
+              <StateChip
+                key={a.provider + a.leagueId}
+                meta={m}
+                state={availableState(a)}
+              />
             ) : null;
           })}
         </>

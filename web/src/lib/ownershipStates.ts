@@ -1,7 +1,11 @@
 // Per-league state of one player: the server's League availability verdict, with "mine"
 // picked by the Viewing-as team. The verdict is never re-derived here.
 import { leagueKey } from "@/lib/leagueMeta";
-import type { PlayerOwnership, PlayerOwnershipEntry } from "@/types/dtos";
+import type {
+  AvailableLeagueRef,
+  PlayerOwnership,
+  PlayerOwnershipEntry,
+} from "@/types/dtos";
 
 export type LeagueState = {
   provider: string;
@@ -31,6 +35,12 @@ export function ownedByViewingAsTeam(
   return team != null && entry.teamId === team;
 }
 
+// Verdicts that map one-to-one; owned and onWaivers carry more and are handled first.
+const PLAIN: Record<
+  "freeAgent" | "unknown" | "noRosterSlot",
+  LeagueState["state"]
+> = { freeAgent: "freeAgent", unknown: "unknown", noRosterSlot: "noSlot" };
+
 function stateOf(
   ref: Ref,
   entry: PlayerOwnershipEntry | undefined,
@@ -40,23 +50,30 @@ function stateOf(
   // No verdict for a configured league is undeterminable, never "not owned" (docs/adr/0004).
   if (!entry) return { ...base, state: "unknown" };
   const verdict = entry.leagueAvailability;
-  switch (verdict.state) {
-    case "owned":
-      return {
-        ...base,
-        state: ownedByViewingAsTeam(entry, viewingAs) ? "mine" : "owned",
-        team: entry.teamName ?? undefined,
-        owner: entry.ownerName ?? undefined,
-      };
-    case "onWaivers":
-      return { ...base, state: "waivers", clearsAt: verdict.waiverClearsAt };
-    case "noRosterSlot":
-      return { ...base, state: "noSlot" };
-    case "freeAgent":
-    case "unknown":
-      return { ...base, state: verdict.state };
-  }
+  if (verdict.state === "owned") return ownedState(base, entry, viewingAs);
+  if (verdict.state === "onWaivers")
+    return { ...base, state: "waivers", clearsAt: verdict.waiverClearsAt };
+  return { ...base, state: PLAIN[verdict.state] };
 }
+
+function ownedState(
+  base: Ref,
+  entry: PlayerOwnershipEntry,
+  viewingAs: ViewingAsTeams,
+): LeagueState {
+  return {
+    ...base,
+    state: ownedByViewingAsTeam(entry, viewingAs) ? "mine" : "owned",
+    team: entry.teamName ?? undefined,
+    owner: entry.ownerName ?? undefined,
+  };
+}
+
+/** The state of a trending summary's Available in entry. */
+export const availableState = (a: AvailableLeagueRef): LeagueState =>
+  a.state === "onWaivers"
+    ? { ...a, state: "waivers", clearsAt: a.waiverClearsAt }
+    : { ...a, state: "freeAgent" };
 
 /** One state per requested league; every league is "unknown" until ownership loads. */
 export function leagueStates(

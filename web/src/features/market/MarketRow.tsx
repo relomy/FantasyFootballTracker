@@ -4,9 +4,12 @@ import { LeagueTag } from "@/components/LeagueTag";
 import { PositionPill } from "@/components/PositionPill";
 import { compact, playerLink } from "@/lib/format";
 import { leagueKey, type LeagueMetaMap } from "@/lib/leagueMeta";
-import type { TrendingPlayer } from "@/types/dtos";
+import type { AvailableLeagueRef, TrendingPlayer } from "@/types/dtos";
 
 export type MarketKind = "add" | "drop";
+
+const waiversOf = (l: AvailableLeagueRef) =>
+  l.state === "onWaivers" ? { clearsAt: l.waiverClearsAt } : undefined;
 
 /** Leagues where the player can be got; waiver leagues are tagged "W · {day}". */
 function AvailableIn({
@@ -29,11 +32,7 @@ function AvailableIn({
             code={m.code}
             hue={m.hue}
             name={l.leagueName}
-            waivers={
-              l.state === "onWaivers"
-                ? { clearsAt: l.waiverClearsAt }
-                : undefined
-            }
+            waivers={waiversOf(l)}
           />
         ) : null;
       })}
