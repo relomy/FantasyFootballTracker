@@ -56,5 +56,5 @@ __pycache__/
 .claude/
 .worktrees/
 
-# Vitest cache
-web/.vitest/
+# Vitest cache (written at the repo root and under web/)
+.vitest/
