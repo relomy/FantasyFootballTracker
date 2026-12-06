@@ -52,6 +52,7 @@ placeholders; copy it to set up a new host.
 | --- | --- |
 | `WEB_ALLOWED_HOSTS` | `web/vite.config.ts`: extra `server.allowedHosts` (the tailnet name), inherited by preview, comma-separated; unset adds none |
 | `MyTeams__sleeper` | The API's `MyTeams:sleeper` (the My Teams Sleeper identity) |
+| `LEAGUE_IDS_SLEEPER`, `LEAGUE_IDS_ESPN` | The API's `Leagues:sleeper` and `Leagues:espn`, comma-separated. A non-empty value replaces that provider's whole appsettings list (`Leagues__sleeper__0` keys would merge with it by index); empty keeps the appsettings list |
 
 Deploy refuses to run when the file is missing or has a line with an unknown key. It writes every
 non-empty value into both job files as an environment variable; an empty value leaves it unset.

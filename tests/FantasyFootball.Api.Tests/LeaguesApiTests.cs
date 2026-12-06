@@ -34,6 +34,36 @@ public class LeaguesApiTests
     }
 
     [Fact]
+    public async Task GetLeagues_host_league_ids_replace_the_configured_list_of_that_provider()
+    {
+        using var baseFactory = new ApiTestFactory();
+        using var factory = baseFactory.WithWebHostBuilder(b =>
+            b.ConfigureAppConfiguration(
+                (_, cfg) =>
+                    cfg.AddInMemoryCollection(
+                        new Dictionary<string, string?>
+                        {
+                            ["Leagues:sleeper:0"] = "J1",
+                            ["Leagues:sleeper:1"] = "J2",
+                            ["Leagues:sleeper:2"] = "J3",
+                            ["Leagues:espn:0"] = "JE1",
+                            ["LEAGUE_IDS_SLEEPER"] = "H1, H2",
+                        }
+                    )
+            )
+        );
+        var client = factory.CreateClient();
+
+        var leagues = await client.GetFromJsonAsync<List<ConfiguredLeagueDto>>("/api/leagues");
+
+        Assert.NotNull(leagues);
+        Assert.Equal(
+            ["espn:JE1", "sleeper:H1", "sleeper:H2"],
+            leagues.Select(l => $"{l.Provider}:{l.LeagueId}").Order()
+        );
+    }
+
+    [Fact]
     public async Task GetLeagues_returns_configured_set_enriched()
     {
         var (baseFactory, factory) = FactoryWithLeagues();
