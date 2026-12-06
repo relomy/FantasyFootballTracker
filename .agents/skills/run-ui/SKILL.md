@@ -1,6 +1,6 @@
 ---
 name: run-ui
-description: Run the web UI in a real browser. Use to check a UI change before merging (`npm run e2e`, mock data, no credentials) or to capture screenshots and before/after shots.
+description: Run the web UI in a real browser. Use to check a UI change before merging (`npm run e2e`, mock data, no credentials), capture screenshots, or add the required Screenshots section to a UI PR (`npm run pr:screens`).
 ---
 
 # Run the UI: browser checks and screenshots

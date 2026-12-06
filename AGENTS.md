@@ -30,19 +30,6 @@ To deploy, or before touching the primary clone that launchd serves, read `docs/
 
 Keep maintained text files within the shared token budget; see `docs/TESTING.md#token-budget` for the policy and checks.
 
-### Browser checks
-
-Before merging a UI PR, also run `npm run e2e` in `web/`: Playwright specs against mock data, no
-credentials or backend. It is not part of `npm run verify` (no CI job; it needs Chromium). See
-`docs/TESTING.md#browser-checks`.
-
-### PR screenshots
-
-A UI PR's body must have a `## Screenshots` section. After the PR exists, run
-`npm run pr:screens -- <pr-number> --edit` in `web/`; it captures mock-data views and publishes
-them to the `pr-screenshots` branch (`gh` needs unsandboxed access). Details in the `run-ui`
-skill.
-
 ### UI screenshots
 
-To run the web UI and capture screenshots, use the `run-ui` skill: `.agents/skills/run-ui/SKILL.md`.
+To run the web UI, run the pre-merge browser checks (`npm run e2e`), capture screenshots, or add screenshots to a UI PR, use the `run-ui` skill: `.agents/skills/run-ui/SKILL.md`.
