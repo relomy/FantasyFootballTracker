@@ -1,6 +1,7 @@
 using System.Net;
 using FantasyFootball.Application.Ownership;
 using FantasyFootball.Infrastructure.Providers.Espn;
+using Microsoft.Extensions.Logging;
 
 namespace FantasyFootball.Infrastructure.Tests;
 
@@ -102,6 +103,35 @@ public sealed class EspnWaiverStatusLookupTests : IDisposable
 
         Assert.False(statuses.ContainsKey("c-twice"));
         Assert.True(statuses.ContainsKey("c1003"));
+    }
+
+    [Fact]
+    public async Task A_read_learns_nothing_into_the_crosswalk()
+    {
+        _fixture.ServeKona("L1", EspnPlayerPoolFixture.Kona);
+
+        // c1006 and c-twice map by high-confidence name matches, which a roster read would learn.
+        await Lookup().GetAsync("L1", ["c1006"]);
+
+        Assert.Equal(0, _fixture.Crosswalk.LearnCalls);
+    }
+
+    [Fact]
+    public async Task A_read_logs_one_information_summary_and_each_mapping_at_debug()
+    {
+        _fixture.ServeKona("L1", EspnPlayerPoolFixture.Kona);
+
+        await Lookup().GetAsync("L1", ["c1001"]);
+
+        var summary = Assert.Single(_fixture.PoolLog.Entries);
+        Assert.Equal(LogLevel.Information, summary.Level);
+        Assert.Contains(
+            "9 entries: 6 mapped by id, 2 by name, 1 unmapped, 1 player claimed twice",
+            summary.Message,
+            StringComparison.Ordinal
+        );
+        Assert.NotEmpty(_fixture.MapperLog.Entries);
+        Assert.All(_fixture.MapperLog.Entries, e => Assert.Equal(LogLevel.Debug, e.Level));
     }
 
     [Theory]

@@ -404,6 +404,12 @@ public sealed partial class EspnProviderTests
                 : new EspnMapping(null, EspnMappingOutcome.Unmapped);
             return Task.FromResult(mapping);
         }
+
+        public Task<EspnMapping> Map(
+            EspnPlayerRef reference,
+            EspnMappingMode mode,
+            CancellationToken ct = default
+        ) => Map(reference, ct);
     }
 
     private sealed class FakeEspnClient : IEspnClient

@@ -85,7 +85,7 @@ public sealed class EspnPlayerPool(
             var entries = await client
                 .GetFreeAgentsAndWaiversAsync(_season, leagueId, ct)
                 .ConfigureAwait(false);
-            return await MapAsync(entries, ct).ConfigureAwait(false);
+            return await MapAsync(leagueId, entries, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -95,23 +95,42 @@ public sealed class EspnPlayerPool(
         }
     }
 
-    // A player two entries map to is dropped: one of the two maps is wrong, and either status
-    // could be the wrong one.
+    // Read-only and quiet: the mapper learns nothing and logs each entry at Debug; one summary
+    // line per read. A player two entries map to is dropped: one of the two maps is wrong, and
+    // either status could be the wrong one.
     private async Task<Dictionary<string, EspnPoolPlayer>> MapAsync(
+        string leagueId,
         IReadOnlyList<EspnPoolPlayer> entries,
         CancellationToken ct
     )
     {
         var byPlayer = new Dictionary<string, EspnPoolPlayer>(StringComparer.Ordinal);
         var claimedTwice = new HashSet<string>(StringComparer.Ordinal);
+        var outcomes = new Dictionary<EspnMappingOutcome, int>();
         foreach (var entry in entries)
         {
-            var mapping = await mapper.Map(ReferenceOf(entry), ct).ConfigureAwait(false);
+            var mapping = await mapper
+                .Map(ReferenceOf(entry), EspnMappingMode.Lookup, ct)
+                .ConfigureAwait(false);
+            outcomes[mapping.Outcome] = outcomes.GetValueOrDefault(mapping.Outcome) + 1;
             if (mapping.Player is { } player && !byPlayer.TryAdd(player.PlayerId, entry))
                 claimedTwice.Add(player.PlayerId);
         }
         foreach (var playerId in claimedTwice)
             byPlayer.Remove(playerId);
+
+        logger.LogInformation(
+            "ESPN league {LeagueId} free agents and waivers, {Entries} entries: {ById} mapped by id, "
+                + "{ByName} by name, {Unmapped} unmapped, {ClaimedTwice} player claimed twice",
+            leagueId,
+            entries.Count,
+            outcomes.GetValueOrDefault(EspnMappingOutcome.CrosswalkHit),
+            outcomes.GetValueOrDefault(EspnMappingOutcome.FallbackHit),
+            entries.Count
+                - outcomes.GetValueOrDefault(EspnMappingOutcome.CrosswalkHit)
+                - outcomes.GetValueOrDefault(EspnMappingOutcome.FallbackHit),
+            claimedTwice.Count
+        );
         return byPlayer;
     }
 

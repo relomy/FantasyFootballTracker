@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Ownership;
 using FantasyFootball.Infrastructure.Providers.Espn;
 using Microsoft.AspNetCore.Hosting;
@@ -146,17 +147,21 @@ public sealed class OwnershipEspnWaiverStatusApiTests
     }
 
     [Fact]
-    public async Task A_player_without_an_espn_id_takes_espns_status_by_name()
+    public async Task A_player_without_an_espn_id_takes_espns_status_by_name_without_learning_it()
     {
-        var (_, byLeague) = await GetAsync(
-            "k3",
-            f => f.EspnPoolEntries.Add(Entry(333, "WAIVERS", ClearsAtMs))
-        );
+        await using var baseFactory = EspnFactory();
+        baseFactory.EspnPoolEntries.Add(Entry(333, "WAIVERS", ClearsAtMs));
+        await using var factory = WithLeagues(baseFactory);
+
+        var (_, byLeague) = await ReadAsync(factory, "k3");
 
         Assert.Equal(
             """{"state":"onWaivers","waiverClearsAt":"2026-12-09T08:00:00+00:00"}""",
             byLeague["E1"]
         );
+        // The read-only lookup leaves the crosswalk store as it found it.
+        var crosswalk = factory.Services.GetRequiredService<IPlayerIdCrosswalk>();
+        Assert.Null(crosswalk.MapEspnToInternal("333"));
     }
 
     [Fact]

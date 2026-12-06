@@ -10,7 +10,6 @@ using FantasyFootball.Infrastructure.Configuration;
 using FantasyFootball.Infrastructure.Providers.Espn;
 using FantasyFootball.Infrastructure.Tests.Http;
 using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
 namespace FantasyFootball.Infrastructure.Tests;
@@ -57,6 +56,13 @@ internal sealed class EspnPlayerPoolFixture : IDisposable
     /// <summary>The process-wide pool cache, shared by every pool this fixture creates.</summary>
     public EspnPlayerPoolCache PoolCache { get; }
 
+    /// <summary>The crosswalk every pool maps through; it counts learn attempts.</summary>
+    public CanonicalCrosswalk Crosswalk { get; } = new();
+
+    public RecordingLogger<EspnPlayerPool> PoolLog { get; } = new();
+
+    public RecordingLogger<EspnPlayerMapper> MapperLog { get; } = new();
+
     public static string KonaPath(string leagueId) =>
         $"apis/v3/games/ffl/seasons/{Season}/segments/0/leagues/{leagueId}?view=kona_player_info";
 
@@ -98,13 +104,9 @@ internal sealed class EspnPlayerPoolFixture : IDisposable
                     Swid = "",
                 }
             ),
-            new EspnPlayerMapper(
-                new CanonicalCrosswalk(),
-                new CanonicalResolver(),
-                NullLogger<EspnPlayerMapper>.Instance
-            ),
+            new EspnPlayerMapper(Crosswalk, new CanonicalResolver(), MapperLog),
             PoolCache,
-            NullLogger<EspnPlayerPool>.Instance
+            PoolLog
         );
 
     public static IOptions<LeaguesOptions> Leagues(params string[] espnLeagueIds)
@@ -159,8 +161,12 @@ internal sealed class EspnPlayerPoolFixture : IDisposable
         public string GetDataDirectory() => dir;
     }
 
-    private sealed class CanonicalCrosswalk : IPlayerIdCrosswalk
+    internal sealed class CanonicalCrosswalk : IPlayerIdCrosswalk
     {
+        private int _learnCalls;
+
+        public int LearnCalls => _learnCalls;
+
         private static readonly Dictionary<string, string> ByEspnId = new()
         {
             ["1001"] = "c1001",
@@ -178,7 +184,11 @@ internal sealed class EspnPlayerPoolFixture : IDisposable
         public IReadOnlyList<string> MapEspnToInternal(IEnumerable<string> espnPlayerIds) =>
             espnPlayerIds.Select(MapEspnToInternal).OfType<string>().ToList();
 
-        public bool TryLearnEspnToInternal(string espnPlayerId, string internalId) => false;
+        public bool TryLearnEspnToInternal(string espnPlayerId, string internalId)
+        {
+            Interlocked.Increment(ref _learnCalls);
+            return true;
+        }
     }
 
     private sealed class CanonicalResolver : IPlayerResolver

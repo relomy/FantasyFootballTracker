@@ -332,6 +332,12 @@ public sealed class EspnCancellationTests : IDisposable
     {
         public Task<EspnMapping> Map(EspnPlayerRef reference, CancellationToken ct = default) =>
             Task.FromResult(new EspnMapping(null, EspnMappingOutcome.Unmapped));
+
+        public Task<EspnMapping> Map(
+            EspnPlayerRef reference,
+            EspnMappingMode mode,
+            CancellationToken ct = default
+        ) => Map(reference, ct);
     }
 
     private sealed class EmptyCrosswalk : IPlayerIdCrosswalk
