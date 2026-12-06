@@ -15,7 +15,7 @@ export function TeamPicker({
   onChange: (teamId: string) => void;
 }) {
   return (
-    <div className="relative flex max-w-full items-center gap-2 rounded-lg border border-border bg-card py-1 pl-3 pr-2 text-sm focus-within:ring-2 focus-within:ring-ring">
+    <div className="relative flex max-w-full items-center gap-2 rounded-lg border border-border bg-card py-1 pl-3 pr-2 text-sm focus-within:ring-2 focus-within:ring-ring pointer-coarse:py-0">
       <label
         htmlFor="viewing-as"
         className="shrink-0 text-xs text-muted-foreground"

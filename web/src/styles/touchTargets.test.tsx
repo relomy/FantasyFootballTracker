@@ -1,7 +1,8 @@
 // Touch targets (#162; docs/design-system.md "Touch targets"). jsdom has no layout, so this pins
 // the coarse-pointer rule in tailwind.css and checks each shared primitive renders an element the
 // rule's selectors reach. Rendered sizes are checked in a browser; see the design-system doc.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { assert, beforeEach, describe, expect, it, vi } from "vitest";
@@ -57,8 +58,46 @@ function ruleWith(marker: string): { selector: string; body: string } {
 const hitBox = ruleWith("&::after");
 const field = ruleWith("min-height: 44px;");
 
-const reached = (el: Element) =>
-  el.matches(hitBox.selector) || el.matches(field.selector);
+// A class that clips the element's own overflow, and with it the ::after hit box. Variants that
+// target children, such as SelectTrigger's `[&>span]:line-clamp-1`, are not the element's own.
+const CLIPPING =
+  /(?:^|\s)(?:[\w-]+:)*(truncate|overflow-(?!visible\b)[\w-]+|line-clamp-[\w-]+)(?=\s|$)/;
+
+/** Reached by the hit-box rule, with no class that would clip the hit box. */
+function expectHitBox(el: Element) {
+  expect(el.matches(hitBox.selector)).toBe(true);
+  expect(el.getAttribute("class") ?? "").not.toMatch(CLIPPING);
+}
+
+/** The attribute text of each opening JSX tag named `tag`, braces and quotes balanced. */
+function openingTags(source: string, tag: string): string[] {
+  const out: string[] = [];
+  for (const m of source.matchAll(new RegExp(`<${tag}(?=[\\s>])`, "g"))) {
+    let depth = 0;
+    let quote = "";
+    let i = m.index + m[0].length;
+    for (; i < source.length; i++) {
+      const c = source[i];
+      if (quote) {
+        if (c === quote) quote = "";
+      } else if (c === '"' || c === "'" || c === "`") quote = c;
+      else if (c === "{") depth++;
+      else if (c === "}") depth--;
+      else if (c === ">" && depth === 0) break;
+    }
+    out.push(source.slice(m.index, i));
+  }
+  return out;
+}
+
+/** Every non-test .tsx file under src/. */
+function sourceFiles(dir = "src"): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const path = join(dir, e.name);
+    if (e.isDirectory()) return sourceFiles(path);
+    return e.name.endsWith(".tsx") && !e.name.includes(".test.") ? [path] : [];
+  });
+}
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -84,6 +123,26 @@ describe("coarse-pointer touch-target rule", () => {
     expect(field.body).toMatch(/min-height: 44px;/);
   });
 
+  it("no interactive tag in src/ carries a class that clips its hit box", () => {
+    const offenders = sourceFiles().flatMap((file) => {
+      const source = readFileSync(file, "utf8");
+      return ["a", "button", "Button", "Link", "NavLink"]
+        .flatMap((tag) => openingTags(source, tag))
+        .filter((t) => CLIPPING.test(t.replace(/[{}"'`]/g, " ")))
+        .map((t) => `${file}: ${t.replace(/\s+/g, " ").slice(0, 120)}`);
+    });
+    expect(offenders).toEqual([]);
+  });
+
+  it("the clipping check sees a clipping class on a link", () => {
+    const [tag] = openingTags(
+      '<Link to={x} className="min-w-0 truncate font-medium">',
+      "Link",
+    );
+    assert.isDefined(tag);
+    expect(CLIPPING.test(tag.replace(/[{}"'`]/g, " "))).toBe(true);
+  });
+
   it("leaves links inside running text alone", () => {
     render(
       <p>
@@ -99,7 +158,7 @@ describe("shared primitives are reached by the touch-target rule", () => {
     "Button size %s",
     (size) => {
       render(<Button size={size}>Go</Button>);
-      expect(screen.getByRole("button").matches(hitBox.selector)).toBe(true);
+      expectHitBox(screen.getByRole("button"));
     },
   );
 
@@ -109,7 +168,7 @@ describe("shared primitives are reached by the touch-target rule", () => {
         <a href="/x">Go</a>
       </Button>,
     );
-    expect(screen.getByRole("link").matches(hitBox.selector)).toBe(true);
+    expectHitBox(screen.getByRole("link"));
   });
 
   it("Input", () => {
@@ -125,7 +184,7 @@ describe("shared primitives are reached by the touch-target rule", () => {
         </SelectTrigger>
       </Select>,
     );
-    expect(screen.getByRole("combobox").matches(hitBox.selector)).toBe(true);
+    expectHitBox(screen.getByRole("combobox"));
   });
 
   it("TeamPicker's native select", () => {
@@ -137,7 +196,7 @@ describe("shared primitives are reached by the touch-target rule", () => {
     render(<ThemeToggle />);
     const radios = screen.getAllByRole("radio");
     expect(radios).toHaveLength(3);
-    for (const r of radios) expect(reached(r)).toBe(true);
+    for (const r of radios) expectHitBox(r);
   });
 
   it("PrimaryNav links", () => {
@@ -146,8 +205,7 @@ describe("shared primitives are reached by the touch-target rule", () => {
         <PrimaryNav />
       </MemoryRouter>,
     );
-    for (const a of screen.getAllByRole("link"))
-      expect(a.matches(hitBox.selector)).toBe(true);
+    for (const a of screen.getAllByRole("link")) expectHitBox(a);
   });
 
   it("SegmentedControl and LeagueChips buttons", () => {
@@ -170,7 +228,6 @@ describe("shared primitives are reached by the touch-target rule", () => {
         />
       </>,
     );
-    for (const b of screen.getAllByRole("button"))
-      expect(b.matches(hitBox.selector)).toBe(true);
+    for (const b of screen.getAllByRole("button")) expectHitBox(b);
   });
 });

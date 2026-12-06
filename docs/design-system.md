@@ -125,8 +125,10 @@ at least 44x44px. A mouse or trackpad (fine pointer) sees no change. One rule in
 
 Keep the rule working:
 
-- Don't put `overflow-hidden` or `truncate` on a control under 44px, and don't
-  give it its own `after:` content. Either one cancels the hit box.
+- Don't put `overflow-hidden`, `truncate` or `line-clamp-*` on a control, and
+  don't give it its own `after:` content. Either one cancels the hit box. Truncate
+  an inner `<span>` instead; `touchTargets.test.tsx` fails when a link or button
+  in `src/` carries one of these classes.
 - A scroll container (`overflow-x-auto`) clips the hit boxes of its children.
   Give it enough padding on touch, as `LeaguePills` does.
 - Where neighbours sit closer than 44px, add `pointer-coarse:` spacing (e.g.
