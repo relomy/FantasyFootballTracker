@@ -24,11 +24,10 @@ public class PlayersCatalogDisposalTests
         return services.BuildServiceProvider();
     }
 
-    // The concrete type and its interface alias are one instance, so the container must dispose it
-    // once; a second disposal would be harmless to SemaphoreSlim but proves the alias is not
-    // tracked as a separate owner (the factory-registered alias is never disposed by the container).
+    // The interface alias resolves the container-owned singleton, so disposing the container
+    // releases the catalog's gate; nothing else needs to own its disposal.
     [Fact]
-    public async Task Disposing_the_provider_disposes_the_catalog_once()
+    public async Task Disposing_the_provider_disposes_the_shared_catalog()
     {
         var provider = BuildProviderLikeProgramCs();
         var catalog = provider.GetRequiredService<SleeperPlayersCatalog>();
