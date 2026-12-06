@@ -123,7 +123,8 @@ every **Game lock**.
 only be claimed, not added, until its next one: **On waivers**, even on a **Free-agent day**. A
 player whose team had a bye has no game to lock them. When no source can tell whether the game
 has kicked off, the player is never **Free agent**: on a **Free-agent day** they are **Unknown**
-(**Waiver status unavailable**).
+(**Waiver status unavailable**). A kickoff time ESPN's schedule gives, once passed, counts as
+kicked off even while Sleeper still reads the game as not started.
 
 **Waiver status unavailable** — the player is absent from a complete roster, but whether they are a
 **Free agent** or **On waivers** cannot be determined.
