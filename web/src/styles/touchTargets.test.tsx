@@ -202,7 +202,8 @@ describe("shared primitives are reached by the touch-target rule", () => {
   it("ThemeToggle options", () => {
     render(<ThemeToggle />);
     const radios = screen.getAllByRole("radio");
-    expect(radios).toHaveLength(3);
+    // Light, System, Dark, then the dark palette: Forest, Mocha.
+    expect(radios).toHaveLength(5);
     for (const r of radios) expectHitBox(r);
   });
 
