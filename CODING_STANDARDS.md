@@ -1,7 +1,7 @@
 # Coding standards
 
 Judgement-call rules for reviewing a diff. Report each breach as a finding that names the rule.
-Tooling (`.editorconfig`, `Directory.Build.props`, eslint, Prettier, CSharpier, the verify
+Tooling (`.editorconfig`, `Directory.Build.props`, oxlint, Prettier, CSharpier, the verify
 scripts, the token budget) enforces the mechanical rules; anything a fixed pattern can check
 belongs in a check, not here. Each rule cites its source: a PR, an ADR or a repo doc.
 
