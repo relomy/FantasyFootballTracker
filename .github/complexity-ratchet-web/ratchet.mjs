@@ -3,8 +3,12 @@
 // better (complexity <= 10); changed existing code cannot become more complex than it was
 // at the merge-base. Mirrors .github/ComplexityRatchet (the C# backend ratchet), but is much
 // lighter: oxlint's 'complexity' rule is purely syntactic, so files are linted straight from
-// `git show` output — no worktree checkout or npm install per revision needed.
+// `git show` output (base) and the working tree (head), with no worktree checkout or npm
+// install per revision. Like the backend ratchet, head is the working tree, staged, unstaged
+// and untracked files included, so `npm run verify` before committing answers as CI will.
+// `--head <rev>` compares a committed revision instead.
 import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { evaluate, keyChangedBlocks } from './comparer.mjs'
 import { measureFiles } from './oxlint-adapter.mjs'
@@ -44,11 +48,52 @@ function gitShow(repoRoot, revision, filePath) {
   }
 }
 
-/** Blocks of every changed file that exists at `revision`, keyed by repo-relative path. */
-function measureRevision(repoRoot, webDir, revision, changedFiles) {
+/** The file's bytes in the working tree, or null when it is not there (deleted). Other errors
+ * (permissions, a directory in the way) propagate rather than pass as a deletion. */
+function readWorkingTree(repoRoot, filePath) {
+  try {
+    return readFileSync(path.join(repoRoot, filePath))
+  } catch (err) {
+    if (err.code === 'ENOENT') return null
+    throw err
+  }
+}
+
+const sourcePathspec = ['web/**/*.ts', 'web/**/*.tsx']
+
+/** Output lines of a git command run in `repoRoot`. */
+function gitLines(repoRoot, ...args) {
+  return run('git', args, { cwd: repoRoot }).split('\n')
+}
+
+/**
+ * How head is read, chosen once. Without `--head` it is the working tree: tracked files that
+ * differ from base (staged or not) plus new untracked, non-ignored files. With `--head <rev>`
+ * it is that committed revision.
+ */
+function headStrategy(repoRoot, base, headArg) {
+  if (headArg) {
+    return {
+      label: headArg,
+      listChanged: () => gitLines(repoRoot, 'diff', '--name-only', base, headArg, '--', ...sourcePathspec),
+      readHead: (filePath) => gitShow(repoRoot, headArg, filePath),
+    }
+  }
+  return {
+    label: 'working tree',
+    listChanged: () => [
+      ...gitLines(repoRoot, 'diff', '--name-only', base, '--', ...sourcePathspec),
+      ...gitLines(repoRoot, 'ls-files', '--others', '--exclude-standard', '--', ...sourcePathspec),
+    ],
+    readHead: (filePath) => readWorkingTree(repoRoot, filePath),
+  }
+}
+
+/** Blocks of every changed file `readFile` can supply, keyed by repo-relative path. */
+function measureSide(webDir, readFile, changedFiles) {
   const sources = new Map()
   for (const relativePath of changedFiles) {
-    const bytes = gitShow(repoRoot, revision, relativePath)
+    const bytes = readFile(relativePath)
     if (bytes !== null) {
       sources.set(relativePath, bytes)
     }
@@ -56,10 +101,10 @@ function measureRevision(repoRoot, webDir, revision, changedFiles) {
   return measureFiles(webDir, sources)
 }
 
-function buildComplexityMaps(repoRoot, webDir, base, head, changedFiles) {
+function buildComplexityMaps(webDir, readBase, readHead, changedFiles) {
   const maps = { base: {}, head: {} }
-  const baseBlocks = measureRevision(repoRoot, webDir, base, changedFiles)
-  const headBlocks = measureRevision(repoRoot, webDir, head, changedFiles)
+  const baseBlocks = measureSide(webDir, readBase, changedFiles)
+  const headBlocks = measureSide(webDir, readHead, changedFiles)
 
   for (const relativePath of changedFiles) {
     // oxlint names every anonymous function alike, so keyChangedBlocks pairs unchanged blocks
@@ -83,21 +128,14 @@ function main() {
   const repoRoot = run('git', ['rev-parse', '--show-toplevel']).trim()
   const webDir = path.join(repoRoot, 'web')
 
-  const head = headArg ?? run('git', ['rev-parse', 'HEAD'], { cwd: repoRoot }).trim()
   const base =
     baseArg ?? run('git', ['merge-base', 'origin/main', 'HEAD'], { cwd: repoRoot }).trim()
-
-  console.log(`Complexity ratchet (web): base=${base} head=${head}`)
-
-  const diffOutput = run(
-    'git',
-    ['diff', '--name-only', base, head, '--', 'web/**/*.ts', 'web/**/*.tsx'],
-    { cwd: repoRoot }
-  )
-  const changedFiles = diffOutput
-    .split('\n')
+  const { label, listChanged, readHead } = headStrategy(repoRoot, base, headArg)
+  const changedFiles = [...new Set(listChanged())]
     .map((f) => f.trim())
     .filter((f) => f.length > 0 && f.startsWith(sourceRoot) && !f.startsWith(fixtureRoot))
+
+  console.log(`Complexity ratchet (web): base=${base} head=${label}`)
 
   if (changedFiles.length === 0) {
     console.log('No changed TS/TSX files under web/. Ratchet passes.')
@@ -111,7 +149,8 @@ function main() {
 
   let maps
   try {
-    maps = buildComplexityMaps(repoRoot, webDir, base, head, changedFiles)
+    const readBase = (filePath) => gitShow(repoRoot, base, filePath)
+    maps = buildComplexityMaps(webDir, readBase, readHead, changedFiles)
   } catch (err) {
     console.log(`Complexity ratchet FAILED: could not measure changed files: ${err.message}`)
     console.log('::error::complexity ratchet (web) could not measure changed files; see log above')
