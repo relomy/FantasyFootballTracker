@@ -24,6 +24,11 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
         StringComparer.OrdinalIgnoreCase
     );
 
+    // internal → ESPN id, the same crosswalk inverted; a Sleeper player has one espn_id (rebuilt with snapshot)
+    private readonly ConcurrentDictionary<string, string> _internalToEspn = new(
+        StringComparer.Ordinal
+    );
+
     // store handles disk/network mechanics
     private readonly SleeperPlayersStore _store;
 
@@ -147,6 +152,18 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
         return false;
     }
 
+    /// <summary>Try to map a canonical internal id to the ESPN id the Sleeper payload gives it.</summary>
+    public bool TryMapInternalToEspn(string internalId, out string espnId)
+    {
+        if (_internalToEspn.TryGetValue(internalId, out var id))
+        {
+            espnId = id;
+            return true;
+        }
+        espnId = string.Empty;
+        return false;
+    }
+
     // ------------ internal mechanics ------------
     // *UnderGateAsync methods require the caller to hold _gate; they never take it, because
     // SemaphoreSlim is not reentrant (#110).
@@ -228,10 +245,17 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
         _snapshot = snapshot;
         _index = index;
 
+        RebuildEspnCrosswalk(espnMap);
+    }
+
+    private void RebuildEspnCrosswalk(Dictionary<string, string> espnMap)
+    {
         _espnToInternal.Clear();
+        _internalToEspn.Clear();
         foreach (var kv in espnMap)
         {
             _espnToInternal.TryAdd(kv.Key, kv.Value);
+            _internalToEspn.TryAdd(kv.Value, kv.Key);
         }
     }
 }

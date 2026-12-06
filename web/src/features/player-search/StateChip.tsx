@@ -1,14 +1,22 @@
 import { LeagueDot } from "@/components/LeagueTag";
 import { WaiverTag } from "@/components/WaiverTag";
 import type { LeagueMeta } from "@/lib/leagueMeta";
-import { LEAGUE_STATE, type LeagueState } from "@/lib/ownershipStates";
+import { LEAGUE_STATE, textOf, type LeagueState } from "@/lib/ownershipStates";
 import { compact } from "@/lib/format";
 
 function label(s: LeagueState) {
   const look = LEAGUE_STATE[s.state];
   if (look.shows === "waivers") return <WaiverTag clearsAt={s.clearsAt} />;
   if (look.shows === "team") return s.team ?? look.chip;
-  return look.chip;
+  const { chip, row } = textOf(s);
+  if (chip === look.chip) return chip;
+  // A named Unknown reason: the short chip, with the full reason for hover and screen readers.
+  return (
+    <span title={row}>
+      <span aria-hidden="true">{chip}</span>
+      <span className="sr-only">{row}</span>
+    </span>
+  );
 }
 
 /** One league's state for a player: coloured league code plus free agent / waivers / team / you. */

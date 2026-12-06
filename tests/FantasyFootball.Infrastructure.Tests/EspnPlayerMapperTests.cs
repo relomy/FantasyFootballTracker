@@ -283,6 +283,8 @@ public sealed class EspnPlayerMapperTests
         public IReadOnlyList<string> MapEspnToInternal(IEnumerable<string> espnPlayerIds) =>
             espnPlayerIds.Select(MapEspnToInternal).OfType<string>().ToArray();
 
+        public string? MapInternalToEspn(string internalId) => null;
+
         public bool TryLearnEspnToInternal(string espnPlayerId, string internalId)
         {
             LearnCalls++;

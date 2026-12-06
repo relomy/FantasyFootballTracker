@@ -14,6 +14,12 @@ public interface IPlayerIdCrosswalk
     IReadOnlyList<string> MapEspnToInternal(IEnumerable<string> espnPlayerIds);
 
     /// <summary>
+    /// The ESPN player id the authoritative crosswalk gives a canonical player id, or null when it
+    /// has none. Learned mappings are provisional, so they never answer here.
+    /// </summary>
+    string? MapInternalToEspn(string internalId);
+
+    /// <summary>
     /// Persist a mapping from ESPN player id -> internal player id.
     /// Returns true if a new mapping was added (i.e., it didn’t already exist).
     /// </summary>

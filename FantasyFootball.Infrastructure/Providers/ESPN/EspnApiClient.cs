@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace FantasyFootball.Infrastructure.Providers.Espn;
 
-public sealed class EspnApiClient : IEspnClient
+public sealed partial class EspnApiClient : IEspnClient
 {
     private readonly HttpClient _http;
     private readonly IMemoryCache _cache;

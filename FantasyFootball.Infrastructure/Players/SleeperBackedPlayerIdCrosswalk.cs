@@ -122,6 +122,9 @@ public sealed class SleeperBackedPlayerIdCrosswalk : IPlayerIdCrosswalk
         return result;
     }
 
+    public string? MapInternalToEspn(string internalId) =>
+        _catalog.TryMapInternalToEspn(internalId, out var espnId) ? espnId : null;
+
     public bool TryLearnEspnToInternal(string espnPlayerId, string internalId)
     {
         if (string.IsNullOrWhiteSpace(espnPlayerId) || string.IsNullOrWhiteSpace(internalId))

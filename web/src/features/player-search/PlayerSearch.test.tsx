@@ -387,6 +387,25 @@ describe("Players: detail per-league status", () => {
   });
 });
 
+describe("Players: detail Unknown reason", () => {
+  it("says the waiver status is what is unknown", async () => {
+    mocked.getOwnership.mockResolvedValue(
+      ownership("p2", {
+        L1: {
+          leagueAvailability: {
+            state: "unknown",
+            reason: "waiverStatusUnavailable",
+          },
+        },
+      }),
+    );
+    renderPlayers("/player?playerId=p2");
+    expect(
+      await screen.findByText("Unknown · waiver status"),
+    ).toBeInTheDocument();
+  });
+});
+
 // The "You" chip names the Viewing-as team, not the entry's own ownedByMe flag.
 describe("Players: 'You' follows Viewing as", () => {
   beforeEach(() => {

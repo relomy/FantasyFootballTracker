@@ -17,6 +17,7 @@ using FantasyFootball.Infrastructure.Providers.Espn;
 using FantasyFootball.Infrastructure.Providers.Sleeper;
 using Microsoft.AspNetCore.HttpLogging;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi.Models;
 using Polly;
@@ -158,8 +159,11 @@ builder.Services.AddSingleton<TrendingPlayersService>(sp => new TrendingPlayersS
 // Cross-league roster snapshot, shared by both ownership readers.
 builder.Services.AddTransient<ILeagueRosterSnapshots, LeagueRosterSnapshots>();
 
-// Until a provider reports waiver status, every player off a complete roster is a Free agent.
-builder.Services.AddSingleton<IWaiverStatusLookup, FreeAgentWaiverStatusLookup>();
+// Each provider's waiver status lookup (ESPN's when enabled); others keep the Free agent answer.
+builder.Services.AddTransient<IWaiverStatusLookup, WaiverStatusLookupByProvider>();
+
+// "Has this player's NFL game started": ESPN's player pool when enabled, else Unknown.
+builder.Services.TryAddTransient<IGameStartedSignal, NoGameStartedSignal>();
 builder.Services.AddSingleton<ITrendingPlayersService>(
     sp => new OwnershipEnrichingTrendingPlayersService(
         sp.GetRequiredService<TrendingPlayersService>(),

@@ -30,8 +30,47 @@ public interface IWaiverStatusLookup
 }
 
 /// <summary>
-/// The lookup until a provider reports waiver status: every player absent from a complete
-/// roster is a Free agent, as before waiver status existed.
+/// One provider's waiver status lookup, chosen by <see cref="Provider"/> (case-insensitive).
+/// Same contract as <see cref="IWaiverStatusLookup"/>: no answer for a player means Unknown.
+/// </summary>
+public interface IProviderWaiverStatusLookup
+{
+    string Provider { get; }
+
+    Task<IReadOnlyDictionary<string, WaiverStatus>> GetAsync(
+        string leagueId,
+        IReadOnlyCollection<string> playerIds,
+        CancellationToken ct = default
+    );
+}
+
+/// <summary>
+/// Hands each league to its provider's lookup. A provider without one keeps the
+/// <see cref="FreeAgentWaiverStatusLookup"/> answer until it reports waiver status (#172).
+/// </summary>
+public sealed class WaiverStatusLookupByProvider(IEnumerable<IProviderWaiverStatusLookup> lookups)
+    : IWaiverStatusLookup
+{
+    private readonly IReadOnlyList<IProviderWaiverStatusLookup> _lookups = lookups.ToList();
+    private readonly FreeAgentWaiverStatusLookup _fallback = new();
+
+    public Task<IReadOnlyDictionary<string, WaiverStatus>> GetAsync(
+        string provider,
+        string leagueId,
+        IReadOnlyCollection<string> playerIds,
+        CancellationToken ct = default
+    ) =>
+        _lookups.FirstOrDefault(l =>
+            string.Equals(l.Provider, provider.Trim(), StringComparison.OrdinalIgnoreCase)
+        )
+            is { } lookup
+            ? lookup.GetAsync(leagueId, playerIds, ct)
+            : _fallback.GetAsync(provider, leagueId, playerIds, ct);
+}
+
+/// <summary>
+/// The lookup for a provider that does not report waiver status yet: every player absent from a
+/// complete roster is a Free agent, as before waiver status existed.
 /// </summary>
 public sealed class FreeAgentWaiverStatusLookup : IWaiverStatusLookup
 {

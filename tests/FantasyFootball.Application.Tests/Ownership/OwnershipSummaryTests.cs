@@ -20,7 +20,10 @@ public sealed class OwnershipSummaryTests
         OwnershipHeadline expected
     )
     {
-        Assert.Equal(expected, OwnershipSummary.Derive(owned, checkedLeagues, unavailable));
+        Assert.Equal(
+            expected,
+            OwnershipSummary.Derive(owned, checkedLeagues, unavailable, noRosterSlotLeagues: 0)
+        );
     }
 
     [Theory]
@@ -50,11 +53,21 @@ public sealed class OwnershipSummaryTests
         // Owned in all checked leagues, but one league could not be checked -> not a full "Owned".
         Assert.Equal(
             OwnershipHeadline.OwnedInSome,
-            OwnershipSummary.Derive(ownedLeagues: 2, checkedLeagues: 2, unavailableLeagues: 1)
+            OwnershipSummary.Derive(
+                ownedLeagues: 2,
+                checkedLeagues: 2,
+                unavailableLeagues: 1,
+                noRosterSlotLeagues: 0
+            )
         );
         Assert.Equal(
             OwnershipHeadline.Owned,
-            OwnershipSummary.Derive(ownedLeagues: 2, checkedLeagues: 2, unavailableLeagues: 0)
+            OwnershipSummary.Derive(
+                ownedLeagues: 2,
+                checkedLeagues: 2,
+                unavailableLeagues: 0,
+                noRosterSlotLeagues: 0
+            )
         );
     }
 
@@ -67,7 +80,8 @@ public sealed class OwnershipSummaryTests
             unavailableLeagues: 2,
             ownedIn: [],
             availableIn: [],
-            asOfUtc: null
+            asOfUtc: null,
+            noRosterSlotLeagues: 0
         );
 
         Assert.Equal(OwnershipHeadline.Unknown, summary.Headline);
@@ -90,7 +104,8 @@ public sealed class OwnershipSummaryTests
             unavailableLeagues: 1,
             ownedIn: ownedIn,
             availableIn: availableIn,
-            asOfUtc: asOf
+            asOfUtc: asOf,
+            noRosterSlotLeagues: 0
         );
 
         Assert.Equal(OwnershipHeadline.OwnedInSome, summary.Headline);

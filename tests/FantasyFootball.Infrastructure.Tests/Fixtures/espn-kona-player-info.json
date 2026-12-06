@@ -1,0 +1,63 @@
+{
+  "players": [
+    {
+      "id": 1001,
+      "onTeamId": 0,
+      "status": "WAIVERS",
+      "waiverProcessDate": 1796803200000,
+      "lineupLocked": true,
+      "rosterLocked": true,
+      "tradeLocked": false,
+      "draftAuctionValue": 0,
+      "keeperValue": 0,
+      "keeperValueFuture": 0,
+      "droppedByEliminatedTeam": false,
+      "player": { "id": 1001, "fullName": "Waiver Claimonly", "defaultPositionId": 3, "proTeamId": 14 }
+    },
+    {
+      "id": 1002,
+      "onTeamId": 0,
+      "status": "WAIVERS",
+      "lineupLocked": false,
+      "rosterLocked": false,
+      "tradeLocked": false,
+      "player": { "id": 1002, "fullName": "Undated Waiver", "defaultPositionId": 2, "proTeamId": 26 }
+    },
+    {
+      "id": 1003,
+      "onTeamId": 0,
+      "status": "FREEAGENT",
+      "lineupLocked": false,
+      "rosterLocked": false,
+      "tradeLocked": false,
+      "player": { "id": 1003, "fullName": "Free Addnow", "defaultPositionId": 4, "proTeamId": 8 }
+    },
+    {
+      "id": 1004,
+      "onTeamId": 3,
+      "status": "ONTEAM",
+      "lineupLocked": false,
+      "rosterLocked": false,
+      "tradeLocked": false,
+      "player": { "id": 1004, "fullName": "Rostered Elsewhere", "defaultPositionId": 1, "proTeamId": 8 }
+    },
+    {
+      "id": 1005,
+      "onTeamId": 0,
+      "status": "FREEAGENT",
+      "lineupLocked": true,
+      "rosterLocked": false,
+      "tradeLocked": false,
+      "player": { "id": 1005, "fullName": "Split Flags", "defaultPositionId": 3, "proTeamId": 12 }
+    },
+    {
+      "id": -16026,
+      "onTeamId": 0,
+      "status": "FREEAGENT",
+      "lineupLocked": false,
+      "rosterLocked": false,
+      "tradeLocked": false,
+      "player": { "id": -16026, "fullName": "Seahawks D/ST", "defaultPositionId": 16, "proTeamId": 26 }
+    }
+  ]
+}

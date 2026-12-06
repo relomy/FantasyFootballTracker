@@ -19,4 +19,15 @@ public interface IEspnClient
         string leagueId,
         CancellationToken ct
     );
+
+    /// <summary>
+    /// The league's player pool entries for exactly <paramref name="espnPlayerIds"/>, in one
+    /// kona_player_info call. Throws on a non-2xx response or a malformed payload.
+    /// </summary>
+    Task<IReadOnlyList<EspnPoolPlayer>> GetPlayerPoolAsync(
+        int season,
+        string leagueId,
+        IReadOnlyCollection<long> espnPlayerIds,
+        CancellationToken ct
+    );
 }

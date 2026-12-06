@@ -14,6 +14,7 @@ using FantasyFootball.Infrastructure.Providers.Espn;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -34,6 +35,15 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
     /// LeaguesApiTests expects.
     /// </summary>
     public IReadOnlyList<EspnTeamRoster>? EspnRosters { get; set; }
+
+    /// <summary>
+    /// ESPN player pool entries (kona_player_info) served to the real ESPN waiver status lookup,
+    /// which asks for the requested ids only.
+    /// </summary>
+    public List<EspnPoolPlayer> EspnPoolEntries { get; } = [];
+
+    /// <summary>When set, every ESPN player pool read throws it, as a 401 or outage does.</summary>
+    public Exception? EspnPoolFailure { get; set; }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -96,7 +106,18 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
             services.RemoveAll<IProviderResolver>();
             services.AddSingleton<IProviderResolver>(sp => new FakeResolver(
                 SleeperProvider,
-                () => EspnRosters is null ? null : CreateEspnProvider(sp, EspnRosters)
+                () => EspnRosters is null ? null : CreateEspnProvider(sp, this)
+            ));
+            // Serve ESPN waiver status from the fake client rather than the stubbed HTTP one.
+            services.RemoveAll<IProviderWaiverStatusLookup>();
+            services.AddSingleton<IProviderWaiverStatusLookup>(sp => new EspnWaiverStatusLookup(
+                new EspnPlayerPool(
+                    new FakeEspnClient(this),
+                    Options.Create(new EspnOptions { EspnS2 = "", Swid = "" }),
+                    sp.GetRequiredService<IPlayerIdCrosswalk>(),
+                    sp.GetRequiredService<IMemoryCache>(),
+                    NullLogger<EspnPlayerPool>.Instance
+                )
             ));
             services.RemoveAll<ITrendingPlayersService>();
             services.AddSingleton<ITrendingPlayersService>(TrendingService);
@@ -151,12 +172,9 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
             """;
     }
 
-    private static EspnProvider CreateEspnProvider(
-        IServiceProvider sp,
-        IReadOnlyList<EspnTeamRoster> rosters
-    ) =>
+    private static EspnProvider CreateEspnProvider(IServiceProvider sp, ApiTestFactory factory) =>
         new(
-            new FakeEspnClient(rosters),
+            new FakeEspnClient(factory),
             Options.Create(new EspnOptions { EspnS2 = "", Swid = "" }),
             new EspnPlayerMapper(
                 sp.GetRequiredService<IPlayerIdCrosswalk>(),
@@ -197,7 +215,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
         }
     }
 
-    private sealed class FakeEspnClient(IReadOnlyList<EspnTeamRoster> rosters) : IEspnClient
+    private sealed class FakeEspnClient(ApiTestFactory factory) : IEspnClient
     {
         public Task<EspnLeague> GetLeagueAsync(int season, string leagueId, CancellationToken ct) =>
             throw new NotSupportedException();
@@ -206,7 +224,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
             int season,
             string leagueId,
             CancellationToken ct
-        ) => Task.FromResult(rosters);
+        ) => Task.FromResult(factory.EspnRosters ?? []);
 
         public Task<List<EspnTransaction>> GetWaiversAsync(
             int season,
@@ -220,6 +238,18 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
             string leagueId,
             CancellationToken ct
         ) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<EspnPoolPlayer>> GetPlayerPoolAsync(
+            int season,
+            string leagueId,
+            IReadOnlyCollection<long> espnPlayerIds,
+            CancellationToken ct
+        ) =>
+            factory.EspnPoolFailure is { } failure
+                ? Task.FromException<IReadOnlyList<EspnPoolPlayer>>(failure)
+                : Task.FromResult<IReadOnlyList<EspnPoolPlayer>>(
+                    factory.EspnPoolEntries.Where(e => espnPlayerIds.Contains(e.Id)).ToList()
+                );
     }
 
     public sealed class FakeSleeperProvider : IFantasyProvider

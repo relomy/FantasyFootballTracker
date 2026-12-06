@@ -83,6 +83,14 @@ describe("availableInLabel", () => {
   it("is null without ownership data", () => {
     expect(availableInLabel(null)).toBeNull();
   });
+  it("names the cause, never 0 of 0, when no league was counted", () => {
+    expect(availableInLabel({ ...own([], 0), unavailableLeagues: 2 })).toBe(
+      "Availability unknown",
+    );
+    expect(availableInLabel({ ...own([], 0), unavailableLeagues: 0 })).toBe(
+      "No roster slot in your leagues",
+    );
+  });
 });
 
 describe("droppedOnRoster", () => {

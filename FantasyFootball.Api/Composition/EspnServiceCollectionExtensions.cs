@@ -1,5 +1,6 @@
 using System.Net;
 using FantasyFootball.Application.Abstractions;
+using FantasyFootball.Application.Ownership;
 using FantasyFootball.Infrastructure.Configuration;
 using FantasyFootball.Infrastructure.Providers.Espn;
 using Microsoft.Extensions.Options;
@@ -40,6 +41,9 @@ public static class EspnServiceCollectionExtensions
         services.AddTransient<IEspnPlayerMapper, EspnPlayerMapper>(); // ESPN ref -> internal
         services.AddTransient<IFantasyProvider, EspnProvider>(); // the provider
         services.AddTransient<EspnProvider>();
+        services.AddTransient<EspnPlayerPool>(); // kona_player_info, cached 5 min per player
+        services.AddTransient<IProviderWaiverStatusLookup, EspnWaiverStatusLookup>();
+        services.AddTransient<IGameStartedSignal, EspnGameStartedSignal>();
 
         return services;
     }

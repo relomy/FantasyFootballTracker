@@ -305,6 +305,29 @@ public class FileBackedPlayersCatalogTests
         Assert.Equal("high-rank", internalId);
     }
 
+    [Fact]
+    public async Task Internal_ids_map_back_to_their_espn_id_from_the_payload()
+    {
+        var (cat, stub, _, http) = Build(opts: StaleOptions());
+        using var ownedHttp = http;
+        stub.AddJson(
+            "v1/players/nfl",
+            """
+            {
+              "solo": { "full_name":"Solo Player", "position":"WR", "espn_id":"100" },
+              "none": { "full_name":"No Espn", "position":"TE" }
+            }
+            """,
+            HttpStatusCode.OK,
+            etag: "\"tag-reverse\""
+        );
+        await cat.WarmAsync();
+
+        Assert.True(cat.TryMapInternalToEspn("solo", out var espnId));
+        Assert.Equal("100", espnId);
+        Assert.False(cat.TryMapInternalToEspn("none", out _));
+    }
+
     // --- helpers ---
 
     // Writes the default payload and its meta (etag "tag-1") to opts.Directory, as a previous run would.

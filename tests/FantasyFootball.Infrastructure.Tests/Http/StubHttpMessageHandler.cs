@@ -13,6 +13,9 @@ internal sealed class StubHttpMessageHandler : HttpMessageHandler
 
     public List<string> RequestedPaths { get; } = [];
 
+    /// <summary>Each request's <c>X-Fantasy-Filter</c> header, in request order.</summary>
+    public List<string> FantasyFilters { get; } = [];
+
     /// <summary>When set, every response waits for this task, so a test can hold a request in flight.</summary>
     public Task? ResponseGate { get; set; }
 
@@ -57,6 +60,8 @@ internal sealed class StubHttpMessageHandler : HttpMessageHandler
         lock (RequestedPaths)
         {
             RequestedPaths.Add(key);
+            if (request.Headers.TryGetValues("X-Fantasy-Filter", out var filters))
+                FantasyFilters.AddRange(filters);
         }
 
         if (ResponseGate is { } gate)

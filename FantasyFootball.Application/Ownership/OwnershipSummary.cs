@@ -108,7 +108,7 @@ public sealed record OwnershipSummary(
         IReadOnlyList<OwnedLeagueRef> ownedIn,
         IReadOnlyList<AvailableLeagueRef> availableIn,
         DateTimeOffset? asOfUtc,
-        int noRosterSlotLeagues = 0
+        int noRosterSlotLeagues
     ) =>
         new(
             Derive(ownedLeagues, checkedLeagues, unavailableLeagues, noRosterSlotLeagues),
@@ -132,7 +132,7 @@ public sealed record OwnershipSummary(
         int ownedLeagues,
         int checkedLeagues,
         int unavailableLeagues,
-        int noRosterSlotLeagues = 0
+        int noRosterSlotLeagues
     )
     {
         if (checkedLeagues + noRosterSlotLeagues <= 0)
