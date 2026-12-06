@@ -38,6 +38,14 @@ describe("parseArgs", () => {
     expect(() => parseArgs(["0"])).toThrow(/Usage/);
     expect(() => parseArgs(["5", "trending"])).toThrow(/start with "\/"/);
   });
+
+  it("rejects --edit with --dry-run before anything is captured", () => {
+    expect(() => parseArgs(["5", "--edit", "--dry-run"])).toThrow(
+      /cannot be combined/,
+    );
+    expect(parseArgs(["5", "--dry-run"]).dryRun).toBe(true);
+    expect(parseArgs(["5", "--edit"]).edit).toBe(true);
+  });
 });
 
 describe("repoSlug and rawUrl", () => {

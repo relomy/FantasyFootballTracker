@@ -20,6 +20,10 @@ export function parseArgs(argv) {
     throw new Error(
       "Usage: npm run pr:screens -- <pr-number> [/route ...] [--edit] [--dry-run]",
     );
+  if (argv.includes("--edit") && argv.includes("--dry-run"))
+    throw new Error(
+      "--edit and --dry-run cannot be combined: a dry run pushes no images, so the body would link missing files",
+    );
   const bad = routes.find((r) => !r.startsWith("/"));
   if (bad !== undefined)
     throw new Error(`Extra routes start with "/", got "${bad}"`);

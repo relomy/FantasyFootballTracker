@@ -30,6 +30,6 @@ To deploy, or before touching the primary clone that launchd serves, read `docs/
 
 Keep maintained text files within the shared token budget; see `docs/TESTING.md#token-budget` for the policy and checks.
 
-### UI screenshots
+### Web UI
 
-To run the web UI, run the pre-merge browser checks (`npm run e2e`), capture screenshots, or add screenshots to a UI PR, use the `run-ui` skill: `.agents/skills/run-ui/SKILL.md`.
+UI checks, screenshots and PR screenshots: `run-ui` skill (`.agents/skills/run-ui/SKILL.md`).

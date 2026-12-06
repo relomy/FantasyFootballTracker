@@ -2,13 +2,11 @@
 // 390px phone and a 1440px desktop viewport, each in light and dark. Run before merging a UI
 // PR; see docs/TESTING.md "Browser checks".
 import { defineConfig } from "@playwright/test";
-import type { ThemeOptions } from "./e2e/support";
+import { LOCALE, MOCK_PORTS, TIMEZONE, VIEWPORTS } from "./e2e/browser.ts";
+import type { ThemeOptions } from "./e2e/support.ts";
 
-// Not Vite's 5173, so a dev server already running against the real API is never reused.
-const PORT = 5174;
-
-const phone = { width: 390, height: 844 };
-const desktop = { width: 1440, height: 900 };
+const PORT = MOCK_PORTS.e2e;
+const { phone, desktop } = VIEWPORTS;
 
 export default defineConfig<ThemeOptions>({
   testDir: "e2e",
@@ -18,9 +16,8 @@ export default defineConfig<ThemeOptions>({
   reporter: "list",
   use: {
     baseURL: `http://localhost:${PORT}`,
-    // The waiver tag's weekday depends on both.
-    locale: "en-US",
-    timezoneId: "UTC",
+    locale: LOCALE,
+    timezoneId: TIMEZONE,
     trace: "retain-on-failure",
   },
   projects: [

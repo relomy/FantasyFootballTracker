@@ -3,10 +3,12 @@ import type { PluginOption, UserConfig } from "vite";
 import viteConfig from "./vite.config";
 import { MOCK_PLUGIN_NAME } from "./src/mock/plugin";
 
-async function resolveConfig(): Promise<UserConfig> {
+async function resolveConfig(
+  command: "serve" | "build" = "serve",
+): Promise<UserConfig> {
   if (typeof viteConfig !== "function")
     throw new Error("vite.config.ts must export a function");
-  return viteConfig({ command: "serve", mode: "test" });
+  return viteConfig({ command, mode: "test" });
 }
 
 describe("vite config allowed hosts", () => {
@@ -77,5 +79,21 @@ describe("vite config mock-data mode", () => {
     vi.stubEnv("VITE_API_BASE", "http://localhost:5231");
 
     await expect(resolveConfig()).rejects.toThrow(/VITE_API_BASE/);
+  });
+
+  it("fails `vite build` while VITE_USE_MOCK is true, so a mock build cannot be made", async () => {
+    vi.stubEnv("VITE_USE_MOCK", "true");
+    vi.stubEnv("VITE_API_BASE", "");
+
+    await expect(resolveConfig("build")).rejects.toThrow(/vite build/);
+  });
+
+  it("still builds when VITE_USE_MOCK is unset", async () => {
+    vi.stubEnv("VITE_USE_MOCK", undefined);
+    vi.stubEnv("VITE_API_BASE", undefined);
+
+    const config = await resolveConfig("build");
+
+    expect(pluginNames(config)).not.toContain(MOCK_PLUGIN_NAME);
   });
 });

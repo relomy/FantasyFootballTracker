@@ -70,6 +70,9 @@ export function fixturePlayer(id: string): PlayerDetail {
   return found;
 }
 
+/** An injured player who is on waivers in one league: the one the screenshots feature. */
+export const featuredPlayer = fixturePlayer("m-301");
+
 /** Name matches for a query, case-insensitive, at most `limit`. */
 export function suggest(q: string, limit: number): Player[] {
   const needle = q.trim().toLowerCase();

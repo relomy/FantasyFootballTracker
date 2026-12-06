@@ -1,23 +1,47 @@
 // Mock-data mode's API: maps a GET /api/* request to a fixture response. A path with no
 // fixture answers 404 with a problem body naming it, never an empty success.
-import type { ProblemDetails } from "@/types/dtos";
+import type {
+  ConfiguredLeague,
+  League,
+  Player,
+  PlayerDetail,
+  PlayerOwnership,
+  ProblemDetails,
+  Roster,
+  TrendingPlayers,
+  WaiverEntry,
+} from "@/types/dtos";
 import { configuredLeagues, leagueDetail } from "./fixtures/leagues";
 import { ownershipFor } from "./fixtures/ownership";
 import { playerById, suggest } from "./fixtures/players";
 import { rosterFor, waiversFor } from "./fixtures/rosters";
 import { trendingFor } from "./fixtures/trending";
 
-export type MockResponse = { status: number; body: unknown };
+/** The DTO each endpoint answers with: what apiClient.ts reads it as. */
+type Wire = {
+  leagues: ConfiguredLeague[];
+  league: League;
+  roster: Roster;
+  waivers: WaiverEntry[];
+  suggest: Player[];
+  ownership: PlayerOwnership;
+  player: PlayerDetail;
+  trending: TrendingPlayers;
+};
 
-const ok = (body: unknown): MockResponse => ({ status: 200, body });
+export type MockResponse = {
+  status: number;
+  body: Wire[keyof Wire] | ProblemDetails;
+};
+
+const ok = <K extends keyof Wire>(body: Wire[K]): MockResponse => ({
+  status: 200,
+  body,
+});
 
 function problem(status: number, detail: string): MockResponse {
-  const body: ProblemDetails = { title: "Mock API", status, detail };
-  return { status, body };
+  return { status, body: { title: "Mock API", status, detail } };
 }
-
-const found = (body: unknown, what: string): MockResponse =>
-  body === null ? problem(404, `No mock fixture for ${what}`) : ok(body);
 
 /** A positive integer query parameter, or the fallback when absent or invalid. */
 function intParam(q: URLSearchParams, name: string, fallback: number): number {
@@ -30,40 +54,78 @@ type Route = {
   handle: (args: string[], q: URLSearchParams) => MockResponse;
 };
 
+/**
+ * A route answering with the DTO `K` names. The handler returns that DTO, or null when the
+ * fixtures have none (a 404 naming `what`), so a wrong shape fails `tsc`.
+ */
+function endpoint<K extends keyof Wire>(
+  _contract: K,
+  pattern: RegExp,
+  what: (args: string[]) => string,
+  handler: (args: string[], q: URLSearchParams) => Wire[K] | null,
+): Route {
+  return {
+    pattern,
+    handle: (args, q) => {
+      const body = handler(args, q);
+      return body === null
+        ? problem(404, `No mock fixture for ${what(args)}`)
+        : ok<K>(body);
+    },
+  };
+}
+
 // Order matters: /players/suggest before /players/{id}.
 const ROUTES: Route[] = [
-  { pattern: /^\/api\/leagues$/, handle: () => ok(configuredLeagues) },
-  {
-    pattern: /^\/api\/leagues\/([^/]+)\/([^/]+)$/,
-    handle: ([p = "", id = ""]) => found(leagueDetail(p, id), `league ${id}`),
-  },
-  {
-    pattern: /^\/api\/leagues\/([^/]+)\/([^/]+)\/roster$/,
-    handle: ([, id = ""]) => found(rosterFor(id), `roster ${id}`),
-  },
-  {
-    pattern: /^\/api\/leagues\/([^/]+)\/([^/]+)\/waivers$/,
-    handle: ([, id = ""]) => found(waiversFor(id), `waivers ${id}`),
-  },
-  {
-    pattern: /^\/api\/players\/suggest$/,
-    handle: (_, q) => ok(suggest(q.get("q") ?? "", intParam(q, "limit", 10))),
-  },
-  {
-    pattern: /^\/api\/players\/([^/]+)\/ownership$/,
-    handle: ([id = ""]) => found(ownershipFor(id), `ownership ${id}`),
-  },
-  {
-    pattern: /^\/api\/players\/([^/]+)$/,
-    handle: ([id = ""]) => found(playerById(id), `player ${id}`),
-  },
-  {
-    pattern: /^\/api\/trending\/players$/,
-    handle: (_, q) =>
-      ok(
-        trendingFor(intParam(q, "lookbackHours", 24), intParam(q, "limit", 25)),
-      ),
-  },
+  endpoint(
+    "leagues",
+    /^\/api\/leagues$/,
+    () => "leagues",
+    () => [...configuredLeagues],
+  ),
+  endpoint(
+    "league",
+    /^\/api\/leagues\/([^/]+)\/([^/]+)$/,
+    ([, id = ""]) => `league ${id}`,
+    ([p = "", id = ""]) => leagueDetail(p, id),
+  ),
+  endpoint(
+    "roster",
+    /^\/api\/leagues\/([^/]+)\/([^/]+)\/roster$/,
+    ([, id = ""]) => `roster ${id}`,
+    ([, id = ""]) => rosterFor(id),
+  ),
+  endpoint(
+    "waivers",
+    /^\/api\/leagues\/([^/]+)\/([^/]+)\/waivers$/,
+    ([, id = ""]) => `waivers ${id}`,
+    ([, id = ""]) => waiversFor(id),
+  ),
+  endpoint(
+    "suggest",
+    /^\/api\/players\/suggest$/,
+    () => "suggestions",
+    (_, q) => suggest(q.get("q") ?? "", intParam(q, "limit", 10)),
+  ),
+  endpoint(
+    "ownership",
+    /^\/api\/players\/([^/]+)\/ownership$/,
+    ([id = ""]) => `ownership ${id}`,
+    ([id = ""]) => ownershipFor(id),
+  ),
+  endpoint(
+    "player",
+    /^\/api\/players\/([^/]+)$/,
+    ([id = ""]) => `player ${id}`,
+    ([id = ""]) => playerById(id),
+  ),
+  endpoint(
+    "trending",
+    /^\/api\/trending\/players$/,
+    () => "trending",
+    (_, q) =>
+      trendingFor(intParam(q, "lookbackHours", 24), intParam(q, "limit", 25)),
+  ),
 ];
 
 /** The response for one request; `url` is the path plus query, as the browser sent it. */

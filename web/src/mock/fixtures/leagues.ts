@@ -23,6 +23,9 @@ export const configuredLeagues = [
   },
 ] as const satisfies readonly ConfiguredLeague[];
 
+/** The league `/` opens: the owned-by-me team is preselected there. */
+export const [defaultLeague] = configuredLeagues;
+
 export type MockLeagueId = (typeof configuredLeagues)[number]["leagueId"];
 
 /** League details for a configured league; null when it is not configured. */

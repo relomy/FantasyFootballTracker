@@ -6,15 +6,25 @@
 //   --edit     also put the section into the PR body with `gh pr edit` (replacing any earlier one)
 //   --dry-run  capture only: print the files and the Markdown, push nothing
 // Standard set: My team, Market, Players (a search), Player detail; 390px phone and 1440px
-// desktop; light and dark. Extra routes get the same four views. Synthetic mock data only.
+// desktop; light and dark. Extra routes get the same four views (ready once the network is idle
+// and no loading state shows). Synthetic mock data only; pages come from the mock fixtures.
 // Needs `npx playwright install chromium` once, and `gh` for --edit. Never force-pushes.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { expect } from "@playwright/test";
 import { chromium } from "playwright";
-import { MOCK_NOW } from "../src/mock/fixtures/players.ts";
+import {
+  MOCK_PORTS,
+  VIEWPORTS,
+  contextOptions,
+  preparePage,
+  settle,
+} from "../e2e/browser.ts";
+import { defaultLeague } from "../src/mock/fixtures/leagues.ts";
+import { featuredPlayer } from "../src/mock/fixtures/players.ts";
 import { startMockServer } from "./mock-server.mjs";
 import {
   parseArgs,
@@ -24,26 +34,66 @@ import {
   withScreenshots,
 } from "./pr-screens-lib.mjs";
 
-const PORT = 5176;
 const webDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = path.join(webDir, "..");
 
-const VIEWPORTS = [
-  { name: "phone", size: { width: 390, height: 844 } },
-  { name: "desktop", size: { width: 1440, height: 900 } },
-];
 const THEMES = ["light", "dark"];
 
-// Mock fixture ids: Maple Street Dynasty (owned-by-me team preselected), and Jalen Brooks, who
-// is injured and on waivers in one league.
+// The pages come from the mock fixtures, so renaming one fails here. Each `ready` waits for
+// content that only renders once the page's data has loaded.
+const searchTerm = featuredPlayer.fullName.split(" ").at(-1)?.toLowerCase();
 const STANDARD_PAGES = [
-  { name: "my-team", group: "My team", route: "/league/sleeper/mock-sl-1" },
-  { name: "market", group: "Market", route: "/trending" },
-  { name: "players", group: "Players", route: "/player?q=brooks" },
+  {
+    name: "my-team",
+    group: "My team",
+    route: `/league/${defaultLeague.provider}/${defaultLeague.leagueId}`,
+    ready: async (page) => {
+      await expect(
+        page.getByRole("region", { name: "Your roster" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("region", { name: "Worth a look" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("region", { name: "League pulse" }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: "market",
+    group: "Market",
+    route: "/trending",
+    ready: async (page) => {
+      await expect(
+        page.getByRole("region", { name: "Worth a look" }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: "players",
+    group: "Players",
+    route: `/player?q=${searchTerm}`,
+    ready: async (page) => {
+      const results = page.getByRole("list", { name: "Search results" });
+      await expect(results).toContainText(featuredPlayer.fullName);
+      // League states show once each result's ownership has loaded.
+      await expect(results).not.toContainText("?");
+    },
+  },
   {
     name: "player-detail",
     group: "Player detail",
-    route: "/player?playerId=m-301",
+    route: `/player?playerId=${featuredPlayer.playerId}`,
+    ready: async (page) => {
+      await expect(
+        page.getByRole("heading", { level: 2, name: featuredPlayer.fullName }),
+      ).toBeVisible();
+      // The summary sits beside the "In your leagues" heading, once ownership has loaded.
+      const header = page
+        .getByRole("heading", { name: "In your leagues" })
+        .locator("xpath=..");
+      await expect(header).toContainText(/Available in \d+ of \d+/);
+    },
   },
 ];
 
@@ -62,49 +112,39 @@ function jobsFor(routes) {
       name: `extra-${slug(route)}`,
       group: `Route ${route}`,
       route,
+      ready: async () => {},
     })),
   ];
   return pages.flatMap((p) =>
-    VIEWPORTS.flatMap((vp) =>
+    Object.entries(VIEWPORTS).flatMap(([vpName, size]) =>
       THEMES.map((theme) => ({
         name: p.name,
         group: p.group,
         route: p.route,
-        size: vp.size,
+        ready: p.ready,
+        size,
         theme,
-        file: `${p.name}-${vp.name}-${theme}.png`,
-        caption: `${p.group}, ${vp.name}, ${theme}`,
+        file: `${p.name}-${vpName}-${theme}.png`,
+        caption: `${p.group}, ${vpName}, ${theme}`,
       })),
     ),
   );
 }
 
 async function capture(browser, base, job, outDir) {
-  const ctx = await browser.newContext({
-    viewport: job.size,
-    locale: "en-US",
-    timezoneId: "UTC",
-    colorScheme: job.theme,
-    deviceScaleFactor: 1,
-  });
+  const ctx = await browser.newContext(contextOptions(job.size, job.theme));
   try {
-    await ctx.addInitScript(
-      (t) => localStorage.setItem("fft-theme", t),
-      job.theme,
-    );
     const page = await ctx.newPage();
-    // The fixtures' instant, running: "W · Thu" reads the same on every run.
-    await page.clock.install({ time: new Date(MOCK_NOW) });
-    const failed = [];
-    page.on("pageerror", (e) => failed.push(e.message));
-    page.on("response", (r) => {
-      if (r.url().includes("/api/") && r.status() >= 400)
-        failed.push(`${r.status()} from ${r.url()}`);
+    const problems = await preparePage(page, {
+      theme: job.theme,
+      pinClock: true,
+      allowApiErrors: false,
     });
     await page.goto(`${base}${job.route}`);
-    await page.waitForLoadState("networkidle");
-    await page.waitForTimeout(800);
-    if (failed.length > 0) throw new Error(`${job.file}: ${failed.join("; ")}`);
+    await settle(page);
+    await job.ready(page);
+    if (problems.length > 0)
+      throw new Error(`${job.file}: ${problems.join("; ")}`);
     await page.screenshot({
       path: path.join(outDir, job.file),
       fullPage: true,
@@ -116,7 +156,7 @@ async function capture(browser, base, job, outDir) {
 
 async function captureAll(routes) {
   const outDir = mkdtempSync(path.join(tmpdir(), "pr-screens-out-"));
-  const server = await startMockServer(PORT);
+  const server = await startMockServer(MOCK_PORTS.screens);
   const browser = await chromium.launch();
   try {
     const jobs = jobsFor(routes);
@@ -182,10 +222,6 @@ async function main() {
       editBody(prNumber, block);
       console.error(`Updated the Screenshots section of PR #${prNumber}`);
     }
-  } else if (edit) {
-    throw new Error(
-      "--edit and --dry-run together would link images that were not pushed",
-    );
   }
   console.log(block);
 }

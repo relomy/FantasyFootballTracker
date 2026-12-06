@@ -1,33 +1,26 @@
-// Shared setup for the browser checks: every page runs in the project's theme with the clock
-// pinned to the fixtures' instant, and fails the test on an uncaught page error or an /api
-// response of 400 or more (a missing fixture answers 404).
+// Shared setup for the specs: every page runs in the project's theme with the clock pinned to
+// the fixtures' instant, and fails the test on an uncaught page error or an /api response of 400
+// or more (see browser.ts, which the scripts share).
 import {
   test as base,
   expect,
   type Locator,
   type Page,
 } from "@playwright/test";
-import { MOCK_NOW } from "../src/mock/fixtures/players";
+import { preparePage, type Theme } from "./browser.ts";
 
-export type Theme = "light" | "dark";
+export type { Theme };
 export type ThemeOptions = { theme: Theme; allowApiErrors: boolean };
 
 export const test = base.extend<ThemeOptions>({
   theme: ["light", { option: true }],
   allowApiErrors: [false, { option: true }],
   page: async ({ page, theme, allowApiErrors }, provide) => {
-    const problems: string[] = [];
-    page.on("pageerror", (e) => problems.push(`page error: ${e.message}`));
-    page.on("response", (r) => {
-      if (!allowApiErrors && r.url().includes("/api/") && r.status() >= 400)
-        problems.push(`${r.status()} from ${r.url()}`);
-    });
-    // Starts the clock at the fixtures' instant and lets it run, so debounces still fire.
-    await page.clock.install({ time: new Date(MOCK_NOW) });
-    await page.addInitScript(
-      (t) => localStorage.setItem("fft-theme", t),
+    const problems = await preparePage(page, {
       theme,
-    );
+      pinClock: true,
+      allowApiErrors,
+    });
     await provide(page);
     expect(problems, "page errors and failed /api calls").toEqual([]);
   },

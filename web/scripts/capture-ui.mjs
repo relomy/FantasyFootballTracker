@@ -1,39 +1,35 @@
 #!/usr/bin/env node
-// Captures UI screenshots (desktop 1440x900, mobile 390x844) for visual checks and before/after comparison.
+// Captures UI screenshots (desktop and phone viewports, see e2e/browser.ts) for visual checks and before/after comparison.
 // Usage: npm run capture:ui [-- --mock]   (from web/)
 // A failed step prints FAIL, the run finishes the remaining steps, then exits 1: a missing control
 // or page is a failure, never a skipped shot.
 // Env: BASE_URL (default http://localhost:5173), OUT_DIR (default web/ui-captures/<date>, gitignored).
 // Leagues and the searched player come from the API at BASE_URL, so any data set works.
 // Real data: API on :5231 and `npm run dev` running. `--mock`: starts a mock-data dev server itself
-// (port 5175, BASE_URL ignored), so no API or credentials are needed.
+// (BASE_URL ignored), so no API or credentials are needed.
 // Once per machine: `npx playwright install chromium`.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import {
+  MOCK_PORTS,
+  VIEWPORTS,
+  contextOptions,
+  preparePage,
+  settle,
+} from "../e2e/browser.ts";
 import { startMockServer } from "./mock-server.mjs";
 
 const webDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const useMock = process.argv.includes("--mock");
-const MOCK_PORT = 5175;
-const mockServer = useMock ? await startMockServer(MOCK_PORT) : null;
+const mockServer = useMock ? await startMockServer(MOCK_PORTS.capture) : null;
 const BASE =
   mockServer?.base ?? process.env.BASE_URL ?? "http://localhost:5173";
 const OUT =
   process.env.OUT_DIR ??
   path.join(webDir, "ui-captures", new Date().toISOString().slice(0, 10));
 fs.mkdirSync(OUT, { recursive: true });
-
-const VIEWPORTS = {
-  desktop: { width: 1440, height: 900 },
-  mobile: { width: 390, height: 844 },
-};
-
-async function settle(page) {
-  await page.waitForLoadState("networkidle");
-  await page.waitForTimeout(600);
-}
 
 const searchbox = (page) =>
   page.getByRole("searchbox", { name: "Search players" });
@@ -58,14 +54,17 @@ try {
 
   browser = await chromium.launch();
 
-  async function newPage(vp, theme) {
-    const ctx = await browser.newContext({
-      viewport: VIEWPORTS[vp],
-      colorScheme: theme,
-      deviceScaleFactor: 1,
+  async function newPage(vp, theme, { allowApiErrors = false } = {}) {
+    const ctx = await browser.newContext(contextOptions(VIEWPORTS[vp], theme));
+    const page = await ctx.newPage();
+    // Mock data is ours, so a page error or failed /api call there is a defect; real data may
+    // answer 4xx legitimately, so only the mock run enforces it.
+    const problems = await preparePage(page, {
+      theme,
+      pinClock: useMock,
+      allowApiErrors: allowApiErrors || !useMock,
     });
-    await ctx.addInitScript((t) => localStorage.setItem("fft-theme", t), theme);
-    return { ctx, page: await ctx.newPage() };
+    return { ctx, page, problems };
   }
   async function shot(page, vp, name, theme = "light") {
     const file = `${vp}-${name}${theme === "dark" ? "-dark" : ""}.png`;
@@ -73,9 +72,12 @@ try {
     log.push(file);
   }
   let where = ""; // viewport and theme of the steps running now, named in a failure
+  let problems = []; // the current page's, from preparePage
   async function step(label, fn) {
+    problems.length = 0;
     try {
       await fn();
+      if (useMock && problems.length > 0) throw new Error(problems.join("; "));
     } catch (e) {
       const reason = e instanceof Error ? e.message : String(e);
       failures.push(`${where} ${label}`);
@@ -86,7 +88,9 @@ try {
   for (const vp of Object.keys(VIEWPORTS)) {
     for (const theme of ["light", "dark"]) {
       where = `${vp}/${theme}`;
-      const { ctx, page } = await newPage(vp, theme);
+      const made = await newPage(vp, theme);
+      const { ctx, page } = made;
+      problems = made.problems;
       const full = theme === "light"; // extra states only in light to limit volume
 
       // Each configured league (dark: the first only).
@@ -125,7 +129,7 @@ try {
         });
         await step("market filtered", async () => {
           await page.getByLabel("Find a player").fill("zzzzqq");
-          await page.waitForTimeout(500);
+          await page.getByText("Nothing worth a look right now.").waitFor();
           await shot(page, vp, "market-filter-no-match");
         });
         await step("player search results and detail", async () => {
@@ -154,7 +158,9 @@ try {
 
     // Error state: API unreachable
     where = `${vp}/light`;
-    const { ctx, page } = await newPage(vp, "light");
+    const made = await newPage(vp, "light", { allowApiErrors: true });
+    const { ctx, page } = made;
+    problems = made.problems;
     await page.route("**/api/**", (r) =>
       r.fulfill({
         status: 500,
