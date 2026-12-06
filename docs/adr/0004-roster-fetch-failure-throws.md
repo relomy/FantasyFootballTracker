@@ -106,7 +106,11 @@ every ownership reader works from that verdict instead of the snapshot's flags (
   the endpoint still answers 200. Cancellation propagates.
 - ESPN leagues answer from ESPN's own per-player `status` and `waiverProcessDate`
   (`kona_player_info`). A 401 or other failure of that read is caught in the ESPN lookup and gives
-  no answer, so it reads the same Unknown (Waiver status unavailable).
+  no answer, so it reads the same Unknown (Waiver status unavailable). A failed league is not
+  read again for a minute, and players ESPN does not return are remembered as no answer.
+- The game-started signal (for **Game lock**) never throws: a failed read, a player with no ESPN
+  id, or lock flags that disagree is unknown for that player, never "not started". Cancellation
+  propagates.
 
 Preserved:
 

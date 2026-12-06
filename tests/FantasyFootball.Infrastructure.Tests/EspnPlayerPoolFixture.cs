@@ -6,7 +6,6 @@ using FantasyFootball.Infrastructure.Configuration;
 using FantasyFootball.Infrastructure.Providers.Espn;
 using FantasyFootball.Infrastructure.Tests.Http;
 using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Internal;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -36,12 +35,16 @@ internal sealed class EspnPlayerPoolFixture : IDisposable
     public EspnPlayerPoolFixture()
     {
         _http = new HttpClient(Stub, disposeHandler: false);
-        _cache = new MemoryCache(new MemoryCacheOptions { Clock = Clock });
+        _cache = new MemoryCache(new MemoryCacheOptions());
+        PoolCache = new EspnPlayerPoolCache(Clock);
     }
 
     public StubHttpMessageHandler Stub { get; } = new();
 
     public ManualClock Clock { get; } = new();
+
+    /// <summary>The process-wide pool cache, shared by every pool this fixture creates.</summary>
+    public EspnPlayerPoolCache PoolCache { get; }
 
     public static string KonaPath(string leagueId) =>
         $"apis/v3/games/ffl/seasons/{Season}/segments/0/leagues/{leagueId}?view=kona_player_info";
@@ -64,7 +67,7 @@ internal sealed class EspnPlayerPoolFixture : IDisposable
                 }
             ),
             new CanonicalCrosswalk(),
-            _cache,
+            PoolCache,
             NullLogger<EspnPlayerPool>.Instance
         );
 
@@ -83,12 +86,13 @@ internal sealed class EspnPlayerPoolFixture : IDisposable
             Directory.Delete(_dataDir, recursive: true);
     }
 
-    internal sealed class ManualClock : ISystemClock
+    internal sealed class ManualClock : TimeProvider
     {
-        public DateTimeOffset UtcNow { get; private set; } =
-            new(2026, 12, 5, 23, 0, 0, TimeSpan.Zero);
+        private DateTimeOffset _now = new(2026, 12, 5, 23, 0, 0, TimeSpan.Zero);
 
-        public void Advance(TimeSpan by) => UtcNow += by;
+        public override DateTimeOffset GetUtcNow() => _now;
+
+        public void Advance(TimeSpan by) => _now += by;
     }
 
     private sealed class FixedPaths(string dir) : IAppDataPathProvider

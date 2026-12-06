@@ -41,9 +41,9 @@ describe("StateChip", () => {
     expect(screen.getByText("No slot")).toBeVisible();
   });
 
-  it("names the waiver status reason, in full for hover and screen readers", () => {
+  it("shows a plain ? for an unknown league, naming the reason for hover and screen readers", () => {
     chip({ state: "unknown", reason: "waiverStatusUnavailable" });
-    expect(screen.getByText("FA/W ?")).toBeVisible();
+    expect(screen.getByText("?")).toBeVisible();
     expect(screen.getByText("Unknown · waiver status")).toHaveClass("sr-only");
     expect(screen.getByTitle("Unknown · waiver status")).toBeInTheDocument();
   });

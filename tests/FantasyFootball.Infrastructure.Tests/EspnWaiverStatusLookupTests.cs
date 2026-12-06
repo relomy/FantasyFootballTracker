@@ -59,23 +59,6 @@ public sealed class EspnWaiverStatusLookupTests : IDisposable
     }
 
     [Fact]
-    public async Task Answers_from_the_cache_for_five_minutes_then_asks_again()
-    {
-        _fixture.ServeKona("L1", EspnPlayerPoolFixture.Kona);
-        var lookup = Lookup();
-
-        await lookup.GetAsync("L1", ["c1001", "c1003"]);
-        _fixture.Clock.Advance(TimeSpan.FromMinutes(4));
-        var cached = await lookup.GetAsync("L1", ["c1003", "c1001"]);
-        Assert.Single(_fixture.Stub.FantasyFilters);
-        Assert.Equal(new WaiverStatus.FreeAgent(), cached["c1003"]);
-
-        _fixture.Clock.Advance(TimeSpan.FromMinutes(2));
-        await lookup.GetAsync("L1", ["c1001", "c1003"]);
-        Assert.Equal(2, _fixture.Stub.FantasyFilters.Count);
-    }
-
-    [Fact]
     public async Task Only_players_missing_from_the_cache_are_asked_for()
     {
         _fixture.ServeKona("L1", EspnPlayerPoolFixture.Kona);

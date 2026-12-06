@@ -1,14 +1,18 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using FantasyFootball.Application.Ownership;
 using FantasyFootball.Infrastructure.Providers.Espn;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FantasyFootball.Api.Tests;
 
 // ESPN leagues take each absent player's League availability from ESPN's own waiver status,
-// through the real ESPN lookup and the catalog crosswalk (p1 → 111, p2 → 222, k3 has none).
+// through ESPN's production registrations over the stubbed "espn" HTTP client and the catalog
+// crosswalk (p1 → 111, p2 → 222, the HOU defense → D/ST -16034, k3 has none).
 // An ESPN league E1 rosters p1; the Sleeper league S1 keeps the Free agent default until #172's
 // Sleeper lookup lands.
 public sealed class OwnershipEspnWaiverStatusApiTests
@@ -23,13 +27,10 @@ public sealed class OwnershipEspnWaiverStatusApiTests
         TimeSpan.Zero
     ).ToUnixTimeMilliseconds();
 
-    private static async Task<(
-        HttpStatusCode Status,
-        Dictionary<string, string> ByLeague
-    )> GetAsync(string playerId, Action<ApiTestFactory> arrange)
-    {
-        await using var baseFactory = new ApiTestFactory
+    private static ApiTestFactory EspnFactory() =>
+        new()
         {
+            EspnEnabled = true,
             EspnRosters =
             [
                 new EspnTeamRoster
@@ -43,8 +44,9 @@ public sealed class OwnershipEspnWaiverStatusApiTests
                 },
             ],
         };
-        arrange(baseFactory);
-        await using var factory = baseFactory.WithWebHostBuilder(b =>
+
+    private static WebApplicationFactory<Program> WithLeagues(ApiTestFactory baseFactory) =>
+        baseFactory.WithWebHostBuilder(b =>
             b.ConfigureAppConfiguration(
                 (_, cfg) =>
                     cfg.AddInMemoryCollection(
@@ -57,6 +59,11 @@ public sealed class OwnershipEspnWaiverStatusApiTests
             )
         );
 
+    private static async Task<(
+        HttpStatusCode Status,
+        Dictionary<string, string> ByLeague
+    )> ReadAsync(WebApplicationFactory<Program> factory, string playerId)
+    {
         var response = await factory.CreateClient().GetAsync($"/api/players/{playerId}/ownership");
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         var byLeague = body.GetProperty("ownerships")
@@ -66,6 +73,17 @@ public sealed class OwnershipEspnWaiverStatusApiTests
                 e => e.GetProperty("leagueAvailability").GetRawText()
             );
         return (response.StatusCode, byLeague);
+    }
+
+    private static async Task<(
+        HttpStatusCode Status,
+        Dictionary<string, string> ByLeague
+    )> GetAsync(string playerId, Action<ApiTestFactory> arrange)
+    {
+        await using var baseFactory = EspnFactory();
+        arrange(baseFactory);
+        await using var factory = WithLeagues(baseFactory);
+        return await ReadAsync(factory, playerId);
     }
 
     private static EspnPoolPlayer Entry(long id, string status, long? processDate = null) =>
@@ -124,10 +142,77 @@ public sealed class OwnershipEspnWaiverStatusApiTests
     {
         var (status, byLeague) = await GetAsync(
             "p2",
-            f => f.EspnPoolFailure = new HttpRequestException("401 Unauthorized")
+            f => f.EspnPoolStatus = HttpStatusCode.Unauthorized
         );
 
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Equal("""{"state":"unknown","reason":"waiverStatusUnavailable"}""", byLeague["E1"]);
+    }
+
+    [Fact]
+    public async Task A_failed_espn_read_is_not_retried_on_the_next_request()
+    {
+        await using var baseFactory = EspnFactory();
+        baseFactory.EspnPoolStatus = HttpStatusCode.Unauthorized;
+        await using var factory = WithLeagues(baseFactory);
+
+        await ReadAsync(factory, "p2");
+        var (status, byLeague) = await ReadAsync(factory, "p2");
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal("""{"state":"unknown","reason":"waiverStatusUnavailable"}""", byLeague["E1"]);
+        Assert.Equal(1, baseFactory.EspnPoolReads);
+    }
+
+    [Fact]
+    public async Task A_defense_takes_espns_dst_status_through_its_nfl_team()
+    {
+        var (_, byLeague) = await GetAsync(
+            "HOU",
+            f => f.EspnPoolEntries.Add(Entry(-16034, "WAIVERS", ClearsAtMs))
+        );
+
+        Assert.Equal(
+            """{"state":"onWaivers","waiverClearsAt":"2026-12-09T08:00:00+00:00"}""",
+            byLeague["E1"]
+        );
+    }
+
+    [Fact]
+    public async Task The_game_started_signal_reads_espns_lock_flags_for_any_nfl_player()
+    {
+        await using var baseFactory = EspnFactory();
+        baseFactory.EspnPoolEntries.Add(Locked(222));
+        baseFactory.EspnPoolEntries.Add(Entry(-16034, "FREEAGENT"));
+        await using var factory = WithLeagues(baseFactory);
+
+        var started = await factory
+            .Services.GetRequiredService<IGameStartedSignal>()
+            .HasStartedAsync(["p2", "HOU", "k3"]);
+
+        Assert.Equal(GameStart.Started, started["p2"]);
+        Assert.Equal(GameStart.NotStarted, started["HOU"]);
+        Assert.Equal(GameStart.Unknown, started["k3"]);
+    }
+
+    [Fact]
+    public async Task Without_espn_the_game_started_signal_is_unknown()
+    {
+        await using var factory = new ApiTestFactory();
+
+        var started = await factory
+            .Services.GetRequiredService<IGameStartedSignal>()
+            .HasStartedAsync(["p2"]);
+
+        Assert.Equal(GameStart.Unknown, started["p2"]);
+        Assert.Empty(factory.Services.GetServices<IProviderWaiverStatusLookup>());
+    }
+
+    private static EspnPoolPlayer Locked(long id)
+    {
+        var entry = Entry(id, "WAIVERS");
+        entry.LineupLocked = true;
+        entry.RosterLocked = true;
+        return entry;
     }
 }

@@ -41,7 +41,8 @@ public static class EspnServiceCollectionExtensions
         services.AddTransient<IEspnPlayerMapper, EspnPlayerMapper>(); // ESPN ref -> internal
         services.AddTransient<IFantasyProvider, EspnProvider>(); // the provider
         services.AddTransient<EspnProvider>();
-        services.AddTransient<EspnPlayerPool>(); // kona_player_info, cached 5 min per player
+        services.AddSingleton<EspnPlayerPoolCache>(); // what kona_player_info answered, and when
+        services.AddTransient<EspnPlayerPool>();
         services.AddTransient<IProviderWaiverStatusLookup, EspnWaiverStatusLookup>();
         services.AddTransient<IGameStartedSignal, EspnGameStartedSignal>();
 

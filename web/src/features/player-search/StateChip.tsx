@@ -11,10 +11,10 @@ function label(s: LeagueState) {
   return <FixedText s={s} />;
 }
 
-// The state's chip text; a named Unknown reason also gives its full text for hover and screen readers.
+// The state's chip text; a named Unknown reason is its hover title and screen-reader text.
 function FixedText({ s }: { s: LeagueState }) {
   const { chip, row } = textOf(s);
-  if (chip === LEAGUE_STATE[s.state].chip) return chip;
+  if (row === LEAGUE_STATE[s.state].row) return chip;
   return (
     <span title={row}>
       <span aria-hidden="true">{chip}</span>

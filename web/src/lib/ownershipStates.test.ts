@@ -76,28 +76,23 @@ describe("leagueStates", () => {
     },
   );
 
-  it("names the waiver status reason in place of a bare Unknown", () => {
-    const s = stateIn(
-      entry("a", {
-        leagueAvailability: {
-          state: "unknown",
-          reason: "waiverStatusUnavailable",
-        },
-      }),
-    );
-    expect(textOf(s)).toEqual({
-      chip: "FA/W ?",
-      row: "Unknown · waiver status",
-    });
-  });
+  it.each([
+    ["waiverStatusUnavailable", "Unknown · waiver status"],
+    ["unavailableLeague", "Unknown · league unavailable"],
+    ["incompleteRoster", "Unknown · incomplete roster"],
+  ] as const)(
+    "names the %s reason in its row; the chip is a plain ?",
+    (reason, row) => {
+      const s = stateIn(
+        entry("a", { leagueAvailability: { state: "unknown", reason } }),
+      );
+      expect(textOf(s)).toEqual({ chip: "?", row });
+    },
+  );
 
-  it("keeps the plain Unknown text for the other reasons", () => {
-    const s = stateIn(
-      entry("a", {
-        leagueAvailability: { state: "unknown", reason: "incompleteRoster" },
-      }),
-    );
-    expect(textOf(s)).toEqual({ chip: "…", row: "Unknown" });
+  it("is a plain Unknown when no reason is known", () => {
+    const [s] = leagueStates([ref("a")], undefined, NONE);
+    expect(textOf(s)).toEqual({ chip: "?", row: "Unknown" });
   });
 
   it("is a free agent when the server's verdict is freeAgent", () => {

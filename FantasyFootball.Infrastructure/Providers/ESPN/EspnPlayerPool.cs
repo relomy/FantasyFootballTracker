@@ -1,7 +1,6 @@
 using System.Globalization;
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Infrastructure.Configuration;
-using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -9,20 +8,18 @@ namespace FantasyFootball.Infrastructure.Providers.Espn;
 
 /// <summary>
 /// One ESPN league's player pool entries for canonical players: the waiver status and game lock
-/// source. Players go through the authoritative crosswalk; each entry is cached for
-/// <see cref="CacheFor"/>, and the players not cached are asked for in one call per league.
-/// A failed call degrades to no answer for those players; cancellation propagates.
+/// source. Players go through the authoritative crosswalk. What <see cref="EspnPlayerPoolCache"/>
+/// remembers is reused; the rest are asked for in one call per league. A failed call degrades to
+/// no answer for those players (and is remembered briefly); cancellation propagates.
 /// </summary>
 public sealed class EspnPlayerPool(
     IEspnClient client,
     IOptions<EspnOptions> options,
     IPlayerIdCrosswalk crosswalk,
-    IMemoryCache cache,
+    EspnPlayerPoolCache cache,
     ILogger<EspnPlayerPool> logger
 )
 {
-    public static readonly TimeSpan CacheFor = TimeSpan.FromMinutes(5);
-
     private readonly int _season = options.Value.Season;
 
     /// <summary>
@@ -35,35 +32,62 @@ public sealed class EspnPlayerPool(
         CancellationToken ct
     )
     {
-        var found = new Dictionary<string, EspnPoolPlayer>(StringComparer.Ordinal);
-        var missing = new Dictionary<long, List<string>>();
+        var league = $"{_season}:{leagueId}";
+        var byEspnId = new Dictionary<long, List<string>>();
         foreach (var playerId in playerIds.Distinct(StringComparer.Ordinal))
         {
             if (EspnIdOf(playerId) is not { } espnId)
                 continue;
-            if (
-                cache.TryGetValue(Key(leagueId, espnId), out EspnPoolPlayer? hit) && hit is not null
-            )
-                found[playerId] = hit;
-            else if (missing.TryGetValue(espnId, out var sharing))
-                sharing.Add(playerId);
-            else
-                missing[espnId] = [playerId];
+            if (!byEspnId.TryGetValue(espnId, out var sharing))
+                byEspnId[espnId] = sharing = [];
+            sharing.Add(playerId);
         }
 
-        if (missing.Count > 0)
+        if (Unremembered(league, byEspnId.Keys).Count > 0 && !cache.IsFailing(league))
+            await ReadMissingAsync(league, leagueId, byEspnId.Keys, ct).ConfigureAwait(false);
+
+        var found = new Dictionary<string, EspnPoolPlayer>(StringComparer.Ordinal);
+        foreach (var (espnId, asked) in byEspnId)
         {
-            foreach (var entry in await FetchAsync(leagueId, missing.Keys, ct))
-            {
-                if (!missing.TryGetValue(entry.Id, out var asked))
-                    continue;
-                cache.Set(Key(leagueId, entry.Id), entry, CacheFor);
-                foreach (var playerId in asked)
-                    found[playerId] = entry;
-            }
+            if (cache.TryGet(league, espnId, out var entry) && entry is not null)
+                asked.ForEach(playerId => found[playerId] = entry);
         }
         return found;
     }
+
+    // One read per league at a time: a batch that waited re-checks what the last read stored.
+    private async Task ReadMissingAsync(
+        string league,
+        string leagueId,
+        IReadOnlyCollection<long> espnIds,
+        CancellationToken ct
+    )
+    {
+        var gate = cache.ReadGate(league);
+        await gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var missing = Unremembered(league, espnIds);
+            if (missing.Count == 0 || cache.IsFailing(league))
+                return;
+            var entries = await FetchAsync(leagueId, missing, ct).ConfigureAwait(false);
+            if (entries is null)
+            {
+                cache.MarkFailed(league);
+                return;
+            }
+            var returned = entries.ToDictionary(e => e.Id);
+            foreach (var espnId in missing)
+                cache.Store(league, espnId, returned.GetValueOrDefault(espnId));
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private List<long> Unremembered(string league, IEnumerable<long> espnIds) =>
+        espnIds.Where(id => !cache.TryGet(league, id, out _)).ToList();
 
     private long? EspnIdOf(string playerId) =>
         long.TryParse(
@@ -75,7 +99,7 @@ public sealed class EspnPlayerPool(
             ? id
             : null;
 
-    private async Task<IReadOnlyList<EspnPoolPlayer>> FetchAsync(
+    private async Task<IReadOnlyList<EspnPoolPlayer>?> FetchAsync(
         string leagueId,
         IReadOnlyCollection<long> espnIds,
         CancellationToken ct
@@ -91,10 +115,7 @@ public sealed class EspnPlayerPool(
         {
             // A 401 (missing or expired cookies) lands here too: Unknown, never Free agent.
             logger.LogWarning(ex, "ESPN player pool read failed for {LeagueId}", leagueId);
-            return [];
+            return null;
         }
     }
-
-    private (string, int, string, long) Key(string leagueId, long espnId) =>
-        ("espn:pool", _season, leagueId, espnId);
 }

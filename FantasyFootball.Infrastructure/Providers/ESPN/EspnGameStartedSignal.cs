@@ -8,7 +8,8 @@ namespace FantasyFootball.Infrastructure.Providers.Espn;
 /// "Has this player's NFL game started" from ESPN's player pool, for any NFL player: every
 /// configured ESPN league's pool holds every player, so the leagues are asked in order, each only
 /// for the players still undecided. Both lock flags true is Started, both false Not started
-/// (recorded live: they track kickoff exactly); a split, a failed call or no entry is Unknown.
+/// (recorded live before and after games; mid-game is inferred); a split, a failed call or no
+/// entry is Unknown.
 /// </summary>
 public sealed class EspnGameStartedSignal(EspnPlayerPool pool, IOptions<LeaguesOptions> leagues)
     : IGameStartedSignal

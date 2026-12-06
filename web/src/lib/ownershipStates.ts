@@ -61,8 +61,8 @@ export type StateLook = {
   pill: boolean;
   /** The server verdict that maps straight to this state; owned and mine need the team. */
   verdict?: Verdict;
-  /** Chip and row text naming an Unknown reason, in place of the bare text. */
-  reasons?: Partial<Record<UnknownReason, { chip: string; row: string }>>;
+  /** Row text naming each Unknown reason, in place of the bare row text. */
+  reasons?: Record<UnknownReason, string>;
 };
 
 const MUTED = "bg-muted text-muted-foreground";
@@ -110,16 +110,15 @@ export const LEAGUE_STATE: Record<StateKey, StateLook> = {
     available: false,
     counted: true,
     shows: "text",
-    chip: "…",
+    chip: "?",
     row: "Unknown",
     tone: MUTED,
     pill: false,
     verdict: "unknown",
     reasons: {
-      waiverStatusUnavailable: {
-        chip: "FA/W ?",
-        row: "Unknown · waiver status",
-      },
+      waiverStatusUnavailable: "Unknown · waiver status",
+      unavailableLeague: "Unknown · league unavailable",
+      incompleteRoster: "Unknown · incomplete roster",
     },
   },
   noRosterSlot: {
@@ -149,11 +148,11 @@ const fromVerdict = (
   reason: v.reason,
 });
 
-/** A state's fixed chip and row text, naming its Unknown reason where the table has one. */
+/** A state's fixed chip and row text; the row names an Unknown reason where the table has one. */
 export function textOf(s: LeagueState): { chip: string; row: string } {
   const look = LEAGUE_STATE[s.state];
   const named = s.reason ? look.reasons?.[s.reason] : undefined;
-  return named ?? { chip: look.chip, row: look.row };
+  return { chip: look.chip, row: named ?? look.row };
 }
 
 export const isAvailable = (state: StateKey): boolean =>
