@@ -18,6 +18,9 @@ public sealed class SleeperCache(TimeProvider clock)
     public static readonly TimeSpan ScheduleOnGameDayFor = TimeSpan.FromMinutes(1);
     public static readonly TimeSpan ScheduleFor = TimeSpan.FromHours(1);
 
+    /// <summary>How long a failed schedule read is remembered, so one request reads it once.</summary>
+    public static readonly TimeSpan ScheduleFailureFor = TimeSpan.FromSeconds(10);
+
     /// <summary>Configured league id → its current-season successor.</summary>
     internal TtlCache<string> Rollover { get; } = new(clock);
 

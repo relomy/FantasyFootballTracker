@@ -4,8 +4,8 @@ namespace FantasyFootball.Infrastructure.Providers.Sleeper;
 
 /// <summary>
 /// Sleeper reads shared by the provider, the waiver status lookup and the schedule signal, each
-/// kept in the process-wide <see cref="SleeperCache"/>. Failures throw (and are not kept), except
-/// the rollover, which falls back to the configured id.
+/// kept in the process-wide <see cref="SleeperCache"/>. Failures throw (and are not kept, except a
+/// schedule failure, briefly), except the rollover, which falls back to the configured id.
 /// </summary>
 public sealed class SleeperLeagueReader(
     SleeperApiClient api,
@@ -113,14 +113,39 @@ public sealed class SleeperLeagueReader(
             SleeperCache.TransactionsFor
         );
 
-    /// <summary>The season's regular-season games, kept briefly on a game day.</summary>
+    /// <summary>
+    /// The season's regular-season games, kept briefly on a game day. A failed read, a timeout
+    /// included, is remembered for <see cref="SleeperCache.ScheduleFailureFor"/> and rethrown, so
+    /// the signal and the lookup fetch a down feed once between them. A read the caller cancelled
+    /// is never remembered.
+    /// </summary>
     internal Task<IReadOnlyList<SleeperScheduleGame>> GetScheduleAsync(
         string season,
         CancellationToken ct
     ) =>
         cache.Schedules.GetOrLoadAsync(
             season,
-            () => api.GetScheduleAsync(season, ct),
-            cache.ScheduleLifetime
+            () => LoadScheduleAsync(season, ct),
+            cache.ScheduleLifetime,
+            SleeperCache.ScheduleFailureFor,
+            _ => !ct.IsCancellationRequested
         );
+
+    // HttpClient reports a timeout as a cancellation nobody asked for. It becomes a TimeoutException
+    // here, so callers that treat a failed read as unknown (and let cancellation through) see it as a
+    // failure; the caller's own cancellation passes through untouched.
+    private async Task<IReadOnlyList<SleeperScheduleGame>> LoadScheduleAsync(
+        string season,
+        CancellationToken ct
+    )
+    {
+        try
+        {
+            return await api.GetScheduleAsync(season, ct);
+        }
+        catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
+        {
+            throw new TimeoutException($"Reading the {season} schedule timed out.", ex);
+        }
+    }
 }
