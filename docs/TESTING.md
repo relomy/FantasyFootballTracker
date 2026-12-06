@@ -115,10 +115,12 @@ another version.
 
 `Directory.Build.props` applies nullable analysis, the .NET 10.0 analysis wave
 (`AnalysisMode=Recommended`), and the pinned
-SonarAnalyzer package to every project, including tests and complexity tooling. Nullable warnings
-fail builds. BannedApiAnalyzers fails builds (RS0030) on symbols listed in `BannedSymbols.txt`
-(string-built `ProcessStartInfo` arguments; use `ArgumentList`). `.editorconfig` additionally
-enforces these correctness diagnostics as errors:
+SonarAnalyzer package to every project, including tests and complexity tooling, and sets
+`TreatWarningsAsErrors`: warnings are errors, so any compiler or analyzer warning fails the build
+and Debug and Release must both build with zero warnings. That includes nullable warnings and
+BannedApiAnalyzers (RS0030) on symbols listed in `BannedSymbols.txt` (string-built
+`ProcessStartInfo` arguments; use `ArgumentList`). `.editorconfig` additionally
+sets these correctness diagnostics to error severity:
 
 | Diagnostic | Defect checked |
 | --- | --- |
@@ -140,7 +142,10 @@ Other enabled diagnostics retain their existing severities; naming and style fin
 Fix resource ownership at the test or fixture lifetime rather than suppressing disposal checks.
 No project category is exempt from the shared policy.
 
-S1541 stays a warning because the touched-code ratchet parses its warning output. CI separately
+S1541 stays a warning in `.editorconfig` because the touched-code ratchet parses its warning output.
+The ratchet's measurement builds pass `-p:TreatWarningsAsErrors=false`, since they lower S1541's
+threshold to 1 and warn on nearly every method; base revisions predate the setting and are
+unaffected. CI separately
 enforces the whole-solution complexity floor with
 `dotnet build FantasyFootballTracker.sln --configuration Release -warnaserror:S1541` and runs
 `dotnet run --project .github/ComplexityRatchet --configuration Release` for the production-code

@@ -10,7 +10,9 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PublishDocumentationFile>false</PublishDocumentationFile>
     <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
-    <WarningsAsErrors>$(WarningsAsErrors);nullable;RS0030</WarningsAsErrors>
+    <!-- Any compiler or analyzer warning fails the build. No separate WarningsAsErrors list: nullable
+         (CS86xx) and RS0030 are covered here. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="SonarAnalyzer.CSharp" Version="10.33.0.1635">

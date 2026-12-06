@@ -109,7 +109,9 @@ static (Dictionary<string, int> Complexities, HashSet<string> Declared) Measure(
     var build = ProcessRunner.Run(
         worktree.Root,
         "dotnet",
-        ["build", solutionFile, "--configuration", "Release"]
+        // The measurement build lowers S1541 to 1, so it warns on nearly every method. Warnings are
+        // errors repo-wide, which would fail that build; the global property wins over the repo's.
+        ["build", solutionFile, "--configuration", "Release", "-p:TreatWarningsAsErrors=false"]
     );
     MeasurementCheck.EnsureBuildSucceeded(build.ExitCode, build.Stdout, label);
     var allWarnings = SonarWarningParser.Parse(build.Stdout.Split('\n')).ToList();
