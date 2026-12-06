@@ -55,19 +55,17 @@ function Status({ league, s }: { league: ConfiguredLeague; s: LeagueState }) {
 
 /** One row per configured league: full name and code, and where the player stands there. */
 export function LeagueRows({
-  leagues,
-  states,
+  rows,
   meta,
   loading,
 }: {
-  leagues: ConfiguredLeague[];
-  states: LeagueState[];
+  rows: { league: ConfiguredLeague; state: LeagueState }[];
   meta: LeagueMetaMap;
   loading: boolean;
 }) {
   return (
     <ul>
-      {leagues.map((l, i) => {
+      {rows.map(({ league: l, state }) => {
         const m = meta[leagueKey(l.provider, l.leagueId)];
         return (
           <li
@@ -89,7 +87,7 @@ export function LeagueRows({
               {loading ? (
                 <span className="inline-block h-5 w-24 animate-pulse rounded-md bg-muted" />
               ) : (
-                <Status league={l} s={states[i]} />
+                <Status league={l} s={state} />
               )}
             </span>
           </li>

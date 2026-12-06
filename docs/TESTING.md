@@ -10,12 +10,28 @@ Backend job (see `docs/agents/dotnet-sandbox.md`).
 
 ## Frontend lint rules
 
-`npm run lint` runs oxlint, pinned exactly, with `web/.oxlintrc.json`: its correctness set,
-complexity 20, the React hooks and only-export-components rules, and an owned-by-me guard:
-`no-restricted-properties` allows `.ownedByMe` reads only in `src/hooks/useViewingAs.ts`, the
-single Viewing-as rule (ADR-0005). Its message shows as `help:` in the default output, not with
-`-f unix`. On `.ts`/`.tsx` it also enforces the rules ESLint did until #167, with ESLint's options.
-Fix the code before disabling.
+`npm run lint` runs oxlint, pinned exactly, with `web/.oxlintrc.json`. It extends ts-standard
+(`web/package.json` pins the tag): the base (correctness, suspicious and perf at error, the
+`quality/*` rules, `ts-standard/max-llm-tokens`, the five `no-unsafe-*` rules on `.ts`), the React
+preset (rules-of-hooks, exhaustive-deps as a warning) and the Vite preset (only-export-components on
+`.jsx`/`.tsx`). Local entries keep what `web/` enforced before: complexity 20, unicorn's correctness
+rules, the type-aware correctness rules the base turns off (such as `no-floating-promises`), and an
+owned-by-me guard: `no-restricted-properties` allows `.ownedByMe` reads only in
+`src/hooks/useViewingAs.ts`, the single Viewing-as rule (ADR-0005). Its message shows as `help:` in
+the default output, not with `-f unix`. On `.ts`/`.tsx` it also enforces the rules ESLint did until
+#167, with ESLint's options. The only exemptions are `no-await-in-loop` in
+`scripts/capture-ui.mjs` and the CSS and jest-dom side-effect imports. ts-standard's
+`max-llm-tokens` does not replace the token budget below, which is stricter.
+`options.typeAware` runs the type-aware rules (such as `no-implied-eval`) through `oxlint-tsgolint`,
+pinned exactly, against `web/tsconfig.json`; an invalid tsconfig shows as `tsconfig-error`. Fix the
+code before disabling. `web/lint-rules/type-aware.test.js` lints a floating-promise fixture in
+`web/lint-rules/fixtures/type-aware/` (excluded from `npm run lint`) and fails unless the type-aware
+rule reports it. `web/lint-rules/preserved.test.js` does the same for the local rules the presets
+lack: the owned-by-me guard, `no-non-null-assertion` and the cast ban.
+
+`web/tsconfig.json` extends ts-standard's base tsconfig, including `noUncheckedIndexedAccess`, for
+tests too: narrow or handle a missing element; tests can use vitest's `assert` to narrow. Prettier
+uses ts-standard's config through the `prettier` key in `web/package.json`.
 
 `web/lint-rules/local.js` holds the custom rules, loaded as the oxlint JS plugin `local` and tested
 with oxlint's `RuleTester` in `local.test.js` (run by `npm run test:run`):
@@ -28,6 +44,8 @@ with oxlint's `RuleTester` in `local.test.js` (run by `npm run test:run`):
   ` -- <reason>`.
 - `local/default-export-matches-file`: a `.tsx` default export under `src/` is named after its file.
 - `consistent-type-assertions` set to never: no `as` outside tests (`as const` is fine).
+- `no-non-null-assertion`: no `x!`, tests included. Throw a clear error on a missing value; tests
+  narrow with vitest's `assert` or `src/test/dom.ts` (`closestOrThrow`, `parentOrThrow`).
 
 The touched-code ratchet (`.github/complexity-ratchet-web/`) measures with oxlint and
 `web/oxlint.ratchet.json`. It fails, naming the file, on a parse error, an unreadable complexity

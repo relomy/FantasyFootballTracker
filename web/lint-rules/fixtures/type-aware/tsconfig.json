@@ -1,0 +1,5 @@
+{
+  // Puts the fixture under web/tsconfig.json's settings, so breaking that file breaks this guard.
+  "extends": "../../../tsconfig.json",
+  "include": ["."]
+}

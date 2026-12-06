@@ -15,7 +15,7 @@ if (typeof globalThis.localStorage === "undefined") {
       return store.size;
     },
     clear: () => store.clear(),
-    getItem: (key) => (store.has(key) ? store.get(key)! : null),
+    getItem: (key) => store.get(key) ?? null,
     key: (index) => Array.from(store.keys())[index] ?? null,
     removeItem: (key) => void store.delete(key),
     setItem: (key, value) => void store.set(key, String(value)),

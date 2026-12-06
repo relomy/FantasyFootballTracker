@@ -1,36 +1,72 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["eslint", "typescript", "unicorn", "oxc", "react"],
+  // ts-standard v0.5.0 (#158): its base (correctness, suspicious and perf at error, type-aware
+  // linting, the nkzw quality rules), the React preset (rules-of-hooks, exhaustive-deps) and the
+  // Vite preset (only-export-components). Everything below is local on top of them.
+  "extends": [
+    "./node_modules/ts-standard/oxlintrc.json",
+    "./node_modules/ts-standard/oxlintrc.react.json",
+    "./node_modules/ts-standard/oxlintrc.react-vite.json"
+  ],
+  // `plugins` and `env` are not reliably inherited through `extends`, so they are repeated here.
+  // unicorn is ours: its correctness rules ran before ts-standard and stay on.
+  "plugins": [
+    "eslint",
+    "typescript",
+    "import",
+    "node",
+    "oxc",
+    "react",
+    "unicorn"
+  ],
+  "env": { "builtin": true, "node": true, "browser": true },
   "jsPlugins": [{ "name": "local", "specifier": "./lint-rules/local.js" }],
-  "categories": { "correctness": "error" },
-  "ignorePatterns": ["dist"],
+  // lint-rules/fixtures hold deliberate violations; lint-rules/*.test.js lints them directly.
+  "ignorePatterns": ["dist", "lint-rules/fixtures"],
+  // Type-aware rules run through oxlint-tsgolint against tsconfig.json (#157).
+  "options": { "typeAware": true },
   "rules": {
     "eslint/complexity": ["error", 20],
-    "react/rules-of-hooks": "error",
-    "react/exhaustive-deps": "warn",
-    "react/only-export-components": ["error", { "allowConstantExport": true }],
-    // Not in the former ESLint set; the react plugin's correctness category adds it, and it flags
-    // src/features/player-search/useRecents.ts. Adopting it is a behaviour change, left to #158.
-    "react/set-state-in-effect": "off",
     "eslint/no-restricted-properties": [
       "error",
       {
         "property": "ownedByMe",
         "message": "Read owned-by-me only through src/hooks/useViewingAs.ts, the single Viewing-as rule (ADR-0005)."
       }
+    ],
+    // Type-aware correctness rules the ts-standard base turns off. web/ enforced them before
+    // #158 (#157), so they stay on here.
+    "typescript/await-thenable": "error",
+    "typescript/no-base-to-string": "error",
+    "typescript/no-duplicate-type-constituents": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-for-in-array": "error",
+    "typescript/no-implied-eval": "error",
+    "typescript/no-meaningless-void-operator": "error",
+    "typescript/no-misused-spread": "error",
+    "typescript/no-redundant-type-constituents": "error",
+    "typescript/no-unsafe-unary-minus": "error",
+    "typescript/no-useless-default-assignment": "error",
+    "typescript/require-array-sort-compare": "error",
+    "typescript/restrict-template-expressions": "error",
+    "typescript/unbound-method": "error",
+    // Imported for their side effects only: the app stylesheet and jest-dom's matchers.
+    "import/no-unassigned-import": [
+      "error",
+      { "allow": ["**/*.css", "@testing-library/jest-dom/vitest"] }
     ]
   },
   "overrides": [
     {
-      // The rules ESLint enforced on TypeScript (#167): js and typescript-eslint recommended sets
-      // outside the correctness category, options where oxlint's default differs, and the bans.
+      // The rules ESLint enforced on TypeScript (#167) that the ts-standard base does not: js and
+      // typescript-eslint recommended sets outside its categories, options where oxlint's default
+      // differs, and the bans.
       "files": ["**/*.{ts,tsx}"],
       "rules": {
         "eslint/no-array-constructor": "error",
         "eslint/no-case-declarations": "error",
         "eslint/no-cond-assign": ["error", "except-parens"],
         "eslint/no-empty": ["error", { "allowEmptyCatch": false }],
-        "eslint/no-fallthrough": "error",
         "eslint/no-irregular-whitespace": [
           "error",
           {
@@ -63,16 +99,16 @@
           }
         ],
         "typescript/no-empty-object-type": "error",
-        "typescript/no-explicit-any": "error",
-        "typescript/no-namespace": "error",
         "typescript/no-require-imports": "error",
-        "typescript/no-unnecessary-type-constraint": "error",
         "typescript/no-unsafe-function-type": "error",
         // Casts hide type errors; narrow, validate or annotate instead. `as const` stays allowed.
         "typescript/consistent-type-assertions": [
           "error",
           { "assertionStyle": "never" }
         ],
+        // `x!` hides a null the same way; tests included, so they narrow or fail loudly (#176).
+        // ts-standard bans only the extra and nullish-coalescing variants.
+        "typescript/no-non-null-assertion": "error",
         "local/require-disable-description": "error",
         "local/no-raw-colour": "error"
       }
@@ -98,6 +134,11 @@
     {
       "files": ["src/hooks/useViewingAs.ts"],
       "rules": { "eslint/no-restricted-properties": "off" }
+    },
+    {
+      // Drives one browser page through the screens in order; each step needs the last one done.
+      "files": ["scripts/capture-ui.mjs"],
+      "rules": { "eslint/no-await-in-loop": "off" }
     }
   ]
 }

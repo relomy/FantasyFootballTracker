@@ -102,13 +102,23 @@ describe("droppedOnRoster", () => {
   });
 });
 
+const waiver = (teamId: string, added: string): WaiverEntry => ({
+  playerAdded: player(added),
+  playerDropped: null,
+  status: "claimed",
+  addedByTeamId: teamId,
+});
+
+/** A claim whose team id and name are both `team`. */
+const namedClaim = (team: string | null, id: string): WaiverEntry => ({
+  playerAdded: player(id),
+  playerDropped: null,
+  status: "claimed",
+  addedByTeamId: team,
+  addedByTeamName: team,
+});
+
 describe("buildStatusLookup", () => {
-  const waiver = (teamId: string, added: string): WaiverEntry => ({
-    playerAdded: player(added),
-    playerDropped: null,
-    status: "claimed",
-    addedByTeamId: teamId,
-  });
   const lookup = buildStatusLookup({
     drops: [tp("1", null), tp("2", null)],
     adds: [tp("2", null), tp("3", null), tp("4", null)],
@@ -145,18 +155,11 @@ describe("buildStatusLookup", () => {
 
 describe("groupMovesByTeam", () => {
   it("groups consecutive moves by team name", () => {
-    const w = (team: string | null, id: string): WaiverEntry => ({
-      playerAdded: player(id),
-      playerDropped: null,
-      status: "claimed",
-      addedByTeamId: team,
-      addedByTeamName: team,
-    });
     const groups = groupMovesByTeam([
-      w("A", "1"),
-      w("A", "2"),
-      w("B", "3"),
-      w("A", "4"),
+      namedClaim("A", "1"),
+      namedClaim("A", "2"),
+      namedClaim("B", "3"),
+      namedClaim("A", "4"),
     ]);
     expect(groups.map((g) => [g.team, g.moves.length])).toEqual([
       ["A", 2],

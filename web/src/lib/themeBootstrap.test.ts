@@ -1,12 +1,22 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, assert, describe, expect, it, vi } from "vitest";
 import { THEME_STORAGE_KEY, applyMode, readMode } from "./theme";
 
 // The inline script in index.html runs before first paint; it must leave the
 // document exactly as theme.ts would, or the app flashes the wrong theme.
 const html = readFileSync(resolve(__dirname, "../../index.html"), "utf8");
-const inline = /<script>([\s\S]*?)<\/script>/.exec(html)![1];
+const inline = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1];
+assert.isDefined(inline, "index.html has no inline theme script");
+
+/** Runs index.html's inline script against the current document. */
+const runInline = (): void => {
+  // A script element would run in jsdom's own global and miss this file's stubs, so the script
+  // runs as a function here. It takes no arguments and its result is unused, hence the type.
+  // oxlint-disable-next-line typescript/no-implied-eval -- running the page's inline script as the browser would is what this test checks
+  const script = new Function(inline) as () => void;
+  script();
+};
 
 function snapshot() {
   const root = document.documentElement;
@@ -45,7 +55,7 @@ describe("index.html theme bootstrap agrees with theme.ts", () => {
     for (const prefersDark of media) {
       it(`stored ${String(value)}, prefersDark ${String(prefersDark)}`, () => {
         reset(prefersDark, value);
-        new Function(inline)();
+        runInline();
         const fromScript = snapshot();
 
         reset(prefersDark, value);
@@ -57,12 +67,12 @@ describe("index.html theme bootstrap agrees with theme.ts", () => {
 
   it("follows the OS with nothing stored and writes nothing", () => {
     reset(false, null);
-    new Function(inline)();
+    runInline();
     expect(snapshot()).toMatchObject({ theme: "light", dark: false });
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
 
     reset(true, null);
-    new Function(inline)();
+    runInline();
     expect(snapshot()).toMatchObject({ theme: "dark", dark: true });
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
   });
@@ -76,7 +86,7 @@ describe("index.html theme bootstrap agrees with theme.ts", () => {
         .mockImplementation(() => {
           throw new Error("blocked");
         });
-      new Function(inline)();
+      runInline();
       const fromScript = snapshot();
 
       reset(prefersDark, null);

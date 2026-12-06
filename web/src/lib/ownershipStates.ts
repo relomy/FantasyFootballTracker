@@ -188,19 +188,26 @@ function ownedState(
 export const availableState = (a: AvailableLeagueRef): LeagueState =>
   fromVerdict({ provider: a.provider, leagueId: a.leagueId }, a);
 
+/** The player's state in one league; "unknown" until ownership loads. */
+export function leagueState(
+  ref: Ref,
+  ownership: PlayerOwnership | undefined,
+  viewingAs: ViewingAsTeams,
+): LeagueState {
+  if (!ownership) return { ...ref, state: "unknown" };
+  const entry = ownership.ownerships.find(
+    (e) => e.provider === ref.provider && e.leagueId === ref.leagueId,
+  );
+  return stateOf(ref, entry, viewingAs);
+}
+
 /** One state per requested league; every league is "unknown" until ownership loads. */
 export function leagueStates(
   refs: Ref[],
   ownership: PlayerOwnership | undefined,
   viewingAs: ViewingAsTeams,
 ): LeagueState[] {
-  return refs.map((ref) => {
-    if (!ownership) return { ...ref, state: "unknown" };
-    const entry = ownership.ownerships.find(
-      (e) => e.provider === ref.provider && e.leagueId === ref.leagueId,
-    );
-    return stateOf(ref, entry, viewingAs);
-  });
+  return refs.map((ref) => leagueState(ref, ownership, viewingAs));
 }
 
 /** Leagues where the player can be got: a free agent or on waivers. */

@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { assert, beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import LeaguePage from "./LeaguePage";
+import { closestOrThrow } from "@/test/dom";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import type { Player, TeamWithPlayers, WaiverEntry } from "@/types/dtos";
 
@@ -35,6 +36,23 @@ const team = (
 ): TeamWithPlayers => ({
   team: { teamId: id, name, owner: `${name} owner`, ownedByMe },
   players,
+});
+
+/** Ownership that is available only in L1, as a free agent or on waivers. */
+const inL1 = (
+  availability:
+    { state: "freeAgent" } | { state: "onWaivers"; waiverClearsAt?: string },
+) => ({
+  availableIn: [{ provider: "sleeper", leagueId: "L1", ...availability }],
+});
+
+/** A Team Two claim of player `id`. */
+const mv = (id: string, name: string): WaiverEntry => ({
+  playerAdded: player(id, name, "WR"),
+  playerDropped: null,
+  status: "claimed",
+  addedByTeamId: "t2",
+  addedByTeamName: "Team Two",
 });
 
 const DEFAULT_ADDS = [
@@ -158,9 +176,6 @@ describe("LeaguePage (My team)", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-05T18:00:00Z"));
     try {
-      const inL1 = (state: object) => ({
-        availableIn: [{ provider: "sleeper", leagueId: "L1", ...state }],
-      });
       setup(
         two(),
         [],
@@ -187,11 +202,14 @@ describe("LeaguePage (My team)", () => {
         "Waiver Wes",
         "Free Fran",
       ]);
-      expect(within(rows[0]).getByText("W · Mon")).toBeVisible();
+      const [waiverRow, freeRow] = rows;
+      assert.isDefined(waiverRow, "Worth a look needs a waiver row");
+      assert.isDefined(freeRow, "Worth a look needs a free agent row");
+      expect(within(waiverRow).getByText("W · Mon")).toBeVisible();
       expect(
-        within(rows[0]).getByText("On waivers until Mon, Dec 7, 12:00 AM"),
+        within(waiverRow).getByText("On waivers until Mon, Dec 7, 12:00 AM"),
       ).toHaveClass("sr-only");
-      expect(within(rows[1]).queryByText(/On waivers/)).not.toBeInTheDocument();
+      expect(within(freeRow).queryByText(/On waivers/)).not.toBeInTheDocument();
     } finally {
       vi.useRealTimers();
       vi.unstubAllEnvs();
@@ -223,13 +241,6 @@ describe("LeaguePage (My team)", () => {
   });
 
   it("groups league pulse by team and skips empty moves", () => {
-    const mv = (id: string, name: string): WaiverEntry => ({
-      playerAdded: player(id, name, "WR"),
-      playerDropped: null,
-      status: "claimed",
-      addedByTeamId: "t2",
-      addedByTeamName: "Team Two",
-    });
     const empty: WaiverEntry = {
       playerAdded: null,
       playerDropped: null,
@@ -245,25 +256,25 @@ describe("LeaguePage (My team)", () => {
   });
 });
 
-describe("LeaguePage injury badges", () => {
-  const injured = () => [
-    team("t1", "Team One", [
-      player("p1", "Quarter Back", "QB", "Q"),
-      player("p2", "Walker", "RB"),
-    ]),
-    team("t2", "Team Two", [player("p9", "Other Guy", "WR", "IR")]),
-  ];
-  const badges = (el: HTMLElement) =>
-    within(el)
-      .queryAllByText(/^Injury: /)
-      .map((b) => b.textContent);
+const injured = () => [
+  team("t1", "Team One", [
+    player("p1", "Quarter Back", "QB", "Q"),
+    player("p2", "Walker", "RB"),
+  ]),
+  team("t2", "Team Two", [player("p9", "Other Guy", "WR", "IR")]),
+];
+const badges = (el: HTMLElement) =>
+  within(el)
+    .queryAllByText(/^Injury: /)
+    .map((b) => b.textContent);
 
+describe("LeaguePage injury badges", () => {
   it("badges injured players on my roster and leaves healthy ones bare", async () => {
     setup(injured());
     await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
     const roster = screen.getByRole("region", { name: "Your roster" });
-    const qb = within(roster).getByText("Quarter Back").closest("li")!;
-    const rb = within(roster).getByText("Walker").closest("li")!;
+    const qb = closestOrThrow(within(roster).getByText("Quarter Back"), "li");
+    const rb = closestOrThrow(within(roster).getByText("Walker"), "li");
     expect(badges(qb)).toEqual(["Injury: Questionable"]);
     expect(badges(rb)).toEqual([]);
   });

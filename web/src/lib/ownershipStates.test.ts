@@ -5,6 +5,7 @@ import {
   countedCount,
   isAvailable,
   LEAGUE_STATE,
+  leagueState,
   leagueStates,
   ownedByViewingAsTeam,
   textOf,
@@ -53,7 +54,7 @@ const viewingAs = (teams: Record<string, string>) =>
 const NONE = viewingAs({});
 
 const stateIn = (e: PlayerOwnershipEntry, teams: ViewingAsTeams = NONE) =>
-  leagueStates([ref(e.leagueId)], ownership([e]), teams)[0];
+  leagueState(ref(e.leagueId), ownership([e]), teams);
 
 describe("leagueStates", () => {
   it("is unknown for every league without ownership data", () => {
@@ -91,7 +92,7 @@ describe("leagueStates", () => {
   );
 
   it("is a plain Unknown when no reason is known", () => {
-    const [s] = leagueStates([ref("a")], undefined, NONE);
+    const s = leagueState(ref("a"), undefined, NONE);
     expect(textOf(s)).toEqual({ chip: "?", row: "Unknown" });
   });
 
@@ -162,9 +163,8 @@ describe("leagueStates", () => {
   });
 
   it("is unknown, never free, for a configured league with no entry (ADR-0004)", () => {
-    expect(leagueStates([ref("a")], ownership([]), NONE)[0].state).toBe(
-      "unknown",
-    );
+    const states = leagueStates([ref("a")], ownership([]), NONE);
+    expect(states.map((s) => s.state)).toEqual(["unknown"]);
   });
 });
 
@@ -220,7 +220,7 @@ describe("LEAGUE_STATE", () => {
     const available = (
       Object.keys(LEAGUE_STATE) as (keyof typeof LEAGUE_STATE)[]
     ).filter(isAvailable);
-    expect(available.sort()).toEqual(["freeAgent", "waivers"]);
+    expect(available.toSorted()).toEqual(["freeAgent", "waivers"]);
   });
 });
 

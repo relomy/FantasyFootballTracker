@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { assert, beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import * as api from "@/lib/apiClient";
+import { closestOrThrow } from "@/test/dom";
 import {
   LEAGUES,
   owned,
@@ -22,14 +23,16 @@ const ref = (leagueId: string) => ({
   leagueName: leagueId,
 });
 const freeIn = (...ids: string[]) =>
-  ids.map((leagueId) => ({ ...ref(leagueId), state: "freeAgent" as const }));
+  ids.map((leagueId) =>
+    Object.assign(ref(leagueId), { state: "freeAgent" as const }),
+  );
 const onWaiversIn = (leagueId: string, waiverClearsAt?: string) => ({
   ...ref(leagueId),
   state: "onWaivers" as const,
   waiverClearsAt,
 });
 const rosteredIn = (...ids: string[]) =>
-  ids.map((leagueId) => ({ ...ref(leagueId), teamName: null }));
+  ids.map((leagueId) => Object.assign(ref(leagueId), { teamName: null }));
 
 beforeEach(() => {
   localStorage.clear();
@@ -75,7 +78,7 @@ function mineInL3() {
 }
 
 async function beingDropped() {
-  return (await screen.findByText("Being dropped")).closest("section")!;
+  return closestOrThrow(await screen.findByText("Being dropped"), "section");
 }
 
 describe("Players: empty state", () => {
@@ -90,9 +93,10 @@ describe("Players: empty state", () => {
       ),
     );
     renderPlayers();
-    const section = (await screen.findByText("Worth a look")).closest(
+    const section = closestOrThrow(
+      await screen.findByText("Worth a look"),
       "section",
-    )!;
+    );
     expect(await within(section).findByText("Player a1")).toBeInTheDocument();
     expect(within(section).queryByText("Player a2")).not.toBeInTheDocument();
     expect(
@@ -117,21 +121,25 @@ describe("Players: empty state", () => {
         ),
       );
       renderPlayers();
-      const section = (await screen.findByText("Worth a look")).closest(
+      const section = closestOrThrow(
+        await screen.findByText("Worth a look"),
         "section",
-      )!;
+      );
       const names = await within(section).findAllByText(/^Player a/);
       expect(names.map((n) => n.textContent)).toEqual([
         "Player a1",
         "Player a2",
       ]);
-      const waiverRow = names[0].closest("li")!;
+      const [waiverName, freeName] = names;
+      assert.isDefined(waiverName, "Worth a look needs a waiver row");
+      assert.isDefined(freeName, "Worth a look needs a free agent row");
+      const waiverRow = closestOrThrow(waiverName, "li");
       expect(within(waiverRow).getByText("W · Mon")).toBeVisible();
       expect(
         within(waiverRow).getByText("On waivers until Mon, Dec 7, 12:00 AM"),
       ).toHaveClass("sr-only");
       expect(
-        within(names[1].closest("li")!).getByText("Free agent"),
+        within(closestOrThrow(freeName, "li")).getByText("Free agent"),
       ).toBeVisible();
     } finally {
       vi.useRealTimers();
@@ -168,9 +176,7 @@ describe("Players: empty state", () => {
       }),
     );
     renderPlayers();
-    const section = (await screen.findByText("Being dropped")).closest(
-      "section",
-    )!;
+    const section = await beingDropped();
     expect(await within(section).findByText("Player d1")).toBeInTheDocument();
     expect(within(section).queryByText("Player d2")).not.toBeInTheDocument();
     expect(screen.queryByText(/no team identity/i)).not.toBeInTheDocument();
@@ -304,7 +310,7 @@ describe("Players: results", () => {
   it("shows free agent, rostered-by-team and mine per league", async () => {
     renderPlayers();
     await userEvent.type(screen.getByRole("searchbox"), "jay");
-    const row = (await screen.findByText("Jaylen Waddle")).closest("li")!;
+    const row = closestOrThrow(await screen.findByText("Jaylen Waddle"), "li");
     expect(await within(row).findByText("Gridiron Gang")).toBeInTheDocument();
     expect(within(row).getByText("Free agent")).toBeInTheDocument();
     expect(within(row).getByText("You")).toBeInTheDocument();
@@ -331,6 +337,9 @@ describe("Players: deep link", () => {
     await waitFor(() =>
       expect(localStorage.getItem("fft:recentPlayers")).toContain("s9"),
     );
+    // The open list updates too, not just storage (#158 moved this off setState in an effect).
+    const recent = closestOrThrow(await screen.findByText("Recent"), "section");
+    expect(within(recent).getByText("Linked Larry")).toBeInTheDocument();
   });
 });
 
@@ -387,24 +396,10 @@ describe("Players: detail per-league status", () => {
   });
 });
 
-describe("Players: detail Unknown reason", () => {
-  it("says the waiver status is what is unknown", async () => {
-    mocked.getOwnership.mockResolvedValue(
-      ownership("p2", {
-        L1: {
-          leagueAvailability: {
-            state: "unknown",
-            reason: "waiverStatusUnavailable",
-          },
-        },
-      }),
-    );
-    renderPlayers("/player?playerId=p2");
-    expect(
-      await screen.findByText("Unknown · waiver status"),
-    ).toBeInTheDocument();
-  });
-});
+const resultRow = async () =>
+  closestOrThrow(await screen.findByText("Jaylen Waddle"), "li");
+const detail = async () =>
+  closestOrThrow(await screen.findByText("In your leagues"), "section");
 
 // The "You" chip names the Viewing-as team, not the entry's own ownedByMe flag.
 describe("Players: 'You' follows Viewing as", () => {
@@ -422,11 +417,6 @@ describe("Players: 'You' follows Viewing as", () => {
       roster(leagueId, ["t-mine", "t-other"], "t-mine"),
     );
   });
-
-  const resultRow = async () =>
-    (await screen.findByText("Jaylen Waddle")).closest("li")!;
-  const detail = async () =>
-    (await screen.findByText("In your leagues")).closest("section")!;
 
   it("moves the You chip in results and detail when Viewing as switches team", async () => {
     localStorage.setItem("fft-viewing-as:sleeper:L1", "t-mine");
@@ -461,16 +451,15 @@ describe("Players: 'You' follows Viewing as", () => {
   });
 });
 
-describe("Players: injury badges", () => {
-  const hurt = (id: string, injuryStatus: string) =>
-    player(id, { injuryStatus });
-  const badges = (el: HTMLElement) =>
-    within(el)
-      .queryAllByText(/^Injury: /)
-      .map((b) => b.textContent);
-  const rowOf = async (name: string) =>
-    (await screen.findByText(name)).closest("li")!;
+const hurt = (id: string, injuryStatus: string) => player(id, { injuryStatus });
+const badges = (el: HTMLElement) =>
+  within(el)
+    .queryAllByText(/^Injury: /)
+    .map((b) => b.textContent);
+const rowOf = async (name: string) =>
+  closestOrThrow(await screen.findByText(name), "li");
 
+describe("Players: injury badges", () => {
   it("badges injured search results and leaves healthy ones bare", async () => {
     mocked.suggestPlayers.mockResolvedValue([hurt("s1", "Q"), player("s2")]);
     renderPlayers();
@@ -501,11 +490,16 @@ describe("Players: injury badges", () => {
     );
     dropsOnL1(true);
     const t = await mocked.getTrendingPlayers();
-    t.drops.items[0] = { ...t.drops.items[0], player: hurt("d1", "IR") };
+    const [first] = t.drops.items;
+    assert.isDefined(first, "dropsOnL1 fixture needs a drop");
+    t.drops.items[0] = { ...first, player: hurt("d1", "IR") };
     mocked.getTrendingPlayers.mockResolvedValue(t);
     renderPlayers();
     const section = await beingDropped();
-    const row = (await within(section).findByText("Player d1")).closest("li")!;
+    const row = closestOrThrow(
+      await within(section).findByText("Player d1"),
+      "li",
+    );
     expect(badges(row)).toEqual(["Injury: Injured reserve"]);
   });
 

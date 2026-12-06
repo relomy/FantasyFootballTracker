@@ -1,0 +1,6 @@
+{
+  // web/.oxlintrc.json, minus its ignorePatterns (extends does not inherit them), which exclude
+  // this fixture from `npm run lint`. type-aware.test.js lints the fixture with this file. Not
+  // named .oxlintrc.json: oxlint would load it as a nested config and lint the fixture.
+  "extends": ["../../../.oxlintrc.json"]
+}
