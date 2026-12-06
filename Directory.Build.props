@@ -2,6 +2,7 @@
   <PropertyGroup>
     <Nullable>enable</Nullable>
     <AnalysisLevel>10.0</AnalysisLevel>
+    <AnalysisMode>Recommended</AnalysisMode>
     <WarningsAsErrors>$(WarningsAsErrors);nullable;RS0030</WarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>

@@ -9,6 +9,9 @@ namespace FantasyFootball.Infrastructure.Players;
 /// </summary>
 internal sealed class SleeperPlayersStore
 {
+    private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions IndentedJson = new() { WriteIndented = true };
+
     private readonly SleeperStoreOptions _opts;
 
     public SleeperPlayersStore(SleeperStoreOptions opts)
@@ -40,14 +43,14 @@ internal sealed class SleeperPlayersStore
             input = ms;
             return await JsonSerializer.DeserializeAsync<Dictionary<string, SleeperPlayer>>(
                     input,
-                    new JsonSerializerOptions(JsonSerializerDefaults.Web),
+                    WebJson,
                     ct
                 ) ?? new Dictionary<string, SleeperPlayer>();
         }
 
         return await JsonSerializer.DeserializeAsync<Dictionary<string, SleeperPlayer>>(
                 input,
-                new JsonSerializerOptions(JsonSerializerDefaults.Web),
+                WebJson,
                 ct
             ) ?? new Dictionary<string, SleeperPlayer>();
     }
@@ -86,10 +89,7 @@ internal sealed class SleeperPlayersStore
     )
     {
         var meta = new CatalogMeta(etag, when, FormatVersion: 1);
-        var json = JsonSerializer.Serialize(
-            meta,
-            new JsonSerializerOptions { WriteIndented = true }
-        );
+        var json = JsonSerializer.Serialize(meta, IndentedJson);
         await File.WriteAllTextAsync(metaPath, json, ct);
     }
 

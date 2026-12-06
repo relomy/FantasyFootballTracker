@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 
 namespace FantasyFootball.Infrastructure.Players;
 
-public sealed class SleeperPlayersCatalog : IPlayersCatalog
+public sealed class SleeperPlayersCatalog : IPlayersCatalog, IDisposable
 {
     private readonly IHttpClientFactory _httpFactory;
     private readonly ILogger<SleeperPlayersCatalog> _log;
@@ -40,6 +40,9 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
         _opts = options.Value;
         _store = new SleeperPlayersStore(_opts);
     }
+
+    // The DI container disposes this singleton at host shutdown.
+    public void Dispose() => _gate.Dispose();
 
     // ------------ IPlayersCatalog ------------
 

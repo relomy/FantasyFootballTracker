@@ -55,3 +55,17 @@ dotnet_diagnostic.S1862.severity = error
 # Keep this a warning: the touched-code ratchet parses S1541 warnings from builds.
 # Threshold parameter lives in SonarLint.xml at the repo root.
 dotnet_diagnostic.S1541.severity = warning
+
+#### Recommended analyzer mode: noisy rules switched off, each with its reason ####
+# Test names follow Method_Scenario_Result; snake_case JSON DTO members mirror the Sleeper wire format.
+dotnet_diagnostic.CA1707.severity = none
+# LoggerMessage delegates are a performance optimisation this app's log volume doesn't need.
+dotnet_diagnostic.CA1848.severity = none
+# False positives on cheap log arguments such as ternaries and property reads.
+dotnet_diagnostic.CA1873.severity = none
+# Constant-array arguments are noise in test data and attributes.
+dotnet_diagnostic.CA1861.severity = none
+# Concrete return types conflict with interface-first seams (the volatile snapshot fields).
+dotnet_diagnostic.CA1859.severity = none
+# Forward the caller's CancellationToken; set explicitly so the rule holds whatever the analysis mode.
+dotnet_diagnostic.CA2016.severity = warning

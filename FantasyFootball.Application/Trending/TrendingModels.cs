@@ -30,7 +30,11 @@ public sealed record TrendingQuery(int LookbackHours = 24, int Limit = 25)
     public static TrendingQuery Normalize(TrendingQuery query)
     {
         if (query.LookbackHours is not (4 or 24 or 168))
-            throw new ArgumentOutOfRangeException(nameof(query.LookbackHours));
+            throw new ArgumentOutOfRangeException(
+                nameof(query),
+                query.LookbackHours,
+                "LookbackHours must be 4, 24 or 168."
+            );
 
         return query with
         {

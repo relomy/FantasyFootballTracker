@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 using FantasyFootball.Application.Abstractions;
@@ -10,6 +11,8 @@ namespace FantasyFootball.Infrastructure.Providers.Espn;
 
 public sealed partial class EspnApiClient : IEspnClient
 {
+    private static readonly JsonSerializerOptions IndentedJson = new() { WriteIndented = true };
+
     private readonly HttpClient _http;
     private readonly IMemoryCache _cache;
     private readonly string _cacheDir;
@@ -160,7 +163,7 @@ public sealed partial class EspnApiClient : IEspnClient
 
         var team = new EspnTeamRoster
         {
-            TeamId = teamId.ToString(),
+            TeamId = teamId.ToString(CultureInfo.InvariantCulture),
             TeamName = !string.IsNullOrWhiteSpace(teamName) ? teamName : $"Team {teamId}",
             Owner = ownerName,
             OwnerSwids = ownerSwids,
@@ -229,7 +232,9 @@ public sealed partial class EspnApiClient : IEspnClient
             return null;
         }
 
-        var espnId = playerEl.TryGetProperty("id", out var id2) ? id2.GetInt64().ToString() : "";
+        var espnId = playerEl.TryGetProperty("id", out var id2)
+            ? id2.GetInt64().ToString(CultureInfo.InvariantCulture)
+            : "";
         if (string.IsNullOrWhiteSpace(espnId))
         {
             return null;
@@ -374,10 +379,7 @@ public sealed partial class EspnApiClient : IEspnClient
         // write disk
         try
         {
-            var json = JsonSerializer.Serialize(
-                cache,
-                new JsonSerializerOptions { WriteIndented = true }
-            );
+            var json = JsonSerializer.Serialize(cache, IndentedJson);
             await File.WriteAllTextAsync(path, json, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -463,7 +465,7 @@ public sealed partial class EspnApiClient : IEspnClient
 
                 var ownerNames = owners.Select(swid => ResolveOwnerName(cache, swid)).ToArray();
 
-                cache.TeamMeta[t.Id.ToString()] = new TeamMeta
+                cache.TeamMeta[t.Id.ToString(CultureInfo.InvariantCulture)] = new TeamMeta
                 {
                     TeamAbbrev = t.Abbrev ?? $"Team {t.Id}",
                     Owners = owners,
