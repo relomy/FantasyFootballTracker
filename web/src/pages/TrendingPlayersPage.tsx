@@ -14,7 +14,8 @@ import {
 } from "@/features/market/filters";
 import type { MarketKind } from "@/features/market/MarketRow";
 import { useMarketState } from "@/features/market/useMarketState";
-import type { LeagueMetaMap } from "@/lib/leagueMeta";
+import { useViewingAsTeams } from "@/features/player-search/useViewingAsTeams";
+import type { MarketLens } from "@/features/market/marketLens";
 import type { ConfiguredLeague, TrendingPlayers } from "@/types/dtos";
 
 const TABS = [
@@ -55,13 +56,13 @@ function MarketBody({
   tab,
   filter,
   league,
-  meta,
+  lens,
 }: {
   data: TrendingPlayers;
   tab: MarketKind;
   filter: MarketFilter;
   league: ConfiguredLeague | null;
-  meta: LeagueMetaMap;
+  lens: MarketLens;
 }) {
   const section = tab === "add" ? data.adds : data.drops;
   const items = applyFilter(section.items, filter);
@@ -69,16 +70,16 @@ function MarketBody({
     <>
       <SignalNotices section={section} />
       {tab === "add" ? (
-        <RisingView adds={items} meta={meta} league={league} />
+        <RisingView adds={items} lens={lens} league={league} />
       ) : league ? (
-        <FallingPanel league={league} drops={items} meta={meta} />
+        <FallingPanel league={league} drops={items} lens={lens} />
       ) : (
         <MarketList
           title="Being dropped"
           hint="Trending drops across Sleeper. Choose a league to see your own."
           items={items}
           kind="drop"
-          meta={meta}
+          lens={lens}
           empty="No trending drops match."
         />
       )}
@@ -91,7 +92,8 @@ function MarketResults({
 }: {
   state: ReturnType<typeof useMarketState>;
 }) {
-  const { trending, tab, filter, league, meta } = state;
+  const { trending, tab, filter, league, meta, leagues } = state;
+  const { teams } = useViewingAsTeams(leagues);
   if (trending.isPending) return <LoadingState />;
   if (trending.isError) return <ErrorState />;
   return (
@@ -100,7 +102,7 @@ function MarketResults({
       tab={tab}
       filter={filter}
       league={league}
-      meta={meta}
+      lens={{ meta, viewingAs: teams }}
     />
   );
 }

@@ -32,7 +32,9 @@ const onWaiversIn = (leagueId: string, waiverClearsAt?: string) => ({
   waiverClearsAt,
 });
 const rosteredIn = (...ids: string[]) =>
-  ids.map((leagueId) => Object.assign(ref(leagueId), { teamName: null }));
+  ids.map((leagueId) =>
+    Object.assign(ref(leagueId), { teamName: null, teamId: null }),
+  );
 
 beforeEach(() => {
   localStorage.clear();

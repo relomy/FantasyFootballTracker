@@ -1,17 +1,17 @@
 import { MarketList } from "./MarketList";
 import { RosteredEverywhere } from "./RosteredEverywhere";
 import { splitAdds } from "@/lib/crossReference";
-import type { LeagueMetaMap } from "@/lib/leagueMeta";
+import type { MarketLens } from "./marketLens";
 import type { ConfiguredLeague, TrendingPlayer } from "@/types/dtos";
 
 /** Trending adds cross-referenced to the leagues: worth a look, on the move (ownership unconfirmed), rostered. */
 export function RisingView({
   adds,
-  meta,
+  lens,
   league,
 }: {
   adds: TrendingPlayer[];
-  meta: LeagueMetaMap;
+  lens: MarketLens;
   league: ConfiguredLeague | null;
 }) {
   const split = splitAdds(adds, league?.leagueId);
@@ -27,7 +27,7 @@ export function RisingView({
         }
         items={split.worthALook}
         kind="add"
-        meta={meta}
+        lens={lens}
         empty="Nothing worth a look right now."
       />
       {split.onTheMove.length > 0 && (
@@ -36,14 +36,14 @@ export function RisingView({
           hint="Trending up, but we could not confirm whether they are available or rostered."
           items={split.onTheMove}
           kind="add"
-          meta={meta}
+          lens={lens}
           empty=""
           startRank={moveStart}
         />
       )}
       <RosteredEverywhere
         items={split.rostered}
-        meta={meta}
+        lens={lens}
         startRank={moveStart + split.onTheMove.length}
         scope={league?.name ?? "every league"}
       />

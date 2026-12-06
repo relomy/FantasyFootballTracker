@@ -75,10 +75,16 @@ export function ownershipFor(playerId: string): PlayerOwnership | null {
   };
 }
 
-const ref = (e: PlayerOwnershipEntry) => ({
+const leagueRefOf = (e: PlayerOwnershipEntry) => ({
   provider: e.provider,
   leagueId: e.leagueId,
   leagueName: e.leagueName ?? e.leagueId,
+});
+
+const ownedLeagueRefOf = (e: PlayerOwnershipEntry) => ({
+  ...leagueRefOf(e),
+  teamName: e.teamName ?? null,
+  teamId: e.teamId ?? null,
 });
 
 function headline(
@@ -94,14 +100,12 @@ function headline(
 export function summaryFor(playerId: string): OwnershipSummary {
   const entries = ownershipFor(playerId)?.ownerships ?? [];
   const ownedIn = entries.flatMap((e) =>
-    e.leagueAvailability.state === "owned"
-      ? [{ ...ref(e), teamName: e.teamName ?? null }]
-      : [],
+    e.leagueAvailability.state === "owned" ? [ownedLeagueRefOf(e)] : [],
   );
   const availableIn = entries.flatMap((e): AvailableLeagueRef[] => {
     const v = e.leagueAvailability;
-    if (v.state === "freeAgent") return [{ ...ref(e), state: v.state }];
-    if (v.state === "onWaivers") return [{ ...ref(e), ...v }];
+    if (v.state === "freeAgent") return [{ ...leagueRefOf(e), state: v.state }];
+    if (v.state === "onWaivers") return [{ ...leagueRefOf(e), ...v }];
     return [];
   });
   const unavailableLeagues = entries.filter(

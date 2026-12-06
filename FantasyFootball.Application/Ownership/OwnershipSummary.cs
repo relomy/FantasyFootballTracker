@@ -27,13 +27,15 @@ public enum OwnershipHeadline
 
 /// <summary>
 /// A configured league where the player is rostered. The full owner workflow
-/// (GET /api/players/{id}/ownership) remains the source for owner names.
+/// (GET /api/players/{id}/ownership) remains the source for owner names. <see cref="TeamId"/>
+/// lets the web match the league's Viewing-as team (docs/adr/0005 decision 5); null when unknown.
 /// </summary>
 public sealed record OwnedLeagueRef(
     string Provider,
     string LeagueId,
     string LeagueName,
-    string? TeamName
+    string? TeamName,
+    string? TeamId
 );
 
 /// <summary>

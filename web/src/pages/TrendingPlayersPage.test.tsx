@@ -27,7 +27,7 @@ import type { Roster } from "@/types/dtos";
 // Mock the query seam to drive visible states directly; assert user-visible behaviour.
 const useTrendingPlayers = vi.fn();
 const useLeaguesQuery = vi.fn();
-const useRostersQuery = vi.fn();
+const rostersQuery = vi.fn();
 vi.mock("@/queries/trending", () => ({
   useTrendingPlayers: (...a: unknown[]) => useTrendingPlayers(...a),
 }));
@@ -35,7 +35,9 @@ vi.mock("@/queries/leagues", () => ({
   useLeaguesQuery: (...a: unknown[]) => useLeaguesQuery(...a),
 }));
 vi.mock("@/queries/roster", () => ({
-  useRostersQuery: (...a: unknown[]) => useRostersQuery(...a),
+  useRostersQuery: (...a: unknown[]) => rostersQuery(...a),
+  useRostersFor: (leagues: { provider: string; leagueId: string }[]) =>
+    leagues.map((l) => rostersQuery(l.provider, l.leagueId)),
 }));
 
 const LEAGUES = [
@@ -67,7 +69,7 @@ beforeEach(() => {
   localStorage.clear();
   useTrendingPlayers.mockReset();
   useLeaguesQuery.mockReturnValue({ data: LEAGUES });
-  useRostersQuery.mockReturnValue({ data: undefined });
+  rostersQuery.mockReturnValue({ data: undefined });
 });
 
 afterEach(() => vi.clearAllMocks());
@@ -313,7 +315,7 @@ describe("TrendingPlayersPage falling", () => {
 
   async function openFalling(leagueName?: RegExp) {
     mockTrending({ data: makeData(makeSection("add", []), fallingDrops()) });
-    useRostersQuery.mockReturnValue(roster);
+    rostersQuery.mockReturnValue(roster);
     renderPage();
     if (leagueName) {
       await userEvent.click(screen.getByRole("button", { name: leagueName }));
@@ -349,7 +351,7 @@ describe("TrendingPlayersPage falling", () => {
     assert.isDefined(second, "roster fixture needs a second team");
     second.team = { ...second.team, ownedByMe: true };
     mockTrending({ data: makeData(makeSection("add", []), fallingDrops()) });
-    useRostersQuery.mockReturnValue(flagged);
+    rostersQuery.mockReturnValue(flagged);
     renderPage();
     await userEvent.click(
       screen.getByRole("button", { name: /alpha league/i }),
@@ -364,7 +366,7 @@ describe("TrendingPlayersPage falling", () => {
     const both = structuredClone(roster);
     both.data.teams.forEach((t) => (t.team = { ...t.team, ownedByMe: true }));
     mockTrending({ data: makeData(makeSection("add", []), fallingDrops()) });
-    useRostersQuery.mockReturnValue(both);
+    rostersQuery.mockReturnValue(both);
     renderPage();
     await userEvent.click(
       screen.getByRole("button", { name: /alpha league/i }),
@@ -384,7 +386,7 @@ describe("TrendingPlayersPage falling", () => {
         ]),
       ),
     });
-    useRostersQuery.mockReturnValue(roster);
+    rostersQuery.mockReturnValue(roster);
     renderPage();
     await userEvent.click(
       screen.getByRole("button", { name: /alpha league/i }),
@@ -441,5 +443,89 @@ describe("TrendingPlayersPage injury badges", () => {
     renderPage();
     expect(injuryBadges("Hurt Hal")).toEqual(["Injury: Doubtful"]);
     expect(injuryBadges("Fit Fred")).toEqual([]);
+  });
+});
+
+const team = (teamId: string, ownedByMe: boolean) => ({
+  team: { teamId, name: `Team ${teamId}`, owner: "Owner", ownedByMe },
+  players: [],
+});
+const rosterWith = (mineId: string | null): { data: Roster } => ({
+  data: {
+    leagueId: "L1",
+    teams: [team("t1", mineId === "t1"), team("t2", mineId === "t2")],
+  },
+});
+
+// A player rostered in Alpha League by `ownerTeamId` and free in Beta Bros.
+const renderRostered = (ownerTeamId: string, roster: { data: Roster }) => {
+  rostersQuery.mockReturnValue(roster);
+  mockTrending({
+    data: makeData(
+      makeSection("add", [
+        makeTrendingPlayer({
+          player: makePlayer({ fullName: "Kept Kyle" }),
+          ownership: makeOwnership({
+            ownedIn: [ownedIn("L1", "Alpha League", ownerTeamId)],
+            availableIn: [freeIn("L2", "Beta Bros")],
+          }),
+        }),
+      ]),
+      noDrops(),
+    ),
+  });
+  renderPage();
+  return closestOrThrow(screen.getByText("Kept Kyle"), "li");
+};
+
+describe("TrendingPlayersPage yours marker", () => {
+  it("marks the league chip when the owning team is the Viewing-as team", () => {
+    const row = renderRostered("t2", rosterWith("t2"));
+    expect(within(row).getByText("Rostered in")).toBeVisible();
+    expect(within(row).getByText("Yours: on your team")).toBeInTheDocument();
+    expect(within(row).getByText("Yours")).toBeVisible();
+  });
+
+  it("does not mark it when another team owns the player", () => {
+    const row = renderRostered("t1", rosterWith("t2"));
+    expect(within(row).getByText("Rostered in")).toBeVisible();
+    expect(
+      within(row).queryByText("Yours: on your team"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("does not mark it when no Viewing-as team applies", () => {
+    const row = renderRostered("t2", rosterWith(null));
+    expect(within(row).getByText("Rostered in")).toBeVisible();
+    expect(
+      within(row).queryByText("Yours: on your team"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("lets a stored pick override the identity default", () => {
+    localStorage.setItem("fft-viewing-as:sleeper:L1", "t1");
+    const picked = renderRostered("t1", rosterWith("t2"));
+    expect(within(picked).getByText("Yours: on your team")).toBeInTheDocument();
+  });
+
+  it("marks Falling rows on the picked team too", async () => {
+    rostersQuery.mockReturnValue(rosterWith("t2"));
+    mockTrending({
+      data: makeData(
+        makeSection("add", []),
+        makeSection("drop", [
+          makeTrendingPlayer({
+            player: makePlayer({ fullName: "Cut Carl" }),
+            ownership: makeOwnership({
+              ownedIn: [ownedIn("L1", "Alpha League", "t2")],
+            }),
+          }),
+        ]),
+      ),
+    });
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: /falling/i }));
+    const row = closestOrThrow(screen.getByText("Cut Carl"), "li");
+    expect(within(row).getByText("Yours: on your team")).toBeInTheDocument();
   });
 });

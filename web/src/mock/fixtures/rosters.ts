@@ -32,6 +32,7 @@ export const rosters: Record<MockLeagueId, TeamWithPlayers[]> = {
       "m-203",
       "m-302",
       "m-303",
+      "m-304",
       "m-401",
       "m-501",
     ]),
@@ -41,7 +42,7 @@ export const rosters: Record<MockLeagueId, TeamWithPlayers[]> = {
       "m-305",
       "m-402",
     ]),
-    team("t3", "Red Zone Rebels", "sam_t", ["m-103", "m-204", "m-304"]),
+    team("t3", "Red Zone Rebels", "sam_t", ["m-103", "m-204"]),
   ],
   "mock-sl-2": [
     team("h1", "Harbor Hawks", "alex_r", ["m-301", "m-101", "m-204"]),

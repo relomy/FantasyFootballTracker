@@ -12,20 +12,34 @@ export function LeagueDot({ hue }: { hue: number }) {
   );
 }
 
+/** "Yours" in words, with a spoken equivalent, so it never rests on colour alone. */
+function YoursMarker({ show }: { show?: boolean }) {
+  if (!show) return null;
+  return (
+    <span className="rounded bg-primary/15 px-1 font-semibold uppercase text-primary">
+      <span aria-hidden="true">Yours</span>
+      <span className="sr-only">Yours: on your team</span>
+    </span>
+  );
+}
+
 /**
  * League abbreviation with its dot; `name` adds the full league name as a tooltip. `waivers`
- * marks an On waivers league with "W · {day}"; omit it for a free agent league.
+ * marks an On waivers league with "W · {day}"; omit it for a free agent league. `mine` marks
+ * a league where the player is on my Viewing-as team, in words (not colour alone).
  */
 export function LeagueTag({
   code,
   hue,
   name,
   waivers,
+  mine,
 }: {
   code: string;
   hue: number;
   name?: string;
   waivers?: { clearsAt?: string };
+  mine?: boolean;
 }) {
   return (
     <span
@@ -37,6 +51,7 @@ export function LeagueTag({
       {waivers && (
         <WaiverTag clearsAt={waivers.clearsAt} className="text-attention" />
       )}
+      <YoursMarker show={mine} />
     </span>
   );
 }

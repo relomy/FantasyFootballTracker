@@ -95,7 +95,7 @@ public sealed class OwnershipSummaryTests
     {
         // 3 configured: 2 checked (owned in 1, free in 1), 1 unavailable.
         var asOf = new DateTimeOffset(2026, 8, 17, 12, 0, 0, TimeSpan.Zero);
-        var ownedIn = new[] { new OwnedLeagueRef("sleeper", "L1", "League One", "Team 9") };
+        var ownedIn = new[] { new OwnedLeagueRef("sleeper", "L1", "League One", "Team 9", "t9") };
         var availableIn = new[] { AvailableLeagueRef.FreeAgent("sleeper", "L2", "League Two") };
 
         var summary = OwnershipSummary.From(

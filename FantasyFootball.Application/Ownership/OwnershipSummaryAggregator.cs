@@ -16,12 +16,12 @@ public static class OwnershipSummaryAggregator
         var map = new Dictionary<string, OwnershipSummary>(ids.Length, StringComparer.Ordinal);
 
         foreach (var id in ids)
-            map[id] = Summarize(snapshot, id, now);
+            map[id] = SummarizeOne(snapshot, id, now);
 
         return map;
     }
 
-    private static OwnershipSummary Summarize(
+    private static OwnershipSummary SummarizeOne(
         LeagueRosterSnapshot snapshot,
         string playerId,
         DateTimeOffset now
@@ -42,7 +42,8 @@ public static class OwnershipSummaryAggregator
                             league.Provider,
                             league.LeagueId,
                             league.LeagueName,
-                            owner.Team.Team.Name
+                            owner.Team.Team.Name,
+                            owner.Team.Team.TeamId
                         )
                     );
                     break;
