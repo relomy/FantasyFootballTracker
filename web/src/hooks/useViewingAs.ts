@@ -30,11 +30,15 @@ function writePick(league: LeagueRef, teamId: string | null): void {
   }
 }
 
+/** The item when there is exactly one; undefined for none or several. */
+const onlyOne = <T>(items: T[]): T | undefined =>
+  items.length === 1 ? items[0] : undefined;
+
 // Not "resolve": GLOSSARY.md reserves that verb for player id → player detail.
 function chooseTeam(teams: TeamRef[], pick: string | null): string | null {
   if (pick && teams.some((t) => t.teamId === pick)) return pick;
-  const mine = teams.filter(isMine);
-  return mine.length === 1 ? mine[0].teamId : null;
+  const mine = onlyOne(teams.filter(isMine));
+  return mine ? mine.teamId : null;
 }
 
 /** The Viewing-as team id in a league with these teams, or null when no team applies. */

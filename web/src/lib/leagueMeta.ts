@@ -4,10 +4,20 @@ import type { ConfiguredLeague } from "@/types/dtos";
 
 export type LeagueMeta = { code: string; hue: number };
 export type LeagueMetaMap = Record<string, LeagueMeta>;
+export type LabelledLeague = {
+  league: ConfiguredLeague;
+  key: string;
+  meta: LeagueMeta;
+};
 
 // Hues are assigned in configured order, so a league keeps its colour as long as
 // the configured list order is unchanged.
-const HUES = [152, 38, 262, 200, 330];
+const HUES: readonly [number, ...number[]] = [152, 38, 262, 200, 330];
+
+/** Repeats a non-empty list forever; non-empty, so `next()` always yields. */
+function* cycle<T>(items: readonly [T, ...T[]]): Generator<T, never> {
+  for (;;) yield* items;
+}
 
 export const leagueKey = (provider: string, leagueId: string): string =>
   `${provider}:${leagueId}`;
@@ -22,19 +32,26 @@ function baseCode(name: string): string {
   return raw.toUpperCase().slice(0, words.length > 1 ? 3 : 2);
 }
 
-export function buildLeagueMeta(leagues: ConfiguredLeague[]): LeagueMetaMap {
+/** Each configured league in order, with its key and its code and hue. */
+export function labelLeagues(leagues: ConfiguredLeague[]): LabelledLeague[] {
   const taken = new Set<string>();
-  const out: LeagueMetaMap = {};
-  leagues.forEach((l, i) => {
-    let code = baseCode(l.name);
+  const hues = cycle(HUES);
+  return leagues.map((league) => {
+    let code = baseCode(league.name);
     while (taken.has(code)) code += "′";
     taken.add(code);
-    out[leagueKey(l.provider, l.leagueId)] = {
-      code,
-      hue: HUES[i % HUES.length],
+    return {
+      league,
+      key: leagueKey(league.provider, league.leagueId),
+      meta: { code, hue: hues.next().value },
     };
   });
-  return out;
+}
+
+export function buildLeagueMeta(leagues: ConfiguredLeague[]): LeagueMetaMap {
+  return Object.fromEntries(
+    labelLeagues(leagues).map(({ key, meta }) => [key, meta]),
+  );
 }
 
 /** Inline colour for a league hue; works in light and dark without new tokens. */

@@ -1,22 +1,38 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 const css = readFileSync("src/styles/tokens.css", "utf8");
 
-function block(selector: string): Record<string, string> {
+type Tokens = Record<string, string>;
+
+function block(selector: string): Tokens {
   const start = css.indexOf(`${selector} {`);
   const body = css.slice(start, css.indexOf("}", start));
-  const out: Record<string, string> = {};
-  for (const m of body.matchAll(/--([\w-]+):\s*([^;]+);/g))
-    out[m[1]] = m[2].trim();
+  const out: Tokens = {};
+  for (const [, name, value] of body.matchAll(/--([\w-]+):\s*([^;]+);/g)) {
+    assert.isDefined(name);
+    assert.isDefined(value);
+    out[name] = value.trim();
+  }
   return out;
+}
+
+/** The value of `--name`; fails the test when the palette lacks it. */
+function token(tokens: Tokens, name: string): string {
+  const value = tokens[name];
+  assert.isDefined(value, `--${name} is not defined`);
+  return value;
 }
 
 type Rgb = [number, number, number];
 
 /** sRGB channels in 0..1 from an "H S% L%" token triplet. */
 function rgb(triplet: string): Rgb {
-  const [h, s, l] = triplet.match(/[\d.]+/g)!.map(Number);
+  const [h, s, l] = (triplet.match(/[\d.]+/g) ?? []).map(Number);
+  assert(
+    h !== undefined && s !== undefined && l !== undefined,
+    `not an "H S% L%" triplet: ${triplet}`,
+  );
   const sat = s / 100;
   const lig = l / 100;
   const a = sat * Math.min(lig, 1 - lig);
@@ -27,22 +43,25 @@ function rgb(triplet: string): Rgb {
   return [channel(0), channel(8), channel(4)];
 }
 
+const linear = (v: number) =>
+  v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+
 function luminance(colour: string | Rgb): number {
-  const [r, g, b] = (typeof colour === "string" ? rgb(colour) : colour).map(
-    (v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4),
-  );
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const [r, g, b] = typeof colour === "string" ? rgb(colour) : colour;
+  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
 }
 
 function contrast(a: string | Rgb, b: string | Rgb): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
+  const [x, y] = [luminance(a), luminance(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
 /** `top` at `alpha` composited over `base`, as `bg-<token>/15` renders on a card. */
 function over(base: string, top: string, alpha: number): Rgb {
-  const [b, t] = [rgb(base), rgb(top)];
-  return [0, 1, 2].map((i) => b[i] * (1 - alpha) + t[i] * alpha) as Rgb;
+  const [br, bg, bb] = rgb(base);
+  const [tr, tg, tb] = rgb(top);
+  const mix = (b: number, t: number) => b * (1 - alpha) + t * alpha;
+  return [mix(br, tr), mix(bg, tg), mix(bb, tb)];
 }
 
 const PAIRS: [string, string][] = [
@@ -69,15 +88,18 @@ describe.each([
   const tokens = block(selector);
 
   it.each(PAIRS)("%s on %s meets WCAG AA (4.5:1)", (fg, bg) => {
-    expect(contrast(tokens[fg], tokens[bg])).toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrast(token(tokens, fg), token(tokens, bg)),
+    ).toBeGreaterThanOrEqual(4.5);
   });
 
   // Tinted pills (InjuryBadge, StatusPill) render `text-<tone>` on `bg-<tone>/15` over a card.
   it.each(["attention", "serious"])(
     "%s text on its 15%% tint over card meets WCAG AA (4.5:1)",
     (tone) => {
-      const tint = over(tokens.card, tokens[tone], 0.15);
-      expect(contrast(tokens[tone], tint)).toBeGreaterThanOrEqual(4.5);
+      const text = token(tokens, tone);
+      const tint = over(token(tokens, "card"), text, 0.15);
+      expect(contrast(text, tint)).toBeGreaterThanOrEqual(4.5);
     },
   );
 });
@@ -108,7 +130,9 @@ describe("shared design tokens", () => {
     // A pure inversion would swap background lightness; dark must have its own
     // tinted (non-neutral) surfaces and a brighter accent than light.
     expect(dark.background).not.toBe(light.background);
-    expect(luminance(dark.primary)).toBeGreaterThan(luminance(light.primary));
-    expect(dark.background.split(" ")[1]).not.toBe("0%");
+    expect(luminance(token(dark, "primary"))).toBeGreaterThan(
+      luminance(token(light, "primary")),
+    );
+    expect(token(dark, "background").split(" ")[1]).not.toBe("0%");
   });
 });

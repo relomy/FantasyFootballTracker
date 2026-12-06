@@ -5,7 +5,7 @@ import type { LeagueMetaMap } from "@/lib/leagueMeta";
 import {
   availableCount,
   countedCount,
-  leagueStates,
+  leagueState,
 } from "@/lib/ownershipStates";
 import { useGetOwnership, useGetPlayer } from "@/queries/playerSearch";
 import type { ConfiguredLeague, PlayerDetail as Detail } from "@/types/dtos";
@@ -70,7 +70,11 @@ export function PlayerDetail({
   const { data: p } = useGetPlayer(playerId);
   const own = useGetOwnership(playerId);
   const { teams } = useViewingAsTeams(leagues);
-  const states = leagueStates(leagues, own.data, teams);
+  const rows = leagues.map((league) => ({
+    league,
+    state: leagueState(league, own.data, teams),
+  }));
+  const states = rows.map((r) => r.state);
   const available = availableCount(states);
   // A league with no roster slot for the player is left out of the count (GLOSSARY.md).
   const counted = countedCount(states);
@@ -108,12 +112,7 @@ export function PlayerDetail({
             </span>
           )}
         </div>
-        <LeagueRows
-          leagues={leagues}
-          states={states}
-          meta={meta}
-          loading={own.isLoading}
-        />
+        <LeagueRows rows={rows} meta={meta} loading={own.isLoading} />
         {own.isError && (
           <p className="text-sm text-negative">Could not load ownership.</p>
         )}
