@@ -79,7 +79,7 @@ function TeamRow({
           <button
             type="button"
             onClick={onView}
-            className="px-4 pb-3 pt-1 text-xs font-medium text-primary hover:underline"
+            className="px-4 pb-3 pt-1 text-xs font-medium text-primary hover:underline pointer-coarse:py-3.5"
           >
             View as this team
           </button>

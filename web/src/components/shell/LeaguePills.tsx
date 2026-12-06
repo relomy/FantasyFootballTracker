@@ -23,7 +23,7 @@ export default function LeaguePills() {
       <p className="mt-4 hidden px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground md:block">
         Leagues
       </p>
-      <ul className="-mx-1 flex gap-1 overflow-x-auto px-1 py-1 md:mx-0 md:flex-col md:overflow-visible md:px-0 md:py-0">
+      <ul className="-mx-1 flex gap-1 overflow-x-auto px-1 py-1 pointer-coarse:max-md:mt-1 pointer-coarse:max-md:py-1.5 md:mx-0 md:flex-col md:overflow-visible md:px-0 md:py-0">
         {labelled.map(({ league: l, key, meta }) => {
           return (
             <li key={key} className="shrink-0">

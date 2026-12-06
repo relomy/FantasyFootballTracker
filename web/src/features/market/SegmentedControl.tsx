@@ -22,7 +22,7 @@ export function SegmentedControl<T extends string | number>({
           type="button"
           aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
-          className={`rounded-md px-3 py-1.5 text-sm ${
+          className={`rounded-md px-3 py-1.5 text-sm pointer-coarse:min-w-11 ${
             o.value === value
               ? "bg-card font-medium shadow-sm"
               : "text-muted-foreground"

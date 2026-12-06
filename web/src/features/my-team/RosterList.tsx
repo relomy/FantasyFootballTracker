@@ -18,7 +18,7 @@ const POS_LABEL: Record<string, string> = {
 
 function PlayerRow({ p, status }: { p: Player; status: PlayerStatus }) {
   return (
-    <li className="flex items-center gap-3 border-t border-border py-2 text-sm first:border-t-0">
+    <li className="flex items-center gap-3 border-t border-border py-2 text-sm first:border-t-0 pointer-coarse:py-3">
       <NameWithInjury injuryStatus={p.injuryStatus}>
         <Link
           to={playerLink(p.playerId)}

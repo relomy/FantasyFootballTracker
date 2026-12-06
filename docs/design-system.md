@@ -108,7 +108,36 @@ checkpoints:
 - Status is never colour-only: Adds/Drops carry `ADD`/`DROP` text, availability
   carries its label, and degraded data carries an explicit message and icon.
 - Text and controls target practical contrast against both dark and light
-  surfaces; touch targets follow the shared primitives' default sizing, which is below 44x44px; tracked in #162 (not lint-enforced yet).
+  surfaces. Touch targets follow "Touch targets" below.
+
+## Touch targets
+
+On a touch screen (`@media (pointer: coarse)`) every control has a hit area of
+at least 44x44px. A mouse or trackpad (fine pointer) sees no change. One rule in
+`web/src/styles/tailwind.css` does it, so components need no class:
+
+- **Buttons and links** (`button`, `a[href]`, `summary`, and the `button`,
+  `radio`, `tab` and `checkbox` roles) get an invisible `::after` hit box centred
+  on the control. It grows by half the shortfall on each side, so nothing moves.
+- **Text fields** (`input`, `select`, `textarea`) can't hold `::after`, so they
+  grow to 44px tall on touch.
+- **Links in running text** (inside a `<p>`) are exempt, as WCAG 2.5.5 allows.
+
+Keep the rule working:
+
+- Don't put `overflow-hidden`, `truncate` or `line-clamp-*` on a control, and
+  don't give it its own `after:` content. Either one cancels the hit box. Truncate
+  an inner `<span>` instead; `touchTargets.test.tsx` fails when a link or button
+  in `src/` carries one of these classes.
+- A scroll container (`overflow-x-auto`) clips the hit boxes of its children.
+  Give it enough padding on touch, as `LeaguePills` does.
+- Where neighbours sit closer than 44px, add `pointer-coarse:` spacing (e.g.
+  `pointer-coarse:py-3` on list rows). Otherwise the later neighbour wins the
+  overlap.
+
+`src/styles/touchTargets.test.tsx` pins the rule and checks that each shared
+primitive renders an element it reaches. jsdom has no layout, so rendered sizes
+are checked in a browser with touch emulation (#162).
 
 ## Migration guidance
 

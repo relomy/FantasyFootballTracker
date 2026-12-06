@@ -28,4 +28,38 @@
   :focus-visible {
     @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
   }
+
+  /*
+   * Touch targets (#162; docs/design-system.md "Touch targets"). On a coarse pointer each control
+   * gets a hit area of at least 44x44px; a fine pointer sees no change. Buttons and links grow an
+   * invisible, centred ::after hit box, so nothing moves. Links inside running text (a <p>) are
+   * exempt. Text fields cannot hold ::after, so they grow to 44px tall. In the base layer, so a
+   * positioning utility such as `absolute` still wins over `position: relative`.
+   */
+  @media (pointer: coarse) {
+    :where(
+      button,
+      a[href],
+      summary,
+      [role="button"],
+      [role="radio"],
+      [role="tab"],
+      [role="checkbox"]
+    ):not(p *) {
+      position: relative;
+
+      /* Each edge moves out by half the shortfall below 44px, and stays put at or above it. */
+      &::after {
+        content: "";
+        position: absolute;
+        inset: min(0px, 50% - 22px);
+      }
+    }
+
+    input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+    select,
+    textarea {
+      min-height: 44px;
+    }
+  }
 }
