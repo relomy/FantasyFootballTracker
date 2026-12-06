@@ -21,7 +21,7 @@ it("still reports check C, non-null assertions, and casts outside tests", () => 
   const report = JSON.parse(result.stdout);
   const found = report.diagnostics
     .map((d) => `${path.basename(d.filename)} ${d.code}`)
-    .sort();
+    .toSorted();
   expect(found, output).toEqual([
     "violations.test.ts eslint(no-restricted-properties)",
     "violations.test.ts typescript(no-non-null-assertion)",

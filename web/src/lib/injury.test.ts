@@ -2,17 +2,14 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { assert, describe, expect, it } from "vitest";
 import { INJURY_CODES, injuryOf } from "./injury";
+import { jsonField } from "./jsonField";
 
 // tests/fixtures/injury-status.json is the shared table; the backend's InjuryVocabularyTests
 // asserts the same file, so the two vocabularies cannot drift apart.
 type Row = { sleeper: string; code: string; severity: string; label: string };
 const ROW_KEYS = ["sleeper", "code", "severity", "label"] as const;
 const isRow = (v: unknown): v is Row =>
-  typeof v === "object" &&
-  v !== null &&
-  ROW_KEYS.every(
-    (key) => typeof Object.getOwnPropertyDescriptor(v, key)?.value === "string",
-  );
+  ROW_KEYS.every((key) => typeof jsonField(v, key) === "string");
 const parsed: unknown = JSON.parse(
   readFileSync(
     resolve(__dirname, "../../../tests/fixtures/injury-status.json"),
