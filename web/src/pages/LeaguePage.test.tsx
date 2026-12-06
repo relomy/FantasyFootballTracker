@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { assert, beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
@@ -187,11 +187,14 @@ describe("LeaguePage (My team)", () => {
         "Waiver Wes",
         "Free Fran",
       ]);
-      expect(within(rows[0]).getByText("W · Mon")).toBeVisible();
+      const [waiverRow, freeRow] = rows;
+      assert.isDefined(waiverRow, "Worth a look needs a waiver row");
+      assert.isDefined(freeRow, "Worth a look needs a free agent row");
+      expect(within(waiverRow).getByText("W · Mon")).toBeVisible();
       expect(
-        within(rows[0]).getByText("On waivers until Mon, Dec 7, 12:00 AM"),
+        within(waiverRow).getByText("On waivers until Mon, Dec 7, 12:00 AM"),
       ).toHaveClass("sr-only");
-      expect(within(rows[1]).queryByText(/On waivers/)).not.toBeInTheDocument();
+      expect(within(freeRow).queryByText(/On waivers/)).not.toBeInTheDocument();
     } finally {
       vi.useRealTimers();
       vi.unstubAllEnvs();

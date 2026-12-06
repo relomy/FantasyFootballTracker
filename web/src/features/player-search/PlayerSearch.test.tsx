@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { assert, beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import * as api from "@/lib/apiClient";
@@ -125,13 +125,16 @@ describe("Players: empty state", () => {
         "Player a1",
         "Player a2",
       ]);
-      const waiverRow = names[0].closest("li")!;
+      const [waiverName, freeName] = names;
+      assert.isDefined(waiverName, "Worth a look needs a waiver row");
+      assert.isDefined(freeName, "Worth a look needs a free agent row");
+      const waiverRow = waiverName.closest("li")!;
       expect(within(waiverRow).getByText("W · Mon")).toBeVisible();
       expect(
         within(waiverRow).getByText("On waivers until Mon, Dec 7, 12:00 AM"),
       ).toHaveClass("sr-only");
       expect(
-        within(names[1].closest("li")!).getByText("Free agent"),
+        within(freeName.closest("li")!).getByText("Free agent"),
       ).toBeVisible();
     } finally {
       vi.useRealTimers();
@@ -482,7 +485,9 @@ describe("Players: injury badges", () => {
     );
     dropsOnL1(true);
     const t = await mocked.getTrendingPlayers();
-    t.drops.items[0] = { ...t.drops.items[0], player: hurt("d1", "IR") };
+    const [first] = t.drops.items;
+    assert.isDefined(first, "dropsOnL1 fixture needs a drop");
+    t.drops.items[0] = { ...first, player: hurt("d1", "IR") };
     mocked.getTrendingPlayers.mockResolvedValue(t);
     renderPlayers();
     const section = await beingDropped();

@@ -27,7 +27,7 @@ describe("groupByPos", () => {
       p("4", "Cy", "LB"),
     ]);
     expect(groups.map(([pos]) => pos)).toEqual(["QB", "WR", "Other"]);
-    expect(groups[1][1].map((x) => x.fullName)).toEqual(["Amy", "Zed"]);
+    expect(groups[1]?.[1].map((x) => x.fullName)).toEqual(["Amy", "Zed"]);
   });
 
   it("omits empty groups", () => {
