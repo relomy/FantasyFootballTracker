@@ -12,18 +12,23 @@ public interface IByeWeekSource
 }
 
 /// <summary>
-/// The NFL bye weeks as read at one moment: each team's bye week, found by team code, and the
-/// regular season's current week. Both are null or empty when unknown, and a team nobody lists has
-/// no bye week.
+/// The NFL bye weeks as read at one moment. <paramref name="ByeWeekByTeam"/> maps a team code to its
+/// bye week and must compare codes ignoring case; a team it does not list has no bye week.
+/// <paramref name="CurrentWeek"/> is the regular season's current week, null outside the regular
+/// season or when unknown.
 /// </summary>
-public sealed class ByeWeeks(Func<string, int?> byeWeekOf, int? currentWeek)
+public sealed record ByeWeeks(IReadOnlyDictionary<string, int> ByeWeekByTeam, int? CurrentWeek)
 {
     /// <summary>Nothing is known: no team has a bye week, and nobody is on a bye this week.</summary>
-    public static ByeWeeks Unknown { get; } = new(_ => null, null);
+    public static ByeWeeks Unknown { get; } =
+        new(new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase), null);
 
     /// <summary>The team's bye week; null when unknown, or when there is no team.</summary>
-    public int? ByeWeekOf(string? team) => string.IsNullOrWhiteSpace(team) ? null : byeWeekOf(team);
+    public int? ByeWeekOf(string? team) =>
+        !string.IsNullOrWhiteSpace(team) && ByeWeekByTeam.TryGetValue(team, out var week)
+            ? week
+            : null;
 
     /// <summary>True only in the regular season, and only for a team whose bye week is its current week.</summary>
-    public bool IsOnByeThisWeek(string? team) => currentWeek is { } week && ByeWeekOf(team) == week;
+    public bool IsOnByeThisWeek(string? team) => CurrentWeek is { } week && ByeWeekOf(team) == week;
 }

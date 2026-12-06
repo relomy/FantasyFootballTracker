@@ -55,3 +55,6 @@ __pycache__/
 # Claude Code local tooling/state (worktrees, memory, session, launch config)
 .claude/
 .worktrees/
+
+# Vitest cache
+web/.vitest/

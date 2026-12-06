@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDown } from "lucide-react";
-import { NameWithInjury } from "@/components/NameWithInjury";
+import { NameWithBadges } from "@/components/NameWithBadges";
 import { PositionPill } from "@/components/PositionPill";
 import { sectionLabel } from "@/components/sectionLabel";
 import { cn } from "@/lib/utils";
@@ -19,11 +19,11 @@ function TeamPlayers({ players }: { players: TeamWithPlayers["players"] }) {
           <p className="leading-6">
             {ps.map((p, i) => (
               <span key={p.playerId}>
-                <NameWithInjury injuryStatus={p.injuryStatus} inline>
+                <NameWithBadges injuryStatus={p.injuryStatus} inline>
                   <Link to={playerLink(p.playerId)} className="hover:underline">
                     {p.fullName}
                   </Link>
-                </NameWithInjury>
+                </NameWithBadges>
                 {i < ps.length - 1 && ", "}
               </span>
             ))}

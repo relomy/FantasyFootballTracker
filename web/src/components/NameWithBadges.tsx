@@ -3,11 +3,11 @@ import { ByeBadge } from "./ByeBadge";
 import { InjuryBadge } from "./InjuryBadge";
 
 /**
- * A player's name followed by their injury badge, and a BYE badge on a bye week. The badge never shrinks, so it stays
- * visible in narrow rows; the caller's name element decides whether to wrap or truncate.
- * `inline` suits names in running text.
+ * A player's name followed by their injury badge and, on a bye week, a BYE badge. The badges
+ * never shrink, so they stay visible in narrow rows; the caller's name element decides whether
+ * to wrap or truncate. `inline` suits names in running text.
  */
-export function NameWithInjury({
+export function NameWithBadges({
   injuryStatus,
   byeThisWeek,
   inline = false,

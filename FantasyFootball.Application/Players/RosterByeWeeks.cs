@@ -16,23 +16,6 @@ public static class RosterByeWeeks
     )
     {
         var known = await byeWeeks.GetAsync(ct);
-        return roster with
-        {
-            Teams = roster
-                .Teams.Select(team =>
-                    team with
-                    {
-                        Players = team
-                            .Players.Select(p =>
-                                p with
-                                {
-                                    ByeThisWeek = known.IsOnByeThisWeek(p.NflTeam),
-                                }
-                            )
-                            .ToList(),
-                    }
-                )
-                .ToList(),
-        };
+        return roster.MapPlayers(p => p with { ByeThisWeek = known.IsOnByeThisWeek(p.NflTeam) });
     }
 }

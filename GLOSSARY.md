@@ -23,8 +23,8 @@ team its bye week; the chain is player → NFL team (catalog) → that team's by
 codes joined as the **Crosswalk** joins them. It is unknown (null) when the read fails, the team
 is unmatched or the player has no team, and never an error. Player detail shows it as "Bye N". A
 roster player is *on a bye this week* only in the regular season, when their team's bye week is
-Sleeper's current NFL week; My Team marks them with a *warn*-severity BYE badge (see **Injury
-status** for severities). Search results and trending rows carry neither.
+Sleeper's current NFL week; My Team marks them with a BYE badge, shown as a
+warning (a bye is not an injury severity). Search results and trending rows carry neither.
 
 **Injury status** — a player's reported availability, as a short code normalized once on the
 backend from Sleeper's raw `injury_status`. Healthy, blank or unrecognised values have

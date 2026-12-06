@@ -32,17 +32,7 @@ public static class RosterInjuries
     }
 
     private static RosterDto Attach(RosterDto roster, PlayersSnapshot catalog) =>
-        roster with
-        {
-            Teams = roster
-                .Teams.Select(team =>
-                    team with
-                    {
-                        Players = team.Players.Select(p => Attach(p, catalog)).ToList(),
-                    }
-                )
-                .ToList(),
-        };
+        roster.MapPlayers(p => Attach(p, catalog));
 
     private static PlayerDto Attach(PlayerDto player, PlayersSnapshot catalog) =>
         player with

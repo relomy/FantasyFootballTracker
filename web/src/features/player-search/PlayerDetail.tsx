@@ -38,7 +38,15 @@ function Field({ label, value }: { label: string; value: string }) {
 /** "Bye N" beside the team; nothing when the bye week is unknown. */
 function ByeWeek({ p }: { p?: Detail }) {
   if (p?.byeWeek == null) return null;
-  return <span className="text-sm text-muted-foreground">Bye {p.byeWeek}</span>;
+  return (
+    <span
+      role="group"
+      aria-label="Bye week"
+      className="text-sm text-muted-foreground"
+    >
+      Bye {p.byeWeek}
+    </span>
+  );
 }
 
 function Identity({ p, delta }: { p?: Detail; delta?: Delta }) {

@@ -70,20 +70,21 @@ internal sealed class EspnProTeamSchedule
 {
     private readonly Dictionary<(string Team, int Week), EspnKickoff> _kickoffs;
 
-    private readonly Dictionary<string, int> _byeWeeks;
-
     private EspnProTeamSchedule(
         Dictionary<(string Team, int Week), EspnKickoff> kickoffs,
         Dictionary<string, int> byeWeeks
     )
     {
         _kickoffs = kickoffs;
-        _byeWeeks = byeWeeks;
+        ByeWeeks = byeWeeks;
     }
 
-    /// <summary>The team's bye week; null for a team ESPN does not list or gives no bye week.</summary>
-    public int? ByeWeekOf(string team) =>
-        _byeWeeks.TryGetValue(EspnCrosswalkDrift.NormalizeTeam(team), out var week) ? week : null;
+    /// <summary>
+    /// Each team's bye week by team code, compared ignoring case. A team is listed under ESPN's
+    /// spelling and under <see cref="EspnCrosswalkDrift.NormalizeTeam"/>'s (Washington as both "WSH"
+    /// and "WAS"); a team ESPN gives no bye week is absent.
+    /// </summary>
+    public IReadOnlyDictionary<string, int> ByeWeeks { get; }
 
     /// <summary>The team's kickoff in <paramref name="week"/>; null for a bye or a team ESPN does not list.</summary>
     public EspnKickoff? KickoffOf(string team, int week) =>
@@ -114,10 +115,18 @@ internal sealed class EspnProTeamSchedule
         return new EspnProTeamSchedule(kickoffs, ByeWeeksOf(teams));
     }
 
-    private static Dictionary<string, int> ByeWeeksOf(IEnumerable<EspnProTeamDto> teams) =>
-        teams
-            .Where(t => t.Abbrev is not null && t.ByeWeek > 0)
-            .ToDictionary(t => EspnCrosswalkDrift.NormalizeTeam(t.Abbrev), t => t.ByeWeek);
+    private static Dictionary<string, int> ByeWeeksOf(IEnumerable<EspnProTeamDto> teams)
+    {
+        var byes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var team in teams)
+        {
+            if (team.Abbrev is not { } abbrev || team.ByeWeek <= 0)
+                continue;
+            byes[abbrev] = team.ByeWeek;
+            byes[EspnCrosswalkDrift.NormalizeTeam(abbrev)] = team.ByeWeek;
+        }
+        return byes;
+    }
 }
 
 internal sealed class EspnProTeamScheduleEnvelope
