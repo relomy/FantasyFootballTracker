@@ -125,9 +125,27 @@ public sealed class SleeperLeagueReader(
     ) =>
         cache.Schedules.GetOrLoadAsync(
             season,
-            () => api.GetScheduleAsync(season, ct),
+            () => LoadScheduleAsync(season, ct),
             cache.ScheduleLifetime,
             SleeperCache.ScheduleFailureFor,
             _ => !ct.IsCancellationRequested
         );
+
+    // HttpClient reports a timeout as a cancellation nobody asked for. It becomes a TimeoutException
+    // here, so callers that treat a failed read as unknown (and let cancellation through) see it as a
+    // failure; the caller's own cancellation passes through untouched.
+    private async Task<IReadOnlyList<SleeperScheduleGame>> LoadScheduleAsync(
+        string season,
+        CancellationToken ct
+    )
+    {
+        try
+        {
+            return await api.GetScheduleAsync(season, ct);
+        }
+        catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
+        {
+            throw new TimeoutException($"Reading the {season} schedule timed out.", ex);
+        }
+    }
 }

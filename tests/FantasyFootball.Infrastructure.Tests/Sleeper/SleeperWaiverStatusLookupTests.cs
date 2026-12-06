@@ -132,6 +132,18 @@ public sealed class SleeperWaiverStatusLookupTests : IDisposable
     }
 
     [Fact]
+    public async Task A_schedule_that_times_out_reads_like_one_it_cannot_read()
+    {
+        _sleeper.ServeRound(13, Move.Drop("p", 1, Pt(12, 3, 10)));
+        _sleeper.TimeOutSchedule();
+
+        var statuses = await _sleeper.LookupOnSleeperSchedule().GetAsync(League, ["p", "a"]);
+
+        Assert.Equal(new WaiverStatus.OnWaivers(null), statuses["p"]);
+        Assert.False(statuses.ContainsKey("a"));
+    }
+
+    [Fact]
     public async Task A_schedule_outage_is_fetched_once_for_the_signal_and_the_lookup()
     {
         _sleeper.FailSchedule(HttpStatusCode.InternalServerError);

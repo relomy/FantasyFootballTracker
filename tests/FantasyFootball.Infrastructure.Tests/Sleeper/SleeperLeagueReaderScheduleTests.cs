@@ -15,10 +15,10 @@ public sealed class SleeperLeagueReaderScheduleTests : IDisposable
     {
         _sleeper.TimeOutSchedule();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+        await Assert.ThrowsAsync<TimeoutException>(() =>
             _sleeper.Reader.GetScheduleAsync("2026", CancellationToken.None)
         );
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+        await Assert.ThrowsAsync<TimeoutException>(() =>
             _sleeper.Reader.GetScheduleAsync("2026", CancellationToken.None)
         );
 
