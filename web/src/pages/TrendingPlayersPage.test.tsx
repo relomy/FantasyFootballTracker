@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -299,10 +307,9 @@ describe("TrendingPlayersPage falling", () => {
 
   it("uses the team flagged ownedByMe without asking", async () => {
     const flagged = structuredClone(roster);
-    flagged.data.teams[1].team = {
-      ...flagged.data.teams[1].team,
-      ownedByMe: true,
-    };
+    const second = flagged.data.teams[1];
+    assert.isDefined(second, "roster fixture needs a second team");
+    second.team = { ...second.team, ownedByMe: true };
     mockTrending({ data: makeData(makeSection("add", []), drops()) });
     useRostersQuery.mockReturnValue(flagged);
     renderPage();

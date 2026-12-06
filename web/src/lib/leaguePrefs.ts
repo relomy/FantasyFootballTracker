@@ -39,7 +39,8 @@ export function writeLastLeague(ref: LeagueRef): void {
 export function resolveDefaultLeague(
   leagues: ConfiguredLeague[],
 ): LeagueRef | null {
-  if (leagues.length === 0) return null;
+  const [first] = leagues;
+  if (!first) return null;
   const last = readLastLeague();
   const match =
     last &&
@@ -47,5 +48,5 @@ export function resolveDefaultLeague(
       (l) => l.provider === last.provider && l.leagueId === last.leagueId,
     );
   if (match) return { provider: match.provider, leagueId: match.leagueId };
-  return { provider: leagues[0].provider, leagueId: leagues[0].leagueId };
+  return { provider: first.provider, leagueId: first.leagueId };
 }

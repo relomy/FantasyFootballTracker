@@ -4,6 +4,8 @@
   "jsPlugins": [{ "name": "local", "specifier": "./lint-rules/local.js" }],
   "categories": { "correctness": "error" },
   "ignorePatterns": ["dist"],
+  // Type-aware rules run through oxlint-tsgolint against tsconfig.json (#157).
+  "options": { "typeAware": true },
   "rules": {
     "eslint/complexity": ["error", 20],
     "react/rules-of-hooks": "error",

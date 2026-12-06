@@ -15,7 +15,12 @@ complexity 20, the React hooks and only-export-components rules, and an owned-by
 `no-restricted-properties` allows `.ownedByMe` reads only in `src/hooks/useViewingAs.ts`, the
 single Viewing-as rule (ADR-0005). Its message shows as `help:` in the default output, not with
 `-f unix`. On `.ts`/`.tsx` it also enforces the rules ESLint did until #167, with ESLint's options.
-Fix the code before disabling.
+`options.typeAware` runs the type-aware rules (such as `no-implied-eval`) through `oxlint-tsgolint`,
+pinned exactly, against `web/tsconfig.json`; an invalid tsconfig shows as `tsconfig-error`. Fix the
+code before disabling.
+
+`web/tsconfig.json` copies the ts-standard base settings, including `noUncheckedIndexedAccess`, for
+tests too: narrow or handle a missing element; tests can use vitest's `assert` to narrow.
 
 `web/lint-rules/local.js` holds the custom rules, loaded as the oxlint JS plugin `local` and tested
 with oxlint's `RuleTester` in `local.test.js` (run by `npm run test:run`):

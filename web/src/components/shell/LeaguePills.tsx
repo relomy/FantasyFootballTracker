@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { NavLink } from "react-router-dom";
 import { useLeaguesQuery } from "@/queries/leagues";
-import { buildLeagueMeta, leagueKey } from "@/lib/leagueMeta";
+import { labelLeagues } from "@/lib/leagueMeta";
 import { leaguePath } from "@/lib/leaguePrefs";
 import { LeagueDot } from "@/components/LeagueTag";
 import { cn } from "@/lib/utils";
@@ -13,8 +13,7 @@ import { focusRing } from "./PrimaryNav";
  */
 export default function LeaguePills() {
   const { data, isError } = useLeaguesQuery();
-  const leagues = useMemo(() => data ?? [], [data]);
-  const meta = useMemo(() => buildLeagueMeta(leagues), [leagues]);
+  const labelled = useMemo(() => labelLeagues(data ?? []), [data]);
 
   if (isError) {
     return <p className="text-xs text-muted-foreground">Leagues unavailable</p>;
@@ -25,8 +24,7 @@ export default function LeaguePills() {
         Leagues
       </p>
       <ul className="-mx-1 flex gap-1 overflow-x-auto px-1 py-1 md:mx-0 md:flex-col md:overflow-visible md:px-0 md:py-0">
-        {leagues.map((l) => {
-          const key = leagueKey(l.provider, l.leagueId);
+        {labelled.map(({ league: l, key, meta }) => {
           return (
             <li key={key} className="shrink-0">
               <NavLink
@@ -42,11 +40,11 @@ export default function LeaguePills() {
                   )
                 }
               >
-                <LeagueDot hue={meta[key].hue} />
+                <LeagueDot hue={meta.hue} />
                 <span className="hidden min-w-0 flex-1 truncate md:inline">
                   {l.name}
                 </span>
-                <span className="md:hidden">{meta[key].code}</span>
+                <span className="md:hidden">{meta.code}</span>
                 <span className="ml-auto hidden shrink-0 text-[10px] uppercase text-muted-foreground md:inline">
                   {l.provider}
                 </span>

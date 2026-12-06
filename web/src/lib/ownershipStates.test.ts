@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   freeCount,
+  leagueState,
   leagueStates,
   ownedByViewingAsTeam,
   type ViewingAsTeams,
@@ -48,7 +49,7 @@ const viewingAs = (teams: Record<string, string>) =>
 const NONE = viewingAs({});
 
 const stateIn = (e: PlayerOwnershipEntry, teams: ViewingAsTeams = NONE) =>
-  leagueStates([ref(e.leagueId)], ownership([e]), teams)[0];
+  leagueState(ref(e.leagueId), ownership([e]), teams);
 
 describe("leagueStates", () => {
   it("is unknown for every league without ownership data", () => {
@@ -103,9 +104,8 @@ describe("leagueStates", () => {
   });
 
   it("is unknown, never free, for a configured league with no entry (ADR-0004)", () => {
-    expect(leagueStates([ref("a")], ownership([]), NONE)[0].state).toBe(
-      "unknown",
-    );
+    const states = leagueStates([ref("a")], ownership([]), NONE);
+    expect(states.map((s) => s.state)).toEqual(["unknown"]);
   });
 });
 
