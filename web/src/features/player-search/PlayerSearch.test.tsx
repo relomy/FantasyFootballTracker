@@ -379,7 +379,7 @@ describe("Players: detail", () => {
   });
 });
 
-it("detail omits an unknown bye",async () => {
+it("detail omits unknown bye", async () => {
   mocked.getPlayer.mockResolvedValue(player("p1", { byeWeek: null }));
   renderPlayers("/player?playerId=p1");
   await screen.findByText("Age");
