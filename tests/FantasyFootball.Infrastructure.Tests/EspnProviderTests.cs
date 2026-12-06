@@ -74,11 +74,16 @@ public sealed class EspnProviderTests
         );
     }
 
-    [Fact]
-    public async Task GetLeague_Leaves_Lineup_Positions_Unknown_For_A_Slot_With_No_Known_Eligibility()
+    // 25 ("Rookie") could start any position, so the lineup is unknown rather than guessed. A
+    // lineup with every count zero is missing data, not a league that starts nobody.
+    [Theory]
+    [InlineData("0:1,25:1")]
+    [InlineData("0:0,17:0,20:0")]
+    public async Task GetLeague_Leaves_Lineup_Positions_Unknown_For_An_Unknown_Slot_Or_No_Slots(
+        string slotCounts
+    )
     {
-        // 25 ("Rookie") could start any position, so the lineup is unknown rather than guessed.
-        var p = CreateProvider(client: new FakeEspnClient(lineupSlotCounts: Counts("0:1,25:1")));
+        var p = CreateProvider(client: new FakeEspnClient(lineupSlotCounts: Counts(slotCounts)));
 
         var league = await p.GetLeagueAsync("12345", CancellationToken.None);
 

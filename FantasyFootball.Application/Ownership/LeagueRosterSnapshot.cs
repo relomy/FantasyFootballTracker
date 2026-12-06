@@ -42,7 +42,7 @@ public sealed class LeagueRosterSnapshotLeague
         new Dictionary<string, WaiverStatus>();
 
     private readonly Dictionary<string, TeamWithPlayersDto> _owners = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, string> _positions = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _positions;
     private readonly bool _dataComplete;
     private readonly bool _dataAvailable;
     private readonly IReadOnlySet<string>? _lineup;
@@ -71,8 +71,15 @@ public sealed class LeagueRosterSnapshotLeague
             foreach (var player in team.Players)
                 _owners.TryAdd(player.PlayerId, team);
         }
+        _positions = IndexPositions(players);
+    }
+
+    private static Dictionary<string, string> IndexPositions(IEnumerable<PlayerPosition> players)
+    {
+        var positions = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var player in players)
-            _positions.TryAdd(player.PlayerId, player.Position);
+            positions.TryAdd(player.PlayerId, player.Position);
+        return positions;
     }
 
     public string Provider { get; }

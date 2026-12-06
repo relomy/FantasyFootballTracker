@@ -33,15 +33,9 @@ public sealed class PlayerOwnershipService(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(playerId);
 
-        // fetch player full name for nicer output
-        var snapshot = await _catalog.GetSnapshotAsync(ct);
-        var known = snapshot.TryGet(playerId, out var p);
-        var fullName = known ? p.FullName : playerId;
+        var (fullName, player) = Describe(await _catalog.GetSnapshotAsync(ct), playerId);
 
-        var rosterSnapshot = await _snapshots.CaptureAsync(
-            [new PlayerPosition(playerId, known ? p.Position : "UNK")],
-            ct
-        );
+        var rosterSnapshot = await _snapshots.CaptureAsync([player], ct);
         var entries = new List<PlayerOwnershipEntryDto>();
 
         foreach (var league in rosterSnapshot.Leagues)
@@ -66,16 +60,25 @@ public sealed class PlayerOwnershipService(
         return new PlayerOwnershipDto(playerId, fullName, entries);
     }
 
-    // One detail entry per verdict, sent as leagueAvailability. Only Owned names a team; On waivers
-    // carries its clear time when known; Unknown carries its reason and is never a trustworthy "not owned" (docs/adr/0004).
+    // The catalog's name for nicer output, and the position No roster slot is judged on.
+    private static (string FullName, PlayerPosition Player) Describe(
+        PlayersSnapshot catalog,
+        string playerId
+    ) =>
+        catalog.TryGet(playerId, out var p)
+            ? (p.FullName, new PlayerPosition(playerId, p.Position))
+            : (playerId, new PlayerPosition(playerId, "UNK"));
+
+    // One detail entry per verdict, sent as leagueAvailability. Only Owned names a team; every
+    // other verdict is a teamless entry, and Unknown is never a trustworthy "not owned"
+    // (docs/adr/0004).
     private static PlayerOwnershipEntryDto Project(
         LeagueRosterSnapshotLeague league,
         LeagueAvailability availability,
         MyIdentity me
     ) =>
-        availability switch
-        {
-            LeagueAvailability.Owned { Team.Team: var team } => new PlayerOwnershipEntryDto(
+        availability is LeagueAvailability.Owned { Team.Team: var team }
+            ? new PlayerOwnershipEntryDto(
                 Provider: league.Provider,
                 LeagueId: league.LeagueId,
                 LeagueName: league.LeagueName,
@@ -87,20 +90,20 @@ public sealed class PlayerOwnershipService(
             {
                 OwnedByMe = me.Owns(team),
                 OwnerIdentityTokens = team.OwnerIdentityTokens,
-            },
-            LeagueAvailability.FreeAgent => TeamlessEntry(league, LeagueAvailabilityDto.FreeAgent),
-            LeagueAvailability.OnWaivers { ClearsAt: var clearsAt } => TeamlessEntry(
-                league,
-                LeagueAvailabilityDto.OnWaivers(clearsAt)
+            }
+            : TeamlessEntry(league, TeamlessVerdict(availability));
+
+    // On waivers carries its clear time when known; Unknown carries its reason.
+    private static LeagueAvailabilityDto TeamlessVerdict(LeagueAvailability availability) =>
+        availability switch
+        {
+            LeagueAvailability.FreeAgent => LeagueAvailabilityDto.FreeAgent,
+            LeagueAvailability.OnWaivers { ClearsAt: var clearsAt } =>
+                LeagueAvailabilityDto.OnWaivers(clearsAt),
+            LeagueAvailability.Unknown { Reason: var reason } => LeagueAvailabilityDto.Unknown(
+                reason
             ),
-            LeagueAvailability.Unknown { Reason: var reason } => TeamlessEntry(
-                league,
-                LeagueAvailabilityDto.Unknown(reason)
-            ),
-            LeagueAvailability.NoRosterSlot => TeamlessEntry(
-                league,
-                LeagueAvailabilityDto.NoRosterSlot
-            ),
+            LeagueAvailability.NoRosterSlot => LeagueAvailabilityDto.NoRosterSlot,
             // A new verdict must be projected on purpose, never skipped silently.
             _ => throw new System.Diagnostics.UnreachableException(),
         };

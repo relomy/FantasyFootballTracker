@@ -15,7 +15,8 @@ public static class LineupPositions
     /// The decided positions that <paramref name="slots"/> can start, given each slot's eligible
     /// positions in <paramref name="eligibility"/> (an empty list for bench, IDP and other slots
     /// that start none of them). Null when a slot is missing from the table: an unknown slot might
-    /// start any position, so the lineup is unknown rather than guessed.
+    /// start any position, so the lineup is unknown rather than guessed. Null too when there are
+    /// no slots at all: a lineup that starts nobody is missing data, not a league without slots.
     /// </summary>
     public static IReadOnlySet<string>? FromSlots<TSlot>(
         IEnumerable<TSlot> slots,
@@ -24,13 +25,15 @@ public static class LineupPositions
         where TSlot : notnull
     {
         var positions = new HashSet<string>(StringComparer.Ordinal);
+        var any = false;
         foreach (var slot in slots)
         {
             if (!eligibility.TryGetValue(slot, out var eligible))
                 return null;
             positions.UnionWith(eligible);
+            any = true;
         }
-        return positions;
+        return any ? positions : null;
     }
 
     /// <summary>

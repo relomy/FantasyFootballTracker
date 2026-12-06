@@ -171,8 +171,9 @@ public class SleeperProviderTests
 
     [Theory]
     [InlineData(""", "roster_positions":["QB","K","SOME_NEW_SLOT"]""")]
+    [InlineData(""", "roster_positions":[]""")]
     [InlineData("")]
-    public async Task GetLeagueAsync_Leaves_Lineup_Positions_Unknown_When_A_Slot_Is_Unrecognised_Or_Missing(
+    public async Task GetLeagueAsync_Leaves_Lineup_Positions_Unknown_When_A_Slot_Is_Unrecognised_Or_None_Are_Sent(
         string rosterPositionsField
     )
     {

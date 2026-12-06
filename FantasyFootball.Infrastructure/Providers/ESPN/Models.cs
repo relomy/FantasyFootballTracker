@@ -132,6 +132,9 @@ public sealed class EspnLeagueWebsite
     public EspnMember[]? Members { get; set; }
     public EspnTeamStub[]? Teams { get; set; }
     public EspnSettings? Settings { get; set; }
+
+    /// <summary>Lineup slot id -> count from mSettings; null when the payload had none.</summary>
+    public Dictionary<string, int>? LineupSlotCounts => Settings?.RosterSettings?.LineupSlotCounts;
 }
 
 public sealed class EspnTeamStub

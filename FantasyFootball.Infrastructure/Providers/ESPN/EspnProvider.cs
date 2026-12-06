@@ -50,7 +50,7 @@ public sealed class EspnProvider(
             Sport: "nfl"
         )
         {
-            LineupPositions = DecodeLineup(site?.Settings?.RosterSettings?.LineupSlotCounts),
+            LineupPositions = DecodeLineup(site),
         };
     }
 
@@ -84,9 +84,9 @@ public sealed class EspnProvider(
         [23] = ["RB", "WR", "TE"],
     };
 
-    private static IReadOnlySet<string>? DecodeLineup(Dictionary<string, int>? slotCounts)
+    private static IReadOnlySet<string>? DecodeLineup(EspnLeagueWebsite? site)
     {
-        if (slotCounts is null)
+        if (site?.LineupSlotCounts is not { } slotCounts)
             return null;
 
         var used = new List<int>();

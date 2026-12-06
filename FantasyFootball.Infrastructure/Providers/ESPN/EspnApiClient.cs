@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Net.Http.Json;
 using System.Text.Json;
 using FantasyFootball.Application.Abstractions;
@@ -327,12 +328,7 @@ public sealed class EspnApiClient : IEspnClient
             {
                 var json = await File.ReadAllTextAsync(path, ct);
                 var disk = JsonSerializer.Deserialize<EspnLeagueWebsiteCache>(json);
-                // A file written before slot counts were kept is refetched, not trusted for 7 days.
-                if (
-                    disk is not null
-                    && disk.LineupSlotCounts is not null
-                    && (DateTimeOffset.UtcNow - disk.FetchedAtUtc) < TimeSpan.FromDays(7)
-                )
+                if (IsUsable(disk))
                 {
                     _cache.Set(
                         cacheKey,
@@ -390,6 +386,13 @@ public sealed class EspnApiClient : IEspnClient
         return site;
     }
 
+    // A disk entry is trusted for 7 days, unless it was written before lineup slot counts were
+    // kept: that one is refetched rather than hiding them for a week.
+    private static bool IsUsable([NotNullWhen(true)] EspnLeagueWebsiteCache? disk) =>
+        disk is not null
+        && disk.LineupSlotCounts is not null
+        && (DateTimeOffset.UtcNow - disk.FetchedAtUtc) < TimeSpan.FromDays(7);
+
     private static EspnLeagueWebsite ToWebsiteModel(EspnLeagueWebsiteCache c) =>
         new()
         {
@@ -430,7 +433,7 @@ public sealed class EspnApiClient : IEspnClient
             Season = season,
             LeagueId = leagueId,
             LeagueName = site.Settings?.Name ?? "",
-            LineupSlotCounts = site.Settings?.RosterSettings?.LineupSlotCounts ?? new(),
+            LineupSlotCounts = site.LineupSlotCounts,
             FetchedAtUtc = DateTimeOffset.UtcNow,
         };
 
@@ -492,7 +495,7 @@ public sealed class EspnApiClient : IEspnClient
         public Dictionary<string, EspnMember> SwidToEspnMember { get; set; } = new();
         public Dictionary<string, TeamMeta> TeamMeta { get; set; } = new(); // "1".."N"
 
-        // Lineup slot id -> count. Null only in files written before it was kept.
+        // Lineup slot id -> count. Null in files written before it was kept, or when ESPN sent none.
         public Dictionary<string, int>? LineupSlotCounts { get; set; }
         public DateTimeOffset FetchedAtUtc { get; set; } = DateTimeOffset.UtcNow;
     }

@@ -116,11 +116,14 @@ public sealed class SleeperProvider : IFantasyProvider
             Sport: "nfl"
         )
         {
-            LineupPositions = league.roster_positions is { } slots
-                ? LineupPositions.FromSlots(slots, SlotEligibility)
-                : null,
+            LineupPositions = DecodeLineup(league.roster_positions),
         };
     }
+
+    private static IReadOnlySet<string>? DecodeLineup(List<string>? rosterPositions) =>
+        rosterPositions is null
+            ? null
+            : LineupPositions.FromSlots(rosterPositions, SlotEligibility);
 
     // Decided positions each roster_positions token can start. Flex eligibility follows
     // ffverse/ffscrapr's Sleeper starter positions; bench and IDP slots start none of them.
