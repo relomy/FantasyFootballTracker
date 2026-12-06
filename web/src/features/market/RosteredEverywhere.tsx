@@ -1,18 +1,18 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { MarketList } from "./MarketList";
-import type { LeagueMetaMap } from "@/lib/leagueMeta";
+import type { MarketLens } from "./marketLens";
 import type { TrendingPlayer } from "@/types/dtos";
 
 /** Trending players already rostered, tucked away and collapsed by default. */
 export function RosteredEverywhere({
   items,
-  meta,
+  lens,
   startRank,
   scope,
 }: {
   items: TrendingPlayer[];
-  meta: LeagueMetaMap;
+  lens: MarketLens;
   startRank: number;
   scope: string;
 }) {
@@ -37,7 +37,7 @@ export function RosteredEverywhere({
           title={`Rostered in ${scope}`}
           items={items}
           kind="add"
-          meta={meta}
+          lens={lens}
           empty=""
           startRank={startRank}
           dim

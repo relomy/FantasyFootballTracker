@@ -129,6 +129,7 @@ export type LeagueRef = {
 
 export type OwnedLeagueRef = LeagueRef & {
   teamName: string | null;
+  teamId: string | null; // matched against the league's Viewing-as team; null when unknown
 };
 
 // A league where the player can be got: a free agent, or on waivers until waiverClearsAt (UTC).

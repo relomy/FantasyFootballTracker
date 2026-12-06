@@ -31,9 +31,14 @@ export const onWaiversIn = (
   waiverClearsAt,
 });
 
-export const ownedIn = (leagueId: string, leagueName: string) => ({
+export const ownedIn = (
+  leagueId: string,
+  leagueName: string,
+  teamId: string | null = null,
+) => ({
   ...leagueRef(leagueId, leagueName),
   teamName: null,
+  teamId,
 });
 
 export const makePlayer = (o: Partial<PlayerDetail> = {}): PlayerDetail => ({

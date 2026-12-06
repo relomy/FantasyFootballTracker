@@ -1,5 +1,5 @@
 import { MarketRow, type MarketKind } from "./MarketRow";
-import type { LeagueMetaMap } from "@/lib/leagueMeta";
+import type { MarketLens } from "./marketLens";
 import type { TrendingPlayer } from "@/types/dtos";
 
 /** A titled, ranked list of trending players; `empty` is shown when there are none. */
@@ -8,7 +8,7 @@ export function MarketList({
   hint,
   items,
   kind,
-  meta,
+  lens,
   empty,
   startRank = 1,
   dim = false,
@@ -17,7 +17,7 @@ export function MarketList({
   hint?: string;
   items: TrendingPlayer[];
   kind: MarketKind;
-  meta: LeagueMetaMap;
+  lens: MarketLens;
   empty: string;
   startRank?: number;
   dim?: boolean;
@@ -38,7 +38,7 @@ export function MarketList({
             item={item}
             rank={startRank + i}
             kind={kind}
-            meta={meta}
+            lens={lens}
             dim={dim}
           />
         ))}
