@@ -47,11 +47,10 @@ public sealed class SleeperScheduleGameStartedSignal(
     // This regular-season week's games, or null when there is no such week to judge by.
     private async Task<IReadOnlyList<SleeperScheduleGame>?> ThisWeekAsync(CancellationToken ct)
     {
-        var state = await sleeper.GetStateAsync(ct);
-        if (state is not { season_type: "regular", week: int week, season: { } season })
+        if (await sleeper.GetRegularSeasonWeekAsync(ct) is not { } current)
             return null;
-        var games = (await sleeper.GetScheduleAsync(season, ct))
-            .Where(g => g.week == week)
+        var games = (await sleeper.GetScheduleAsync(current.Season, ct))
+            .Where(g => g.week == current.Week)
             .ToList();
         return games.Count > 0 ? games : null;
     }

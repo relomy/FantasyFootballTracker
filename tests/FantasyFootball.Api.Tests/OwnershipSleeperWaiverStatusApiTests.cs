@@ -34,10 +34,14 @@ public sealed class OwnershipSleeperWaiverStatusApiTests
     }
 
     private static async Task<(HttpStatusCode Status, string L1)> P2InL1Async(
-        Action<SleeperApiStub> arrange
+        Action<SleeperApiStub> arrange,
+        EspnScheduleStub? espnSchedule = null
     )
     {
-        await using var baseFactory = new ApiTestFactory();
+        await using var baseFactory = new ApiTestFactory
+        {
+            EspnSchedule = espnSchedule ?? new EspnScheduleStub(),
+        };
         arrange(baseFactory.SleeperApi);
         await using var factory = baseFactory.WithWebHostBuilder(b =>
         {
@@ -88,6 +92,50 @@ public sealed class OwnershipSleeperWaiverStatusApiTests
         });
 
         Assert.Equal("""{"state":"onWaivers","waiverClearsAt":"2026-12-09T08:00:00+00:00"}""", l1);
+    }
+
+    // ESPN's proTeamSchedules_wl, trimmed to MIN's week 13 game, kicked off Saturday 16:00 UTC.
+    private const string MinKickedOff = """
+        { "settings": { "proTeams": [
+          { "id": 16, "abbrev": "Min", "proGamesByScoringPeriod": { "13": [
+            { "date": 1796486400000, "homeProTeamId": 16, "awayProTeamId": 9, "scoringPeriodId": 13, "startTimeTBD": false } ] } },
+          { "id": 9, "abbrev": "GB", "proGamesByScoringPeriod": {} } ] } }
+        """;
+
+    [Fact]
+    public async Task A_stale_pre_game_whose_kickoff_has_passed_locks_without_espn_enabled()
+    {
+        // ESPN is off (Sleeper-only deployment), yet its public schedule guards Sleeper's pre_game.
+        var espnSchedule = new EspnScheduleStub { Json = MinKickedOff };
+        var (_, l1) = await P2InL1Async(
+            sleeper =>
+            {
+                InSeason(sleeper);
+                sleeper.Schedule = MinGame("pre_game");
+            },
+            espnSchedule
+        );
+
+        Assert.Equal("""{"state":"onWaivers","waiverClearsAt":"2026-12-09T08:00:00+00:00"}""", l1);
+        Assert.Equal(1, espnSchedule.Requests);
+    }
+
+    [Fact]
+    public async Task A_failing_schedule_read_is_not_retried_and_leaves_sleepers_answer()
+    {
+        var espnSchedule = new EspnScheduleStub { Status = HttpStatusCode.ServiceUnavailable };
+        var (status, l1) = await P2InL1Async(
+            sleeper =>
+            {
+                InSeason(sleeper);
+                sleeper.Schedule = MinGame("pre_game");
+            },
+            espnSchedule
+        );
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal("""{"state":"freeAgent"}""", l1);
+        Assert.Equal(1, espnSchedule.Requests);
     }
 
     [Fact]

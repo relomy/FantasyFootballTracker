@@ -55,12 +55,12 @@ public sealed class SleeperKickoffGuardGameStartedSignal(
         CancellationToken ct
     )
     {
-        var state = await sleeper.GetStateAsync(ct).ConfigureAwait(false);
         if (
-            state is not { season_type: "regular", week: int week, season: { } season }
-            || !int.TryParse(season, out var year)
+            await sleeper.GetRegularSeasonWeekAsync(ct).ConfigureAwait(false) is not { } current
+            || !int.TryParse(current.Season, out var year)
         )
             return [];
+        var week = current.Week;
         var schedule = await kickoffs.GetAsync(year, ct).ConfigureAwait(false);
         var snapshot = await catalog.GetSnapshotAsync(ct).ConfigureAwait(false);
         var now = clock.GetUtcNow();

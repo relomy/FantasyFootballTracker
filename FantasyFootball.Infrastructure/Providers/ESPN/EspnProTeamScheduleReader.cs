@@ -5,13 +5,16 @@ namespace FantasyFootball.Infrastructure.Providers.Espn;
 
 /// <summary>
 /// ESPN's public NFL pro-team schedule (<c>?view=proTeamSchedules_wl</c>): every team's games by
-/// week, each with a kickoff instant. No credentials are needed; the whole season is about 109 KB.
+/// week, each with a kickoff instant. No credentials are needed or sent: it reads through its own
+/// <see cref="ClientName"/> HTTP client, apart from the league reads'. The whole season is about 109 KB.
 /// A read is kept <see cref="ScheduleFor"/> in the process-wide cache this singleton holds. A failed
 /// read, a timeout included, is remembered for <see cref="ScheduleFailureFor"/> and rethrown, so a
 /// down feed is fetched once per window. A read the caller cancelled is never remembered.
 /// </summary>
 public sealed class EspnProTeamScheduleReader(IHttpClientFactory http, TimeProvider clock)
 {
+    public const string ClientName = "espn-schedule";
+
     public static readonly TimeSpan ScheduleFor = TimeSpan.FromHours(1);
     public static readonly TimeSpan ScheduleFailureFor = TimeSpan.FromSeconds(10);
 
@@ -23,43 +26,35 @@ public sealed class EspnProTeamScheduleReader(IHttpClientFactory http, TimeProvi
     internal Task<EspnProTeamSchedule> GetAsync(int season, CancellationToken ct) =>
         _seasons.GetOrLoadAsync(
             $"{season}",
-            () => LoadAsync(season, ct),
+            () =>
+                ReadTimeout.AsFailureAsync(
+                    () => LoadAsync(season, ct),
+                    $"the {season} ESPN pro-team schedule",
+                    ct
+                ),
             _ => ScheduleFor,
             ScheduleFailureFor,
-            _ => !ct.IsCancellationRequested
+            ReadTimeout.Remember(ct)
         );
 
-    // HttpClient reports a timeout as a cancellation nobody asked for. It becomes a TimeoutException
-    // here, so callers that treat a failed read as unknown (and let cancellation through) see it as
-    // a failure (docs/adr/0004); the caller's own cancellation passes through untouched.
     private async Task<EspnProTeamSchedule> LoadAsync(int season, CancellationToken ct)
     {
-        try
-        {
-            var url =
-                $"https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/{season}?view=proTeamSchedules_wl";
-            using var res = await http.CreateClient("espn")
-                .GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct)
-                .ConfigureAwait(false);
-            res.EnsureSuccessStatusCode();
-            await using var stream = await res.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-            var envelope = await JsonSerializer
-                .DeserializeAsync<EspnProTeamScheduleEnvelope>(stream, Json, ct)
-                .ConfigureAwait(false);
-            return EspnProTeamSchedule.From(
-                envelope?.Settings?.ProTeams
-                    ?? throw new JsonException(
-                        "ESPN proTeamSchedules_wl payload has no settings.proTeams."
-                    )
-            );
-        }
-        catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
-        {
-            throw new TimeoutException(
-                $"Reading the {season} ESPN pro-team schedule timed out.",
-                ex
-            );
-        }
+        var url =
+            $"https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/{season}?view=proTeamSchedules_wl";
+        using var res = await http.CreateClient(ClientName)
+            .GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct)
+            .ConfigureAwait(false);
+        res.EnsureSuccessStatusCode();
+        await using var stream = await res.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        var envelope = await JsonSerializer
+            .DeserializeAsync<EspnProTeamScheduleEnvelope>(stream, Json, ct)
+            .ConfigureAwait(false);
+        return EspnProTeamSchedule.From(
+            envelope?.Settings?.ProTeams
+                ?? throw new JsonException(
+                    "ESPN proTeamSchedules_wl payload has no settings.proTeams."
+                )
+        );
     }
 }
 
@@ -68,7 +63,8 @@ internal sealed record EspnKickoff(DateTimeOffset At, bool TimeToBeDecided);
 
 /// <summary>
 /// Each NFL team's kickoff by week, found by team code. ESPN and Sleeper spell some teams
-/// differently, so both sides are compared by <see cref="EspnTeamCodes.Canonical"/>.
+/// differently (ESPN writes Washington "Wsh", Sleeper "WAS"), so both sides are compared by
+/// <see cref="EspnCrosswalkDrift.NormalizeTeam"/>.
 /// </summary>
 internal sealed class EspnProTeamSchedule
 {
@@ -79,14 +75,14 @@ internal sealed class EspnProTeamSchedule
 
     /// <summary>The team's kickoff in <paramref name="week"/>; null for a bye or a team ESPN does not list.</summary>
     public EspnKickoff? KickoffOf(string team, int week) =>
-        _kickoffs.GetValueOrDefault((EspnTeamCodes.Canonical(team), week));
+        _kickoffs.GetValueOrDefault((EspnCrosswalkDrift.NormalizeTeam(team), week));
 
     internal static EspnProTeamSchedule From(IEnumerable<EspnProTeamDto> proTeams)
     {
         var teams = proTeams.ToList();
         var abbrevById = teams
             .Where(t => t.Abbrev is not null)
-            .ToDictionary(t => t.Id, t => EspnTeamCodes.Canonical(t.Abbrev!));
+            .ToDictionary(t => t.Id, t => EspnCrosswalkDrift.NormalizeTeam(t.Abbrev));
         var kickoffs = new Dictionary<(string, int), EspnKickoff>();
         foreach (var team in teams)
         {
@@ -104,25 +100,6 @@ internal sealed class EspnProTeamSchedule
             }
         }
         return new EspnProTeamSchedule(kickoffs);
-    }
-}
-
-/// <summary>Team codes as the two providers spell them, folded to one spelling for comparison.</summary>
-internal static class EspnTeamCodes
-{
-    // ESPN writes Washington as "Wsh", Sleeper as "WAS"; older feeds still say JAC, LA and OAK.
-    private static readonly Dictionary<string, string> Aliases = new(StringComparer.Ordinal)
-    {
-        ["WAS"] = "WSH",
-        ["JAC"] = "JAX",
-        ["LA"] = "LAR",
-        ["OAK"] = "LV",
-    };
-
-    public static string Canonical(string code)
-    {
-        var upper = code.Trim().ToUpperInvariant();
-        return Aliases.GetValueOrDefault(upper, upper);
     }
 }
 

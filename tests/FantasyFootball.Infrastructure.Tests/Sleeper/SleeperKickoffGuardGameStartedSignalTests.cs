@@ -161,9 +161,6 @@ public sealed class SleeperKickoffGuardGameStartedSignalTests : IDisposable
     [Theory]
     [InlineData("WAS", "WSH")]
     [InlineData("WAS", "Wsh")]
-    [InlineData("JAX", "JAC")]
-    [InlineData("LAR", "LA")]
-    [InlineData("LV", "OAK")]
     [InlineData("KC", "kc")]
     public async Task Team_codes_join_across_the_two_providers(string sleeper, string espn)
     {

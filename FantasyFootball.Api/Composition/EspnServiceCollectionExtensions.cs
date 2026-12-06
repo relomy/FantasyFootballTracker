@@ -45,7 +45,6 @@ public static class EspnServiceCollectionExtensions
         services.AddTransient<EspnPlayerPool>();
         services.AddTransient<IProviderWaiverStatusLookup, EspnWaiverStatusLookup>();
         services.AddTransient<EspnGameStartedSignal>(); // the game-started signal's first source
-        services.AddSingleton<EspnProTeamScheduleReader>(); // kickoff times for the Sleeper kickoff guard, 1 h
 
         return services;
     }

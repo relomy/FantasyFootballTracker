@@ -136,14 +136,14 @@ every ownership reader works from that verdict instead of the snapshot's flags (
   transactions under.
 - The game-started signal asks Sleeper's schedule feed about the players ESPN leaves unknown. A
   failed or unusable schedule read is unknown for those players and never throws.
-- Sleeper's feed keeps a game `pre_game` after kickoff, so when ESPN is enabled a kickoff guard
-  wraps it (#199): a player it reads NotStarted becomes Started when ESPN's public pro-team
-  schedule (`proTeamSchedules_wl`, no credentials, one outbound call kept an hour) gives their team
+- Sleeper's feed keeps a game `pre_game` after kickoff, so a kickoff guard wraps it (#199), with
+  or without ESPN enabled: a player it reads NotStarted becomes Started when ESPN's public pro-team
+  schedule (`proTeamSchedules_wl`, one outbound call kept an hour through its own HTTP client: no
+  credentials, a 5 second timeout, no retries, no circuit breaker) gives their team
   a final kickoff this week that has passed. A kickoff still to come, a time to be decided, a team
   ESPN does not list (a bye included) or a failed read (kept 10 seconds) leaves the answer as read,
-  never Free agent by it. Teams are joined across providers by code with WAS, JAC, LA and OAK folded
-  to ESPN's spelling. A failed read, a timeout included, is caught under the cancellation rule
-  above; the caller's own cancellation propagates and is not remembered.
+  never Free agent by it. Teams are joined across providers by code, ESPN's "Wsh" folded to Sleeper's WAS. A failed
+  read, a timeout included, is caught under the cancellation rule above; the caller's own cancellation propagates and is not remembered.
 
 Preserved:
 
