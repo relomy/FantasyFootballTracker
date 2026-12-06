@@ -35,6 +35,8 @@ with oxlint's `RuleTester` in `local.test.js` (run by `npm run test:run`):
   ` -- <reason>`.
 - `local/default-export-matches-file`: a `.tsx` default export under `src/` is named after its file.
 - `consistent-type-assertions` set to never: no `as` outside tests (`as const` is fine).
+- `no-non-null-assertion`: no `x!`, tests included. Throw a clear error on a missing value; tests
+  narrow with vitest's `assert` or `src/test/dom.ts` (`closestOrThrow`, `parentOrThrow`).
 
 The touched-code ratchet (`.github/complexity-ratchet-web/`) measures with oxlint and
 `web/oxlint.ratchet.json`. It fails, naming the file, on a parse error, an unreadable complexity

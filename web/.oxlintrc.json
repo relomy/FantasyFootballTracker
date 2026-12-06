@@ -76,6 +76,8 @@
           "error",
           { "assertionStyle": "never" }
         ],
+        // `x!` hides a null the same way; tests included, so they narrow or fail loudly (#176).
+        "typescript/no-non-null-assertion": "error",
         "local/require-disable-description": "error",
         "local/no-raw-colour": "error"
       }
