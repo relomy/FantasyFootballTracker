@@ -4,9 +4,7 @@ using FantasyFootball.Infrastructure.Providers.Espn;
 
 namespace FantasyFootball.Infrastructure.Tests;
 
-// How long the ESPN player pool keeps each answer, read through the waiver status lookup and the
-// game-started signal. Fixture: 1001 is game-locked (started), 1003 is not; 9999 is an ESPN id the
-// payload does not return.
+// How long one league's pool read is reused, through the waiver status lookup.
 public sealed class EspnPlayerPoolCachingTests : IDisposable
 {
     private readonly EspnPlayerPoolFixture _fixture = new();
@@ -15,20 +13,19 @@ public sealed class EspnPlayerPoolCachingTests : IDisposable
 
     private EspnWaiverStatusLookup Lookup() => new(_fixture.CreatePool());
 
-    private EspnGameStartedSignal Signal() =>
-        new(_fixture.CreatePool(), EspnPlayerPoolFixture.Leagues("L1"));
-
     private int Calls => _fixture.Stub.RequestedPaths.Count;
 
     [Fact]
-    public async Task A_started_answer_is_kept_for_five_minutes()
+    public async Task A_leagues_pool_is_read_once_and_kept_for_five_minutes()
     {
         _fixture.ServeKona("L1", EspnPlayerPoolFixture.Kona);
 
         await Lookup().GetAsync("L1", ["c1001"]);
         _fixture.Clock.Advance(TimeSpan.FromMinutes(4));
-        await Lookup().GetAsync("L1", ["c1001"]);
+        // Other players come from the same read.
+        var statuses = await Lookup().GetAsync("L1", ["c1003", "c-none"]);
         Assert.Equal(1, Calls);
+        Assert.Equal(new WaiverStatus.FreeAgent(), statuses["c1003"]);
 
         _fixture.Clock.Advance(TimeSpan.FromMinutes(2));
         await Lookup().GetAsync("L1", ["c1001"]);
@@ -36,38 +33,12 @@ public sealed class EspnPlayerPoolCachingTests : IDisposable
     }
 
     [Fact]
-    public async Task A_not_started_answer_is_kept_for_one_minute_so_kickoff_shows_promptly()
-    {
-        _fixture.ServeKona("L1", EspnPlayerPoolFixture.Kona);
-        Assert.Equal(GameStart.NotStarted, (await Signal().HasStartedAsync(["c1003"]))["c1003"]);
-
-        // Kickoff: ESPN now reports the player locked.
-        _fixture.ServeKona(
-            "L1",
-            EspnPlayerPoolFixture.Kona.Replace(
-                "\"id\": 1003,\n      \"onTeamId\": 0,\n      \"status\": \"FREEAGENT\",\n      \"lineupLocked\": false,\n      \"rosterLocked\": false",
-                "\"id\": 1003,\n      \"onTeamId\": 0,\n      \"status\": \"WAIVERS\",\n      \"lineupLocked\": true,\n      \"rosterLocked\": true",
-                StringComparison.Ordinal
-            )
-        );
-        _fixture.Clock.Advance(TimeSpan.FromSeconds(50));
-        Assert.Equal(GameStart.NotStarted, (await Signal().HasStartedAsync(["c1003"]))["c1003"]);
-
-        _fixture.Clock.Advance(TimeSpan.FromSeconds(15));
-        Assert.Equal(GameStart.Started, (await Signal().HasStartedAsync(["c1003"]))["c1003"]);
-    }
-
-    [Fact]
-    public async Task A_player_espn_does_not_return_is_remembered_as_no_answer()
+    public async Task Asking_for_no_players_reads_nothing()
     {
         _fixture.ServeKona("L1", EspnPlayerPoolFixture.Kona);
 
-        await Lookup().GetAsync("L1", ["c9999"]);
-        _fixture.Clock.Advance(TimeSpan.FromMinutes(4));
-        var statuses = await Lookup().GetAsync("L1", ["c9999"]);
-
-        Assert.Empty(statuses);
-        Assert.Equal(1, Calls);
+        Assert.Empty(await Lookup().GetAsync("L1", []));
+        Assert.Equal(0, Calls);
     }
 
     [Fact]

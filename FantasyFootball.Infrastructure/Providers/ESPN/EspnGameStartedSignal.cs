@@ -5,11 +5,13 @@ using Microsoft.Extensions.Options;
 namespace FantasyFootball.Infrastructure.Providers.Espn;
 
 /// <summary>
-/// "Has this player's NFL game started" from ESPN's player pool, for any NFL player: every
-/// configured ESPN league's pool holds every player, so the leagues are asked in order, each only
-/// for the players still undecided. Both lock flags true is Started, both false Not started
-/// (recorded live before and after games; mid-game is inferred); a split, a failed call or no
-/// entry is Unknown.
+/// "Has this player's NFL game started" from the lock flags on ESPN's free agents and players on
+/// waivers: the same read as the waiver status, so a player Sleeper gives no ESPN id still answers.
+/// A player rostered in one ESPN league can be unrostered in another, so the configured leagues are
+/// asked in order, each only for the players still undecided. Both lock flags true is Started, both
+/// false Not started (recorded live before and after games; mid-game is inferred); a split, a failed
+/// read or no entry is Unknown. A read is reused up to 5 minutes, so a kickoff can take that long
+/// to show.
 /// </summary>
 public sealed class EspnGameStartedSignal(EspnPlayerPool pool, IOptions<LeaguesOptions> leagues)
     : IGameStartedSignal

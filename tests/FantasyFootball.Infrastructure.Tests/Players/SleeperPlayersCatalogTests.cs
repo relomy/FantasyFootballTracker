@@ -306,30 +306,7 @@ public class FileBackedPlayersCatalogTests
     }
 
     [Fact]
-    public async Task Internal_ids_map_back_to_their_espn_id_from_the_payload()
-    {
-        var (cat, stub, _, http) = Build(opts: StaleOptions());
-        using var ownedHttp = http;
-        stub.AddJson(
-            "v1/players/nfl",
-            """
-            {
-              "solo": { "full_name":"Solo Player", "position":"WR", "espn_id":"100" },
-              "none": { "full_name":"No Espn", "position":"TE" }
-            }
-            """,
-            HttpStatusCode.OK,
-            etag: "\"tag-reverse\""
-        );
-        await cat.WarmAsync();
-
-        Assert.True(cat.TryMapInternalToEspn("solo", out var espnId));
-        Assert.Equal("100", espnId);
-        Assert.False(cat.TryMapInternalToEspn("none", out _));
-    }
-
-    [Fact]
-    public async Task A_defense_maps_both_ways_to_its_espn_dst_id_by_nfl_team()
+    public async Task A_defense_maps_from_its_espn_dst_id_by_nfl_team()
     {
         // Sleeper DEF rows carry no espn_id; ESPN D/ST ids are -(16000 + ESPN proTeamId), and
         // Sleeper's WAS is ESPN's WSH (28). See the wiki's issue172-pr2-espn-evidence.
@@ -340,8 +317,7 @@ public class FileBackedPlayersCatalogTests
             """
             {
               "HOU": { "first_name":"Houston", "last_name":"Texans", "position":"DEF", "team":"HOU" },
-              "WAS": { "first_name":"Washington", "last_name":"Commanders", "position":"DEF", "team":"WAS" },
-              "XYZ": { "first_name":"Nowhere", "last_name":"Team", "position":"DEF", "team":"XYZ" }
+              "WAS": { "first_name":"Washington", "last_name":"Commanders", "position":"DEF", "team":"WAS" }
             }
             """,
             HttpStatusCode.OK,
@@ -349,13 +325,10 @@ public class FileBackedPlayersCatalogTests
         );
         await cat.WarmAsync();
 
-        Assert.True(cat.TryMapInternalToEspn("HOU", out var hou));
-        Assert.Equal("-16034", hou);
-        Assert.True(cat.TryMapInternalToEspn("WAS", out var was));
-        Assert.Equal("-16028", was);
-        Assert.False(cat.TryMapInternalToEspn("XYZ", out _));
-        Assert.True(cat.TryMapEspnToInternal("-16034", out var internalId));
-        Assert.Equal("HOU", internalId);
+        Assert.True(cat.TryMapEspnToInternal("-16034", out var hou));
+        Assert.Equal("HOU", hou);
+        Assert.True(cat.TryMapEspnToInternal("-16028", out var was));
+        Assert.Equal("WAS", was);
     }
 
     [Fact]
@@ -378,8 +351,6 @@ public class FileBackedPlayersCatalogTests
 
         Assert.True(cat.TryMapEspnToInternal("100", out var internalId));
         Assert.Equal("first", internalId);
-        Assert.True(cat.TryMapInternalToEspn("first", out _));
-        Assert.False(cat.TryMapInternalToEspn("second", out _));
     }
 
     // --- helpers ---

@@ -240,4 +240,20 @@ public sealed class EspnPoolPlayer
 
     [JsonPropertyName("rosterLocked")]
     public bool RosterLocked { get; set; }
+
+    [JsonPropertyName("player")]
+    public EspnPoolPlayerInfo? Player { get; set; }
+}
+
+/// <summary>The player details on a kona_player_info entry, used to map it to a canonical player.</summary>
+public sealed class EspnPoolPlayerInfo
+{
+    [JsonPropertyName("fullName")]
+    public string? FullName { get; set; }
+
+    [JsonPropertyName("defaultPositionId")]
+    public int DefaultPositionId { get; set; }
+
+    [JsonPropertyName("proTeamId")]
+    public int ProTeamId { get; set; }
 }

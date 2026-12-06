@@ -1,7 +1,11 @@
 using System.Net;
 using System.Net.Http;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Configuration;
+using FantasyFootball.Application.Dtos;
 using FantasyFootball.Infrastructure.Configuration;
 using FantasyFootball.Infrastructure.Providers.Espn;
 using FantasyFootball.Infrastructure.Tests.Http;
@@ -12,14 +16,21 @@ using Microsoft.Extensions.Options;
 namespace FantasyFootball.Infrastructure.Tests;
 
 /// <summary>
-/// The real <see cref="EspnApiClient"/> over stubbed HTTP, a memory cache on a settable clock,
-/// and a crosswalk mapping canonical "c{espnId}" ids (plus "c-dst") to ESPN ids.
+/// The real <see cref="EspnApiClient"/> and <see cref="EspnPlayerMapper"/> over a stubbed ESPN that
+/// honours the X-Fantasy-Filter's <c>filterStatus</c>, <c>limit</c> and <c>offset</c>, a settable
+/// clock, and a small canonical world (Fixtures/espn-kona-player-info.json):
+/// <list type="bullet">
+/// <item>the crosswalk maps ESPN 1001–1005 to c1001–c1005, D/ST -16026 to c-dst, 1008 to c-twice;</item>
+/// <item>1006 has no crosswalk entry and maps by name to c1006 (a rookie without an ESPN id);</item>
+/// <item>1007 maps to nobody; 1009 maps by name to c-twice too, so c-twice is claimed twice;</item>
+/// <item>c-none is a canonical player ESPN does not list.</item>
+/// </list>
 /// </summary>
 internal sealed class EspnPlayerPoolFixture : IDisposable
 {
     public const int Season = 2026;
 
-    /// <summary>The recorded, synthetic kona_player_info payload.</summary>
+    /// <summary>The recorded, synthetic kona_player_info payload: the whole league pool.</summary>
     public static string Kona { get; } =
         File.ReadAllText(
             Path.Combine(AppContext.BaseDirectory, "Fixtures", "espn-kona-player-info.json")
@@ -49,15 +60,36 @@ internal sealed class EspnPlayerPoolFixture : IDisposable
     public static string KonaPath(string leagueId) =>
         $"apis/v3/games/ffl/seasons/{Season}/segments/0/leagues/{leagueId}?view=kona_player_info";
 
+    /// <summary>Serves <paramref name="json"/> as the league's pool, filtered and paged like ESPN.</summary>
     public void ServeKona(
         string leagueId,
         string json,
         HttpStatusCode status = HttpStatusCode.OK
-    ) => Stub.AddJson(KonaPath(leagueId), json, status);
+    ) =>
+        Stub.AddResponder(
+            KonaPath(leagueId),
+            request => new HttpResponseMessage(status)
+            {
+                Content = new StringContent(
+                    status == HttpStatusCode.OK ? Select(json, request) : json,
+                    Encoding.UTF8,
+                    "application/json"
+                ),
+            }
+        );
 
-    public EspnPlayerPool CreatePool() =>
+    /// <summary>The X-Fantasy-Filter of each pool read, in request order.</summary>
+    public IReadOnlyList<JsonElement> Filters =>
+        Stub
+            .FantasyFilters.Select(f => JsonDocument.Parse(f).RootElement.GetProperty("players"))
+            .ToList();
+
+    public EspnPlayerPool CreatePool(int pageSize = 1000) =>
         new(
-            new EspnApiClient(new FakeFactory(_http), _cache, new FixedPaths(_dataDir)),
+            new EspnApiClient(new FakeFactory(_http), _cache, new FixedPaths(_dataDir))
+            {
+                PoolPageSize = pageSize,
+            },
             Options.Create(
                 new EspnOptions
                 {
@@ -66,7 +98,11 @@ internal sealed class EspnPlayerPoolFixture : IDisposable
                     Swid = "",
                 }
             ),
-            new CanonicalCrosswalk(),
+            new EspnPlayerMapper(
+                new CanonicalCrosswalk(),
+                new CanonicalResolver(),
+                NullLogger<EspnPlayerMapper>.Instance
+            ),
             PoolCache,
             NullLogger<EspnPlayerPool>.Instance
         );
@@ -82,8 +118,31 @@ internal sealed class EspnPlayerPoolFixture : IDisposable
         _http.Dispose();
         Stub.Dispose();
         _cache.Dispose();
+        PoolCache.Dispose();
         if (Directory.Exists(_dataDir))
             Directory.Delete(_dataDir, recursive: true);
+    }
+
+    // What ESPN answers for a filter: the entries whose status it asks for, one page of them.
+    private static string Select(string json, HttpRequestMessage request)
+    {
+        var root = JsonNode.Parse(json)!.AsObject();
+        if (root["players"] is not JsonArray all)
+            return json;
+        var filter = JsonNode.Parse(request.Headers.GetValues("X-Fantasy-Filter").Single())![
+            "players"
+        ]!;
+        var statuses = filter["filterStatus"]!["value"]!
+            .AsArray()
+            .Select(s => s!.GetValue<string>())
+            .ToHashSet();
+        var offset = filter["offset"]?.GetValue<int>() ?? 0;
+        var limit = filter["limit"]?.GetValue<int>() ?? int.MaxValue;
+        var page = all.Where(p => statuses.Contains(p!["status"]!.GetValue<string>()))
+            .Skip(offset)
+            .Take(limit)
+            .Select(p => p!.DeepClone());
+        return new JsonObject { ["players"] = new JsonArray([.. page]) }.ToJsonString();
     }
 
     internal sealed class ManualClock : TimeProvider
@@ -102,19 +161,60 @@ internal sealed class EspnPlayerPoolFixture : IDisposable
 
     private sealed class CanonicalCrosswalk : IPlayerIdCrosswalk
     {
-        public string? MapInternalToEspn(string internalId) =>
-            internalId switch
-            {
-                "c-dst" => "-16026",
-                "c-none" => null,
-                _ when internalId.StartsWith('c') => internalId[1..],
-                _ => null,
-            };
+        private static readonly Dictionary<string, string> ByEspnId = new()
+        {
+            ["1001"] = "c1001",
+            ["1002"] = "c1002",
+            ["1003"] = "c1003",
+            ["1004"] = "c1004",
+            ["1005"] = "c1005",
+            ["1008"] = "c-twice",
+            ["-16026"] = "c-dst",
+        };
 
-        public string? MapEspnToInternal(string espnPlayerId) => null;
+        public string? MapEspnToInternal(string espnPlayerId) =>
+            ByEspnId.GetValueOrDefault(espnPlayerId);
 
-        public IReadOnlyList<string> MapEspnToInternal(IEnumerable<string> espnPlayerIds) => [];
+        public IReadOnlyList<string> MapEspnToInternal(IEnumerable<string> espnPlayerIds) =>
+            espnPlayerIds.Select(MapEspnToInternal).OfType<string>().ToList();
 
         public bool TryLearnEspnToInternal(string espnPlayerId, string internalId) => false;
+    }
+
+    private sealed class CanonicalResolver : IPlayerResolver
+    {
+        private static readonly Dictionary<string, PlayerDto> Players = new[]
+        {
+            new PlayerDto("c1001", "Waiver Claimonly", "WR", "LAR"),
+            new PlayerDto("c1002", "Undated Waiver", "RB", "SEA"),
+            new PlayerDto("c1003", "Free Addnow", "TE", "DET"),
+            new PlayerDto("c1004", "Rostered Elsewhere", "QB", "DET"),
+            new PlayerDto("c1005", "Split Flags", "WR", "KC"),
+            new PlayerDto("c1006", "Rookie Noespnid", "RB", "GB"),
+            new PlayerDto("c-twice", "Same Name", "WR", "PHI"),
+            new PlayerDto("c-dst", "Seattle Seahawks", "DEF", "SEA"),
+            new PlayerDto("c-none", "Not Listed", "WR", "NE"),
+        }.ToDictionary(p => p.PlayerId);
+
+        public Task<PlayerDto?> ResolveByInternalId(
+            string playerId,
+            CancellationToken ct = default
+        ) => Task.FromResult(Players.GetValueOrDefault(playerId));
+
+        public Task<NameMatch?> ResolveByNameAndMeta(
+            string fullName,
+            string? position = null,
+            string? nflTeam = null,
+            CancellationToken ct = default
+        )
+        {
+            ct.ThrowIfCancellationRequested();
+            var match = Players.Values.FirstOrDefault(p =>
+                p.PlayerId is "c1006" or "c-twice" && p.FullName == fullName
+            );
+            return Task.FromResult(
+                match is null ? null : new NameMatch(match, MatchConfidence.High)
+            );
+        }
     }
 }

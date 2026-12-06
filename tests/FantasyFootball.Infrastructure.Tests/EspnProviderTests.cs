@@ -441,10 +441,9 @@ public sealed partial class EspnProviderTests
                 transactionsByPeriod ?? new Dictionary<int, List<EspnTransaction>>();
         }
 
-        public Task<IReadOnlyList<EspnPoolPlayer>> GetPlayerPoolAsync(
+        public Task<IReadOnlyList<EspnPoolPlayer>> GetFreeAgentsAndWaiversAsync(
             int season,
             string leagueId,
-            IReadOnlyCollection<long> espnPlayerIds,
             CancellationToken ct
         ) => throw new NotSupportedException();
 

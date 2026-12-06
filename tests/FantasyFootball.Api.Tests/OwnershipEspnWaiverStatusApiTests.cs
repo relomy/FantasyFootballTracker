@@ -11,8 +11,9 @@ using Microsoft.Extensions.DependencyInjection;
 namespace FantasyFootball.Api.Tests;
 
 // ESPN leagues take each absent player's League availability from ESPN's own waiver status,
-// through ESPN's production registrations over the stubbed "espn" HTTP client and the catalog
-// crosswalk (p1 → 111, p2 → 222, the HOU defense → D/ST -16034, k3 has none).
+// through ESPN's production registrations over the stubbed "espn" HTTP client. ESPN's free agents
+// and players on waivers map to canonical players through the catalog crosswalk (222 → p2, the
+// D/ST -16034 → the HOU defense) or, for k3 who has no ESPN id in the catalog, by name.
 // An ESPN league E1 rosters p1; the Sleeper league S1 keeps the Free agent default until #172's
 // Sleeper lookup lands.
 public sealed class OwnershipEspnWaiverStatusApiTests
@@ -86,12 +87,36 @@ public sealed class OwnershipEspnWaiverStatusApiTests
         return await ReadAsync(factory, playerId);
     }
 
+    // ESPN's player details for each id the tests use: name, position id, pro team id.
+    private static readonly Dictionary<long, EspnPoolPlayerInfo> Details = new()
+    {
+        [222] = new EspnPoolPlayerInfo
+        {
+            FullName = "Player Two",
+            DefaultPositionId = 3,
+            ProTeamId = 16,
+        },
+        [333] = new EspnPoolPlayerInfo
+        {
+            FullName = "Kicker Three",
+            DefaultPositionId = 5,
+            ProTeamId = 12,
+        },
+        [-16034] = new EspnPoolPlayerInfo
+        {
+            FullName = "Texans D/ST",
+            DefaultPositionId = 16,
+            ProTeamId = 34,
+        },
+    };
+
     private static EspnPoolPlayer Entry(long id, string status, long? processDate = null) =>
         new()
         {
             Id = id,
             Status = status,
             WaiverProcessDate = processDate,
+            Player = Details[id],
         };
 
     [Fact]
@@ -121,6 +146,20 @@ public sealed class OwnershipEspnWaiverStatusApiTests
     }
 
     [Fact]
+    public async Task A_player_without_an_espn_id_takes_espns_status_by_name()
+    {
+        var (_, byLeague) = await GetAsync(
+            "k3",
+            f => f.EspnPoolEntries.Add(Entry(333, "WAIVERS", ClearsAtMs))
+        );
+
+        Assert.Equal(
+            """{"state":"onWaivers","waiverClearsAt":"2026-12-09T08:00:00+00:00"}""",
+            byLeague["E1"]
+        );
+    }
+
+    [Fact]
     public async Task Espn_saying_on_team_for_a_player_absent_from_our_roster_is_unknown()
     {
         var (_, byLeague) = await GetAsync("p2", f => f.EspnPoolEntries.Add(Entry(222, "ONTEAM")));
@@ -129,9 +168,12 @@ public sealed class OwnershipEspnWaiverStatusApiTests
     }
 
     [Fact]
-    public async Task A_player_without_an_espn_id_is_unknown_in_espn_leagues()
+    public async Task A_player_espn_does_not_list_is_unknown_in_espn_leagues()
     {
-        var (_, byLeague) = await GetAsync("k3", _ => { });
+        var (_, byLeague) = await GetAsync(
+            "k3",
+            f => f.EspnPoolEntries.Add(Entry(222, "FREEAGENT"))
+        );
 
         Assert.Equal("""{"state":"unknown","reason":"waiverStatusUnavailable"}""", byLeague["E1"]);
         Assert.Equal("""{"state":"freeAgent"}""", byLeague["S1"]);

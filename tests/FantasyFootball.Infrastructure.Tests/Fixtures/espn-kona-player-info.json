@@ -51,6 +51,43 @@
       "player": { "id": 1005, "fullName": "Split Flags", "defaultPositionId": 3, "proTeamId": 12 }
     },
     {
+      "id": 1006,
+      "onTeamId": 0,
+      "status": "FREEAGENT",
+      "lineupLocked": false,
+      "rosterLocked": false,
+      "tradeLocked": false,
+      "player": { "id": 1006, "fullName": "Rookie Noespnid", "defaultPositionId": 2, "proTeamId": 9 }
+    },
+    {
+      "id": 1007,
+      "onTeamId": 0,
+      "status": "FREEAGENT",
+      "lineupLocked": false,
+      "rosterLocked": false,
+      "tradeLocked": false,
+      "player": { "id": 1007, "fullName": "Nobody Matches", "defaultPositionId": 3, "proTeamId": 0 }
+    },
+    {
+      "id": 1008,
+      "onTeamId": 0,
+      "status": "FREEAGENT",
+      "lineupLocked": false,
+      "rosterLocked": false,
+      "tradeLocked": false,
+      "player": { "id": 1008, "fullName": "Same Name", "defaultPositionId": 3, "proTeamId": 0 }
+    },
+    {
+      "id": 1009,
+      "onTeamId": 0,
+      "status": "WAIVERS",
+      "waiverProcessDate": 1796803200000,
+      "lineupLocked": false,
+      "rosterLocked": false,
+      "tradeLocked": false,
+      "player": { "id": 1009, "fullName": "Same Name", "defaultPositionId": 3, "proTeamId": 21 }
+    },
+    {
       "id": -16026,
       "onTeamId": 0,
       "status": "FREEAGENT",

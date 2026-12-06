@@ -5,8 +5,8 @@ namespace FantasyFootball.Infrastructure.Providers.Espn;
 /// <summary>
 /// ESPN's own waiver status for players absent from a league's complete roster: WAIVERS is On
 /// waivers, clearing at <c>waiverProcessDate</c> (never recomputed from the league's acquisition
-/// settings); FREEAGENT is Free agent. ONTEAM for a player our snapshot has on no roster, and any
-/// player ESPN gave no entry for, get no answer, so they read Unknown (Waiver status unavailable).
+/// settings); FREEAGENT is Free agent. A player absent from ESPN's free agents and waivers while our
+/// snapshot has them on no roster gets no answer, so they read Unknown (Waiver status unavailable).
 /// </summary>
 public sealed class EspnWaiverStatusLookup(EspnPlayerPool pool) : IProviderWaiverStatusLookup
 {

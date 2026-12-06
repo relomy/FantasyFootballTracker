@@ -19,9 +19,10 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
     private volatile SleeperPlayersIndex? _index; // cached search index
     private volatile string? _etag; // last known players etag
 
-    // ESPN <-> internal id crosswalk, rebuilt with the snapshot and swapped in whole, so a reader
+    // ESPN → internal id crosswalk, rebuilt with the snapshot and swapped in whole, so a reader
     // never sees a half-built map
-    private volatile EspnCrosswalkMaps _espnMaps = EspnCrosswalkMaps.Empty;
+    private volatile IReadOnlyDictionary<string, string> _espnToInternal =
+        new Dictionary<string, string>();
 
     // store handles disk/network mechanics
     private readonly SleeperPlayersStore _store;
@@ -137,24 +138,12 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
     /// <summary>Try to map an ESPN numeric player id to our canonical internal id.</summary>
     public bool TryMapEspnToInternal(string espnId, out string internalId)
     {
-        if (_espnMaps.EspnToInternal.TryGetValue(espnId, out var id))
+        if (_espnToInternal.TryGetValue(espnId, out var id))
         {
             internalId = id;
             return true;
         }
         internalId = string.Empty;
-        return false;
-    }
-
-    /// <summary>Try to map a canonical internal id to the ESPN id the Sleeper payload gives it.</summary>
-    public bool TryMapInternalToEspn(string internalId, out string espnId)
-    {
-        if (_espnMaps.InternalToEspn.TryGetValue(internalId, out var id))
-        {
-            espnId = id;
-            return true;
-        }
-        espnId = string.Empty;
         return false;
     }
 
@@ -239,22 +228,6 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
         _snapshot = snapshot;
         _index = index;
 
-        RebuildEspnCrosswalk(espnMap);
-    }
-
-    private void RebuildEspnCrosswalk(Dictionary<string, string> espnMap) =>
-        _espnMaps = new EspnCrosswalkMaps(
-            new Dictionary<string, string>(espnMap, StringComparer.OrdinalIgnoreCase),
-            espnMap.ToDictionary(kv => kv.Value, kv => kv.Key, StringComparer.Ordinal)
-        );
-
-    // The builder keeps one ESPN id per internal id, so the inverse is a plain dictionary.
-    private sealed record EspnCrosswalkMaps(
-        IReadOnlyDictionary<string, string> EspnToInternal,
-        IReadOnlyDictionary<string, string> InternalToEspn
-    )
-    {
-        public static EspnCrosswalkMaps Empty { get; } =
-            new(new Dictionary<string, string>(), new Dictionary<string, string>());
+        _espnToInternal = new Dictionary<string, string>(espnMap, StringComparer.OrdinalIgnoreCase);
     }
 }

@@ -42,8 +42,8 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
     public bool EspnEnabled { get; init; }
 
     /// <summary>
-    /// ESPN player pool entries the stubbed "espn" client serves to kona_player_info reads, only
-    /// those whose ids the X-Fantasy-Filter asks for.
+    /// The ESPN league pool the stubbed "espn" client serves to kona_player_info reads, filtered by
+    /// the X-Fantasy-Filter's status and paged by its limit and offset.
     /// </summary>
     public List<EspnPoolPlayer> EspnPoolEntries { get; } = [];
 
@@ -238,10 +238,9 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
         ) => throw new NotSupportedException();
 
         // The waiver status lookup reads the pool through the stubbed "espn" HTTP client.
-        public Task<IReadOnlyList<EspnPoolPlayer>> GetPlayerPoolAsync(
+        public Task<IReadOnlyList<EspnPoolPlayer>> GetFreeAgentsAndWaiversAsync(
             int season,
             string leagueId,
-            IReadOnlyCollection<long> espnPlayerIds,
             CancellationToken ct
         ) => throw new NotSupportedException();
     }
@@ -389,15 +388,20 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
             if (factory.EspnPoolStatus is { } status)
                 return Task.FromResult(new HttpResponseMessage(status));
 
-            var filter = JsonDocument.Parse(request.Headers.GetValues("X-Fantasy-Filter").Single());
-            var ids = filter
-                .RootElement.GetProperty("players")
-                .GetProperty("filterIds")
+            // Like ESPN: the entries whose status the filter asks for, one page of them.
+            var filter = JsonDocument
+                .Parse(request.Headers.GetValues("X-Fantasy-Filter").Single())
+                .RootElement.GetProperty("players");
+            var statuses = filter
+                .GetProperty("filterStatus")
                 .GetProperty("value")
                 .EnumerateArray()
-                .Select(v => v.GetInt64())
+                .Select(v => v.GetString())
                 .ToHashSet();
-            var players = factory.EspnPoolEntries.Where(e => ids.Contains(e.Id));
+            var players = factory
+                .EspnPoolEntries.Where(e => statuses.Contains(e.Status))
+                .Skip(filter.GetProperty("offset").GetInt32())
+                .Take(filter.GetProperty("limit").GetInt32());
             return Task.FromResult(
                 new HttpResponseMessage(HttpStatusCode.OK)
                 {

@@ -1,30 +1,28 @@
 using System.Net;
-using System.Net.Http;
-using System.Text.Json;
 using FantasyFootball.Application.Ownership;
 using FantasyFootball.Infrastructure.Providers.Espn;
-using FantasyFootball.Infrastructure.Tests.Http;
 
 namespace FantasyFootball.Infrastructure.Tests;
 
-// The ESPN waiver status lookup reads kona_player_info for the requested players' ESPN ids
-// (Fixtures/espn-kona-player-info.json, shaped like the live payload recorded in the wiki's
-// issue172-pr2-espn-evidence). Canonical ids c1001.. map to ESPN ids 1001..; "c-none" has none.
+// The ESPN waiver status lookup reads one league's free agents and players on waivers
+// (kona_player_info filtered by status; Fixtures/espn-kona-player-info.json, shaped like the live
+// payload in the wiki's issue172-pr2-espn-evidence) and maps each entry to a canonical player
+// through the ESPN player mapper. EspnPlayerPoolFixture describes the canonical world.
 public sealed class EspnWaiverStatusLookupTests : IDisposable
 {
     private readonly EspnPlayerPoolFixture _fixture = new();
 
     public void Dispose() => _fixture.Dispose();
 
-    private EspnWaiverStatusLookup Lookup() => new(_fixture.CreatePool());
+    private EspnWaiverStatusLookup Lookup(int pageSize = 1000) =>
+        new(_fixture.CreatePool(pageSize));
 
     [Fact]
-    public async Task Maps_waivers_with_their_process_date_and_free_agents_and_nothing_else()
+    public async Task Maps_waivers_with_their_process_date_and_free_agents()
     {
         _fixture.ServeKona("L1", EspnPlayerPoolFixture.Kona);
 
-        var statuses = await Lookup()
-            .GetAsync("L1", ["c1001", "c1002", "c1003", "c1004", "c-dst", "c-none"]);
+        var statuses = await Lookup().GetAsync("L1", ["c1001", "c1002", "c1003", "c-dst"]);
 
         Assert.Equal(
             new WaiverStatus.OnWaivers(new DateTimeOffset(2026, 12, 9, 8, 0, 0, TimeSpan.Zero)),
@@ -33,43 +31,77 @@ public sealed class EspnWaiverStatusLookupTests : IDisposable
         Assert.Equal(new WaiverStatus.OnWaivers(null), statuses["c1002"]);
         Assert.Equal(new WaiverStatus.FreeAgent(), statuses["c1003"]);
         Assert.Equal(new WaiverStatus.FreeAgent(), statuses["c-dst"]);
-        // ONTEAM for a player our snapshot has off every roster, and a player with no ESPN id,
-        // get no answer, so the snapshot reads them as Unknown (Waiver status unavailable).
-        Assert.False(statuses.ContainsKey("c1004"));
-        Assert.False(statuses.ContainsKey("c-none"));
     }
 
     [Fact]
-    public async Task Asks_espn_once_per_league_for_exactly_the_players_with_espn_ids()
+    public async Task Reads_the_leagues_free_agents_and_waivers_by_status_in_one_call()
     {
         _fixture.ServeKona("L1", EspnPlayerPoolFixture.Kona);
 
-        await Lookup().GetAsync("L1", ["c1001", "c1003", "c-none", "c-dst"]);
+        await Lookup().GetAsync("L1", ["c1001", "c1003", "c-none"]);
 
-        var filter = Assert.Single(_fixture.Stub.FantasyFilters);
-        var ids = JsonDocument
-            .Parse(filter)
-            .RootElement.GetProperty("players")
-            .GetProperty("filterIds")
-            .GetProperty("value")
-            .EnumerateArray()
-            .Select(v => v.GetInt64())
-            .Order();
-        Assert.Equal([-16026L, 1001L, 1003L], ids);
+        var filter = Assert.Single(_fixture.Filters);
+        Assert.Equal(
+            ["FREEAGENT", "WAIVERS"],
+            filter
+                .GetProperty("filterStatus")
+                .GetProperty("value")
+                .EnumerateArray()
+                .Select(v => v.GetString())
+        );
+        Assert.False(filter.TryGetProperty("filterIds", out _));
+    }
+
+    [Theory]
+    [InlineData(4, new[] { 0, 4, 8 })] // 9 entries: 4, 4, then a short page of 1
+    [InlineData(3, new[] { 0, 3, 6, 9 })] // 9 entries: 3, 3, 3, then an empty page
+    public async Task Pages_through_the_pool_until_a_short_page(int pageSize, int[] offsets)
+    {
+        _fixture.ServeKona("L1", EspnPlayerPoolFixture.Kona);
+
+        // c-dst is the last entry, so it only answers if every page was read.
+        var statuses = await Lookup(pageSize).GetAsync("L1", ["c1001", "c-dst"]);
+
+        Assert.Equal(offsets, _fixture.Filters.Select(f => f.GetProperty("offset").GetInt32()));
+        Assert.All(
+            _fixture.Filters,
+            f => Assert.Equal(pageSize, f.GetProperty("limit").GetInt32())
+        );
+        Assert.Equal(2, statuses.Count);
     }
 
     [Fact]
-    public async Task Only_players_missing_from_the_cache_are_asked_for()
+    public async Task A_player_without_an_espn_id_maps_by_name()
     {
         _fixture.ServeKona("L1", EspnPlayerPoolFixture.Kona);
-        var lookup = Lookup();
 
-        await lookup.GetAsync("L1", ["c1001"]);
-        await lookup.GetAsync("L1", ["c1001", "c1003"]);
+        var statuses = await Lookup().GetAsync("L1", ["c1006"]);
 
-        Assert.Equal(2, _fixture.Stub.FantasyFilters.Count);
-        Assert.DoesNotContain("1001", _fixture.Stub.FantasyFilters[1]);
-        Assert.Contains("1003", _fixture.Stub.FantasyFilters[1]);
+        Assert.Equal(new WaiverStatus.FreeAgent(), statuses["c1006"]);
+    }
+
+    [Fact]
+    public async Task A_player_absent_from_the_free_agents_and_waivers_gets_no_answer()
+    {
+        _fixture.ServeKona("L1", EspnPlayerPoolFixture.Kona);
+
+        // c1004 is ONTEAM in ESPN, c-none is not listed at all: the snapshot reads both Unknown
+        // (Waiver status unavailable), never Free agent.
+        var statuses = await Lookup().GetAsync("L1", ["c1004", "c-none"]);
+
+        Assert.Empty(statuses);
+    }
+
+    [Fact]
+    public async Task A_player_two_entries_map_to_gets_no_answer()
+    {
+        _fixture.ServeKona("L1", EspnPlayerPoolFixture.Kona);
+
+        // ESPN 1008 (crosswalk) and 1009 (name) both map to c-twice, one FREEAGENT, one WAIVERS.
+        var statuses = await Lookup().GetAsync("L1", ["c-twice", "c1003"]);
+
+        Assert.False(statuses.ContainsKey("c-twice"));
+        Assert.True(statuses.ContainsKey("c1003"));
     }
 
     [Theory]
@@ -104,14 +136,5 @@ public sealed class EspnWaiverStatusLookupTests : IDisposable
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             Lookup().GetAsync("L1", ["c1001"], cts.Token)
         );
-    }
-
-    [Fact]
-    public async Task Players_without_espn_ids_make_no_call()
-    {
-        var statuses = await Lookup().GetAsync("L1", ["c-none"]);
-
-        Assert.Empty(statuses);
-        Assert.Empty(_fixture.Stub.RequestedPaths);
     }
 }

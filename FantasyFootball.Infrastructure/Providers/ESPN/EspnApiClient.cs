@@ -249,7 +249,7 @@ public sealed partial class EspnApiClient : IEspnClient
     }
 
     // Minimal mappings (extend as needed)
-    private static string MapEspnPosition(int id) =>
+    internal static string MapEspnPosition(int id) =>
         id switch
         {
             1 => "QB",
@@ -301,7 +301,7 @@ public sealed partial class EspnApiClient : IEspnClient
         [35] = "CLE", // sometimes used for CLE in certain feeds
     };
 
-    private static string MapEspnProTeam(int id) => ProTeamAbbrevsById.GetValueOrDefault(id, "FA");
+    internal static string MapEspnProTeam(int id) => ProTeamAbbrevsById.GetValueOrDefault(id, "FA");
 
     private string CachePath(int season, string leagueId) =>
         Path.Combine(_cacheDir, $"{season}-{leagueId}-website.json");

@@ -285,10 +285,9 @@ public sealed class EspnCancellationTests : IDisposable
 
         public Exception? LeagueWebsite { get; init; }
 
-        public Task<IReadOnlyList<EspnPoolPlayer>> GetPlayerPoolAsync(
+        public Task<IReadOnlyList<EspnPoolPlayer>> GetFreeAgentsAndWaiversAsync(
             int season,
             string leagueId,
-            IReadOnlyCollection<long> espnPlayerIds,
             CancellationToken ct
         ) => throw new NotSupportedException();
 
@@ -340,8 +339,6 @@ public sealed class EspnCancellationTests : IDisposable
         public string? MapEspnToInternal(string espnPlayerId) => null;
 
         public IReadOnlyList<string> MapEspnToInternal(IEnumerable<string> espnPlayerIds) => [];
-
-        public string? MapInternalToEspn(string internalId) => null;
 
         public bool TryLearnEspnToInternal(string espnPlayerId, string internalId) => false;
     }
