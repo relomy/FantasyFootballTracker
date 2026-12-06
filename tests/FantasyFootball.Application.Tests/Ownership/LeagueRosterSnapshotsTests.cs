@@ -135,6 +135,49 @@ public sealed class LeagueRosterSnapshotsTests
         );
     }
 
+    [Fact]
+    public async Task A_cancelled_lineup_read_propagates_instead_of_reading_unknown()
+    {
+        var provider = new FakeRosterProvider(
+            new Dictionary<string, RosterDto> { ["L1"] = Roster("L1", "someone-else") }
+        )
+        {
+            LineupFailure = new OperationCanceledException(),
+        };
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            provider.Snapshots("L1").CaptureAsync(RunningBacks("p1"))
+        );
+    }
+
+    [Fact]
+    public async Task A_failed_lineup_read_leaves_the_lineup_unknown_and_the_roster_usable()
+    {
+        var provider = new FakeRosterProvider(
+            new Dictionary<string, RosterDto> { ["L1"] = Roster("L1", "someone-else") }
+        )
+        {
+            LineupFailure = new HttpRequestException("settings unavailable"),
+        };
+
+        var snapshot = await provider.Snapshots("L1").CaptureAsync(RunningBacks("p1"));
+
+        Assert.IsType<LeagueAvailability.FreeAgent>(snapshot.Leagues[0].AvailabilityOf("p1"));
+    }
+
+    [Fact]
+    public async Task A_lineup_without_the_players_position_is_no_roster_slot()
+    {
+        var provider = new FakeRosterProvider(
+            new Dictionary<string, RosterDto> { ["L1"] = Roster("L1", "someone-else") }
+        );
+        provider.Lineups["L1"] = new HashSet<string>(["QB", "WR"], StringComparer.Ordinal);
+
+        var snapshot = await provider.Snapshots("L1").CaptureAsync(RunningBacks("p1"));
+
+        Assert.IsType<LeagueAvailability.NoRosterSlot>(snapshot.Leagues[0].AvailabilityOf("p1"));
+    }
+
     private sealed class CancelledWaiverStatusLookup : IWaiverStatusLookup
     {
         public Task<IReadOnlyDictionary<string, WaiverStatus>> GetAsync(

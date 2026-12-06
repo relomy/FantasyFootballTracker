@@ -249,10 +249,12 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
                     Platform: "sleeper",
                     Sport: "nfl"
                 )
-                {
-                    LineupPositions = LineupPositions.GetValueOrDefault(leagueId),
-                }
             );
+
+        public Task<IReadOnlySet<string>?> GetLineupPositionsAsync(
+            string leagueId,
+            CancellationToken ct = default
+        ) => Task.FromResult(LineupPositions.GetValueOrDefault(leagueId));
 
         public Task<RosterDto> GetRostersAsync(string leagueId, CancellationToken ct = default)
         {

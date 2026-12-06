@@ -112,6 +112,11 @@ public class OwnershipIdentityApiTests
                 new LeagueDto(leagueId, "Test League", 2025, "sleeper", "nfl")
             );
 
+        public Task<IReadOnlySet<string>?> GetLineupPositionsAsync(
+            string leagueId,
+            CancellationToken ct = default
+        ) => Task.FromResult<IReadOnlySet<string>?>(null);
+
         public Task<RosterDto> GetRostersAsync(string leagueId, CancellationToken ct = default) =>
             Task.FromResult(
                 new RosterDto(

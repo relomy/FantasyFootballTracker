@@ -40,18 +40,26 @@ public sealed class EspnProvider(
             logger.LogWarning(ex, "ESPN GetLeagueAsync failed for {LeagueId}", leagueId);
         }
 
-        var site = await FetchLeagueWebsiteSafeAsync(leagueId, ct).ConfigureAwait(false);
-
         return new LeagueDto(
             LeagueId: leagueId,
             Name: raw?.Name ?? $"ESPN {leagueId}",
             Season: raw?.SeasonId ?? _opts.Season,
             Platform: "espn",
             Sport: "nfl"
-        )
-        {
-            LineupPositions = DecodeLineup(site),
-        };
+        );
+    }
+
+    // The slot counts come from the mSettings payload GetRostersAsync already loaded and the
+    // client caches, so reading them after the rosters costs no extra request.
+    public async Task<IReadOnlySet<string>?> GetLineupPositionsAsync(
+        string leagueId,
+        CancellationToken ct = default
+    )
+    {
+        var site = await client
+            .GetLeagueWebsiteAsync(_opts.Season, leagueId, ct)
+            .ConfigureAwait(false);
+        return DecodeLineup(site);
     }
 
     // Decided positions each ESPN lineup slot id can start. Ids per cwendt94/espn-api's

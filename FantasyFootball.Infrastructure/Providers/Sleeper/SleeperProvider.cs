@@ -108,17 +108,41 @@ public sealed class SleeperProvider : IFantasyProvider
             return null; // let API layer return 404 ProblemDetails
         }
 
+        _lineups[configuredId] = (
+            DecodeLineup(league.roster_positions),
+            DateTimeOffset.UtcNow + RolloverTtl
+        );
         return new LeagueDto(
             configuredId,
             league.name,
             league.season,
             Platform: "sleeper",
             Sport: "nfl"
-        )
-        {
-            LineupPositions = DecodeLineup(league.roster_positions),
-        };
+        );
     }
+
+    // The lineup decoded from each league payload GetLeagueAsync fetched, keyed by configured id,
+    // so the ownership path (which reads the league name first) costs no extra request.
+    private readonly ConcurrentDictionary<
+        string,
+        (IReadOnlySet<string>? Lineup, DateTimeOffset Expires)
+    > _lineups = new(StringComparer.Ordinal);
+
+    public async Task<IReadOnlySet<string>?> GetLineupPositionsAsync(
+        string leagueId,
+        CancellationToken ct = default
+    )
+    {
+        if (CachedLineup(leagueId) is { } hit)
+            return hit.Lineup;
+        await GetLeagueAsync(leagueId, ct);
+        return CachedLineup(leagueId)?.Lineup;
+    }
+
+    private (IReadOnlySet<string>? Lineup, DateTimeOffset Expires)? CachedLineup(string leagueId) =>
+        _lineups.TryGetValue(leagueId, out var hit) && hit.Expires > DateTimeOffset.UtcNow
+            ? hit
+            : null;
 
     private static IReadOnlySet<string>? DecodeLineup(List<string>? rosterPositions) =>
         rosterPositions is null

@@ -67,7 +67,7 @@ public sealed class PlayerOwnershipService(
     ) =>
         catalog.TryGet(playerId, out var p)
             ? (p.FullName, new PlayerPosition(playerId, p.Position))
-            : (playerId, new PlayerPosition(playerId, "UNK"));
+            : (playerId, new PlayerPosition(playerId, PlayerPosition.Unknown));
 
     // One detail entry per verdict, sent as leagueAvailability. Only Owned names a team; every
     // other verdict is a teamless entry, and Unknown is never a trustworthy "not owned"
