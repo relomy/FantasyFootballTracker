@@ -10,6 +10,8 @@ import { evaluate, keyChangedBlocks } from './comparer.mjs'
 import { measureFiles } from './oxlint-adapter.mjs'
 
 const sourceRoot = 'web/'
+// Deliberate violations that lint-rules/*.test.js lints; `npm run lint` and tsc skip them too.
+const fixtureRoot = 'web/lint-rules/fixtures/'
 
 function parseArgs(argv) {
   const args = { base: null, head: null }
@@ -95,7 +97,7 @@ function main() {
   const changedFiles = diffOutput
     .split('\n')
     .map((f) => f.trim())
-    .filter((f) => f.length > 0 && f.startsWith(sourceRoot))
+    .filter((f) => f.length > 0 && f.startsWith(sourceRoot) && !f.startsWith(fixtureRoot))
 
   if (changedFiles.length === 0) {
     console.log('No changed TS/TSX files under web/. Ratchet passes.')
