@@ -101,6 +101,18 @@ public class FileBackedPlayersCatalogTests
         Assert.True(File.Exists(Path.Combine(dir, "players-nfl.meta.json")));
     }
 
+    // CA1001: the catalog owns its lifecycle gate, so disposing it must dispose the gate.
+    [Fact]
+    public async Task Dispose_releases_the_lifecycle_gate()
+    {
+        var (cat, _, _, http) = Build();
+        using var ownedHttp = http;
+
+        cat.Dispose();
+
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => cat.WarmAsync());
+    }
+
     [Fact]
     public async Task Cold_snapshot_with_missing_file_downloads_without_warm()
     {
@@ -444,13 +456,16 @@ public class FileBackedPlayersCatalogTests
                 return 10_000;
             }
 
-            if (n.StartsWith(q))
+            if (n.StartsWith(q, StringComparison.Ordinal))
             {
                 return 5_000;
             }
             // small bias if position token appears in query
             var posBonus =
-                (!string.IsNullOrEmpty(position) && q.Contains(position.ToLowerInvariant()))
+                (
+                    !string.IsNullOrEmpty(position)
+                    && q.Contains(position, StringComparison.OrdinalIgnoreCase)
+                )
                     ? 50
                     : 0;
             // fallback: inverse edit proxy via length similarity (cheap, deterministic)

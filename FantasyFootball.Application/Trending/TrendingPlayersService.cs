@@ -37,7 +37,8 @@ public sealed class TrendingPlayersService : ITrendingPlayersService
         var dropsTask = GetSectionAsync(Drops, normalized, snapshot, ct);
         await Task.WhenAll(addsTask, dropsTask);
 
-        return new TrendingPlayersDto(normalized, addsTask.Result, dropsTask.Result);
+        // Both tasks have completed; awaiting them reads the results without blocking.
+        return new TrendingPlayersDto(normalized, await addsTask, await dropsTask);
     }
 
     private async Task<TrendingSectionDto> GetSectionAsync(

@@ -113,11 +113,14 @@ allows newer stable patches within the same feature band, but excludes previews 
 bands. Update the baseline there when upgrading; keep CI reading that file rather than declaring
 another version.
 
-`Directory.Build.props` applies nullable analysis, the .NET 10.0 analysis wave, and the pinned
-SonarAnalyzer package to every project, including tests and complexity tooling. Nullable warnings
-fail builds. BannedApiAnalyzers fails builds (RS0030) on symbols listed in `BannedSymbols.txt`
-(string-built `ProcessStartInfo` arguments; use `ArgumentList`). `.editorconfig` additionally
-enforces these correctness diagnostics as errors:
+`Directory.Build.props` applies nullable analysis, the .NET 10.0 analysis wave
+(`AnalysisMode=Recommended`), and the pinned
+SonarAnalyzer package to every project, including tests and complexity tooling, and sets
+`TreatWarningsAsErrors`: warnings are errors, so any compiler or analyzer warning fails the build
+and the Release build (the one `scripts/verify-backend.sh` and CI run) must have zero warnings. That includes nullable warnings and
+BannedApiAnalyzers (RS0030) on symbols listed in `BannedSymbols.txt` (string-built
+`ProcessStartInfo` arguments; use `ArgumentList`). `.editorconfig` additionally
+sets these correctness diagnostics to error severity:
 
 | Diagnostic | Defect checked |
 | --- | --- |
@@ -128,11 +131,21 @@ enforces these correctness diagnostics as errors:
 | S2190 | Unconditional recursion |
 | S1862 | Duplicate conditions in an `if`/`else if` chain |
 
+Recommended mode warns on the rest of the SDK's recommended rules, and CA2016 (forward the
+`CancellationToken`) is set to warning explicitly. Five noisy rules are off in `.editorconfig`, each
+with its reason there: CA1707 (underscores; test names and Sleeper DTO members), CA1848 and CA1873
+(logging performance), CA1861 (constant arrays) and CA1859 (concrete return types vs interface-first
+seams). Fix any other finding at its root; do not add `#pragma`, `SuppressMessage` or `NoWarn`.
+A rule that is wrong for this codebase is switched off in `.editorconfig` with a reason.
+
 Other enabled diagnostics retain their existing severities; naming and style findings are advisory.
 Fix resource ownership at the test or fixture lifetime rather than suppressing disposal checks.
 No project category is exempt from the shared policy.
 
-S1541 stays a warning because the touched-code ratchet parses its warning output. CI separately
+S1541 stays a warning in `.editorconfig` because the touched-code ratchet parses its warning output.
+The ratchet's measurement builds pass `-p:TreatWarningsAsErrors=false`, since they lower S1541's
+threshold to 1 and warn on nearly every method; base revisions predate the setting and are
+unaffected. CI separately
 enforces the whole-solution complexity floor with
 `dotnet build FantasyFootballTracker.sln --configuration Release -warnaserror:S1541` and runs
 `dotnet run --project .github/ComplexityRatchet --configuration Release` for the production-code
