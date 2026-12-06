@@ -29,6 +29,11 @@ public sealed class TrendingPlayersServiceTests
         Assert.Equal("known", add.Player.PlayerId);
         Assert.Equal(8, add.ActivityCount);
         Assert.Equal(1, result.Adds.OmittedCount);
+
+        // The drops section is awaited separately from adds; assert it too.
+        var drop = Assert.Single(result.Drops.Items);
+        Assert.Equal("known", drop.Player.PlayerId);
+        Assert.Equal(1, result.Drops.OmittedCount);
         Assert.False(result.Adds.IsStale);
         Assert.Equal(
             DateTimeOffset.Parse("2026-08-17T12:00:00Z", CultureInfo.InvariantCulture),
