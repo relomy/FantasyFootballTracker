@@ -1,0 +1,120 @@
+// GET /api/players/{id}/ownership, and the ownership summary trending items carry. Derived from
+// the rosters so a player's league states never contradict them: rostered is owned; otherwise
+// the verdict below, else free agent.
+import type {
+  AvailableLeagueRef,
+  LeagueAvailability,
+  OwnershipSummary,
+  PlayerOwnership,
+  PlayerOwnershipEntry,
+} from "@/types/dtos";
+import { configuredLeagues, type MockLeagueId } from "./leagues";
+import { MOCK_NOW, playerById } from "./players";
+import { isMineTeam, rosters } from "./rosters";
+
+/** The next day's 08:00 UTC: "W · Thu" against MOCK_NOW. */
+export const WAIVERS_CLEAR_AT = "2026-11-05T08:00:00Z";
+
+type NotOwned = Exclude<LeagueAvailability, { state: "owned" }>;
+
+/** Verdicts other than free agent for players nobody rosters in that league. */
+const verdicts: Partial<
+  Record<string, Partial<Record<MockLeagueId, NotOwned>>>
+> = {
+  "m-301": {
+    "mock-sl-1": { state: "onWaivers", waiverClearsAt: WAIVERS_CLEAR_AT },
+  },
+  "m-203": { "mock-espn-1": { state: "onWaivers" } },
+  "m-202": {
+    "mock-sl-2": { state: "unknown", reason: "incompleteRoster" },
+    "mock-espn-1": { state: "noRosterSlot" },
+  },
+  "m-204": {
+    "mock-espn-1": { state: "unknown", reason: "waiverStatusUnavailable" },
+  },
+};
+
+function entryFor(
+  playerId: string,
+  league: (typeof configuredLeagues)[number],
+): PlayerOwnershipEntry {
+  const base = {
+    provider: league.provider,
+    leagueId: league.leagueId,
+    leagueName: league.name,
+  };
+  const owner = rosters[league.leagueId].find((t) =>
+    t.players.some((x) => x.playerId === playerId),
+  );
+  if (owner)
+    return {
+      ...base,
+      teamId: owner.team.teamId,
+      teamName: owner.team.name,
+      ownerName: owner.team.owner,
+      ownedByMe: isMineTeam(owner.team.teamId),
+      leagueAvailability: { state: "owned" },
+    };
+  return {
+    ...base,
+    ownedByMe: false,
+    leagueAvailability: verdicts[playerId]?.[league.leagueId] ?? {
+      state: "freeAgent",
+    },
+  };
+}
+
+/** A known player's ownership across the configured leagues; null for an unknown id. */
+export function ownershipFor(playerId: string): PlayerOwnership | null {
+  const player = playerById(playerId);
+  if (!player) return null;
+  return {
+    playerId,
+    fullName: player.fullName,
+    ownerships: configuredLeagues.map((l) => entryFor(playerId, l)),
+  };
+}
+
+const ref = (e: PlayerOwnershipEntry) => ({
+  provider: e.provider,
+  leagueId: e.leagueId,
+  leagueName: e.leagueName ?? e.leagueId,
+});
+
+function headline(
+  owned: number,
+  checked: number,
+): OwnershipSummary["headline"] {
+  if (checked === 0) return "unknown";
+  if (owned === 0) return "unowned";
+  return owned === checked ? "owned" : "ownedInSome";
+}
+
+/** The trending ownership summary for a player, built from the same entries (GLOSSARY.md). */
+export function summaryFor(playerId: string): OwnershipSummary {
+  const entries = ownershipFor(playerId)?.ownerships ?? [];
+  const ownedIn = entries.flatMap((e) =>
+    e.leagueAvailability.state === "owned"
+      ? [{ ...ref(e), teamName: e.teamName ?? null }]
+      : [],
+  );
+  const availableIn = entries.flatMap((e): AvailableLeagueRef[] => {
+    const v = e.leagueAvailability;
+    if (v.state === "freeAgent") return [{ ...ref(e), state: v.state }];
+    if (v.state === "onWaivers") return [{ ...ref(e), ...v }];
+    return [];
+  });
+  const unavailableLeagues = entries.filter(
+    (e) => e.leagueAvailability.state === "unknown",
+  ).length;
+  const checkedLeagues = ownedIn.length + availableIn.length;
+  return {
+    headline: headline(ownedIn.length, checkedLeagues),
+    ownedLeagues: ownedIn.length,
+    checkedLeagues,
+    unavailableLeagues,
+    ownedIn,
+    availableIn,
+    asOfUtc: MOCK_NOW,
+  };
+}

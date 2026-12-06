@@ -1,0 +1,138 @@
+import { describe, expect, it } from "vitest";
+import type {
+  PlayerOwnership,
+  Player,
+  ProblemDetails,
+  Roster,
+  TrendingPlayers,
+} from "@/types/dtos";
+import { configuredLeagues } from "./fixtures/leagues";
+import { WAIVERS_CLEAR_AT } from "./fixtures/ownership";
+import { mockResponse, type MockResponse } from "./routes";
+
+const get = (url: string): MockResponse => mockResponse("GET", url);
+
+/** The body as the wire type the web reads; the router is what is under test. */
+const bodyOf = <T>(res: MockResponse): T => res.body as T;
+
+const ownershipOf = (id: string) =>
+  bodyOf<PlayerOwnership>(get(`/api/players/${id}/ownership`));
+
+const namesFor = (q: string) =>
+  bodyOf<Player[]>(get(`/api/players/suggest?q=${q}&limit=10`)).map(
+    (p) => p.fullName,
+  );
+
+const rosterOf = (id: string) =>
+  bodyOf<Roster>(get(`/api/leagues/sleeper/${id}/roster`));
+
+describe("mock API routes", () => {
+  it("lists the configured leagues and each league's detail", () => {
+    expect(get("/api/leagues")).toEqual({
+      status: 200,
+      body: configuredLeagues,
+    });
+    expect(get("/api/leagues/sleeper/mock-sl-2").body).toMatchObject({
+      name: "Harbor League",
+      platform: "sleeper",
+    });
+  });
+
+  it("answers 404 with a problem naming a league that is not configured", () => {
+    const res = get("/api/leagues/sleeper/nope/roster");
+    expect(res.status).toBe(404);
+    expect(bodyOf<ProblemDetails>(res).detail).toContain("nope");
+  });
+
+  it("marks one team owned-by-me where the fixtures say so, and none in Harbor League", () => {
+    expect(rosterOf("mock-sl-1")).toMatchObject({
+      teams: [
+        { team: { teamId: "t1", ownedByMe: true } },
+        { team: { ownedByMe: false } },
+        { team: { ownedByMe: false } },
+      ],
+    });
+    expect(rosterOf("mock-sl-2")).toMatchObject({
+      teams: [
+        { team: { ownedByMe: false } },
+        { team: { ownedByMe: false } },
+        { team: { ownedByMe: false } },
+      ],
+    });
+  });
+
+  it("derives a player's league states from the rosters", () => {
+    const states = ownershipOf("m-301").ownerships.map((o) => [
+      o.leagueId,
+      o.leagueAvailability,
+    ]);
+    expect(states).toEqual([
+      ["mock-sl-1", { state: "onWaivers", waiverClearsAt: WAIVERS_CLEAR_AT }],
+      ["mock-sl-2", { state: "owned" }],
+      ["mock-espn-1", { state: "freeAgent" }],
+    ]);
+  });
+
+  it("covers every league availability state somewhere in the fixtures", () => {
+    const seen = new Set(
+      ["m-202", "m-203", "m-204", "m-301", "m-306"].flatMap((id) =>
+        ownershipOf(id).ownerships.map((o) => o.leagueAvailability.state),
+      ),
+    );
+    expect([...seen].toSorted()).toEqual([
+      "freeAgent",
+      "noRosterSlot",
+      "onWaivers",
+      "owned",
+      "unknown",
+    ]);
+  });
+
+  it("builds trending ownership from the same entries, with headlines and reasons", () => {
+    const trending = bodyOf<TrendingPlayers>(
+      get("/api/trending/players?lookbackHours=168&limit=25"),
+    );
+    expect(trending.query.lookbackHours).toBe(168);
+    const ownership = (id: string) =>
+      trending.adds.items.find((i) => i.player.playerId === id)?.ownership;
+    expect(ownership("m-301")?.headline).toBe("ownedInSome");
+    expect(ownership("m-306")?.headline).toBe("unowned");
+    expect(ownership("m-204")).toMatchObject({
+      headline: "owned",
+      unavailableLeagues: 1,
+    });
+    expect(ownership("m-307")).toBeNull();
+  });
+
+  it("honours the trending limit", () => {
+    const trending = bodyOf<TrendingPlayers>(
+      get("/api/trending/players?limit=2"),
+    );
+    expect(trending.adds.items).toHaveLength(2);
+    expect(trending.drops.items).toHaveLength(2);
+  });
+
+  it("suggests by name, case-insensitively, and nothing for a short query", () => {
+    expect(namesFor("BROOKS")).toEqual(["Jalen Brooks"]);
+    expect(namesFor("b")).toEqual([]);
+  });
+
+  it("sends injury codes the web understands", () => {
+    expect(get("/api/players/m-303").body).toMatchObject({
+      fullName: "Owen Fischer",
+      injuryStatus: "IR",
+    });
+  });
+
+  it("answers 404 for an unknown player, not an empty success", () => {
+    expect(get("/api/players/nope").status).toBe(404);
+    expect(get("/api/players/nope/ownership").status).toBe(404);
+  });
+
+  it("answers 404 naming a path with no fixture, and 405 for a write", () => {
+    const missing = get("/api/standings");
+    expect(missing.status).toBe(404);
+    expect(bodyOf<ProblemDetails>(missing).detail).toContain("/api/standings");
+    expect(mockResponse("POST", "/api/leagues").status).toBe(405);
+  });
+});

@@ -26,3 +26,7 @@ dist-ssr
 *.sln
 *.sw?
 ui-captures/
+
+# Playwright browser checks (npm run e2e)
+test-results/
+playwright-report/
