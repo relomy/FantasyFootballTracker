@@ -37,6 +37,8 @@ public sealed class EspnWaiverStatusLookup(EspnPlayerPool pool) : IProviderWaive
                     : null
             ),
             "FREEAGENT" => new WaiverStatus.FreeAgent(),
+            // The read asks for those two statuses only; anything else ESPN sends back anyway
+            // (ONTEAM, or a status new to us) gets no answer, so it reads Unknown.
             _ => null,
         };
 }

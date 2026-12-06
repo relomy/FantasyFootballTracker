@@ -262,6 +262,83 @@ public sealed class EspnPlayerMapperTests
         Assert.Equal(loudest, logger.Entries.Max(e => e.Level));
     }
 
+    // The mapping and drift counters describe roster mapping only: a bulk lookup (ESPN's free
+    // agents and waivers) counts nothing. Measurements are told apart by a team tag no other
+    // test uses, since the Meter is process-wide.
+    [Theory]
+    [InlineData(EspnMappingMode.Roster, true)]
+    [InlineData(EspnMappingMode.Lookup, false)]
+    public async Task Only_roster_mapping_counts_mapping_and_drift_metrics(
+        EspnMappingMode mode,
+        bool counted
+    )
+    {
+        var crosswalk = new FakeCrosswalk(new() { ["111"] = "pA" });
+        var resolver = new FakeResolver(
+            byId: new() { ["pA"] = new PlayerDto("pA", "Alice Runner", "WR", "SF") },
+            byName: new() { ["Bob Catcher"] = Player("pB") }
+        );
+        var mapper = CreateMapper(crosswalk, resolver);
+        using var metrics = new TeamMetrics("QZT");
+
+        // A crosswalk hit whose position drifted, then a crosswalk miss found by name.
+        await mapper.Map(new EspnPlayerRef("111", "Alice Runner", "RB", "QZT"), mode);
+        await mapper.Map(new EspnPlayerRef("222", "Bob Catcher", "RB", "QZT"), mode);
+
+        string[] expected = counted
+            ?
+            [
+                "drift.hard",
+                "mapping.crosswalk.hit",
+                "mapping.crosswalk.miss",
+                "mapping.fallback.hit",
+                "mapping.fallback.learned",
+            ]
+            : [];
+        Assert.Equal(expected, metrics.Names.Order(StringComparer.Ordinal).Distinct());
+    }
+
+    // Records the names of the mapper's measurements tagged with one team.
+    private sealed class TeamMetrics : IDisposable
+    {
+        private readonly MeterListener _listener = new();
+        private readonly List<string> _names = [];
+
+        public TeamMetrics(string team)
+        {
+            _listener.InstrumentPublished = (instrument, listener) =>
+            {
+                if (instrument.Meter.Name == "FantasyFootball.Espn")
+                    listener.EnableMeasurementEvents(instrument);
+            };
+            _listener.SetMeasurementEventCallback<long>(
+                (instrument, _, tags, _) =>
+                {
+                    foreach (var tag in tags)
+                    {
+                        if (tag.Key == "team" && Equals(tag.Value, team))
+                        {
+                            lock (_names)
+                                _names.Add(instrument.Name);
+                        }
+                    }
+                }
+            );
+            _listener.Start();
+        }
+
+        public IReadOnlyList<string> Names
+        {
+            get
+            {
+                lock (_names)
+                    return [.. _names];
+            }
+        }
+
+        public void Dispose() => _listener.Dispose();
+    }
+
     private static PlayerDto Player(string id) => new(id, $"Player {id}", "RB", "SF");
 
     // Collects drift.hard / drift.soft counter measurements from the mapper's Meter.

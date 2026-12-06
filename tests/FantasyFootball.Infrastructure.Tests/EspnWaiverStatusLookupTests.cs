@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using FantasyFootball.Application.Ownership;
 using FantasyFootball.Infrastructure.Providers.Espn;
 using Microsoft.Extensions.Logging;
@@ -91,6 +92,40 @@ public sealed class EspnWaiverStatusLookupTests : IDisposable
         var statuses = await Lookup().GetAsync("L1", ["c1004", "c-none"]);
 
         Assert.Empty(statuses);
+    }
+
+    [Fact]
+    public async Task An_entry_with_any_other_status_gets_no_answer()
+    {
+        // ESPN ignoring the status filter: the ONTEAM entry comes back, unfiltered.
+        _fixture.Stub.AddJson(EspnPlayerPoolFixture.KonaPath("L1"), EspnPlayerPoolFixture.Kona);
+
+        var statuses = await Lookup().GetAsync("L1", ["c1004", "c1003"]);
+
+        Assert.False(statuses.ContainsKey("c1004"));
+        Assert.Equal(new WaiverStatus.FreeAgent(), statuses["c1003"]);
+    }
+
+    [Fact]
+    public async Task A_league_past_the_page_cap_answers_no_player()
+    {
+        // 11 free agents and waivers one per page: ten full pages and still no short one. An
+        // oversized league reads Unknown rather than a partial pool.
+        var kona = JsonNode.Parse(EspnPlayerPoolFixture.Kona)!.AsObject();
+        var players = kona["players"]!.AsArray();
+        var nobody = players.Single(p => p!["id"]!.GetValue<int>() == 1007)!;
+        foreach (var id in new[] { 2001, 2002 })
+        {
+            var filler = nobody.DeepClone();
+            filler["id"] = id;
+            players.Add(filler);
+        }
+        _fixture.ServeKona("L1", kona.ToJsonString());
+
+        var statuses = await Lookup(pageSize: 1).GetAsync("L1", ["c1003"]);
+
+        Assert.Empty(statuses);
+        Assert.Equal(10, _fixture.Filters.Count);
     }
 
     [Fact]
