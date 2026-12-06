@@ -117,7 +117,7 @@ another version.
 (`AnalysisMode=Recommended`), and the pinned
 SonarAnalyzer package to every project, including tests and complexity tooling, and sets
 `TreatWarningsAsErrors`: warnings are errors, so any compiler or analyzer warning fails the build
-and Debug and Release must both build with zero warnings. That includes nullable warnings and
+and the Release build (the one `scripts/verify-backend.sh` and CI run) must have zero warnings. That includes nullable warnings and
 BannedApiAnalyzers (RS0030) on symbols listed in `BannedSymbols.txt` (string-built
 `ProcessStartInfo` arguments; use `ArgumentList`). `.editorconfig` additionally
 sets these correctness diagnostics to error severity:
