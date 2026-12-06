@@ -42,7 +42,7 @@ export function WorthALook({
           return (
             <li
               key={player.playerId}
-              className="flex items-center gap-2 border-t border-border py-2 text-sm"
+              className="flex items-center gap-2 border-t border-border py-2 text-sm pointer-coarse:py-3"
             >
               <PositionPill position={player.position} />
               <NameWithInjury injuryStatus={player.injuryStatus}>

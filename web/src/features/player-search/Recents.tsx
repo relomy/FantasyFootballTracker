@@ -35,15 +35,16 @@ export function Recents({
         {recents.map((r, i) => (
           <li
             key={r.playerId}
-            className="flex items-center gap-2 border-b border-border py-2 text-sm last:border-0"
+            className="flex items-center gap-2 border-b border-border py-2 text-sm last:border-0 pointer-coarse:py-3"
           >
             {r.position && <PositionPill position={r.position} />}
             <NameWithInjury injuryStatus={injuries[i]}>
               <Link
                 to={playersUrl("", r.playerId)}
-                className="min-w-0 truncate font-medium hover:underline"
+                className="flex min-w-0 font-medium hover:underline"
               >
-                {r.fullName}
+                {/* Truncate inside the link: overflow on the link would clip its touch hit box. */}
+                <span className="truncate">{r.fullName}</span>
               </Link>
             </NameWithInjury>
             <span className="text-xs text-muted-foreground">{r.nflTeam}</span>
