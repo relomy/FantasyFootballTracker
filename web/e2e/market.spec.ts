@@ -27,8 +27,8 @@ test.describe("Market", () => {
     await expect(brooks).toContainText("+18k");
     // Rostered by my team in one league: the chip says so; another team's does not.
     const cole = worth.getByRole("listitem").filter({ hasText: "Darius Cole" });
-    await expect(cole.getByText("On your team")).toHaveCount(1);
-    await expect(brooks.getByText("On your team")).toHaveCount(0);
+    await expect(cole.getByText("Yours: on your team")).toHaveCount(1);
+    await expect(brooks.getByText("Yours: on your team")).toHaveCount(0);
     await expect(
       page.getByRole("region", { name: "On the move" }).getByRole("listitem"),
     ).toHaveText([/Kai Mercer/]);

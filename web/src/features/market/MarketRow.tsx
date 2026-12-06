@@ -1,10 +1,10 @@
 import { Link } from "react-router-dom";
 import { InjuryBadge } from "@/components/InjuryBadge";
-import { LeagueTag } from "@/components/LeagueTag";
 import { PositionPill } from "@/components/PositionPill";
 import { compact, playerLink } from "@/lib/format";
-import { leagueKey, type LeagueMetaMap } from "@/lib/leagueMeta";
-import { ownedRefIsMine, type ViewingAsTeams } from "@/lib/ownershipStates";
+import { LeagueRefsLine } from "./LeagueRefsLine";
+import type { MarketLens } from "./marketLens";
+import { ownedRefIsMine } from "@/lib/ownershipStates";
 import type { AvailableLeagueRef, TrendingPlayer } from "@/types/dtos";
 
 export type MarketKind = "add" | "drop";
@@ -12,63 +12,33 @@ export type MarketKind = "add" | "drop";
 const waiversOf = (l: AvailableLeagueRef) =>
   l.state === "onWaivers" ? { clearsAt: l.waiverClearsAt } : undefined;
 
-/** Leagues where the player can be got; waiver leagues are tagged "W · {day}". */
-function AvailableIn({
+/** Where the player can be got (adds only) and where they are rostered. */
+function LeagueLines({
   item,
-  meta,
+  lens,
+  showAvailable,
 }: {
   item: TrendingPlayer;
-  meta: LeagueMetaMap;
+  lens: MarketLens;
+  showAvailable: boolean;
 }) {
-  const available = item.ownership?.availableIn ?? [];
-  if (available.length === 0) return null;
   return (
-    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-      <span className="text-[11px] text-muted-foreground">Available in</span>
-      {available.map((l) => {
-        const m = meta[leagueKey(l.provider, l.leagueId)];
-        return m ? (
-          <LeagueTag
-            key={`${l.provider}:${l.leagueId}`}
-            code={m.code}
-            hue={m.hue}
-            name={l.leagueName}
-            waivers={waiversOf(l)}
-          />
-        ) : null;
-      })}
-    </div>
-  );
-}
-
-/** Leagues where the player is rostered; a league on my Viewing-as team is marked "Yours". */
-function RosteredIn({
-  item,
-  meta,
-  viewingAs,
-}: {
-  item: TrendingPlayer;
-  meta: LeagueMetaMap;
-  viewingAs: ViewingAsTeams;
-}) {
-  const owned = item.ownership?.ownedIn ?? [];
-  if (owned.length === 0) return null;
-  return (
-    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-      <span className="text-[11px] text-muted-foreground">Rostered in</span>
-      {owned.map((l) => {
-        const m = meta[leagueKey(l.provider, l.leagueId)];
-        return m ? (
-          <LeagueTag
-            key={`${l.provider}:${l.leagueId}`}
-            code={m.code}
-            hue={m.hue}
-            name={l.leagueName}
-            mine={ownedRefIsMine(l, viewingAs)}
-          />
-        ) : null;
-      })}
-    </div>
+    <>
+      {showAvailable && (
+        <LeagueRefsLine
+          label="Available in"
+          refs={item.ownership?.availableIn ?? []}
+          meta={lens.meta}
+          tagProps={(l) => ({ waivers: waiversOf(l) })}
+        />
+      )}
+      <LeagueRefsLine
+        label="Rostered in"
+        refs={item.ownership?.ownedIn ?? []}
+        meta={lens.meta}
+        tagProps={(l) => ({ mine: ownedRefIsMine(l, lens.viewingAs) })}
+      />
+    </>
   );
 }
 
@@ -77,15 +47,13 @@ export function MarketRow({
   item,
   rank,
   kind,
-  meta,
-  viewingAs,
+  lens,
   dim = false,
 }: {
   item: TrendingPlayer;
   rank: number;
   kind: MarketKind;
-  meta: LeagueMetaMap;
-  viewingAs: ViewingAsTeams;
+  lens: MarketLens;
   dim?: boolean;
 }) {
   const { player } = item;
@@ -111,8 +79,7 @@ export function MarketRow({
             {player.nflTeam}
           </span>
         </div>
-        {isAdd && <AvailableIn item={item} meta={meta} />}
-        <RosteredIn item={item} meta={meta} viewingAs={viewingAs} />
+        <LeagueLines item={item} lens={lens} showAvailable={isAdd} />
       </div>
       <div
         className={`pt-0.5 text-right text-sm font-semibold tabular-nums ${isAdd ? "text-positive" : "text-negative"}`}

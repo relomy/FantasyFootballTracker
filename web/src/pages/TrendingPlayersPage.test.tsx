@@ -482,26 +482,29 @@ describe("TrendingPlayersPage yours marker", () => {
   it("marks the league chip when the owning team is the Viewing-as team", () => {
     const row = renderRostered("t2", rosterWith("t2"));
     expect(within(row).getByText("Rostered in")).toBeVisible();
-    expect(within(row).getByText("On your team")).toHaveClass("sr-only");
-    expect(within(row).getByText("Yours")).toBeVisible();
+    expect(within(row).getByText("Yours: on your team")).toBeInTheDocument();
   });
 
   it("does not mark it when another team owns the player", () => {
     const row = renderRostered("t1", rosterWith("t2"));
     expect(within(row).getByText("Rostered in")).toBeVisible();
-    expect(within(row).queryByText("On your team")).not.toBeInTheDocument();
+    expect(
+      within(row).queryByText("Yours: on your team"),
+    ).not.toBeInTheDocument();
   });
 
   it("does not mark it when no Viewing-as team applies", () => {
     const row = renderRostered("t2", rosterWith(null));
     expect(within(row).getByText("Rostered in")).toBeVisible();
-    expect(within(row).queryByText("On your team")).not.toBeInTheDocument();
+    expect(
+      within(row).queryByText("Yours: on your team"),
+    ).not.toBeInTheDocument();
   });
 
   it("lets a stored pick override the identity default", () => {
     localStorage.setItem("fft-viewing-as:sleeper:L1", "t1");
     const picked = renderRostered("t1", rosterWith("t2"));
-    expect(within(picked).getByText("On your team")).toBeInTheDocument();
+    expect(within(picked).getByText("Yours: on your team")).toBeInTheDocument();
   });
 
   it("marks Falling rows on the picked team too", async () => {
@@ -522,6 +525,6 @@ describe("TrendingPlayersPage yours marker", () => {
     renderPage();
     await userEvent.click(screen.getByRole("button", { name: /falling/i }));
     const row = closestOrThrow(screen.getByText("Cut Carl"), "li");
-    expect(within(row).getByText("On your team")).toBeInTheDocument();
+    expect(within(row).getByText("Yours: on your team")).toBeInTheDocument();
   });
 });

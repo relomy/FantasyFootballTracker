@@ -16,9 +16,9 @@ export function LeagueDot({ hue }: { hue: number }) {
 function YoursMarker({ show }: { show?: boolean }) {
   if (!show) return null;
   return (
-    <span className="rounded bg-primary/15 px-1 text-[10px] font-semibold uppercase text-primary">
+    <span className="rounded bg-primary/15 px-1 font-semibold uppercase text-primary">
       <span aria-hidden="true">Yours</span>
-      <span className="sr-only">On your team</span>
+      <span className="sr-only">Yours: on your team</span>
     </span>
   );
 }

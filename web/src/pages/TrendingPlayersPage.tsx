@@ -15,8 +15,7 @@ import {
 import type { MarketKind } from "@/features/market/MarketRow";
 import { useMarketState } from "@/features/market/useMarketState";
 import { useViewingAsTeams } from "@/features/player-search/useViewingAsTeams";
-import type { LeagueMetaMap } from "@/lib/leagueMeta";
-import type { ViewingAsTeams } from "@/lib/ownershipStates";
+import type { MarketLens } from "@/features/market/marketLens";
 import type { ConfiguredLeague, TrendingPlayers } from "@/types/dtos";
 
 const TABS = [
@@ -57,15 +56,13 @@ function MarketBody({
   tab,
   filter,
   league,
-  meta,
-  viewingAs,
+  lens,
 }: {
   data: TrendingPlayers;
   tab: MarketKind;
   filter: MarketFilter;
   league: ConfiguredLeague | null;
-  meta: LeagueMetaMap;
-  viewingAs: ViewingAsTeams;
+  lens: MarketLens;
 }) {
   const section = tab === "add" ? data.adds : data.drops;
   const items = applyFilter(section.items, filter);
@@ -73,27 +70,16 @@ function MarketBody({
     <>
       <SignalNotices section={section} />
       {tab === "add" ? (
-        <RisingView
-          adds={items}
-          meta={meta}
-          viewingAs={viewingAs}
-          league={league}
-        />
+        <RisingView adds={items} lens={lens} league={league} />
       ) : league ? (
-        <FallingPanel
-          league={league}
-          drops={items}
-          meta={meta}
-          viewingAs={viewingAs}
-        />
+        <FallingPanel league={league} drops={items} lens={lens} />
       ) : (
         <MarketList
           title="Being dropped"
           hint="Trending drops across Sleeper. Choose a league to see your own."
           items={items}
           kind="drop"
-          meta={meta}
-          viewingAs={viewingAs}
+          lens={lens}
           empty="No trending drops match."
         />
       )}
@@ -116,8 +102,7 @@ function MarketResults({
       tab={tab}
       filter={filter}
       league={league}
-      meta={meta}
-      viewingAs={teams}
+      lens={{ meta, viewingAs: teams }}
     />
   );
 }
