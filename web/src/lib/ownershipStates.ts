@@ -122,7 +122,8 @@ export const LEAGUE_STATE: Record<StateKey, StateLook> = {
   },
 };
 
-const STATE_KEYS = Object.keys(LEAGUE_STATE) as StateKey[];
+const isStateKey = (k: string): k is StateKey => k in LEAGUE_STATE;
+const STATE_KEYS: StateKey[] = Object.keys(LEAGUE_STATE).filter(isStateKey);
 
 /** The state a server verdict (or an Available in entry's state) maps to. */
 const fromVerdict = (
