@@ -13,14 +13,17 @@ export function leaguePath({ provider, leagueId }: LeagueRef): string {
   )}`;
 }
 
+const isText = (v: unknown): v is string => typeof v === "string" && v !== "";
+
 export function readLastLeague(): LeagueRef | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    const parsed: Partial<LeagueRef> | null = JSON.parse(raw);
-    if (parsed?.provider && parsed?.leagueId) {
-      return { provider: parsed.provider, leagueId: parsed.leagueId };
-    }
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) return null;
+    const provider = "provider" in parsed ? parsed.provider : undefined;
+    const leagueId = "leagueId" in parsed ? parsed.leagueId : undefined;
+    if (isText(provider) && isText(leagueId)) return { provider, leagueId };
   } catch {
     // ignore malformed / unavailable storage
   }

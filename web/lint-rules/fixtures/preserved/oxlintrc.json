@@ -1,0 +1,5 @@
+{
+  // web/.oxlintrc.json, minus its ignorePatterns (extends does not inherit them), which exclude
+  // this fixture from `npm run lint`. preserved.test.js lints the fixture with this file.
+  "extends": ["../../../.oxlintrc.json"]
+}

@@ -11,8 +11,11 @@ assert.isDefined(inline, "index.html has no inline theme script");
 
 /** Runs index.html's inline script against the current document. */
 const runInline = (): void => {
+  // A script element would run in jsdom's own global and miss this file's stubs, so the script
+  // runs as a function here. It takes no arguments and its result is unused, hence the type.
   // oxlint-disable-next-line typescript/no-implied-eval -- running the page's inline script as the browser would is what this test checks
-  new Function(inline)();
+  const script = new Function(inline) as () => void;
+  script();
 };
 
 function snapshot() {

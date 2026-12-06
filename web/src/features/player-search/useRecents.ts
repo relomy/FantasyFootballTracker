@@ -1,5 +1,10 @@
-import { useEffect, useState } from "react";
-import { addRecent, clearRecents, readRecents } from "@/lib/recents";
+import { useEffect, useSyncExternalStore } from "react";
+import {
+  addRecent,
+  clearRecents,
+  recentsSnapshot,
+  subscribeRecents,
+} from "@/lib/recents";
 import { useGetPlayer } from "@/queries/playerSearch";
 import type { Player } from "@/types/dtos";
 
@@ -8,14 +13,15 @@ import type { Player } from "@/types/dtos";
  * when its detail loads for the open `playerId` (so deep links record too).
  */
 export function useRecents(openId: string | null) {
-  const [recents, setRecents] = useState(readRecents);
+  const recents = useSyncExternalStore(subscribeRecents, recentsSnapshot);
   const opened = useGetPlayer(openId ?? "", openId !== null).data;
+  // Writes to the store only; the subscription above re-renders with the new list.
   useEffect(() => {
-    if (opened) setRecents(addRecent(opened));
+    if (opened) addRecent(opened);
   }, [opened]);
   return {
     recents,
-    open: (p: Player) => setRecents(addRecent(p)),
-    clear: () => setRecents(clearRecents()),
+    open: (p: Player) => addRecent(p),
+    clear: clearRecents,
   };
 }

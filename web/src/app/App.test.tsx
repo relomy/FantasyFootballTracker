@@ -31,6 +31,8 @@ function renderApp(route: string) {
 }
 
 const primary = () => screen.getByRole("navigation", { name: "Primary" });
+const primaryLink = (name: string) =>
+  within(primary()).getByRole("link", { name });
 
 beforeEach(() => {
   useLeaguesQuery.mockReturnValue({ data: LEAGUES, isPending: false });
@@ -39,11 +41,9 @@ beforeEach(() => {
 describe("App shell", () => {
   it("exposes landmarks, primary destinations and the theme toggle", () => {
     renderApp("/trending");
-    const link = (name: string) =>
-      within(primary()).getByRole("link", { name });
-    expect(link("My team")).toHaveAttribute("href", "/league");
-    expect(link("Market")).toHaveAttribute("href", "/trending");
-    expect(link("Players")).toHaveAttribute("href", "/player");
+    expect(primaryLink("My team")).toHaveAttribute("href", "/league");
+    expect(primaryLink("Market")).toHaveAttribute("href", "/trending");
+    expect(primaryLink("Players")).toHaveAttribute("href", "/player");
     expect(screen.getByRole("main")).toHaveTextContent("/trending");
     expect(screen.getByLabelText("Theme")).toBeInTheDocument();
   });
