@@ -63,18 +63,16 @@ describe("buildLeagueMeta", () => {
 
 describe("labelLeagues", () => {
   it("lists each league in configured order with its key and meta", () => {
+    // Hues have their own tests above; this one pins order, keys and codes.
     const leagues = [lg("1", "Alpha Beta"), lg("2", "Gamma")];
-    expect(labelLeagues(leagues)).toEqual([
-      {
-        league: leagues[0],
-        key: key("1"),
-        meta: { code: "AB", hue: expect.any(Number) },
-      },
-      {
-        league: leagues[1],
-        key: key("2"),
-        meta: { code: "GA", hue: expect.any(Number) },
-      },
+    const labelled = labelLeagues(leagues).map((l) => ({
+      league: l.league,
+      key: l.key,
+      code: l.meta.code,
+    }));
+    expect(labelled).toEqual([
+      { league: leagues[0], key: key("1"), code: "AB" },
+      { league: leagues[1], key: key("2"), code: "GA" },
     ]);
   });
 });

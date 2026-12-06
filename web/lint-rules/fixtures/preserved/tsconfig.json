@@ -1,0 +1,5 @@
+{
+  // Type-aware linting needs a tsconfig over these files; this one uses web/tsconfig.json's settings.
+  "extends": "../../../tsconfig.json",
+  "include": ["."]
+}

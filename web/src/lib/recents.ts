@@ -1,4 +1,6 @@
 // Recently opened players, persisted under the key earlier versions already used.
+import { jsonField } from "./jsonField";
+
 export type Recent = {
   playerId: string;
   fullName: string;
@@ -8,40 +10,75 @@ export type Recent = {
 
 const KEY = "fft:recentPlayers";
 const MAX = 5;
+const NONE: Recent[] = [];
 
-const optionalText = (v: object, key: string): boolean => {
-  const value: unknown = Reflect.get(v, key);
-  return value === undefined || typeof value === "string";
-};
+const isText = (v: unknown, key: string): boolean =>
+  typeof jsonField(v, key) === "string";
+const isOptionalText = (v: unknown, key: string): boolean =>
+  jsonField(v, key) === undefined || isText(v, key);
 
 function isRecent(v: unknown): v is Recent {
-  if (typeof v !== "object" || v === null) return false;
-  if (!("playerId" in v) || typeof v.playerId !== "string") return false;
-  if (!("fullName" in v) || typeof v.fullName !== "string") return false;
-  return optionalText(v, "position") && optionalText(v, "nflTeam");
+  return (
+    isText(v, "playerId") &&
+    isText(v, "fullName") &&
+    isOptionalText(v, "position") &&
+    isOptionalText(v, "nflTeam")
+  );
 }
 
-export function readRecents(): Recent[] {
+function parse(raw: string | null): Recent[] {
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+    const parsed: unknown = JSON.parse(raw ?? "[]");
     return Array.isArray(parsed) ? parsed.filter(isRecent).slice(0, MAX) : [];
   } catch {
     return [];
   }
 }
 
-/** Returns the updated list so callers can set state from it. */
-export function addRecent(item: Recent): Recent[] {
+export function readRecents(): Recent[] {
+  try {
+    return parse(localStorage.getItem(KEY));
+  } catch {
+    return [];
+  }
+}
+
+// localStorage is the store; these let React subscribe to it (useSyncExternalStore).
+const listeners = new Set<() => void>();
+let cached: { raw: string | null; list: Recent[] } | undefined;
+
+/** The stored list, as the same array until the stored value changes. */
+export function recentsSnapshot(): Recent[] {
+  let raw: string | null;
+  try {
+    raw = localStorage.getItem(KEY);
+  } catch {
+    return NONE;
+  }
+  if (cached?.raw !== raw) cached = { raw, list: parse(raw) };
+  return cached.list;
+}
+
+export function subscribeRecents(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function changed() {
+  for (const listener of listeners) listener();
+}
+
+export function addRecent(item: Recent) {
   const { playerId, fullName, position, nflTeam } = item;
   const next = [
     { playerId, fullName, position, nflTeam },
     ...readRecents().filter((r) => r.playerId !== playerId),
   ].slice(0, MAX);
   localStorage.setItem(KEY, JSON.stringify(next));
-  return next;
+  changed();
 }
 
-export function clearRecents(): Recent[] {
+export function clearRecents() {
   localStorage.removeItem(KEY);
-  return [];
+  changed();
 }

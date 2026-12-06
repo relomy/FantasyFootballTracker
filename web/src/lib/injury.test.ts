@@ -1,17 +1,26 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 import { INJURY_CODES, injuryOf } from "./injury";
+import { jsonField } from "./jsonField";
 
 // tests/fixtures/injury-status.json is the shared table; the backend's InjuryVocabularyTests
 // asserts the same file, so the two vocabularies cannot drift apart.
 type Row = { sleeper: string; code: string; severity: string; label: string };
-const rows: Row[] = JSON.parse(
+const ROW_KEYS = ["sleeper", "code", "severity", "label"] as const;
+const isRow = (v: unknown): v is Row =>
+  ROW_KEYS.every((key) => typeof jsonField(v, key) === "string");
+const parsed: unknown = JSON.parse(
   readFileSync(
     resolve(__dirname, "../../../tests/fixtures/injury-status.json"),
     "utf8",
   ),
 );
+assert(
+  Array.isArray(parsed) && parsed.every(isRow),
+  "injury-status.json must be an array of { sleeper, code, severity, label } strings",
+);
+const rows: Row[] = parsed;
 
 describe("injury vocabulary", () => {
   it.each(rows)("$code is $label ($severity)", ({ code, label, severity }) => {
@@ -19,6 +28,8 @@ describe("injury vocabulary", () => {
   });
 
   it("knows exactly the codes in the shared fixture", () => {
-    expect([...INJURY_CODES].sort()).toEqual(rows.map((r) => r.code).sort());
+    expect([...INJURY_CODES].toSorted()).toEqual(
+      rows.map((r) => r.code).toSorted(),
+    );
   });
 });
