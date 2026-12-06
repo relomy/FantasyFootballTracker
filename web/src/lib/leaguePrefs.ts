@@ -1,6 +1,7 @@
 // Persists the last-selected league so `/` can redirect back to it. The URL is
 // the source of truth for the current league; this is only the default seed.
 import type { ConfiguredLeague } from "@/types/dtos";
+import { jsonField } from "./jsonField";
 
 const STORAGE_KEY = "fft-last-league";
 
@@ -20,9 +21,8 @@ export function readLastLeague(): LeagueRef | null {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed !== "object" || parsed === null) return null;
-    const provider = "provider" in parsed ? parsed.provider : undefined;
-    const leagueId = "leagueId" in parsed ? parsed.leagueId : undefined;
+    const provider = jsonField(parsed, "provider");
+    const leagueId = jsonField(parsed, "leagueId");
     if (isText(provider) && isText(leagueId)) return { provider, leagueId };
   } catch {
     // ignore malformed / unavailable storage

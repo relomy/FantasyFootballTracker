@@ -1,4 +1,6 @@
 // Recently opened players, persisted under the key earlier versions already used.
+import { jsonField } from "./jsonField";
+
 export type Recent = {
   playerId: string;
   fullName: string;
@@ -10,16 +12,18 @@ const KEY = "fft:recentPlayers";
 const MAX = 5;
 const NONE: Recent[] = [];
 
-const isOptionalText = (value: unknown): boolean =>
-  value === undefined || typeof value === "string";
+const isText = (v: unknown, key: string): boolean =>
+  typeof jsonField(v, key) === "string";
+const isOptionalText = (v: unknown, key: string): boolean =>
+  jsonField(v, key) === undefined || isText(v, key);
 
 function isRecent(v: unknown): v is Recent {
-  if (typeof v !== "object" || v === null) return false;
-  if (!("playerId" in v) || typeof v.playerId !== "string") return false;
-  if (!("fullName" in v) || typeof v.fullName !== "string") return false;
-  const position = "position" in v ? v.position : undefined;
-  const nflTeam = "nflTeam" in v ? v.nflTeam : undefined;
-  return isOptionalText(position) && isOptionalText(nflTeam);
+  return (
+    isText(v, "playerId") &&
+    isText(v, "fullName") &&
+    isOptionalText(v, "position") &&
+    isOptionalText(v, "nflTeam")
+  );
 }
 
 function parse(raw: string | null): Recent[] {
