@@ -17,7 +17,7 @@ const own = (
   ownedLeagues: ownedIn.length,
   checkedLeagues: freeIn.length + ownedIn.length,
   unavailableLeagues: 0,
-  ownedIn: ownedIn.map((id) => ({ ...ref(id), teamName: null })),
+  ownedIn: ownedIn.map((id) => ({ ...ref(id), teamName: null, teamId: null })),
   availableIn: freeIn.map((id) => ({
     ...ref(id),
     state: "freeAgent" as const,

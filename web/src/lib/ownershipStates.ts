@@ -4,6 +4,7 @@ import { leagueKey } from "@/lib/leagueMeta";
 import type {
   AvailableLeagueRef,
   LeagueAvailability,
+  OwnedLeagueRef,
   PlayerOwnership,
   PlayerOwnershipEntry,
   UnknownReason,
@@ -27,6 +28,16 @@ type Ref = { provider: string; leagueId: string };
 /** The Viewing-as team id per league key; null or absent when no team applies. */
 export type ViewingAsTeams = ReadonlyMap<string, string | null>;
 
+/** Whether `teamId` is the league's Viewing-as team; no team is ever guessed (#46). */
+function isViewingAsTeam(
+  ref: Ref,
+  teamId: string | null | undefined,
+  viewingAs: ViewingAsTeams,
+): boolean {
+  const team = viewingAs.get(leagueKey(ref.provider, ref.leagueId));
+  return team != null && teamId === team;
+}
+
 /**
  * Mine = the server's verdict is owned and the owning team is the league's Viewing-as team.
  * The entry's own ownedByMe never decides it; no team is ever guessed (#46).
@@ -35,10 +46,17 @@ export function ownedByViewingAsTeam(
   entry: PlayerOwnershipEntry,
   viewingAs: ViewingAsTeams,
 ): boolean {
-  if (entry.leagueAvailability.state !== "owned") return false;
-  const team = viewingAs.get(leagueKey(entry.provider, entry.leagueId));
-  return team != null && entry.teamId === team;
+  return (
+    entry.leagueAvailability.state === "owned" &&
+    isViewingAsTeam(entry, entry.teamId, viewingAs)
+  );
 }
+
+/** Mine on a trending summary's Owned in entry: the same rule, from the entry's team id. */
+export const ownedRefIsMine = (
+  ref: OwnedLeagueRef,
+  viewingAs: ViewingAsTeams,
+): boolean => isViewingAsTeam(ref, ref.teamId, viewingAs);
 
 type StateKey = LeagueState["state"];
 type Verdict = Exclude<LeagueAvailability["state"], "owned">;

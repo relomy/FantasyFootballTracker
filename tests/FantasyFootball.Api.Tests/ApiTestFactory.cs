@@ -328,7 +328,10 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
                 OwnedLeagues: 1,
                 CheckedLeagues: 3,
                 UnavailableLeagues: 0,
-                OwnedIn: new[] { new OwnedLeagueRef("sleeper", "L1", "League One", "Team 9") },
+                OwnedIn: new[]
+                {
+                    new OwnedLeagueRef("sleeper", "L1", "League One", "Team 9", "t9"),
+                },
                 AvailableIn: new[]
                 {
                     AvailableLeagueRef.FreeAgent("sleeper", "L2", "League Two"),

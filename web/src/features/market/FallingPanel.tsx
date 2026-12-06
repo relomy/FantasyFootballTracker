@@ -1,6 +1,7 @@
 import { MarketList } from "./MarketList";
 import { droppedOnRoster } from "@/lib/crossReference";
-import type { LeagueMetaMap } from "@/lib/leagueMeta";
+import { leagueKey, type LeagueMetaMap } from "@/lib/leagueMeta";
+import type { ViewingAsTeams } from "@/lib/ownershipStates";
 import { TeamPicker } from "@/features/my-team/TeamPicker";
 import { useViewingAs } from "@/hooks/useViewingAs";
 import { useRostersQuery } from "@/queries/roster";
@@ -14,16 +15,23 @@ export function FallingPanel({
   league,
   drops,
   meta,
+  viewingAs,
 }: {
   league: ConfiguredLeague;
   drops: TrendingPlayer[];
   meta: LeagueMetaMap;
+  viewingAs: ViewingAsTeams;
 }) {
   const roster = useRostersQuery(league.provider, league.leagueId);
   const teams = roster.data?.teams ?? [];
   const teamList = teams.map((t) => t.team);
   const viewing = useViewingAs(league, teamList);
   const mine = teams.find((t) => t.team.teamId === viewing.teamId);
+  // The pick made in this panel applies at once, before the page re-reads storage.
+  const here = new Map(viewingAs).set(
+    leagueKey(league.provider, league.leagueId),
+    viewing.teamId,
+  );
   const ids = new Set(mine?.players.map((p) => p.playerId));
   return (
     <>
@@ -41,6 +49,7 @@ export function FallingPanel({
           items={droppedOnRoster(drops, ids)}
           kind="drop"
           meta={meta}
+          viewingAs={here}
           empty="None of your players are trending down."
         />
       ) : (

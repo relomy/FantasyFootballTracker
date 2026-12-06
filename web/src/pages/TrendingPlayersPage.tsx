@@ -14,7 +14,9 @@ import {
 } from "@/features/market/filters";
 import type { MarketKind } from "@/features/market/MarketRow";
 import { useMarketState } from "@/features/market/useMarketState";
+import { useViewingAsTeams } from "@/features/player-search/useViewingAsTeams";
 import type { LeagueMetaMap } from "@/lib/leagueMeta";
+import type { ViewingAsTeams } from "@/lib/ownershipStates";
 import type { ConfiguredLeague, TrendingPlayers } from "@/types/dtos";
 
 const TABS = [
@@ -56,12 +58,14 @@ function MarketBody({
   filter,
   league,
   meta,
+  viewingAs,
 }: {
   data: TrendingPlayers;
   tab: MarketKind;
   filter: MarketFilter;
   league: ConfiguredLeague | null;
   meta: LeagueMetaMap;
+  viewingAs: ViewingAsTeams;
 }) {
   const section = tab === "add" ? data.adds : data.drops;
   const items = applyFilter(section.items, filter);
@@ -69,9 +73,19 @@ function MarketBody({
     <>
       <SignalNotices section={section} />
       {tab === "add" ? (
-        <RisingView adds={items} meta={meta} league={league} />
+        <RisingView
+          adds={items}
+          meta={meta}
+          viewingAs={viewingAs}
+          league={league}
+        />
       ) : league ? (
-        <FallingPanel league={league} drops={items} meta={meta} />
+        <FallingPanel
+          league={league}
+          drops={items}
+          meta={meta}
+          viewingAs={viewingAs}
+        />
       ) : (
         <MarketList
           title="Being dropped"
@@ -79,6 +93,7 @@ function MarketBody({
           items={items}
           kind="drop"
           meta={meta}
+          viewingAs={viewingAs}
           empty="No trending drops match."
         />
       )}
@@ -91,7 +106,8 @@ function MarketResults({
 }: {
   state: ReturnType<typeof useMarketState>;
 }) {
-  const { trending, tab, filter, league, meta } = state;
+  const { trending, tab, filter, league, meta, leagues } = state;
+  const { teams } = useViewingAsTeams(leagues);
   if (trending.isPending) return <LoadingState />;
   if (trending.isError) return <ErrorState />;
   return (
@@ -101,6 +117,7 @@ function MarketResults({
       filter={filter}
       league={league}
       meta={meta}
+      viewingAs={teams}
     />
   );
 }

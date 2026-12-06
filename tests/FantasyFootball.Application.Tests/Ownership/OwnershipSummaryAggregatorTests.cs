@@ -37,7 +37,7 @@ public sealed class OwnershipSummaryAggregatorTests
         Assert.Equal(OwnershipHeadline.OwnedInSome, summary.Headline);
         Assert.Equal(Now, summary.AsOfUtc);
         Assert.Equal(
-            new OwnedLeagueRef("sleeper", "owned", "owned", "Team 1"),
+            new OwnedLeagueRef("sleeper", "owned", "owned", "Team 1", "r1"),
             Assert.Single(summary.OwnedIn)
         );
         Assert.Equal(

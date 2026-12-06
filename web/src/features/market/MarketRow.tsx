@@ -4,6 +4,7 @@ import { LeagueTag } from "@/components/LeagueTag";
 import { PositionPill } from "@/components/PositionPill";
 import { compact, playerLink } from "@/lib/format";
 import { leagueKey, type LeagueMetaMap } from "@/lib/leagueMeta";
+import { ownedRefIsMine, type ViewingAsTeams } from "@/lib/ownershipStates";
 import type { AvailableLeagueRef, TrendingPlayer } from "@/types/dtos";
 
 export type MarketKind = "add" | "drop";
@@ -40,18 +41,51 @@ function AvailableIn({
   );
 }
 
-/** One trending player: rank, name, position, NFL team, Available in tags and the delta. */
+/** Leagues where the player is rostered; a league on my Viewing-as team is marked "Yours". */
+function RosteredIn({
+  item,
+  meta,
+  viewingAs,
+}: {
+  item: TrendingPlayer;
+  meta: LeagueMetaMap;
+  viewingAs: ViewingAsTeams;
+}) {
+  const owned = item.ownership?.ownedIn ?? [];
+  if (owned.length === 0) return null;
+  return (
+    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+      <span className="text-[11px] text-muted-foreground">Rostered in</span>
+      {owned.map((l) => {
+        const m = meta[leagueKey(l.provider, l.leagueId)];
+        return m ? (
+          <LeagueTag
+            key={`${l.provider}:${l.leagueId}`}
+            code={m.code}
+            hue={m.hue}
+            name={l.leagueName}
+            mine={ownedRefIsMine(l, viewingAs)}
+          />
+        ) : null;
+      })}
+    </div>
+  );
+}
+
+/** One trending player: rank, name, position, NFL team, league tags and the delta. */
 export function MarketRow({
   item,
   rank,
   kind,
   meta,
+  viewingAs,
   dim = false,
 }: {
   item: TrendingPlayer;
   rank: number;
   kind: MarketKind;
   meta: LeagueMetaMap;
+  viewingAs: ViewingAsTeams;
   dim?: boolean;
 }) {
   const { player } = item;
@@ -78,6 +112,7 @@ export function MarketRow({
           </span>
         </div>
         {isAdd && <AvailableIn item={item} meta={meta} />}
+        <RosteredIn item={item} meta={meta} viewingAs={viewingAs} />
       </div>
       <div
         className={`pt-0.5 text-right text-sm font-semibold tabular-nums ${isAdd ? "text-positive" : "text-negative"}`}

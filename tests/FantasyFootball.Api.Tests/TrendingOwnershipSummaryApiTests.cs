@@ -96,6 +96,16 @@ public sealed class TrendingOwnershipSummaryApiTests
     }
 
     [Fact]
+    public async Task Owned_in_carries_the_owning_teams_id_for_the_web_to_match_viewing_as()
+    {
+        var p1 = (await SummariesAsync())["p1"];
+
+        var owned = p1.GetProperty("ownedIn").EnumerateArray().ToArray();
+        Assert.NotEmpty(owned);
+        Assert.All(owned, o => Assert.Equal("r1", o.GetProperty("teamId").GetString()));
+    }
+
+    [Fact]
     public async Task Available_in_lists_free_agent_and_waiver_leagues_with_the_clear_time()
     {
         var p2 = (await SummariesAsync())["p2"];

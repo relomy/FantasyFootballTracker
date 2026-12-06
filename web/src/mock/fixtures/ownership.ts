@@ -81,6 +81,12 @@ const ref = (e: PlayerOwnershipEntry) => ({
   leagueName: e.leagueName ?? e.leagueId,
 });
 
+const ownedRef = (e: PlayerOwnershipEntry) => ({
+  ...ref(e),
+  teamName: e.teamName ?? null,
+  teamId: e.teamId ?? null,
+});
+
 function headline(
   owned: number,
   checked: number,
@@ -94,9 +100,7 @@ function headline(
 export function summaryFor(playerId: string): OwnershipSummary {
   const entries = ownershipFor(playerId)?.ownerships ?? [];
   const ownedIn = entries.flatMap((e) =>
-    e.leagueAvailability.state === "owned"
-      ? [{ ...ref(e), teamName: e.teamName ?? null }]
-      : [],
+    e.leagueAvailability.state === "owned" ? [ownedRef(e)] : [],
   );
   const availableIn = entries.flatMap((e): AvailableLeagueRef[] => {
     const v = e.leagueAvailability;
