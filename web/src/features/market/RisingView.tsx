@@ -22,8 +22,8 @@ export function RisingView({
         title="Worth a look"
         hint={
           league
-            ? `Trending up and free in ${league.name}.`
-            : "Trending up and free in at least one of your leagues."
+            ? `Trending up and available in ${league.name}.`
+            : "Trending up and available in at least one of your leagues."
         }
         items={split.worthALook}
         kind="add"
@@ -33,7 +33,7 @@ export function RisingView({
       {split.onTheMove.length > 0 && (
         <MarketList
           title="On the move"
-          hint="Trending up, but we could not confirm whether they are free or rostered."
+          hint="Trending up, but we could not confirm whether they are available or rostered."
           items={split.onTheMove}
           kind="add"
           meta={meta}

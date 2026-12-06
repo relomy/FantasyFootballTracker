@@ -34,6 +34,19 @@ public sealed class EspnSettings
 {
     [JsonPropertyName("name")]
     public string? Name { get; set; }
+
+    [JsonPropertyName("rosterSettings")]
+    public EspnRosterSettings? RosterSettings { get; set; }
+}
+
+public sealed class EspnRosterSettings
+{
+    /// <summary>
+    /// Starting and bench slot counts keyed by ESPN lineup slot id (mSettings
+    /// <c>settings.rosterSettings.lineupSlotCounts</c>); a zero count means the league does not use it.
+    /// </summary>
+    [JsonPropertyName("lineupSlotCounts")]
+    public Dictionary<string, int>? LineupSlotCounts { get; set; }
 }
 
 public sealed class EspnStatus
@@ -119,6 +132,9 @@ public sealed class EspnLeagueWebsite
     public EspnMember[]? Members { get; set; }
     public EspnTeamStub[]? Teams { get; set; }
     public EspnSettings? Settings { get; set; }
+
+    /// <summary>Lineup slot id -> count from mSettings; null when the payload had none.</summary>
+    public Dictionary<string, int>? LineupSlotCounts => Settings?.RosterSettings?.LineupSlotCounts;
 }
 
 public sealed class EspnTeamStub

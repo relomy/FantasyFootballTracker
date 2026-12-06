@@ -83,7 +83,10 @@ export function MyTeam({ provider, leagueId }: Props) {
             <RosterList players={mine.players} statusOf={statusOf} />
           </div>
           <div className="space-y-6 lg:col-span-2">
-            <WorthALook items={targets.slice(0, WORTH_A_LOOK_ROWS)} />
+            <WorthALook
+              items={targets.slice(0, WORTH_A_LOOK_ROWS)}
+              leagueId={leagueId}
+            />
             <LeaguePulse waivers={moves} viewingTeamId={viewing.teamId} />
           </div>
         </div>

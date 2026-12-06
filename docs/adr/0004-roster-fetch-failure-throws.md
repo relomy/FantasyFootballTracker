@@ -100,6 +100,10 @@ every ownership reader works from that verdict instead of the snapshot's flags (
   Unknown with reason **Incomplete roster**.
 - `GET /api/players/{id}/ownership` reports each entry's verdict as `leagueAvailability`
   (`state`, plus `reason` when Unknown) in place of `DataIncomplete`.
+- A player absent from a complete roster takes the per-league waiver status lookup's answer: Free
+  agent, or On waivers with `waiverClearsAt` when known (#172). A lookup that throws, or gives no
+  answer for a player, is League availability Unknown with reason **Waiver status unavailable**;
+  the endpoint still answers 200. Cancellation propagates.
 
 Preserved:
 

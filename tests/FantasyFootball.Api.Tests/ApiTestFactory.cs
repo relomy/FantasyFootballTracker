@@ -145,7 +145,8 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
         return """
             {
               "p1": { "full_name": "Player One", "position": "RB", "team": "SF",  "espn_id": "111", "injury_status": "Questionable", "age": 27, "years_exp": 5 },
-              "p2": { "full_name": "Player Two", "position": "WR", "team": "MIN", "espn_id": "222" }
+              "p2": { "full_name": "Player Two", "position": "WR", "team": "MIN", "espn_id": "222" },
+              "k3": { "full_name": "Kicker Three", "position": "K", "team": "KC" }
             }
             """;
     }
@@ -235,6 +236,10 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
         /// <summary>Leagues whose roster carries this unmapped remainder (an Incomplete roster).</summary>
         public Dictionary<string, int> UnmappedRemainders { get; } = new(StringComparer.Ordinal);
 
+        /// <summary>Leagues whose lineup positions are known; any other league's are unknown.</summary>
+        public Dictionary<string, IReadOnlySet<string>> LineupPositions { get; } =
+            new(StringComparer.Ordinal);
+
         public Task<LeagueDto?> GetLeagueAsync(string leagueId, CancellationToken ct = default) =>
             Task.FromResult<LeagueDto?>(
                 new LeagueDto(
@@ -245,6 +250,11 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
                     Sport: "nfl"
                 )
             );
+
+        public Task<IReadOnlySet<string>?> GetLineupPositionsAsync(
+            string leagueId,
+            CancellationToken ct = default
+        ) => Task.FromResult(LineupPositions.GetValueOrDefault(leagueId));
 
         public Task<RosterDto> GetRostersAsync(string leagueId, CancellationToken ct = default)
         {
@@ -292,15 +302,20 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
             LastQuery = query;
             var player = new PlayerDetail("p1", "Player One", "RB", "SF");
             var ownership = new OwnershipSummary(
-                OwnershipAvailability.AvailableInSome,
+                OwnershipHeadline.OwnedInSome,
                 OwnedLeagues: 1,
                 CheckedLeagues: 3,
                 UnavailableLeagues: 0,
                 OwnedIn: new[] { new OwnedLeagueRef("sleeper", "L1", "League One", "Team 9") },
                 AvailableIn: new[]
                 {
-                    new LeagueRef("sleeper", "L2", "League Two"),
-                    new LeagueRef("sleeper", "L3", "League Three"),
+                    AvailableLeagueRef.FreeAgent("sleeper", "L2", "League Two"),
+                    AvailableLeagueRef.OnWaivers(
+                        "sleeper",
+                        "L3",
+                        "League Three",
+                        DateTimeOffset.Parse("2026-08-18T07:00:00Z", CultureInfo.InvariantCulture)
+                    ),
                 },
                 AsOfUtc: DateTimeOffset.Parse("2026-08-17T11:59:00Z", CultureInfo.InvariantCulture)
             );

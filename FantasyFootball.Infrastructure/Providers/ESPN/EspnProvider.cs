@@ -1,8 +1,10 @@
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
+using System.Globalization;
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Errors;
+using FantasyFootball.Application.Ownership;
 using FantasyFootball.Infrastructure.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -45,6 +47,66 @@ public sealed class EspnProvider(
             Platform: "espn",
             Sport: "nfl"
         );
+    }
+
+    // The slot counts come from the mSettings payload GetRostersAsync already loaded and the
+    // client caches, so reading them after the rosters costs no extra request.
+    public async Task<IReadOnlySet<string>?> GetLineupPositionsAsync(
+        string leagueId,
+        CancellationToken ct = default
+    )
+    {
+        var site = await client
+            .GetLeagueWebsiteAsync(_opts.Season, leagueId, ct)
+            .ConfigureAwait(false);
+        return DecodeLineup(site);
+    }
+
+    // Decided positions each ESPN lineup slot id can start. Ids per cwendt94/espn-api's
+    // POSITION_MAP; OP starts QB/RB/WR/TE per ffmwr's ESPN mapping. Bench, IR, IDP, P and HC
+    // slots start none of them. TQB, ER, Rookie and any unlisted id are left out, so a lineup
+    // that uses one is unknown rather than guessed.
+    private static readonly Dictionary<int, string[]> SlotEligibility = new()
+    {
+        [0] = ["QB"],
+        [2] = ["RB"],
+        [3] = ["RB", "WR"],
+        [4] = ["WR"],
+        [5] = ["WR", "TE"],
+        [6] = ["TE"],
+        [7] = ["QB", "RB", "WR", "TE"],
+        [8] = [],
+        [9] = [],
+        [10] = [],
+        [11] = [],
+        [12] = [],
+        [13] = [],
+        [14] = [],
+        [15] = [],
+        [16] = ["DEF"],
+        [17] = ["K"],
+        [18] = [],
+        [19] = [],
+        [20] = [],
+        [21] = [],
+        [23] = ["RB", "WR", "TE"],
+    };
+
+    private static IReadOnlySet<string>? DecodeLineup(EspnLeagueWebsite? site)
+    {
+        if (site?.LineupSlotCounts is not { } slotCounts)
+            return null;
+
+        var used = new List<int>();
+        foreach (var (slot, count) in slotCounts)
+        {
+            if (count <= 0)
+                continue;
+            if (!int.TryParse(slot, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
+                return null;
+            used.Add(id);
+        }
+        return LineupPositions.FromSlots(used, SlotEligibility);
     }
 
     public async Task<RosterDto> GetRostersAsync(string leagueId, CancellationToken ct = default)

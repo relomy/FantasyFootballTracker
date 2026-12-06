@@ -25,12 +25,9 @@ public sealed class OwnershipEnrichingTrendingPlayersServiceTests
 
         var dto = await sut.GetAsync(new TrendingQuery());
 
-        Assert.Equal(OwnershipAvailability.Owned, dto.Adds.Items[0].Ownership!.Availability);
-        Assert.Equal(OwnershipAvailability.Available, dto.Adds.Items[1].Ownership!.Availability);
-        Assert.Equal(
-            OwnershipAvailability.AvailableInSome,
-            dto.Drops.Items[0].Ownership!.Availability
-        );
+        Assert.Equal(OwnershipHeadline.Owned, dto.Adds.Items[0].Ownership!.Headline);
+        Assert.Equal(OwnershipHeadline.Unowned, dto.Adds.Items[1].Ownership!.Headline);
+        Assert.Equal(OwnershipHeadline.OwnedInSome, dto.Drops.Items[0].Ownership!.Headline);
     }
 
     [Fact]
@@ -135,16 +132,21 @@ public sealed class OwnershipEnrichingTrendingPlayersServiceTests
     {
         public int CaptureCalls { get; private set; }
 
-        public Task<LeagueRosterSnapshot> CaptureAsync(CancellationToken ct = default)
+        public Task<LeagueRosterSnapshot> CaptureAsync(
+            IReadOnlyCollection<PlayerPosition> players,
+            CancellationToken ct = default
+        )
         {
             CaptureCalls++;
-            return inner.CaptureAsync(ct);
+            return inner.CaptureAsync(players, ct);
         }
     }
 
     private sealed class ThrowingSnapshots : ILeagueRosterSnapshots
     {
-        public Task<LeagueRosterSnapshot> CaptureAsync(CancellationToken ct = default) =>
-            throw new InvalidOperationException("snapshot boom");
+        public Task<LeagueRosterSnapshot> CaptureAsync(
+            IReadOnlyCollection<PlayerPosition> players,
+            CancellationToken ct = default
+        ) => throw new InvalidOperationException("snapshot boom");
     }
 }

@@ -19,14 +19,14 @@ belongs in a check, not here. Each rule cites its source: a PR, an ADR or a repo
 - **Unknown reads as unknown.** A provider failure, missing payload or unconfigured identity
   surfaces as unavailable or incomplete, distinct from a genuine empty result or "not owned". An
   outage that reads as "checked, nothing there" is a false negative. [#106; ADR 0004; GLOSSARY.md
-  "Availability"]
+  "League availability"]
 - **Empty states name their cause.** UI copy separates truly none, not configured, failed and
   can't tell. [#83]
 - **Owned-by-me `false` is neutral.** It never renders or reasons as "not your team". [ADR 0005
   Consequences; GLOSSARY.md "Owned-by-me"]
 - **Partial answers degrade visibly.** Leagues that could not be checked leave the denominator and
   appear as an unavailable count; a stale cache result carries a stale indicator. [GLOSSARY.md
-  "Availability"; ADR 0003]
+  "Ownership headline"; ADR 0003]
 - **Caps are visible and counts are real.** A top-N or first-N cut is stated in the UI, and totals
   come from the full set, not the display-limited list. [#83]
 - **Learned mappings stay provisional.** Name-match results are never treated as authoritative;

@@ -11,14 +11,17 @@ const ref = (leagueId: string) => ({
 const own = (
   freeIn: string[],
   ownedIn: string[],
-  availability: OwnershipSummary["availability"],
+  headline: OwnershipSummary["headline"],
 ): OwnershipSummary => ({
-  availability,
+  headline,
   ownedLeagues: ownedIn.length,
   checkedLeagues: freeIn.length + ownedIn.length,
   unavailableLeagues: 0,
   ownedIn: ownedIn.map((id) => ({ ...ref(id), teamName: null })),
-  availableIn: freeIn.map(ref),
+  availableIn: freeIn.map((id) => ({
+    ...ref(id),
+    state: "freeAgent" as const,
+  })),
   asOfUtc: null,
 });
 
@@ -35,7 +38,7 @@ const ids = (items: TrendingPlayer[]) => items.map((t) => t.player.playerId);
 
 describe("splitAdds", () => {
   const adds = [
-    tp("free", own(["a"], ["b"], "availableInSome")),
+    tp("free", own(["a"], ["b"], "ownedInSome")),
     tp("owned", own([], ["a", "b"], "owned")),
     tp("unknown", null),
   ];
