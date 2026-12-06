@@ -69,25 +69,32 @@ function expectHitBox(el: Element) {
   expect(el.getAttribute("class") ?? "").not.toMatch(CLIPPING);
 }
 
+const QUOTES = "\"'`";
+const BRACE_DEPTH: Record<string, number> = { "{": 1, "}": -1 };
+
+/** Where the opening tag that starts before `from` ends: the first `>` outside braces and quotes. */
+function tagEnd(source: string, from: number): number {
+  let depth = 0;
+  let quote = "";
+  for (let i = from; i < source.length; i++) {
+    const c = source.charAt(i);
+    if (quote) {
+      if (c === quote) quote = "";
+      continue;
+    }
+    if (QUOTES.includes(c)) quote = c;
+    else depth += BRACE_DEPTH[c] ?? 0;
+    if (c === ">" && depth === 0) return i;
+  }
+  return source.length;
+}
+
 /** The attribute text of each opening JSX tag named `tag`, braces and quotes balanced. */
 function openingTags(source: string, tag: string): string[] {
-  const out: string[] = [];
-  for (const m of source.matchAll(new RegExp(`<${tag}(?=[\\s>])`, "g"))) {
-    let depth = 0;
-    let quote = "";
-    let i = m.index + m[0].length;
-    for (; i < source.length; i++) {
-      const c = source[i];
-      if (quote) {
-        if (c === quote) quote = "";
-      } else if (c === '"' || c === "'" || c === "`") quote = c;
-      else if (c === "{") depth++;
-      else if (c === "}") depth--;
-      else if (c === ">" && depth === 0) break;
-    }
-    out.push(source.slice(m.index, i));
-  }
-  return out;
+  const starts = source.matchAll(new RegExp(`<${tag}(?=[\\s>])`, "g"));
+  return [...starts].map((m) =>
+    source.slice(m.index, tagEnd(source, m.index + m[0].length)),
+  );
 }
 
 /** Every non-test .tsx file under src/. */
