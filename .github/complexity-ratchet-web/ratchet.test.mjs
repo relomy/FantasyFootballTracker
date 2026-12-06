@@ -1,7 +1,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -129,14 +137,24 @@ test('a deleted tracked file is skipped while other changed files are still meas
   })
 })
 
-test('an unreadable file fails the ratchet instead of passing as deleted', { skip: process.platform === 'win32' || process.getuid?.() === 0 }, () => {
-  withBaseRepo((repo, base) => {
-    const unreadable = path.join(repo, 'web/src/features/b.tsx')
-    writeFileSync(unreadable, 'export const b = 2\n')
-    chmodSync(unreadable, 0o000)
+// chmod 000 does not stop root, and Windows has no POSIX modes, so neither can make a file unreadable.
+const cannotMakeUnreadable = process.platform === 'win32' || process.getuid?.() === 0
 
-    const { result, output } = runRatchet(repo, '--base', base)
-    assert.equal(result.status, 1, output)
-    assert.match(result.stdout, /could not measure changed files.*EACCES/, output)
-  })
-})
+test(
+  'an unreadable file fails the ratchet instead of passing as deleted',
+  { skip: cannotMakeUnreadable },
+  () => {
+    withBaseRepo((repo, base) => {
+      const unreadable = path.join(repo, 'web/src/features/b.tsx')
+      writeFileSync(unreadable, 'export const b = 2\n')
+      chmodSync(unreadable, 0o000)
+      try {
+        const { result, output } = runRatchet(repo, '--base', base)
+        assert.equal(result.status, 1, output)
+        assert.match(result.stdout, /could not measure changed files.*EACCES/, output)
+      } finally {
+        chmodSync(unreadable, 0o644)
+      }
+    })
+  }
+)
