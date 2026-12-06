@@ -64,7 +64,7 @@ internal static class SleeperPlayersSnapshotBuilder
             // SearchRank stays null here (as before); the index below ranks separately.
             SearchRank: null,
             InjuryStatus: InjuryVocabulary.Normalize(player.injury_status),
-            ByeWeek: null, // not in the bulk payload; see #36
+            ByeWeek: null, // not in the bulk payload; the detail endpoint adds it from ESPN's schedule
             Age: player.age,
             YearsExperience: player.years_exp
         );

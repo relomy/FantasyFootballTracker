@@ -371,6 +371,7 @@ app.MapGet(
             [FromServices] IProviderValidator providerValidator,
             [FromServices] OwnedByMeMatcher matcher,
             [FromServices] IPlayersCatalog catalog,
+            [FromServices] IByeWeekSource byeWeeks,
             ILogger<Program> log,
             CancellationToken ct
         ) =>
@@ -382,6 +383,7 @@ app.MapGet(
             var me = await matcher.ForAsync(provider, ct);
             var roster = me.WithOwnedByMe(await fantasyProvider.GetRostersAsync(leagueId, ct));
             roster = await RosterInjuries.AttachAsync(roster, catalog, ct);
+            roster = await RosterByeWeeks.AttachAsync(roster, byeWeeks, ct);
 
             if (roster.Teams.Count == 0)
             {
@@ -466,6 +468,7 @@ app.MapGet(
         async Task<IResult> (
             string playerId,
             [FromServices] IPlayersCatalog catalog,
+            [FromServices] IByeWeekSource byeWeeks,
             [FromServices] IPlayerIdValidator playerIdValidator,
             CancellationToken ct
         ) =>
@@ -473,10 +476,11 @@ app.MapGet(
             playerIdValidator.ValidatePlayerId(playerId);
 
             var detail = await catalog.GetPlayerAsync(playerId, ct);
+            if (detail is null)
+                return NotFoundProblem("Player not found", "ResourceNotFoundException");
 
-            return detail is null
-                ? NotFoundProblem("Player not found", "ResourceNotFoundException")
-                : Results.Ok(detail);
+            var known = await byeWeeks.GetAsync(ct);
+            return Results.Ok(detail with { ByeWeek = known.ByeWeekOf(detail.NflTeam) });
         }
     )
     .WithName("GetPlayer")

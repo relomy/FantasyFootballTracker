@@ -62,7 +62,7 @@ public sealed class EspnProTeamScheduleReader(IHttpClientFactory http, TimeProvi
 internal sealed record EspnKickoff(DateTimeOffset At, bool TimeToBeDecided);
 
 /// <summary>
-/// Each NFL team's kickoff by week, found by team code. ESPN and Sleeper spell some teams
+/// Each NFL team's kickoff by week and its bye week, found by team code. ESPN and Sleeper spell some teams
 /// differently (ESPN writes Washington "Wsh", Sleeper "WAS"), so both sides are compared by
 /// <see cref="EspnCrosswalkDrift.NormalizeTeam"/>.
 /// </summary>
@@ -70,8 +70,20 @@ internal sealed class EspnProTeamSchedule
 {
     private readonly Dictionary<(string Team, int Week), EspnKickoff> _kickoffs;
 
-    private EspnProTeamSchedule(Dictionary<(string Team, int Week), EspnKickoff> kickoffs) =>
+    private readonly Dictionary<string, int> _byeWeeks;
+
+    private EspnProTeamSchedule(
+        Dictionary<(string Team, int Week), EspnKickoff> kickoffs,
+        Dictionary<string, int> byeWeeks
+    )
+    {
         _kickoffs = kickoffs;
+        _byeWeeks = byeWeeks;
+    }
+
+    /// <summary>The team's bye week; null for a team ESPN does not list or gives no bye week.</summary>
+    public int? ByeWeekOf(string team) =>
+        _byeWeeks.TryGetValue(EspnCrosswalkDrift.NormalizeTeam(team), out var week) ? week : null;
 
     /// <summary>The team's kickoff in <paramref name="week"/>; null for a bye or a team ESPN does not list.</summary>
     public EspnKickoff? KickoffOf(string team, int week) =>
@@ -99,8 +111,13 @@ internal sealed class EspnProTeamSchedule
                 }
             }
         }
-        return new EspnProTeamSchedule(kickoffs);
+        return new EspnProTeamSchedule(kickoffs, ByeWeeksOf(teams));
     }
+
+    private static Dictionary<string, int> ByeWeeksOf(IEnumerable<EspnProTeamDto> teams) =>
+        teams
+            .Where(t => t.Abbrev is not null && t.ByeWeek > 0)
+            .ToDictionary(t => EspnCrosswalkDrift.NormalizeTeam(t.Abbrev), t => t.ByeWeek);
 }
 
 internal sealed class EspnProTeamScheduleEnvelope
@@ -117,6 +134,9 @@ internal sealed class EspnProTeamDto
 {
     public int Id { get; set; }
     public string? Abbrev { get; set; }
+
+    /// <summary>The team's bye week; 0 or absent when ESPN gives none.</summary>
+    public int ByeWeek { get; set; }
     public Dictionary<string, List<EspnProGameDto>>? ProGamesByScoringPeriod { get; set; }
 }
 

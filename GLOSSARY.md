@@ -15,8 +15,16 @@ lightweight so suggest payloads stay small; injury status is its only enrichment
 `/api/players/{id}`. Carries every **Player search hit** field, injury status included, plus the
 rest of the Tier-1 enrichment: bye week and age/experience. Both are projections of the same catalog snapshot — search
 projects to `PlayerLite`, detail-by-id projects to `PlayerDetail` — so the two never disagree on
-the shared fields. Tier-1 fields are parsed from the already-downloaded bulk Sleeper payload; bye
-week is not present there and is left unset pending a separate source.
+the shared fields. Age, experience and injury status are parsed from the already-downloaded bulk
+Sleeper payload; **Bye week** comes from a separate source (below).
+
+**Bye week** — the one NFL week a team does not play. ESPN's public pro-team schedule gives each
+team its bye week; the chain is player → NFL team (catalog) → that team's bye week, with team
+codes joined as the **Crosswalk** joins them. It is unknown (null) when the read fails, the team
+is unmatched or the player has no team, and never an error. Player detail shows it as "Bye N". A
+roster player is *on a bye this week* only in the regular season, when their team's bye week is
+Sleeper's current NFL week; My Team marks them with a *warn*-severity BYE badge (see **Injury
+status** for severities). Search results and trending rows carry neither.
 
 **Injury status** — a player's reported availability, as a short code normalized once on the
 backend from Sleeper's raw `injury_status`. Healthy, blank or unrecognised values have

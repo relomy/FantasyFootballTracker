@@ -1,7 +1,7 @@
 // GET /api/leagues/{provider}/{leagueId}/roster and .../waivers. Synthetic teams and owners.
 import type { Roster, TeamWithPlayers, WaiverEntry } from "@/types/dtos";
 import type { MockLeagueId } from "./leagues.ts";
-import { fixturePlayer, lite } from "./players.ts";
+import { MOCK_NFL_WEEK, fixturePlayer, lite } from "./players.ts";
 
 /** The teams a configured identity matches: one in Maple Street, one in Office Gridiron. */
 const MINE_TEAM_IDS: ReadonlySet<string> = new Set(["t1", "e1"]);
@@ -17,7 +17,11 @@ const team = (
   playerIds: string[],
 ): TeamWithPlayers => ({
   team: { teamId, name, owner, ownedByMe: isMineTeam(teamId) },
-  players: playerIds.map((id) => lite(fixturePlayer(id))),
+  // Roster rows also say whether the player's team is on its bye this week.
+  players: playerIds.map((id) => {
+    const player = fixturePlayer(id);
+    return { ...lite(player), byeThisWeek: player.byeWeek === MOCK_NFL_WEEK };
+  }),
 });
 
 /**
