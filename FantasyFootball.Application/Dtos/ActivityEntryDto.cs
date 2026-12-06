@@ -8,7 +8,7 @@ namespace FantasyFootball.Application.Dtos;
 /// <param name="At">When it happened: Sleeper's <c>status_updated</c>, else <c>created</c>.</param>
 /// <param name="Type"><see cref="ActivityTypes"/>.</param>
 /// <param name="Status"><see cref="ActivityStatuses"/>.</param>
-/// <param name="Moves">The mapped player moves, never empty.</param>
+/// <param name="Moves">The player moves, never empty unless a trade moved only draft picks.</param>
 /// <param name="BidAmount">The FAAB bid of a waiver claim, else null.</param>
 /// <param name="Picks">The draft picks a trade moved, else null.</param>
 public sealed record ActivityEntryDto(

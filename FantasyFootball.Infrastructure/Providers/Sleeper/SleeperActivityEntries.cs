@@ -5,31 +5,26 @@ using FantasyFootball.Application.Players;
 namespace FantasyFootball.Infrastructure.Providers.Sleeper;
 
 /// <summary>
-/// Turns one Sleeper transaction into one Recent activity entry (GLOSSARY "Activity entry").
+/// Builds a Recent activity entry (GLOSSARY "Activity entry") from one Sleeper transaction.
 /// </summary>
-internal static class SleeperActivityMapper
+internal static class SleeperActivityEntries
 {
     /// <summary>
-    /// True for a transaction that never happened (failed or cancelled). Both the activity feed
-    /// and the waiver list leave these out.
-    /// </summary>
-    public static bool IsLeftOut(string? status) =>
-        string.Equals(status, "failed", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(status, "canceled", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(status, "cancelled", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
     /// The entry for <paramref name="t"/>, or null when it is left out: failed or cancelled, of a
-    /// type the feed does not show, without a timestamp, or with no mapped player moves (and no
-    /// picks) left. A player missing from the catalog snapshot is an unmapped move and is skipped.
+    /// type the feed does not show, without a timestamp, or with no player moves left. A player
+    /// missing from the catalog snapshot is skipped. A trade keeps its picks only when it moved no
+    /// players at all; a trade whose players were all skipped is left out whole.
     /// </summary>
-    public static ActivityEntryDto? Map(
+    public static ActivityEntryDto? From(
         SleeperTransaction t,
         IReadOnlyDictionary<int, string> teamNames,
         PlayersSnapshot snapshot
     )
     {
-        if (IsLeftOut(t.status) || (t.status_updated ?? t.created) is not long at)
+        if (
+            SleeperTransactionRules.IsLeftOut(t.status)
+            || (t.status_updated ?? t.created) is not long at
+        )
             return null;
 
         var adds = t.adds ?? [];
@@ -53,27 +48,28 @@ internal static class SleeperActivityMapper
             ? TradeMoves(adds, drops, teamNames, snapshot)
             : PlainMoves(adds, drops, teamNames, snapshot);
         var picks = isTrade ? Picks(t.draft_picks) : null;
-        if (moves.Count == 0 && picks is null)
+        if (moves.Count == 0 && !IsPickOnlyTrade(adds, drops, picks))
             return null;
 
         return new ActivityEntryDto(
             t.transaction_id ?? $"{t.type}-{at}",
             DateTimeOffset.FromUnixTimeMilliseconds(at),
             type,
-            StatusOf(t.status),
+            SleeperTransactionRules.IsComplete(t.status)
+                ? ActivityStatuses.Complete
+                : ActivityStatuses.Pending,
             moves,
-            BidOf(t, type),
+            type == ActivityTypes.WaiverClaim ? SleeperTransactionRules.BidOf(t) : null,
             picks
         );
     }
 
-    private static string StatusOf(string status) =>
-        string.Equals(status, "complete", StringComparison.OrdinalIgnoreCase)
-            ? ActivityStatuses.Complete
-            : ActivityStatuses.Pending;
-
-    private static decimal? BidOf(SleeperTransaction t, string type) =>
-        type == ActivityTypes.WaiverClaim && t.settings?.WaiverBid is int bid ? bid : null;
+    // Picks stand alone only when the raw transaction moved no players at all.
+    private static bool IsPickOnlyTrade(
+        Dictionary<string, int> adds,
+        Dictionary<string, int> drops,
+        List<ActivityPickDto>? picks
+    ) => picks is not null && adds.Count == 0 && drops.Count == 0;
 
     private static string? TypeOf(string type, bool hasAdds) =>
         type.ToLowerInvariant() switch
@@ -129,37 +125,41 @@ internal static class SleeperActivityMapper
         PlayersSnapshot snapshot
     )
     {
-        if (!snapshot.TryGet(playerId, out var p))
+        if (!SleeperTransactionRules.TryGetPlayer(playerId, snapshot, out var player))
             return null;
 
-        var fromTeamId = fromRosterId is int from ? $"r{from}" : null;
-        return new ActivityMoveDto(
-            kind,
-            new PlayerDto(playerId, p.FullName, p.Position, p.NflTeam),
-            $"r{rosterId}",
-            TeamName(teamNames, rosterId),
-            fromTeamId
-        );
+        var teamName = teamNames.TryGetValue(rosterId, out var name)
+            ? name
+            : TeamIds.FallbackName(rosterId);
+        var fromTeamId = fromRosterId is int from ? TeamIds.ForRoster(from) : null;
+        return new ActivityMoveDto(kind, player, TeamIds.ForRoster(rosterId), teamName, fromTeamId);
     }
-
-    private static string TeamName(IReadOnlyDictionary<int, string> teamNames, int rosterId) =>
-        teamNames.TryGetValue(rosterId, out var name) ? name : $"Team {rosterId}";
 
     private static List<ActivityPickDto>? Picks(List<SleeperDraftPick>? picks)
     {
-        var mapped = (picks ?? [])
-            .Where(p =>
-                p.previous_owner_id is not null
-                && p.owner_id is not null
-                && int.TryParse(p.season, NumberStyles.None, CultureInfo.InvariantCulture, out _)
+        var mapped = new List<ActivityPickDto>();
+        foreach (var p in picks ?? [])
+        {
+            if (
+                p.previous_owner_id is int from
+                && p.owner_id is int to
+                && int.TryParse(
+                    p.season,
+                    NumberStyles.None,
+                    CultureInfo.InvariantCulture,
+                    out var season
+                )
             )
-            .Select(p => new ActivityPickDto(
-                int.Parse(p.season!, CultureInfo.InvariantCulture),
-                p.round,
-                $"r{p.previous_owner_id}",
-                $"r{p.owner_id}"
-            ))
-            .ToList();
+                mapped.Add(
+                    new ActivityPickDto(
+                        season,
+                        p.round,
+                        TeamIds.ForRoster(from),
+                        TeamIds.ForRoster(to)
+                    )
+                );
+        }
+
         return mapped.Count == 0 ? null : mapped;
     }
 }

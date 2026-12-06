@@ -493,7 +493,9 @@ public sealed class EspnProvider(
         int weeks = 2,
         CancellationToken ct = default
     ) =>
-        throw new ProviderUnavailableException(
-            $"ESPN activity for league {leagueId} is not available yet."
+        Task.FromException<IReadOnlyList<ActivityEntryDto>>(
+            new ProviderUnavailableException(
+                $"ESPN activity for league {leagueId} is not available yet."
+            )
         );
 }

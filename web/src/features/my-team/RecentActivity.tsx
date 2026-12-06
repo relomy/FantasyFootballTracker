@@ -58,6 +58,30 @@ function SideMoves({ side }: { side: ActivitySide }) {
   );
 }
 
+function Side({
+  side,
+  mine,
+  grouped,
+}: {
+  side: ActivitySide;
+  mine: boolean;
+  /** A trade's sides are labelled groups; other moves read as plain blocks. */
+  grouped: boolean;
+}) {
+  return (
+    <div
+      className={grouped ? "min-w-0" : "mt-1 min-w-0"}
+      role={grouped ? "group" : undefined}
+      aria-label={grouped ? side.teamName : undefined}
+    >
+      <p className="text-xs font-semibold text-muted-foreground">
+        <TeamName side={side} mine={mine} />
+      </p>
+      <SideMoves side={side} />
+    </div>
+  );
+}
+
 function Row({
   entry,
   viewingTeamId,
@@ -94,32 +118,11 @@ function Row({
           <span className="ml-auto font-mono">${entry.bidAmount}</span>
         )}
       </div>
-      {isTrade ? (
-        <div className="mt-1 space-y-1">
-          {sides.map((s) => (
-            <div
-              key={s.teamId}
-              role="group"
-              aria-label={s.teamName}
-              className="min-w-0"
-            >
-              <p className="text-xs font-semibold text-muted-foreground">
-                <TeamName side={s} mine={isMine(s)} />
-              </p>
-              <SideMoves side={s} />
-            </div>
-          ))}
-        </div>
-      ) : (
-        sides.map((s) => (
-          <div key={s.teamId} className="mt-1 min-w-0">
-            <p className="text-xs font-semibold text-muted-foreground">
-              <TeamName side={s} mine={isMine(s)} />
-            </p>
-            <SideMoves side={s} />
-          </div>
-        ))
-      )}
+      <div className={isTrade ? "mt-1 space-y-1" : undefined}>
+        {sides.map((s) => (
+          <Side key={s.teamId} side={s} mine={isMine(s)} grouped={isTrade} />
+        ))}
+      </div>
     </li>
   );
 }

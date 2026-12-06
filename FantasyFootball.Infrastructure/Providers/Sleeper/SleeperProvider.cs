@@ -131,7 +131,7 @@ public sealed class SleeperProvider : IFantasyProvider
                     .Where(oid => !string.IsNullOrWhiteSpace(oid))
                     .ToList();
 
-                var team = new TeamDto($"r{r.roster_id}", teamName, ownerName)
+                var team = new TeamDto(TeamIds.ForRoster(r.roster_id), teamName, ownerName)
                 {
                     OwnerIdentityTokens = tokens.Distinct(StringComparer.Ordinal).ToList(),
                 };
@@ -237,7 +237,7 @@ public sealed class SleeperProvider : IFantasyProvider
             foreach (var t in await legTask ?? Array.Empty<SleeperTransaction>())
             {
                 if (
-                    SleeperActivityMapper.Map(t, teamNames, snapshot) is { } entry
+                    SleeperActivityEntries.From(t, teamNames, snapshot) is { } entry
                     && seen.Add(entry.Id)
                 )
                     entries.Add(entry);
@@ -253,7 +253,7 @@ public sealed class SleeperProvider : IFantasyProvider
     // A failed or cancelled claim never happened, so it is neither claimed nor pending.
     private static bool IsLiveWaiverClaim(SleeperTransaction t) =>
         string.Equals(t.type, "waiver", StringComparison.OrdinalIgnoreCase)
-        && !SleeperActivityMapper.IsLeftOut(t.status);
+        && !SleeperTransactionRules.IsLeftOut(t.status);
 
     private async Task<List<int>> ResolveWeeksToFetch(int? week, CancellationToken ct)
     {
@@ -302,7 +302,7 @@ public sealed class SleeperProvider : IFantasyProvider
             else
             {
                 ownerName = "Unassigned";
-                teamName = $"Team {r.roster_id}";
+                teamName = TeamIds.FallbackName(r.roster_id);
             }
 
             teamInfoByRosterId[r.roster_id] = (ownerId, teamName, ownerName);
@@ -324,10 +324,8 @@ public sealed class SleeperProvider : IFantasyProvider
     {
         var adds = t.adds ?? new Dictionary<string, int>();
         var drops = t.drops ?? new Dictionary<string, int>();
-        var status = string.Equals(t.status, "complete", StringComparison.OrdinalIgnoreCase)
-            ? "claimed"
-            : "pending";
-        decimal? bidAmount = t.settings?.WaiverBid is int bid ? Convert.ToDecimal(bid) : null;
+        var status = SleeperTransactionRules.IsComplete(t.status) ? "claimed" : "pending";
+        var bidAmount = SleeperTransactionRules.BidOf(t);
 
         // Build a multimap rosterId -> queue of dropped playerIds
         var dropsByRoster = new Dictionary<int, Queue<string>>();
@@ -412,23 +410,17 @@ public sealed class SleeperProvider : IFantasyProvider
             PlayerAdded: playerAdded,
             PlayerDropped: playerDropped,
             Status: status,
-            AddedByTeamId: $"r{rosterId}",
+            AddedByTeamId: TeamIds.ForRoster(rosterId),
             AddedByTeamName: info.teamName,
             AddedByOwnerId: info.ownerId,
             AddedByOwnerName: info.ownerName,
             BidAmount: bidAmount
         );
 
-    private static PlayerDto MapPlayer(string playerId, PlayersSnapshot snapshot)
-    {
-        if (snapshot.TryGet(playerId, out var p))
-        {
-            return new PlayerDto(playerId, p.FullName, p.Position, p.NflTeam);
-        }
-
-        // unknown player (edge cases)
-        return new PlayerDto(playerId, playerId, "UNK", "FA");
-    }
+    private static PlayerDto MapPlayer(string playerId, PlayersSnapshot snapshot) =>
+        SleeperTransactionRules.TryGetPlayer(playerId, snapshot, out var player)
+            ? player
+            : new PlayerDto(playerId, playerId, "UNK", "FA"); // unknown player (edge cases)
 
     private static PlayerDto? MapPlayerOrNull(string? playerId, PlayersSnapshot snapshot)
     {

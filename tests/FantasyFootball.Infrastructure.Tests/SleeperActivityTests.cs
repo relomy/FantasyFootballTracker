@@ -278,6 +278,23 @@ public partial class SleeperProviderTests
     }
 
     [Fact]
+    public async Task GetActivityAsync_Leaves_Out_A_Trade_Whose_Players_Are_All_Unmapped_Even_With_Picks()
+    {
+        var feed = await ReadActivity(
+            """
+            [ { "transaction_id":"half", "type":"trade", "status":"complete", "leg":5,
+                "created": 1700000100000, "roster_ids": [1, 2],
+                "adds": { "x-404": 1 }, "drops": { "x-404": 2 },
+                "draft_picks": [
+                  { "season": "2027", "round": 1, "roster_id": 2, "previous_owner_id": 2, "owner_id": 1 }
+                ] } ]
+            """
+        );
+
+        Assert.Empty(feed);
+    }
+
+    [Fact]
     public async Task GetActivityAsync_Throws_When_A_Transactions_Read_Fails()
     {
         var routes = ActivityRoutes();
