@@ -111,9 +111,10 @@ across leagues. It takes one of five forms (the fifth is **No roster slot**):
 a **Free agent**.
 
 **Game lock** — a player whose NFL game this week has kicked off can only be claimed, not added,
-until the next waiver run. In Sleeper this applies on a free-agent day: such a player is **On
-waivers** until that run. When no source can tell whether the game has started, the player is
-**Unknown** (**Waiver status unavailable**), never **Free agent**.
+until the league's weekly waiver run (its waiver day). In Sleeper, on a free-agent day such a
+player is **On waivers** until that run; on a waiver day the lock can push the **Waiver clear time**
+back to it. When no source can tell whether the game has started, the player is **Unknown**
+(**Waiver status unavailable**) on a free-agent day, never **Free agent**.
 
 **Waiver status unavailable** — the player is absent from a complete roster, but whether they are a
 **Free agent** or **On waivers** cannot be determined.

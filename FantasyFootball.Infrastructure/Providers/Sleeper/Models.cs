@@ -8,7 +8,23 @@ internal sealed record SleeperLeague(
     int season,
     string sport,
     string? previous_league_id = null,
-    List<string>? roster_positions = null
+    List<string>? roster_positions = null,
+    SleeperLeagueSettings? settings = null
+);
+
+/// <summary>
+/// The league settings the waiver status lookup reads, decoded by <see cref="SleeperWaiverRuns"/>.
+/// The meanings were recorded live (wiki 2026-12-05-waiver-status-research and
+/// issue172-pr3-sleeper-evidence); a waiver type of 2 is FAAB, and it only changes how claims
+/// resolve, never whether a player is on waivers.
+/// </summary>
+internal sealed record SleeperLeagueSettings(
+    int? waiver_type = null,
+    int? waiver_clear_days = null,
+    int? waiver_day_of_week = null,
+    int? daily_waivers = null,
+    int? daily_waivers_hour = null,
+    int? daily_waivers_days = null
 );
 
 // Shape of GET /v1/league/{id}/users: carries user_id and display_name but no username.
@@ -30,7 +46,26 @@ internal sealed record SleeperRoster(
     List<string>? co_owners = null
 );
 
-internal sealed record SleeperState(string season_type, int? week, string? league_season = null);
+/// <summary>The NFL state. Its leg is the transactions round, the NFL week, which turns over on Wednesday at midnight Pacific.</summary>
+internal sealed record SleeperState(
+    string season_type,
+    int? week,
+    string? league_season = null,
+    int? leg = null,
+    string? season = null
+);
+
+/// <summary>
+/// One game of Sleeper's undocumented regular-season schedule. Its date is the US Eastern game
+/// day; its status was seen as pre_game, complete and canceled (wiki issue172-pr3-sleeper-evidence).
+/// </summary>
+internal sealed record SleeperScheduleGame(
+    int week,
+    string? date,
+    string? status,
+    string? home,
+    string? away
+);
 
 public sealed record SleeperTransaction(
     string status,
@@ -41,7 +76,8 @@ public sealed record SleeperTransaction(
     Dictionary<string, int>? drops,
     List<int>? roster_ids,
     string? transaction_id = null,
-    long? created = null
+    long? created = null,
+    long? status_updated = null
 );
 
 public sealed record SleeperTransactionSettings(
