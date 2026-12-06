@@ -8,6 +8,41 @@ missing (run `npm ci`), then at the first failure, and names any step it skips (
 ratchet skips without an `origin/main` ref). It has no `dotnet` steps; backend checks live in CI's
 Backend job (see `docs/agents/dotnet-sandbox.md`).
 
+## Browser checks
+
+Playwright specs in `web/e2e/` check the UI in a real browser against mock data. What to run, and
+when, is in the `run-ui` skill (`.agents/skills/run-ui/SKILL.md`); this section is the contract.
+
+- **Not in `npm run verify`.** The specs need a Chromium and a dev server, and no CI job runs them
+  (a decision on #169).
+- **Projects.** A 390px phone and a 1440px desktop, each light and dark (`e2e/browser.ts` holds
+  the viewports, mock ports and theme key, and the page setup the scripts share).
+- **What a spec asserts.** Key text, injury badges and "W · {day}" waiver tags; that the main
+  controls on My team, Market, Players, the league page and player detail can be clicked and do
+  something; `scrollWidth <= innerWidth`; the applied theme. A page runs with the clock at
+  `MOCK_NOW`, and fails on an uncaught page error or an `/api` answer of 400 or more.
+- **A spec that cannot fail checks nothing.** Break the behaviour it covers, watch it fail, then
+  restore.
+- **`capture:ui`** (screenshots) prints `FAIL` and exits 1 when any step fails, and never skips one.
+
+Mock-data mode is `VITE_USE_MOCK=true`, set by `web/.env.mock` (`vite --mode mock`). The dev
+server answers `/api/*` from `web/src/mock/`. It is dev-server only: `vite build` fails while the
+flag is set, and the server refuses a non-empty `VITE_API_BASE`. Each route's DTO is named in
+`src/mock/routes.ts`, so a handler returning the wrong shape fails `tsc -b`. Fixture rules:
+
+- Typed against `src/types/dtos.ts`, so a DTO change that leaves a fixture stale fails `tsc -b`.
+- Named for the API contract: one file per endpoint family under `src/mock/fixtures/`. League
+  states derive from the rosters; a variant is a minimal delta (one entry in `verdicts`), not a copy.
+- Synthetic data only, in fixtures, screenshots and PR text: invented names, `mock-` league ids.
+  Never a real league id, team, user or email.
+- A path with no fixture answers a 404 that names it, and a spec fails on it.
+- A new DTO field or availability state goes into the fixtures and a spec in the same diff.
+- Scripts read pages and players from the fixtures (`defaultLeague`, `featuredPlayer`), never
+  hard-code their ids.
+
+`web/scripts/pr-screens.test.mjs` tests the PR-screenshot publisher's git logic against temporary
+repos.
+
 ## Frontend lint rules
 
 `npm run lint` runs oxlint, pinned exactly, with `web/.oxlintrc.json`. It extends ts-standard
