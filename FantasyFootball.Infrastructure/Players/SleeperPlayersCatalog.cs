@@ -19,10 +19,10 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
     private volatile SleeperPlayersIndex? _index; // cached search index
     private volatile string? _etag; // last known players etag
 
-    // ESPN → internal id crosswalk (rebuilt with snapshot)
-    private readonly ConcurrentDictionary<string, string> _espnToInternal = new(
-        StringComparer.OrdinalIgnoreCase
-    );
+    // ESPN → internal id crosswalk, rebuilt with the snapshot and swapped in whole, so a reader
+    // never sees a half-built map
+    private volatile IReadOnlyDictionary<string, string> _espnToInternal =
+        new Dictionary<string, string>();
 
     // store handles disk/network mechanics
     private readonly SleeperPlayersStore _store;
@@ -228,10 +228,6 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog
         _snapshot = snapshot;
         _index = index;
 
-        _espnToInternal.Clear();
-        foreach (var kv in espnMap)
-        {
-            _espnToInternal.TryAdd(kv.Key, kv.Value);
-        }
+        _espnToInternal = new Dictionary<string, string>(espnMap, StringComparer.OrdinalIgnoreCase);
     }
 }

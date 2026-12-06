@@ -211,3 +211,49 @@ public sealed class EspnTransactionItem
     [JsonPropertyName("toLineupSlotId")]
     public int? ToLineupSlotId { get; set; }
 }
+
+/// <summary>The kona_player_info envelope: the player pool entries the filter selected.</summary>
+public sealed class EspnPlayerPoolEnvelope
+{
+    [JsonPropertyName("players")]
+    public List<EspnPoolPlayer>? Players { get; set; }
+}
+
+/// <summary>
+/// One league's view of a player (kona_player_info). Recorded live in the wiki's
+/// issue172-pr2-espn-evidence: <c>waiverProcessDate</c> is set only on WAIVERS entries, and both
+/// lock flags turn true once the player's NFL game has kicked off.
+/// </summary>
+public sealed class EspnPoolPlayer
+{
+    [JsonPropertyName("id")]
+    public long Id { get; set; } // negative for D/ST
+
+    [JsonPropertyName("status")]
+    public string? Status { get; set; } // "FREEAGENT" | "WAIVERS" | "ONTEAM"
+
+    [JsonPropertyName("waiverProcessDate")]
+    public long? WaiverProcessDate { get; set; } // ms since epoch, UTC
+
+    [JsonPropertyName("lineupLocked")]
+    public bool LineupLocked { get; set; }
+
+    [JsonPropertyName("rosterLocked")]
+    public bool RosterLocked { get; set; }
+
+    [JsonPropertyName("player")]
+    public EspnPoolPlayerInfo? Player { get; set; }
+}
+
+/// <summary>The player details on a kona_player_info entry, used to map it to a canonical player.</summary>
+public sealed class EspnPoolPlayerInfo
+{
+    [JsonPropertyName("fullName")]
+    public string? FullName { get; set; }
+
+    [JsonPropertyName("defaultPositionId")]
+    public int DefaultPositionId { get; set; }
+
+    [JsonPropertyName("proTeamId")]
+    public int ProTeamId { get; set; }
+}

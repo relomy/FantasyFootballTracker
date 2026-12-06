@@ -9,9 +9,12 @@ namespace FantasyFootball.Infrastructure.Tests.Http;
 /// <summary>Returns predefined JSON bodies for request paths.</summary>
 internal sealed class StubHttpMessageHandler : HttpMessageHandler
 {
-    private readonly Dictionary<string, Func<HttpResponseMessage>> _map = new();
+    private readonly Dictionary<string, Func<HttpRequestMessage, HttpResponseMessage>> _map = new();
 
     public List<string> RequestedPaths { get; } = [];
+
+    /// <summary>Each request's <c>X-Fantasy-Filter</c> header, in request order.</summary>
+    public List<string> FantasyFilters { get; } = [];
 
     /// <summary>When set, every response waits for this task, so a test can hold a request in flight.</summary>
     public Task? ResponseGate { get; set; }
@@ -24,7 +27,7 @@ internal sealed class StubHttpMessageHandler : HttpMessageHandler
     )
     {
         // Fresh message per request so a route can be hit more than once.
-        _map[path] = () =>
+        _map[path] = _ =>
         {
             var msg = new HttpResponseMessage(status)
             {
@@ -38,9 +41,13 @@ internal sealed class StubHttpMessageHandler : HttpMessageHandler
         };
     }
 
+    /// <summary>Answers <paramref name="path"/> from the request, e.g. its headers.</summary>
+    public void AddResponder(string path, Func<HttpRequestMessage, HttpResponseMessage> respond) =>
+        _map[path] = respond;
+
     public void AddNotModified(string path, string etag)
     {
-        _map[path] = () =>
+        _map[path] = _ =>
         {
             var msg = new HttpResponseMessage(HttpStatusCode.NotModified);
             msg.Headers.ETag = new System.Net.Http.Headers.EntityTagHeaderValue(etag);
@@ -57,6 +64,8 @@ internal sealed class StubHttpMessageHandler : HttpMessageHandler
         lock (RequestedPaths)
         {
             RequestedPaths.Add(key);
+            if (request.Headers.TryGetValues("X-Fantasy-Filter", out var filters))
+                FantasyFilters.AddRange(filters);
         }
 
         if (ResponseGate is { } gate)
@@ -66,13 +75,13 @@ internal sealed class StubHttpMessageHandler : HttpMessageHandler
 
         if (_map.TryGetValue(key, out var resp))
         {
-            return resp();
+            return resp(request);
         }
 
         var pathOnly = request.RequestUri.AbsolutePath.TrimStart('/');
         if (_map.TryGetValue(pathOnly, out resp))
         {
-            return resp();
+            return resp(request);
         }
         return new HttpResponseMessage(HttpStatusCode.NotFound)
         {

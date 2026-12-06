@@ -8,6 +8,7 @@ import {
   leagueState,
   leagueStates,
   ownedByViewingAsTeam,
+  textOf,
   type ViewingAsTeams,
 } from "./ownershipStates";
 import type {
@@ -72,8 +73,28 @@ describe("leagueStates", () => {
         entry("a", { leagueAvailability: { state: "unknown", reason } }),
       );
       expect(s.state).toBe("unknown");
+      expect(s.reason).toBe(reason);
     },
   );
+
+  it.each([
+    ["waiverStatusUnavailable", "Unknown · waiver status"],
+    ["unavailableLeague", "Unknown · league unavailable"],
+    ["incompleteRoster", "Unknown · incomplete roster"],
+  ] as const)(
+    "names the %s reason in its row; the chip is a plain ?",
+    (reason, row) => {
+      const s = stateIn(
+        entry("a", { leagueAvailability: { state: "unknown", reason } }),
+      );
+      expect(textOf(s)).toEqual({ chip: "?", row });
+    },
+  );
+
+  it("is a plain Unknown when no reason is known", () => {
+    const s = leagueState(ref("a"), undefined, NONE);
+    expect(textOf(s)).toEqual({ chip: "?", row: "Unknown" });
+  });
 
   it("is a free agent when the server's verdict is freeAgent", () => {
     expect(stateIn(entry("a")).state).toBe("freeAgent");
@@ -102,11 +123,11 @@ describe("leagueStates", () => {
     expect(s.clearsAt).toBeUndefined();
   });
 
-  it("is no slot when the league's lineup does not use the position", () => {
+  it("is No roster slot when the league's lineup does not use the position", () => {
     const s = stateIn(
       entry("a", { leagueAvailability: { state: "noRosterSlot" } }),
     );
-    expect(s.state).toBe("noSlot");
+    expect(s.state).toBe("noRosterSlot");
   });
 
   it("is owned, naming the team, when the verdict is owned by a team not Viewing as", () => {

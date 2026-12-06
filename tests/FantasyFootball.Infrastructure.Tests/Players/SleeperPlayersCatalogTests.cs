@@ -305,6 +305,54 @@ public class FileBackedPlayersCatalogTests
         Assert.Equal("high-rank", internalId);
     }
 
+    [Fact]
+    public async Task A_defense_maps_from_its_espn_dst_id_by_nfl_team()
+    {
+        // Sleeper DEF rows carry no espn_id; ESPN D/ST ids are -(16000 + ESPN proTeamId), and
+        // Sleeper's WAS is ESPN's WSH (28). See the wiki's issue172-pr2-espn-evidence.
+        var (cat, stub, _, http) = Build(opts: StaleOptions());
+        using var ownedHttp = http;
+        stub.AddJson(
+            "v1/players/nfl",
+            """
+            {
+              "HOU": { "first_name":"Houston", "last_name":"Texans", "position":"DEF", "team":"HOU" },
+              "WAS": { "first_name":"Washington", "last_name":"Commanders", "position":"DEF", "team":"WAS" }
+            }
+            """,
+            HttpStatusCode.OK,
+            etag: "\"tag-def\""
+        );
+        await cat.WarmAsync();
+
+        Assert.True(cat.TryMapEspnToInternal("-16034", out var hou));
+        Assert.Equal("HOU", hou);
+        Assert.True(cat.TryMapEspnToInternal("-16028", out var was));
+        Assert.Equal("WAS", was);
+    }
+
+    [Fact]
+    public async Task Two_players_sharing_an_espn_id_leave_it_with_the_first_in_the_payload()
+    {
+        var (cat, stub, _, http) = Build(opts: StaleOptions());
+        using var ownedHttp = http;
+        stub.AddJson(
+            "v1/players/nfl",
+            """
+            {
+              "first": { "full_name":"First Player", "position":"WR", "espn_id":"100" },
+              "second": { "full_name":"Second Player", "position":"WR", "espn_id":"100" }
+            }
+            """,
+            HttpStatusCode.OK,
+            etag: "\"tag-shared\""
+        );
+        await cat.WarmAsync();
+
+        Assert.True(cat.TryMapEspnToInternal("100", out var internalId));
+        Assert.Equal("first", internalId);
+    }
+
     // --- helpers ---
 
     // Writes the default payload and its meta (etag "tag-1") to opts.Directory, as a previous run would.

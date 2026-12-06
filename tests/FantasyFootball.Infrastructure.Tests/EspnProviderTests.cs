@@ -404,6 +404,12 @@ public sealed partial class EspnProviderTests
                 : new EspnMapping(null, EspnMappingOutcome.Unmapped);
             return Task.FromResult(mapping);
         }
+
+        public Task<EspnMapping> Map(
+            EspnPlayerRef reference,
+            EspnMappingMode mode,
+            CancellationToken ct = default
+        ) => Map(reference, ct);
     }
 
     private sealed class FakeEspnClient : IEspnClient
@@ -440,6 +446,12 @@ public sealed partial class EspnProviderTests
             _transactionsByPeriod =
                 transactionsByPeriod ?? new Dictionary<int, List<EspnTransaction>>();
         }
+
+        public Task<IReadOnlyList<EspnPoolPlayer>> GetFreeAgentsAndWaiversAsync(
+            int season,
+            string leagueId,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
 
         public Task<EspnLeague> GetLeagueAsync(int season, string leagueId, CancellationToken ct) =>
             Task.FromResult(

@@ -58,5 +58,24 @@ public sealed record EspnMapping(
 /// </summary>
 public interface IEspnPlayerMapper
 {
+    /// <summary>Maps a roster or transaction reference (<see cref="EspnMappingMode.Roster"/>).</summary>
     Task<EspnMapping> Map(EspnPlayerRef reference, CancellationToken ct = default);
+
+    Task<EspnMapping> Map(
+        EspnPlayerRef reference,
+        EspnMappingMode mode,
+        CancellationToken ct = default
+    );
+}
+
+/// <summary>How a mapping may touch the crosswalk and the logs. The mapping itself is the same.</summary>
+public enum EspnMappingMode
+{
+    /// <summary>Roster and transaction reads: learns high-confidence name matches into the
+    /// crosswalk, and logs each mapping at Information.</summary>
+    Roster,
+
+    /// <summary>Bulk read-only lookups (a league's free agents and waivers): never learns, and logs
+    /// each mapping at Debug; the caller logs one summary.</summary>
+    Lookup,
 }
