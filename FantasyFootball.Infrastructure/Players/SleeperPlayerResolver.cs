@@ -385,6 +385,9 @@ public sealed class SleeperPlayerResolver(
 
     /// <param name="Name">Suffix-stripped query name scored against candidates.</param>
     /// <param name="ExactKey">The ESPN name as given, minus dots, for the suffix-exact boost.</param>
+    /// <param name="Position">The ESPN position, or null when unknown.</param>
+    /// <param name="DesiredTeam">The ESPN team the candidate should be on.</param>
+    /// <param name="IsDstQuery">Whether the query names a team defence rather than a person.</param>
     private sealed record NameQuery(
         string Name,
         string ExactKey,
@@ -393,6 +396,8 @@ public sealed class SleeperPlayerResolver(
         bool IsDstQuery
     );
 
+    /// <param name="P">The scored candidate.</param>
+    /// <param name="Score">The resolver's own score for the candidate.</param>
     /// <param name="RankerScore">The fuzzy ranker's score, kept to break exact score ties.</param>
     private readonly record struct Scored(PlayerLite P, int Score, int RankerScore);
 }

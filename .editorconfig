@@ -51,6 +51,12 @@ dotnet_diagnostic.S2259.severity = error
 dotnet_diagnostic.S2190.severity = error
 dotnet_diagnostic.S1862.severity = error
 
+#### XML documentation ####
+# GenerateDocumentationFile checks the doc comments we have (broken crefs, param mismatches,
+# malformed XML). CS1591 would demand a comment on every public member; the app has no public
+# API surface that needs one, so undocumented members must not warn.
+dotnet_diagnostic.CS1591.severity = none
+
 #### Complexity floor (SonarAnalyzer.CSharp) ####
 # Keep this a warning: the touched-code ratchet parses S1541 warnings from builds.
 # Threshold parameter lives in SonarLint.xml at the repo root.

@@ -3,6 +3,13 @@
     <Nullable>enable</Nullable>
     <AnalysisLevel>10.0</AnalysisLevel>
     <AnalysisMode>Recommended</AnalysisMode>
+    <!-- Makes the compiler check existing XML doc comments (CS1570-CS1574, CS1734). The .xml output
+         is a build artefact under bin/, which .gitignore covers, and publish leaves it out
+         (PublishReferencesDocumentationFiles also covers referenced projects' doc files). CS1591
+         (missing docs) is switched off in .editorconfig. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PublishDocumentationFile>false</PublishDocumentationFile>
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
     <WarningsAsErrors>$(WarningsAsErrors);nullable;RS0030</WarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>

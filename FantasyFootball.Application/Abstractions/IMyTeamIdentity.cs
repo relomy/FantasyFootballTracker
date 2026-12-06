@@ -19,5 +19,6 @@ public interface IMyTeamIdentity
     /// neutrally — it is never evidence that the caller owns no team.
     /// </summary>
     /// <param name="provider">Provider key, e.g. "sleeper" or "espn" (case-insensitive).</param>
+    /// <param name="ct">Cancellation token for the identity lookup.</param>
     Task<string?> GetIdentityTokenAsync(string provider, CancellationToken ct = default);
 }
