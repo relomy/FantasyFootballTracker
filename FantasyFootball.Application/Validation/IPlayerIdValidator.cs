@@ -1,3 +1,5 @@
+using FantasyFootball.Application.Errors;
+
 namespace FantasyFootball.Application.Validation;
 
 public interface IPlayerIdValidator
