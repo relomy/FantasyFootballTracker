@@ -38,6 +38,23 @@ const team = (
   players,
 });
 
+/** Ownership that is available only in L1, as a free agent or on waivers. */
+const inL1 = (
+  availability:
+    { state: "freeAgent" } | { state: "onWaivers"; waiverClearsAt?: string },
+) => ({
+  availableIn: [{ provider: "sleeper", leagueId: "L1", ...availability }],
+});
+
+/** A Team Two claim of player `id`. */
+const mv = (id: string, name: string): WaiverEntry => ({
+  playerAdded: player(id, name, "WR"),
+  playerDropped: null,
+  status: "claimed",
+  addedByTeamId: "t2",
+  addedByTeamName: "Team Two",
+});
+
 const DEFAULT_ADDS = [
   { player: player("p2", "Walker", "RB"), activityCount: 5 },
 ];
@@ -159,9 +176,6 @@ describe("LeaguePage (My team)", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-05T18:00:00Z"));
     try {
-      const inL1 = (state: object) => ({
-        availableIn: [{ provider: "sleeper", leagueId: "L1", ...state }],
-      });
       setup(
         two(),
         [],
@@ -227,13 +241,6 @@ describe("LeaguePage (My team)", () => {
   });
 
   it("groups league pulse by team and skips empty moves", () => {
-    const mv = (id: string, name: string): WaiverEntry => ({
-      playerAdded: player(id, name, "WR"),
-      playerDropped: null,
-      status: "claimed",
-      addedByTeamId: "t2",
-      addedByTeamName: "Team Two",
-    });
     const empty: WaiverEntry = {
       playerAdded: null,
       playerDropped: null,
@@ -249,19 +256,19 @@ describe("LeaguePage (My team)", () => {
   });
 });
 
-describe("LeaguePage injury badges", () => {
-  const injured = () => [
-    team("t1", "Team One", [
-      player("p1", "Quarter Back", "QB", "Q"),
-      player("p2", "Walker", "RB"),
-    ]),
-    team("t2", "Team Two", [player("p9", "Other Guy", "WR", "IR")]),
-  ];
-  const badges = (el: HTMLElement) =>
-    within(el)
-      .queryAllByText(/^Injury: /)
-      .map((b) => b.textContent);
+const injured = () => [
+  team("t1", "Team One", [
+    player("p1", "Quarter Back", "QB", "Q"),
+    player("p2", "Walker", "RB"),
+  ]),
+  team("t2", "Team Two", [player("p9", "Other Guy", "WR", "IR")]),
+];
+const badges = (el: HTMLElement) =>
+  within(el)
+    .queryAllByText(/^Injury: /)
+    .map((b) => b.textContent);
 
+describe("LeaguePage injury badges", () => {
   it("badges injured players on my roster and leaves healthy ones bare", async () => {
     setup(injured());
     await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");

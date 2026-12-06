@@ -18,10 +18,7 @@ function mockMatchMedia(prefersDark: boolean) {
     removeEventListener: vi.fn(),
     dispatchEvent: vi.fn(),
   };
-  vi.stubGlobal(
-    "matchMedia",
-    vi.fn().mockReturnValue(mql as unknown as MediaQueryList),
-  );
+  vi.stubGlobal("matchMedia", vi.fn().mockReturnValue(mql));
 }
 
 describe("ThemeToggle", () => {

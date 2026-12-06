@@ -199,7 +199,7 @@ describe("LEAGUE_STATE", () => {
     const available = (
       Object.keys(LEAGUE_STATE) as (keyof typeof LEAGUE_STATE)[]
     ).filter(isAvailable);
-    expect(available.sort()).toEqual(["freeAgent", "waivers"]);
+    expect(available.toSorted()).toEqual(["freeAgent", "waivers"]);
   });
 });
 

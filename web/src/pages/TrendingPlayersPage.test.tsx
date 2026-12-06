@@ -134,33 +134,33 @@ describe("TrendingPlayersPage states", () => {
   });
 });
 
-describe("TrendingPlayersPage rising", () => {
-  const adds = () =>
-    makeSection("add", [
-      makeTrendingPlayer({
-        player: makePlayer({ playerId: "a1", fullName: "Free Guy" }),
-        activityCount: 4200,
-        ownership: makeOwnership({
-          headline: "ownedInSome",
-          availableIn: [freeIn("L1", "Alpha League")],
-          ownedIn: [ownedIn("L2", "Beta Bros")],
-        }),
+const risingAdds = () =>
+  makeSection("add", [
+    makeTrendingPlayer({
+      player: makePlayer({ playerId: "a1", fullName: "Free Guy" }),
+      activityCount: 4200,
+      ownership: makeOwnership({
+        headline: "ownedInSome",
+        availableIn: [freeIn("L1", "Alpha League")],
+        ownedIn: [ownedIn("L2", "Beta Bros")],
       }),
-      makeTrendingPlayer({
-        player: makePlayer({ playerId: "a2", fullName: "Taken Guy" }),
-        ownership: makeOwnership({
-          headline: "owned",
-          ownedIn: [ownedIn("L1", "Alpha League"), ownedIn("L2", "Beta Bros")],
-        }),
+    }),
+    makeTrendingPlayer({
+      player: makePlayer({ playerId: "a2", fullName: "Taken Guy" }),
+      ownership: makeOwnership({
+        headline: "owned",
+        ownedIn: [ownedIn("L1", "Alpha League"), ownedIn("L2", "Beta Bros")],
       }),
-      makeTrendingPlayer({
-        player: makePlayer({ playerId: "a3", fullName: "Mystery Guy" }),
-        ownership: null,
-      }),
-    ]);
+    }),
+    makeTrendingPlayer({
+      player: makePlayer({ playerId: "a3", fullName: "Mystery Guy" }),
+      ownership: null,
+    }),
+  ]);
 
+describe("TrendingPlayersPage rising", () => {
   it("lists free players under Worth a look with league tags and counts", () => {
-    mockTrending({ data: makeData(adds(), noDrops()) });
+    mockTrending({ data: makeData(risingAdds(), noDrops()) });
     renderPage();
     const worth = screen.getByRole("region", { name: /worth a look/i });
     expect(within(worth).getByText("Free Guy")).toBeInTheDocument();
@@ -205,14 +205,14 @@ describe("TrendingPlayersPage rising", () => {
   });
 
   it("keeps players with unknown ownership under On the move", () => {
-    mockTrending({ data: makeData(adds(), noDrops()) });
+    mockTrending({ data: makeData(risingAdds(), noDrops()) });
     renderPage();
     const move = screen.getByRole("region", { name: /on the move/i });
     expect(within(move).getByText("Mystery Guy")).toBeInTheDocument();
   });
 
   it("collapses Rostered in every league by default and expands on click", async () => {
-    mockTrending({ data: makeData(adds(), noDrops()) });
+    mockTrending({ data: makeData(risingAdds(), noDrops()) });
     renderPage();
     expect(screen.queryByText("Taken Guy")).not.toBeInTheDocument();
     const toggle = screen.getByRole("button", {
@@ -224,7 +224,7 @@ describe("TrendingPlayersPage rising", () => {
   });
 
   it("links each player to its detail view", () => {
-    mockTrending({ data: makeData(adds(), noDrops()) });
+    mockTrending({ data: makeData(risingAdds(), noDrops()) });
     renderPage();
     expect(screen.getByRole("link", { name: "Free Guy" })).toHaveAttribute(
       "href",
@@ -233,7 +233,7 @@ describe("TrendingPlayersPage rising", () => {
   });
 
   it("scopes to a league: free there only", async () => {
-    mockTrending({ data: makeData(adds(), noDrops()) });
+    mockTrending({ data: makeData(risingAdds(), noDrops()) });
     renderPage();
     await userEvent.click(screen.getByRole("button", { name: /beta bros/i }));
     expect(screen.queryByText("Free Guy")).not.toBeInTheDocument();
@@ -273,17 +273,18 @@ describe("TrendingPlayersPage rising", () => {
   });
 });
 
+const fallingDrops = () =>
+  makeSection("drop", [
+    makeTrendingPlayer({
+      player: makePlayer({ playerId: "d1", fullName: "Mine Guy" }),
+      activityCount: 1500,
+    }),
+    makeTrendingPlayer({
+      player: makePlayer({ playerId: "d2", fullName: "Other Guy" }),
+    }),
+  ]);
+
 describe("TrendingPlayersPage falling", () => {
-  const drops = () =>
-    makeSection("drop", [
-      makeTrendingPlayer({
-        player: makePlayer({ playerId: "d1", fullName: "Mine Guy" }),
-        activityCount: 1500,
-      }),
-      makeTrendingPlayer({
-        player: makePlayer({ playerId: "d2", fullName: "Other Guy" }),
-      }),
-    ]);
   const roster: { data: Roster } = {
     data: {
       leagueId: "L1",
@@ -311,7 +312,7 @@ describe("TrendingPlayersPage falling", () => {
   };
 
   async function openFalling(leagueName?: RegExp) {
-    mockTrending({ data: makeData(makeSection("add", []), drops()) });
+    mockTrending({ data: makeData(makeSection("add", []), fallingDrops()) });
     useRostersQuery.mockReturnValue(roster);
     renderPage();
     if (leagueName) {
@@ -347,7 +348,7 @@ describe("TrendingPlayersPage falling", () => {
     const second = flagged.data.teams[1];
     assert.isDefined(second, "roster fixture needs a second team");
     second.team = { ...second.team, ownedByMe: true };
-    mockTrending({ data: makeData(makeSection("add", []), drops()) });
+    mockTrending({ data: makeData(makeSection("add", []), fallingDrops()) });
     useRostersQuery.mockReturnValue(flagged);
     renderPage();
     await userEvent.click(
@@ -362,7 +363,7 @@ describe("TrendingPlayersPage falling", () => {
   it("does not guess when two teams are flagged ownedByMe", async () => {
     const both = structuredClone(roster);
     both.data.teams.forEach((t) => (t.team = { ...t.team, ownedByMe: true }));
-    mockTrending({ data: makeData(makeSection("add", []), drops()) });
+    mockTrending({ data: makeData(makeSection("add", []), fallingDrops()) });
     useRostersQuery.mockReturnValue(both);
     renderPage();
     await userEvent.click(
@@ -418,6 +419,11 @@ describe("TrendingPlayersPage on the move", () => {
   });
 });
 
+const injuryBadges = (name: string) =>
+  within(closestOrThrow(screen.getByText(name), "li"))
+    .queryAllByText(/^Injury: /)
+    .map((b) => b.textContent);
+
 describe("TrendingPlayersPage injury badges", () => {
   it("badges injured players in market rows and leaves healthy ones bare", () => {
     const free = makeOwnership({ availableIn: [freeIn("L1", "Alpha League")] });
@@ -433,11 +439,7 @@ describe("TrendingPlayersPage injury badges", () => {
       ),
     });
     renderPage();
-    const badges = (name: string) =>
-      within(closestOrThrow(screen.getByText(name), "li"))
-        .queryAllByText(/^Injury: /)
-        .map((b) => b.textContent);
-    expect(badges("Hurt Hal")).toEqual(["Injury: Doubtful"]);
-    expect(badges("Fit Fred")).toEqual([]);
+    expect(injuryBadges("Hurt Hal")).toEqual(["Injury: Doubtful"]);
+    expect(injuryBadges("Fit Fred")).toEqual([]);
   });
 });

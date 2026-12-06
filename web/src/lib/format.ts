@@ -9,16 +9,17 @@ export function compact(n: number): string {
   return String(n);
 }
 
+const byName = (a: Player, b: Player) => a.fullName.localeCompare(b.fullName);
+
 /** Players grouped by position in QB..DEF order; unknown positions land in "Other". */
 export function groupByPos(players: Player[]): [string, Player[]][] {
-  const byName = (a: Player, b: Player) => a.fullName.localeCompare(b.fullName);
   const out: [string, Player[]][] = [];
   for (const pos of POSITIONS) {
-    const ps = players.filter((p) => p.position === pos).sort(byName);
+    const ps = players.filter((p) => p.position === pos).toSorted(byName);
     if (ps.length) out.push([pos, ps]);
   }
   const rest = players.filter((p) => !POSITIONS.includes(p.position));
-  if (rest.length) out.push(["Other", rest.sort(byName)]);
+  if (rest.length) out.push(["Other", rest.toSorted(byName)]);
   return out;
 }
 

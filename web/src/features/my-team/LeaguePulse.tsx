@@ -1,8 +1,13 @@
 import { sectionLabel } from "@/components/sectionLabel";
+import { withContentKeys } from "@/lib/contentKeys";
 import { groupMovesByTeam } from "@/lib/crossReference";
 import type { WaiverEntry } from "@/types/dtos";
 
 const LIMIT = 8;
+
+// Waiver moves carry no id; who came and went, plus the status, identifies one in a group.
+const moveKey = (w: WaiverEntry) =>
+  `${w.playerAdded?.playerId ?? ""}>${w.playerDropped?.playerId ?? ""}:${w.status}`;
 
 function Move({ w }: { w: WaiverEntry }) {
   return (
@@ -57,8 +62,8 @@ export function LeaguePulse({
         <p className="text-sm text-muted-foreground">No recent moves.</p>
       )}
       <div className="space-y-4">
-        {groups.map((g, i) => (
-          <div key={`${g.team}-${i}`}>
+        {withContentKeys(groups, (g) => g.team).map(({ key, item: g }) => (
+          <div key={key}>
             <p className="mb-1 text-xs font-semibold text-muted-foreground">
               {g.team}
               {viewingTeamId !== null && g.teamId === viewingTeamId && (
@@ -66,8 +71,8 @@ export function LeaguePulse({
               )}
             </p>
             <ul>
-              {g.moves.map((w, j) => (
-                <Move key={j} w={w} />
+              {withContentKeys(g.moves, moveKey).map(({ key: k, item: w }) => (
+                <Move key={k} w={w} />
               ))}
             </ul>
           </div>

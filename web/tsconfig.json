@@ -1,21 +1,6 @@
 {
-  "extends": "./tsconfig.paths.json",
+  "extends": ["ts-standard/tsconfig.json", "./tsconfig.paths.json"],
   "compilerOptions": {
-    // Copied from the ts-standard v0.4.0 base tsconfig; #158 replaces this block with `extends`.
-    "target": "esnext",
-    "module": "preserve",
-    "moduleResolution": "bundler",
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
-    "erasableSyntaxOnly": true,
-    "verbatimModuleSyntax": true,
-    "allowImportingTsExtensions": true,
-    "allowJs": true,
-    "checkJs": false,
-    "noEmit": true,
-    "skipLibCheck": true,
-    "types": ["node"],
-
     // web-specific; the default `lib` for `esnext` already includes the DOM.
     "jsx": "react-jsx"
   },
