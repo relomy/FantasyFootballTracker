@@ -40,7 +40,11 @@ public static class SleeperServiceCollectionExtensions
             .AddHttpClient(EspnProTeamScheduleReader.ClientName)
             .ConfigureHttpClient(http => http.Timeout = Timeout.InfiniteTimeSpan)
             .ConfigurePrimaryHttpMessageHandler(() =>
-                new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All }
+                new HttpClientHandler
+                {
+                    AutomaticDecompression = DecompressionMethods.All,
+                    UseCookies = false, // public endpoint: never send ESPN credentials
+                }
             )
             .AddPolicyHandler(Policy.TimeoutAsync<HttpResponseMessage>(TimeSpan.FromSeconds(5)));
         services.AddSingleton<EspnProTeamScheduleReader>(); // kickoff times, kept an hour
