@@ -8,7 +8,7 @@ using Xunit;
 
 namespace FantasyFootball.Infrastructure.Tests.Players;
 
-public sealed class SleeperPlayerResolverTests : IAsyncLifetime
+public sealed class SleeperPlayerResolverTests : IDisposable
 {
     // Mirrors the live Sleeper payload behind #103: the KC running back carries a "III" suffix and
     // no espn_id, so ESPN's "Kenneth Walker III" must be resolved by name; a same-name free-agent
@@ -64,18 +64,15 @@ public sealed class SleeperPlayerResolverTests : IAsyncLifetime
         );
     }
 
-    public Task InitializeAsync() => Task.CompletedTask;
-
-    public Task DisposeAsync()
+    public void Dispose()
     {
+        _catalog.Dispose();
         _http.Dispose();
         _handler.Dispose();
         if (Directory.Exists(_dir))
         {
             Directory.Delete(_dir, recursive: true);
         }
-
-        return Task.CompletedTask;
     }
 
     public static TheoryData<string> Suffixes => new() { "Jr.", "Sr.", "II", "III", "IV" };

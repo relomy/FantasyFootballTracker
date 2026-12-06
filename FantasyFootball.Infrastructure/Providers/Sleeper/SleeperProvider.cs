@@ -173,9 +173,10 @@ public sealed class SleeperProvider : IFantasyProvider
             new Task[] { usersTask, rostersTask, snapshotTask }.Concat(txnPairs.Select(p => p.task))
         );
 
-        var users = usersTask.Result ?? new List<SleeperUser>();
-        var rosters = rostersTask.Result ?? new List<SleeperRoster>();
-        var snapshot = snapshotTask.Result;
+        // All tasks have completed; awaiting them reads the results without blocking.
+        var users = await usersTask ?? new List<SleeperUser>();
+        var rosters = await rostersTask ?? new List<SleeperRoster>();
+        var snapshot = await snapshotTask;
 
         var teamInfoByRosterId = BuildTeamInfoByRosterId(users, rosters);
 
@@ -185,7 +186,7 @@ public sealed class SleeperProvider : IFantasyProvider
         // Newest -> oldest week
         foreach (var (_, tTask) in txnPairs.OrderByDescending(p => p.week))
         {
-            var txns = tTask.Result ?? Array.Empty<SleeperTransaction>();
+            var txns = await tTask ?? Array.Empty<SleeperTransaction>();
 
             foreach (
                 var t in txns.Where(x =>

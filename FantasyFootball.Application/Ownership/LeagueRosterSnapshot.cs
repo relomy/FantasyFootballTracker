@@ -153,8 +153,8 @@ public sealed class LeagueRosterSnapshots(
             // After the roster and league reads, so providers answer from what those loaded.
             var lineup = await ResolveLineupAsync(provider, leagueId, ct);
 
-            roster = LeagueRoster.Loaded(rosterTask.Result, lineup, players);
-            leagueName = leagueTask.Result?.Name ?? leagueId;
+            roster = LeagueRoster.Loaded(await rosterTask, lineup, players);
+            leagueName = (await leagueTask)?.Name ?? leagueId;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

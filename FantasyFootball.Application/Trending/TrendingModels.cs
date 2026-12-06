@@ -27,10 +27,17 @@ public sealed class SystemTrendingClock : ITrendingClock
 
 public sealed record TrendingQuery(int LookbackHours = 24, int Limit = 25)
 {
+    // Single source for the allowed lookbacks; the check and the message both read it.
+    private static readonly int[] AllowedLookbackHours = [4, 24, 168];
+
     public static TrendingQuery Normalize(TrendingQuery query)
     {
-        if (query.LookbackHours is not (4 or 24 or 168))
-            throw new ArgumentOutOfRangeException(nameof(query.LookbackHours));
+        if (!AllowedLookbackHours.Contains(query.LookbackHours))
+            throw new ArgumentOutOfRangeException(
+                nameof(query),
+                query.LookbackHours,
+                $"LookbackHours must be one of {string.Join(", ", AllowedLookbackHours)}."
+            );
 
         return query with
         {

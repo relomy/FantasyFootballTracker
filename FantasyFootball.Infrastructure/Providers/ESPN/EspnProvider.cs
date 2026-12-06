@@ -423,7 +423,7 @@ public sealed class EspnProvider(
         // ESPN sometimes uses negative ids for placeholders; let the mapper decide.
         // Id-only reference: no name, so the mapper can only hit the crosswalk.
         var mapping = await mapper
-            .Map(new EspnPlayerRef(espnPlayerId.Value.ToString()), ct)
+            .Map(new EspnPlayerRef(espnPlayerId.Value.ToString(CultureInfo.InvariantCulture)), ct)
             .ConfigureAwait(false);
         return mapping.Player;
     }

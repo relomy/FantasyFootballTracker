@@ -9,9 +9,11 @@ public sealed class InjuryVocabularyTests
 {
     private sealed record Row(string Sleeper, string Code, string Severity, string Label);
 
+    private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
+
     private static readonly IReadOnlyList<Row> Fixture = JsonSerializer.Deserialize<List<Row>>(
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "injury-status.json")),
-        new JsonSerializerOptions(JsonSerializerDefaults.Web)
+        WebJson
     )!;
 
     public static TheoryData<string, string> FixtureRows()

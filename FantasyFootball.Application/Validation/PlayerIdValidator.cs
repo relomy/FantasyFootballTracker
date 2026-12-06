@@ -4,7 +4,7 @@ using FantasyFootball.Application.Errors;
 namespace FantasyFootball.Application.Validation;
 
 /// <summary>
-/// Very light guard: non-empty, <= 64 chars, and limited charset (letters, digits, '-', '_').
+/// Very light guard: non-empty, at most 64 chars, and limited charset (letters, digits, '-', '_').
 /// We keep this permissive to support Sleeper ("4046", "p-101") and future providers.
 /// </summary>
 public sealed class PlayerIdValidator : IPlayerIdValidator

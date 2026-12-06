@@ -125,8 +125,8 @@ public sealed class IdentitySeamArchitectureTests
             foreach (var reference in assembly.GetReferencedAssemblies())
             {
                 if (
-                    reference.Name!.StartsWith("FantasyFootball.")
-                    && !reference.Name.EndsWith(".Tests")
+                    reference.Name!.StartsWith("FantasyFootball.", StringComparison.Ordinal)
+                    && !reference.Name.EndsWith(".Tests", StringComparison.Ordinal)
                     && seen.Add(reference.Name)
                 )
                 {
@@ -201,7 +201,9 @@ file sealed class ViaConstructorParameter
 
 file sealed class ViaField
 {
-    private readonly IMyTeamIdentity? _identity = null;
+    private readonly IMyTeamIdentity? _identity;
+
+    public ViaField(IMyTeamIdentity? identity) => _identity = identity;
 
     public bool Has => _identity is not null;
 }

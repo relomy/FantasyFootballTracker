@@ -6,6 +6,8 @@ namespace FantasyFootball.Infrastructure.Players;
 
 public sealed class SleeperBackedPlayerIdCrosswalk : IPlayerIdCrosswalk
 {
+    private static readonly JsonSerializerOptions IndentedJson = new() { WriteIndented = true };
+
     private readonly SleeperPlayersCatalog _catalog;
     private readonly ILogger<SleeperBackedPlayerIdCrosswalk> _logger;
 
@@ -170,10 +172,7 @@ public sealed class SleeperBackedPlayerIdCrosswalk : IPlayerIdCrosswalk
             // Persist sidecar (best effort)
             try
             {
-                var json = JsonSerializer.Serialize(
-                    _learned,
-                    new JsonSerializerOptions { WriteIndented = true }
-                );
+                var json = JsonSerializer.Serialize(_learned, IndentedJson);
                 File.WriteAllText(_sidecarPath, json);
             }
             catch (Exception ex)
