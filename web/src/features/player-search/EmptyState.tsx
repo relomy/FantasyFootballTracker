@@ -1,5 +1,6 @@
-import { freeInLabel, worthALook } from "@/lib/crossReference";
+import { availableInLabel, worthALook } from "@/lib/crossReference";
 import { leagueKey, type LeagueMetaMap } from "@/lib/leagueMeta";
+import type { LeagueState } from "@/lib/ownershipStates";
 import type { Recent } from "@/lib/recents";
 import type { ConfiguredLeague, TrendingPlayers } from "@/types/dtos";
 import { BeingDropped } from "./BeingDropped";
@@ -23,11 +24,14 @@ function worthRows(t: TrendingPlayers | undefined, meta: LeagueMetaMap) {
       chips: (
         <>
           <span className="text-[11px] text-muted-foreground">
-            {freeInLabel(i.ownership)}
+            {availableInLabel(i.ownership)}
           </span>
           {i.ownership?.availableIn.map((a) => {
             const m = meta[leagueKey(a.provider, a.leagueId)];
-            const state = { ...a, state: "free" as const };
+            const state: LeagueState =
+              a.state === "onWaivers"
+                ? { ...a, state: "waivers", clearsAt: a.waiverClearsAt }
+                : { ...a, state: "freeAgent" };
             return m ? (
               <StateChip key={a.provider + a.leagueId} meta={m} state={state} />
             ) : null;
@@ -51,9 +55,9 @@ export function EmptyState({
       <Recents recents={recents} onClear={onClearRecents} />
       <TrendingList
         title="Worth a look"
-        hint="Trending in the last 24h and free in at least one of your leagues."
+        hint="Trending in the last 24h and available in at least one of your leagues."
         rows={worthRows(trending, meta)}
-        empty="Nothing trending is free right now."
+        empty="Nothing trending is available right now."
       />
       <BeingDropped
         drops={trending?.drops.items ?? []}

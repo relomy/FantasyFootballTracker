@@ -1,5 +1,5 @@
 // Display helpers shared by roster, market and player views.
-import type { OwnershipAvailability, Player } from "@/types/dtos";
+import type { Player } from "@/types/dtos";
 
 export const POSITIONS = ["QB", "RB", "WR", "TE", "K", "DEF"];
 
@@ -21,13 +21,6 @@ export function groupByPos(players: Player[]): [string, Player[]][] {
   if (rest.length) out.push(["Other", rest.sort(byName)]);
   return out;
 }
-
-export const AVAILABILITY_LABEL: Record<OwnershipAvailability, string> = {
-  available: "Available",
-  availableInSome: "Partly",
-  owned: "Owned",
-  unknown: "Unknown",
-};
 
 export const playerLink = (id: string): string =>
   `/player?playerId=${encodeURIComponent(id)}`;

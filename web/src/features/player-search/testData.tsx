@@ -33,11 +33,11 @@ const entry = (leagueId: string, o: Entry = {}): PlayerOwnershipEntry => ({
   leagueId,
   teamId: null,
   ownedByMe: false,
-  leagueAvailability: { state: "free" },
+  leagueAvailability: { state: "freeAgent" },
   ...o,
 });
 
-/** Ownership by league id: free unless an override says otherwise. */
+/** Ownership by league id: a free agent unless an override says otherwise. */
 export function ownership(
   id: string,
   over: Record<string, Entry>,
@@ -94,7 +94,7 @@ export const trendingItem = (
   player: player(id),
   activityCount: count,
   ownership: {
-    availability: "available",
+    headline: "unowned",
     ownedLeagues: 0,
     checkedLeagues: 3,
     unavailableLeagues: 0,

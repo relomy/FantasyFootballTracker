@@ -8,13 +8,20 @@ import type { TrendingPlayer } from "@/types/dtos";
 
 export type MarketKind = "add" | "drop";
 
-function FreeIn({ item, meta }: { item: TrendingPlayer; meta: LeagueMetaMap }) {
-  const free = item.ownership?.availableIn ?? [];
-  if (free.length === 0) return null;
+/** Leagues where the player can be got; waiver leagues are tagged "W · {day}". */
+function AvailableIn({
+  item,
+  meta,
+}: {
+  item: TrendingPlayer;
+  meta: LeagueMetaMap;
+}) {
+  const available = item.ownership?.availableIn ?? [];
+  if (available.length === 0) return null;
   return (
     <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-      <span className="text-[11px] text-muted-foreground">Free in</span>
-      {free.map((l) => {
+      <span className="text-[11px] text-muted-foreground">Available in</span>
+      {available.map((l) => {
         const m = meta[leagueKey(l.provider, l.leagueId)];
         return m ? (
           <LeagueTag
@@ -22,6 +29,11 @@ function FreeIn({ item, meta }: { item: TrendingPlayer; meta: LeagueMetaMap }) {
             code={m.code}
             hue={m.hue}
             name={l.leagueName}
+            waivers={
+              l.state === "onWaivers"
+                ? { clearsAt: l.waiverClearsAt }
+                : undefined
+            }
           />
         ) : null;
       })}
@@ -29,7 +41,7 @@ function FreeIn({ item, meta }: { item: TrendingPlayer; meta: LeagueMetaMap }) {
   );
 }
 
-/** One trending player: rank, name, position, NFL team, free-in tags and the delta. */
+/** One trending player: rank, name, position, NFL team, Available in tags and the delta. */
 export function MarketRow({
   item,
   rank,
@@ -66,7 +78,7 @@ export function MarketRow({
             {player.nflTeam}
           </span>
         </div>
-        {isAdd && <FreeIn item={item} meta={meta} />}
+        {isAdd && <AvailableIn item={item} meta={meta} />}
       </div>
       <div
         className={`pt-0.5 text-right text-sm font-semibold tabular-nums ${isAdd ? "text-positive" : "text-negative"}`}

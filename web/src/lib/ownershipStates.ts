@@ -6,9 +6,11 @@ import type { PlayerOwnership, PlayerOwnershipEntry } from "@/types/dtos";
 export type LeagueState = {
   provider: string;
   leagueId: string;
-  state: "free" | "owned" | "mine" | "unknown";
+  state: "freeAgent" | "waivers" | "owned" | "mine" | "unknown" | "noSlot";
   team?: string;
   owner?: string;
+  /** When a waivers player clears (UTC), if the server knows. */
+  clearsAt?: string;
 };
 
 type Ref = { provider: string; leagueId: string };
@@ -37,14 +39,23 @@ function stateOf(
   const base = { provider: ref.provider, leagueId: ref.leagueId };
   // No verdict for a configured league is undeterminable, never "not owned" (docs/adr/0004).
   if (!entry) return { ...base, state: "unknown" };
-  const { state } = entry.leagueAvailability;
-  if (state !== "owned") return { ...base, state };
-  return {
-    ...base,
-    state: ownedByViewingAsTeam(entry, viewingAs) ? "mine" : "owned",
-    team: entry.teamName ?? undefined,
-    owner: entry.ownerName ?? undefined,
-  };
+  const verdict = entry.leagueAvailability;
+  switch (verdict.state) {
+    case "owned":
+      return {
+        ...base,
+        state: ownedByViewingAsTeam(entry, viewingAs) ? "mine" : "owned",
+        team: entry.teamName ?? undefined,
+        owner: entry.ownerName ?? undefined,
+      };
+    case "onWaivers":
+      return { ...base, state: "waivers", clearsAt: verdict.waiverClearsAt };
+    case "noRosterSlot":
+      return { ...base, state: "noSlot" };
+    case "freeAgent":
+    case "unknown":
+      return { ...base, state: verdict.state };
+  }
 }
 
 /** One state per requested league; every league is "unknown" until ownership loads. */
@@ -62,5 +73,6 @@ export function leagueStates(
   });
 }
 
-export const freeCount = (states: LeagueState[]): number =>
-  states.filter((s) => s.state === "free").length;
+/** Leagues where the player can be got: a free agent or on waivers. */
+export const availableCount = (states: LeagueState[]): number =>
+  states.filter((s) => s.state === "freeAgent" || s.state === "waivers").length;

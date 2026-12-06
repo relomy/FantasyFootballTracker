@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { LeagueDot } from "@/components/LeagueTag";
+import { WaiverTag } from "@/components/WaiverTag";
 import { leagueKey, type LeagueMetaMap } from "@/lib/leagueMeta";
 import { leaguePath } from "@/lib/leaguePrefs";
 import type { LeagueState } from "@/lib/ownershipStates";
@@ -8,7 +9,7 @@ import type { ConfiguredLeague } from "@/types/dtos";
 const PILL = "rounded-full px-2.5 py-0.5 text-xs font-medium";
 
 function Status({ league, s }: { league: ConfiguredLeague; s: LeagueState }) {
-  if (s.state === "free")
+  if (s.state === "freeAgent")
     return (
       <Link
         to={leaguePath(league)}
@@ -16,6 +17,19 @@ function Status({ league, s }: { league: ConfiguredLeague; s: LeagueState }) {
       >
         Free agent
       </Link>
+    );
+  if (s.state === "waivers")
+    return (
+      <Link
+        to={leaguePath(league)}
+        className={`${PILL} bg-attention/15 text-attention`}
+      >
+        <WaiverTag clearsAt={s.clearsAt} />
+      </Link>
+    );
+  if (s.state === "noSlot")
+    return (
+      <span className="text-xs text-muted-foreground">No roster slot</span>
     );
   if (s.state === "mine")
     return (

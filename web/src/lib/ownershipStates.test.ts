@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  freeCount,
+  availableCount,
   leagueStates,
   ownedByViewingAsTeam,
   type ViewingAsTeams,
@@ -11,7 +11,7 @@ import type {
   PlayerOwnershipEntry,
 } from "@/types/dtos";
 
-const FREE: LeagueAvailability = { state: "free" };
+const FREE: LeagueAvailability = { state: "freeAgent" };
 const OWNED: LeagueAvailability = { state: "owned" };
 
 const entry = (
@@ -56,7 +56,11 @@ describe("leagueStates", () => {
     expect(states.every((s) => s.state === "unknown")).toBe(true);
   });
 
-  it.each(["unavailableLeague", "incompleteRoster"] as const)(
+  it.each([
+    "unavailableLeague",
+    "incompleteRoster",
+    "waiverStatusUnavailable",
+  ] as const)(
     "is unknown when the server's verdict is unknown (%s)",
     (reason) => {
       const s = stateIn(
@@ -66,8 +70,38 @@ describe("leagueStates", () => {
     },
   );
 
-  it("is free when the server's verdict is free", () => {
-    expect(stateIn(entry("a")).state).toBe("free");
+  it("is a free agent when the server's verdict is freeAgent", () => {
+    expect(stateIn(entry("a")).state).toBe("freeAgent");
+  });
+
+  it("is on waivers, carrying the clear time, when the verdict is onWaivers", () => {
+    const s = stateIn(
+      entry("a", {
+        leagueAvailability: {
+          state: "onWaivers",
+          waiverClearsAt: "2026-12-07T08:00:00+00:00",
+        },
+      }),
+    );
+    expect(s).toMatchObject({
+      state: "waivers",
+      clearsAt: "2026-12-07T08:00:00+00:00",
+    });
+  });
+
+  it("is on waivers with no clear time when the server does not know it", () => {
+    const s = stateIn(
+      entry("a", { leagueAvailability: { state: "onWaivers" } }),
+    );
+    expect(s.state).toBe("waivers");
+    expect(s.clearsAt).toBeUndefined();
+  });
+
+  it("is no slot when the league's lineup does not use the position", () => {
+    const s = stateIn(
+      entry("a", { leagueAvailability: { state: "noRosterSlot" } }),
+    );
+    expect(s.state).toBe("noSlot");
   });
 
   it("is owned, naming the team, when the verdict is owned by a team not Viewing as", () => {
@@ -126,13 +160,18 @@ describe("ownedByViewingAsTeam", () => {
   });
 });
 
-describe("freeCount", () => {
-  it("counts only free leagues", () => {
+describe("availableCount", () => {
+  it("counts free agent and waiver leagues, never owned, unknown or no slot", () => {
     const states = leagueStates(
-      [ref("a"), ref("b"), ref("c")],
-      ownership([ownedBy("a", "t"), entry("b")]),
+      [ref("a"), ref("b"), ref("c"), ref("d"), ref("e")],
+      ownership([
+        ownedBy("a", "t"),
+        entry("b"),
+        entry("c", { leagueAvailability: { state: "onWaivers" } }),
+        entry("d", { leagueAvailability: { state: "noRosterSlot" } }),
+      ]),
       NONE,
     );
-    expect(freeCount(states)).toBe(1);
+    expect(availableCount(states)).toBe(2);
   });
 });
