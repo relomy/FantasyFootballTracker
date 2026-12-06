@@ -70,7 +70,7 @@ file sealed class FakePlayersCatalog(Dictionary<string, PlayerLite> seed) : IPla
     }
 }
 
-public class SleeperProviderTests
+public partial class SleeperProviderTests
 {
     private static (
         SleeperProvider sut,

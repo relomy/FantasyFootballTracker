@@ -13,11 +13,20 @@ public abstract record LeagueAvailability
     /// <summary>The player is on <paramref name="Team"/>'s roster.</summary>
     public sealed record Owned(TeamWithPlayersDto Team) : LeagueAvailability;
 
-    /// <summary>The roster is complete and the player is not on it.</summary>
-    public sealed record Free : LeagueAvailability;
+    /// <summary>The roster is complete, the player is not on it, and can be added right now.</summary>
+    public sealed record FreeAgent : LeagueAvailability;
+
+    /// <summary>
+    /// The roster is complete and the player is not on it, but can only be claimed until
+    /// <paramref name="ClearsAt"/> (GLOSSARY "Waiver clear time"), when known.
+    /// </summary>
+    public sealed record OnWaivers(DateTimeOffset? ClearsAt) : LeagueAvailability;
 
     /// <summary>The league's ownership cannot be determined, for <paramref name="Reason"/>.</summary>
     public sealed record Unknown(UnknownReason Reason) : LeagueAvailability;
+
+    /// <summary>The league's lineup does not use the player's position (GLOSSARY "No roster slot").</summary>
+    public sealed record NoRosterSlot : LeagueAvailability;
 
     public enum UnknownReason
     {
@@ -26,5 +35,8 @@ public abstract record LeagueAvailability
 
         /// <summary>The roster has an unmapped remainder (GLOSSARY "Incomplete roster").</summary>
         IncompleteRoster,
+
+        /// <summary>Free agent or On waivers could not be told (GLOSSARY "Waiver status unavailable").</summary>
+        WaiverStatusUnavailable,
     }
 }

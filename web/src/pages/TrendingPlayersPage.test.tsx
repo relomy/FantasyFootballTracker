@@ -19,6 +19,7 @@ import {
   makeTrendingPlayer,
   ownedIn,
   freeIn,
+  onWaiversIn,
 } from "@/test/marketFixtures";
 import type { Roster } from "@/types/dtos";
 
@@ -139,7 +140,7 @@ describe("TrendingPlayersPage rising", () => {
         player: makePlayer({ playerId: "a1", fullName: "Free Guy" }),
         activityCount: 4200,
         ownership: makeOwnership({
-          availability: "availableInSome",
+          headline: "ownedInSome",
           availableIn: [freeIn("L1", "Alpha League")],
           ownedIn: [ownedIn("L2", "Beta Bros")],
         }),
@@ -147,7 +148,7 @@ describe("TrendingPlayersPage rising", () => {
       makeTrendingPlayer({
         player: makePlayer({ playerId: "a2", fullName: "Taken Guy" }),
         ownership: makeOwnership({
-          availability: "owned",
+          headline: "owned",
           ownedIn: [ownedIn("L1", "Alpha League"), ownedIn("L2", "Beta Bros")],
         }),
       }),
@@ -165,6 +166,41 @@ describe("TrendingPlayersPage rising", () => {
     expect(within(worth).getByText("+4k")).toBeInTheDocument();
     expect(within(worth).getByText("AL")).toBeInTheDocument();
     expect(within(worth).queryByText("Taken Guy")).not.toBeInTheDocument();
+  });
+
+  it("labels each player's leagues Available in, marking waiver leagues W · day", () => {
+    vi.stubEnv("TZ", "America/Los_Angeles");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-05T18:00:00Z"));
+    try {
+      mockTrending({
+        data: makeData(
+          makeSection("add", [
+            makeTrendingPlayer({
+              player: makePlayer({ playerId: "w1", fullName: "Claim Carl" }),
+              ownership: makeOwnership({
+                availableIn: [
+                  freeIn("L1", "Alpha League"),
+                  onWaiversIn("L2", "Beta Bros", "2026-12-07T08:00:00Z"),
+                ],
+              }),
+            }),
+          ]),
+          noDrops(),
+        ),
+      });
+      renderPage();
+      const row = screen.getByText("Claim Carl").closest("li")!;
+      expect(within(row).getByText("Available in")).toBeVisible();
+      expect(within(row).queryByText("Free in")).not.toBeInTheDocument();
+      expect(within(row).getByText("W · Mon")).toBeVisible();
+      expect(
+        within(row).getByText("On waivers until Mon, Dec 7, 12:00 AM"),
+      ).toHaveClass("sr-only");
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+    }
   });
 
   it("keeps players with unknown ownership under On the move", () => {
@@ -374,7 +410,9 @@ describe("TrendingPlayersPage on the move", () => {
     });
     renderPage();
     expect(
-      screen.getByText(/could not confirm whether they are free or rostered/i),
+      screen.getByText(
+        /could not confirm whether they are available or rostered/i,
+      ),
     ).toBeInTheDocument();
   });
 });

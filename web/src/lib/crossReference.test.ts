@@ -3,7 +3,7 @@ import {
   DERIVED_NOTE,
   buildStatusLookup,
   droppedOnRoster,
-  freeInLabel,
+  availableInLabel,
   groupMovesByTeam,
   rosteredEverywhere,
   worthALook,
@@ -23,7 +23,7 @@ const player = (id: string): Player => ({
 });
 
 const own = (freeIn: string[], checked = 3): OwnershipSummary => ({
-  availability: freeIn.length === 0 ? "owned" : "availableInSome",
+  headline: freeIn.length === 0 ? "owned" : "ownedInSome",
   ownedLeagues: checked - freeIn.length,
   checkedLeagues: checked,
   unavailableLeagues: 0,
@@ -32,6 +32,7 @@ const own = (freeIn: string[], checked = 3): OwnershipSummary => ({
     provider: "sleeper",
     leagueId,
     leagueName: leagueId,
+    state: "freeAgent" as const,
   })),
   asOfUtc: null,
 });
@@ -74,13 +75,13 @@ describe("rosteredEverywhere", () => {
   });
 });
 
-describe("freeInLabel", () => {
-  it("reports free-in-N-of-M", () => {
-    expect(freeInLabel(own(["a", "b"], 3))).toBe("Free in 2 of 3");
-    expect(freeInLabel(own([], 3))).toBe("Free in 0 of 3");
+describe("availableInLabel", () => {
+  it("reports available-in-N-of-M", () => {
+    expect(availableInLabel(own(["a", "b"], 3))).toBe("Available in 2 of 3");
+    expect(availableInLabel(own([], 3))).toBe("Available in 0 of 3");
   });
   it("is null without ownership data", () => {
-    expect(freeInLabel(null)).toBeNull();
+    expect(availableInLabel(null)).toBeNull();
   });
 });
 

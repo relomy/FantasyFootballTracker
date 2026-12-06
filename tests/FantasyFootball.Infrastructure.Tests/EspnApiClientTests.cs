@@ -62,6 +62,53 @@ public sealed class EspnApiClientTests : IDisposable
         Assert.Empty(teams);
     }
 
+    // mSettings carries lineup slot counts at settings.rosterSettings.lineupSlotCounts, keyed by
+    // slot id (cwendt94/espn-api football/settings.py; see the wiki's roster slot evidence).
+    private const string SettingsWithSlots = """
+        { "settings": { "name": "Demo", "rosterSettings": { "lineupSlotCounts": { "0": 1, "17": 0, "20": 6 } } } }
+        """;
+
+    [Fact]
+    public async Task GetLeagueWebsiteAsync_Reads_Lineup_Slot_Counts_And_Keeps_Them_On_Disk()
+    {
+        _stub.AddJson($"{League}?view=mSettings&view=mTeam&view=mTeamOwners", SettingsWithSlots);
+
+        var fresh = await _client.GetLeagueWebsiteAsync(2025, "123", CancellationToken.None);
+        using var coldCache = new MemoryCache(new MemoryCacheOptions());
+        var fromDisk = await new EspnApiClient(
+            new FakeFactory(_http),
+            coldCache,
+            new FakePaths(_dataDir)
+        ).GetLeagueWebsiteAsync(2025, "123", CancellationToken.None);
+
+        var expected = new Dictionary<string, int>
+        {
+            ["0"] = 1,
+            ["17"] = 0,
+            ["20"] = 6,
+        };
+        Assert.Equal(expected, fresh?.Settings?.RosterSettings?.LineupSlotCounts);
+        Assert.Equal(expected, fromDisk?.Settings?.RosterSettings?.LineupSlotCounts);
+        Assert.Single(_stub.RequestedPaths, p => p.Contains("mSettings"));
+    }
+
+    [Fact]
+    public async Task GetLeagueWebsiteAsync_Refetches_A_Disk_Cache_Written_Without_Slot_Counts()
+    {
+        // A cache file from before lineup slots were kept would otherwise hide them for 7 days.
+        Directory.CreateDirectory(Path.Combine(_dataDir, "espn", "leagues"));
+        await File.WriteAllTextAsync(
+            Path.Combine(_dataDir, "espn", "leagues", "2025-123-website.json"),
+            $$"""{ "Season": 2025, "LeagueId": "123", "LeagueName": "Old", "FetchedAtUtc": "{{DateTimeOffset.UtcNow:O}}" }"""
+        );
+        _stub.AddJson($"{League}?view=mSettings&view=mTeam&view=mTeamOwners", SettingsWithSlots);
+
+        var site = await _client.GetLeagueWebsiteAsync(2025, "123", CancellationToken.None);
+
+        Assert.NotNull(site?.Settings?.RosterSettings?.LineupSlotCounts);
+        Assert.Equal("Demo", site.Settings.Name);
+    }
+
     private sealed class FakePaths(string dir) : IAppDataPathProvider
     {
         public string GetDataDirectory() => dir;

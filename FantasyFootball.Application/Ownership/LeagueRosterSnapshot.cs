@@ -10,7 +10,24 @@ namespace FantasyFootball.Application.Ownership;
 /// </summary>
 public interface ILeagueRosterSnapshots
 {
-    Task<LeagueRosterSnapshot> CaptureAsync(CancellationToken ct = default);
+    /// <summary>
+    /// Captures every configured league for <paramref name="players"/>, whose League availability
+    /// each league then reports through <see cref="LeagueRosterSnapshotLeague.AvailabilityOf"/>.
+    /// </summary>
+    Task<LeagueRosterSnapshot> CaptureAsync(
+        IReadOnlyCollection<PlayerPosition> players,
+        CancellationToken ct = default
+    );
+}
+
+/// <summary>
+/// A player whose League availability is asked for: the id, and the catalog position that
+/// No roster slot is judged on (<see cref="Unknown"/> when the catalog has none).
+/// </summary>
+public sealed record PlayerPosition(string PlayerId, string Position)
+{
+    /// <summary>The position of a player the catalog does not know; never No roster slot.</summary>
+    public const string Unknown = "UNK";
 }
 
 /// <summary>
@@ -19,86 +36,60 @@ public interface ILeagueRosterSnapshots
 public sealed record LeagueRosterSnapshot(IReadOnlyList<LeagueRosterSnapshotLeague> Leagues);
 
 /// <summary>
-/// The indexed roster data for one configured league. Its player index and completeness stay
-/// private: readers ask <see cref="AvailabilityOf"/> for the verdict instead of re-deriving it.
+/// The indexed roster data for one configured league, built once its waiver statuses are known.
+/// Its player index, completeness, lineup and waiver statuses stay private: readers ask
+/// <see cref="AvailabilityOf"/> for the verdict instead of re-deriving it.
 /// </summary>
 public sealed class LeagueRosterSnapshotLeague
 {
-    private readonly Dictionary<string, TeamWithPlayersDto> _owners = new(StringComparer.Ordinal);
-    private readonly bool _dataComplete;
-    private readonly bool _dataAvailable;
+    private static readonly IReadOnlyDictionary<string, WaiverStatus> NoWaiverStatuses =
+        new Dictionary<string, WaiverStatus>();
 
-    private LeagueRosterSnapshotLeague(
+    private readonly LeagueRoster _roster;
+    private readonly IReadOnlyDictionary<string, WaiverStatus> _waiverStatuses;
+
+    internal LeagueRosterSnapshotLeague(
         string provider,
         string leagueId,
         string leagueName,
-        IReadOnlyList<TeamWithPlayersDto> teams,
-        bool dataComplete,
-        bool dataAvailable
+        LeagueRoster roster,
+        IReadOnlyDictionary<string, WaiverStatus> waiverStatuses
     )
     {
         Provider = provider;
         LeagueId = leagueId;
         LeagueName = leagueName;
-        Teams = teams;
-        _dataComplete = dataComplete;
-        _dataAvailable = dataAvailable;
-        foreach (var team in teams)
-        {
-            foreach (var player in team.Players)
-                _owners.TryAdd(player.PlayerId, team);
-        }
+        _roster = roster;
+        _waiverStatuses = waiverStatuses;
     }
 
     public string Provider { get; }
     public string LeagueId { get; }
     public string LeagueName { get; }
-    public IReadOnlyList<TeamWithPlayersDto> Teams { get; }
-
-    /// <summary>A league whose rosters loaded; a non-zero unmapped remainder leaves it incomplete.</summary>
-    internal static LeagueRosterSnapshotLeague Loaded(
-        string provider,
-        string leagueId,
-        string leagueName,
-        RosterDto roster
-    ) =>
-        new(
-            provider,
-            leagueId,
-            leagueName,
-            roster.Teams,
-            dataComplete: roster.UnmappedRemainder == 0,
-            dataAvailable: true
-        );
+    public IReadOnlyList<TeamWithPlayersDto> Teams => _roster.Teams;
 
     /// <summary>A league whose roster fetch failed (docs/adr/0004).</summary>
     internal static LeagueRosterSnapshotLeague Unavailable(string provider, string leagueId) =>
-        new(
-            provider,
-            leagueId,
-            leagueId,
-            Array.Empty<TeamWithPlayersDto>(),
-            dataComplete: false, // unread: AvailabilityOf checks availability first
-            dataAvailable: false
-        );
+        new(provider, leagueId, leagueId, LeagueRoster.Unavailable, NoWaiverStatuses);
 
     /// <summary>
-    /// The player's League availability in this league, the one place that rule lives: a failed
-    /// fetch is Unknown (Unavailable league); a player on a team is Owned, even on an Incomplete
-    /// roster; otherwise a complete roster is Free and an incomplete one Unknown (Incomplete roster).
+    /// The player's League availability in this league, the one place that rule lives: the
+    /// roster's verdict (<see cref="LeagueRoster.VerdictOf"/>) when it settles one; otherwise the
+    /// waiver status lookup's Free agent or On waivers, and Unknown (Waiver status unavailable)
+    /// when it gave no answer.
     /// </summary>
-    public LeagueAvailability AvailabilityOf(string playerId)
-    {
-        if (!_dataAvailable)
-            return new LeagueAvailability.Unknown(
-                LeagueAvailability.UnknownReason.UnavailableLeague
-            );
-        if (_owners.TryGetValue(playerId, out var team))
-            return new LeagueAvailability.Owned(team);
-        if (_dataComplete)
-            return new LeagueAvailability.Free();
-        return new LeagueAvailability.Unknown(LeagueAvailability.UnknownReason.IncompleteRoster);
-    }
+    public LeagueAvailability AvailabilityOf(string playerId) =>
+        _roster.VerdictOf(playerId) ?? WaiverVerdict(playerId);
+
+    private LeagueAvailability WaiverVerdict(string playerId) =>
+        _waiverStatuses.GetValueOrDefault(playerId) switch
+        {
+            WaiverStatus.FreeAgent => new LeagueAvailability.FreeAgent(),
+            WaiverStatus.OnWaivers waivers => new LeagueAvailability.OnWaivers(waivers.ClearsAt),
+            _ => new LeagueAvailability.Unknown(
+                LeagueAvailability.UnknownReason.WaiverStatusUnavailable
+            ),
+        };
 }
 
 /// <summary>
@@ -106,13 +97,18 @@ public sealed class LeagueRosterSnapshotLeague
 /// </summary>
 public sealed class LeagueRosterSnapshots(
     IProviderResolver resolver,
-    IOptions<LeaguesOptions> leagues
+    IOptions<LeaguesOptions> leagues,
+    IWaiverStatusLookup waiverStatuses
 ) : ILeagueRosterSnapshots
 {
     private readonly IProviderResolver _resolver = resolver;
     private readonly LeaguesOptions _leagues = leagues.Value;
+    private readonly IWaiverStatusLookup _waiverStatuses = waiverStatuses;
 
-    public async Task<LeagueRosterSnapshot> CaptureAsync(CancellationToken ct = default)
+    public async Task<LeagueRosterSnapshot> CaptureAsync(
+        IReadOnlyCollection<PlayerPosition> players,
+        CancellationToken ct = default
+    )
     {
         var captures = new List<Task<LeagueRosterSnapshotLeague>>();
 
@@ -133,31 +129,32 @@ public sealed class LeagueRosterSnapshots(
                 continue;
 
             foreach (var leagueId in kvp.Value.Distinct(StringComparer.Ordinal))
-                captures.Add(CaptureLeagueAsync(provider, providerName, leagueId, ct));
+                captures.Add(CaptureLeagueAsync(provider, providerName, leagueId, players, ct));
         }
 
         return new LeagueRosterSnapshot(await Task.WhenAll(captures));
     }
 
-    private static async Task<LeagueRosterSnapshotLeague> CaptureLeagueAsync(
+    private async Task<LeagueRosterSnapshotLeague> CaptureLeagueAsync(
         IFantasyProvider provider,
         string providerName,
         string leagueId,
+        IReadOnlyCollection<PlayerPosition> players,
         CancellationToken ct
     )
     {
+        LeagueRoster roster;
+        string leagueName;
         try
         {
             var rosterTask = provider.GetRostersAsync(leagueId, ct);
-            var nameTask = ResolveLeagueNameAsync(provider, leagueId, ct);
-            await Task.WhenAll(rosterTask, nameTask);
+            var leagueTask = ResolveLeagueAsync(provider, leagueId, ct);
+            await Task.WhenAll(rosterTask, leagueTask);
+            // After the roster and league reads, so providers answer from what those loaded.
+            var lineup = await ResolveLineupAsync(provider, leagueId, ct);
 
-            return LeagueRosterSnapshotLeague.Loaded(
-                providerName,
-                leagueId,
-                nameTask.Result,
-                rosterTask.Result
-            );
+            roster = LeagueRoster.Loaded(rosterTask.Result, lineup, players);
+            leagueName = leagueTask.Result?.Name ?? leagueId;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -165,9 +162,35 @@ public sealed class LeagueRosterSnapshots(
             // the single place that failure becomes "unavailable" for every ownership reader.
             return LeagueRosterSnapshotLeague.Unavailable(providerName, leagueId);
         }
+
+        var statuses = await LookUpWaiverStatusesAsync(providerName, leagueId, roster, ct);
+        return new LeagueRosterSnapshotLeague(providerName, leagueId, leagueName, roster, statuses);
     }
 
-    private static async Task<string> ResolveLeagueNameAsync(
+    // A failed lookup records no statuses, so its players read Unknown (Waiver status
+    // unavailable) and the endpoint still answers (docs/adr/0004 amendment).
+    private async Task<IReadOnlyDictionary<string, WaiverStatus>> LookUpWaiverStatusesAsync(
+        string providerName,
+        string leagueId,
+        LeagueRoster roster,
+        CancellationToken ct
+    )
+    {
+        var absent = roster.AbsentPlayers();
+        if (absent.Count == 0)
+            return new Dictionary<string, WaiverStatus>();
+        try
+        {
+            return await _waiverStatuses.GetAsync(providerName, leagueId, absent, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return new Dictionary<string, WaiverStatus>();
+        }
+    }
+
+    // The league name is optional: a failure keeps the roster usable.
+    private static async Task<LeagueDto?> ResolveLeagueAsync(
         IFantasyProvider provider,
         string leagueId,
         CancellationToken ct
@@ -175,12 +198,28 @@ public sealed class LeagueRosterSnapshots(
     {
         try
         {
-            var league = await provider.GetLeagueAsync(leagueId, ct);
-            return league?.Name ?? leagueId;
+            return await provider.GetLeagueAsync(leagueId, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return leagueId;
+            return null;
+        }
+    }
+
+    // The lineup is optional too: a failure leaves it unknown, which never yields No roster slot.
+    private static async Task<IReadOnlySet<string>?> ResolveLineupAsync(
+        IFantasyProvider provider,
+        string leagueId,
+        CancellationToken ct
+    )
+    {
+        try
+        {
+            return await provider.GetLineupPositionsAsync(leagueId, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return null;
         }
     }
 }

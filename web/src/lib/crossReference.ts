@@ -9,26 +9,29 @@ import type {
 export const DERIVED_NOTE =
   "Derived from trending and waiver activity, not an official status.";
 
-const isFreeSomewhere = (t: TrendingPlayer): boolean =>
+const isAvailableSomewhere = (t: TrendingPlayer): boolean =>
   (t.ownership?.availableIn.length ?? 0) > 0;
 
-/** Trending adds that are free in at least one league (or in one given league). */
+/**
+ * Trending adds available (a free agent or on waivers) in at least one league, or in one given
+ * league, in trending order. Leagues with no roster slot for the player never list them.
+ */
 export function worthALook(
   adds: TrendingPlayer[],
   opts: { leagueId?: string; limit?: number } = {},
 ): TrendingPlayer[] {
-  const free = adds.filter((t) =>
+  const available = adds.filter((t) =>
     opts.leagueId
       ? t.ownership?.availableIn.some((a) => a.leagueId === opts.leagueId)
-      : isFreeSomewhere(t),
+      : isAvailableSomewhere(t),
   );
-  return opts.limit === undefined ? free : free.slice(0, opts.limit);
+  return opts.limit === undefined ? available : available.slice(0, opts.limit);
 }
 
 /** Trending adds known to be rostered in every league that was checked. */
 export const rosteredEverywhere = (adds: TrendingPlayer[]): TrendingPlayer[] =>
   adds.filter(
-    (t) => t.ownership?.availability === "owned" && !isFreeSomewhere(t),
+    (t) => t.ownership?.headline === "owned" && !isAvailableSomewhere(t),
   );
 
 export type AddsSplit = {
@@ -43,8 +46,8 @@ const rosteredIn = (t: TrendingPlayer, leagueId?: string): boolean =>
     : rosteredEverywhere([t]).length > 0;
 
 /**
- * Partition trending adds for the Market: free (in one league, or any), rostered
- * (in that league, or in every checked league) and the rest: not known to be free
+ * Partition trending adds for the Market: available (in one league, or any), rostered
+ * (in that league, or in every checked league) and the rest: not known to be available
  * or rostered (missing, unavailable or partial ownership), kept visible as "on the move".
  */
 export function splitAdds(
@@ -60,9 +63,9 @@ export function splitAdds(
   };
 }
 
-export function freeInLabel(o: OwnershipSummary | null): string | null {
+export function availableInLabel(o: OwnershipSummary | null): string | null {
   if (!o) return null;
-  return `Free in ${o.availableIn.length} of ${o.checkedLeagues}`;
+  return `Available in ${o.availableIn.length} of ${o.checkedLeagues}`;
 }
 
 /** Trending drops that are on the given roster. */

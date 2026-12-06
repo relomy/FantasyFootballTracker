@@ -67,11 +67,17 @@ export type WaiverEntry = {
   bidAmount?: number | null;
 };
 
-// The server's League availability verdict for one league (GLOSSARY.md). `reason` comes only with unknown.
+// The server's League availability verdict for one league (GLOSSARY.md). `reason` comes only with
+// unknown; `waiverClearsAt` (UTC) only with onWaivers, and only when the clear time is known.
+export type UnknownReason =
+  "unavailableLeague" | "incompleteRoster" | "waiverStatusUnavailable";
+
 export type LeagueAvailability =
   | { state: "owned" }
-  | { state: "free" }
-  | { state: "unknown"; reason: "unavailableLeague" | "incompleteRoster" };
+  | { state: "freeAgent" }
+  | { state: "onWaivers"; waiverClearsAt?: string }
+  | { state: "unknown"; reason: UnknownReason }
+  | { state: "noRosterSlot" };
 
 export type PlayerOwnershipEntry = {
   provider: string;
@@ -107,13 +113,13 @@ export type PlayerDetail = {
   yearsExperience?: number | null;
 };
 
-// Compact cross-league availability, scanned across all configured leagues.
-// Distinct from full ownership detail (league/team/owner) at GET /api/players/{id}/ownership.
-export type OwnershipAvailability =
-  | "available" // owned in 0 configured leagues
-  | "availableInSome" // owned in fewer than all
+// Whether a player is rostered across the configured leagues (GLOSSARY.md "Ownership headline").
+// It never says whether the player can be added; each league's availableIn entry does.
+export type OwnershipHeadline =
+  | "unowned" // owned in 0 checked leagues
+  | "ownedInSome" // owned in fewer than all
   | "owned" // owned in every configured league checked
-  | "unknown"; // ownership data unavailable
+  | "unknown"; // no league could be checked
 
 export type LeagueRef = {
   provider: string;
@@ -125,13 +131,17 @@ export type OwnedLeagueRef = LeagueRef & {
   teamName: string | null;
 };
 
+// A league where the player can be got: a free agent, or on waivers until waiverClearsAt (UTC).
+export type AvailableLeagueRef = LeagueRef &
+  ({ state: "freeAgent" } | { state: "onWaivers"; waiverClearsAt?: string });
+
 export type OwnershipSummary = {
-  availability: OwnershipAvailability;
+  headline: OwnershipHeadline;
   ownedLeagues: number;
-  checkedLeagues: number;
+  checkedLeagues: number; // leagues with an answer; Unknown and No roster slot leagues excluded
   unavailableLeagues: number;
-  ownedIn: OwnedLeagueRef[]; // leagues where rostered (with team) — powers the Owned tooltip
-  availableIn: LeagueRef[]; // leagues where free — powers the Available-in-some tooltip
+  ownedIn: OwnedLeagueRef[]; // leagues where rostered (with team)
+  availableIn: AvailableLeagueRef[]; // leagues where a free agent or on waivers
   asOfUtc: string | null; // ownership freshness, separate from trending freshness
 };
 

@@ -1,4 +1,5 @@
 import type {
+  AvailableLeagueRef,
   OwnershipSummary,
   PlayerDetail,
   TrendingPlayer,
@@ -6,14 +7,32 @@ import type {
   TrendingSection,
 } from "@/types/dtos";
 
-export const freeIn = (leagueId: string, leagueName: string) => ({
+const leagueRef = (leagueId: string, leagueName: string) => ({
   provider: "sleeper",
   leagueId,
   leagueName,
 });
 
+export const freeIn = (
+  leagueId: string,
+  leagueName: string,
+): AvailableLeagueRef => ({
+  ...leagueRef(leagueId, leagueName),
+  state: "freeAgent",
+});
+
+export const onWaiversIn = (
+  leagueId: string,
+  leagueName: string,
+  waiverClearsAt?: string,
+): AvailableLeagueRef => ({
+  ...leagueRef(leagueId, leagueName),
+  state: "onWaivers",
+  waiverClearsAt,
+});
+
 export const ownedIn = (leagueId: string, leagueName: string) => ({
-  ...freeIn(leagueId, leagueName),
+  ...leagueRef(leagueId, leagueName),
   teamName: null,
 });
 
@@ -28,7 +47,7 @@ export const makePlayer = (o: Partial<PlayerDetail> = {}): PlayerDetail => ({
 export const makeOwnership = (
   o: Partial<OwnershipSummary> = {},
 ): OwnershipSummary => ({
-  availability: "available",
+  headline: "unowned",
   ownedLeagues: 0,
   checkedLeagues: 2,
   unavailableLeagues: 0,

@@ -50,6 +50,7 @@ public class OwnershipIdentityApiTests
         builder.Services.AddSingleton<IProviderResolver>(new FakeResolver());
         builder.Services.AddSingleton<IPlayersCatalog>(new FakeCatalog());
         builder.Services.AddTransient<ILeagueRosterSnapshots, LeagueRosterSnapshots>();
+        builder.Services.AddSingleton<IWaiverStatusLookup, FreeAgentWaiverStatusLookup>();
         builder.Services.AddTransient<IPlayerOwnershipService, PlayerOwnershipService>();
 
         var app = builder.Build();
@@ -110,6 +111,11 @@ public class OwnershipIdentityApiTests
             Task.FromResult<LeagueDto?>(
                 new LeagueDto(leagueId, "Test League", 2025, "sleeper", "nfl")
             );
+
+        public Task<IReadOnlySet<string>?> GetLineupPositionsAsync(
+            string leagueId,
+            CancellationToken ct = default
+        ) => Task.FromResult<IReadOnlySet<string>?>(null);
 
         public Task<RosterDto> GetRostersAsync(string leagueId, CancellationToken ct = default) =>
             Task.FromResult(

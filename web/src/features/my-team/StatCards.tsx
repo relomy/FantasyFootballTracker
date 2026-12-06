@@ -25,7 +25,7 @@ export function StatCards({
     },
     {
       label: "Targets",
-      sub: "trending and free",
+      sub: "trending and available",
       value: targets,
       tone: "text-positive",
     },

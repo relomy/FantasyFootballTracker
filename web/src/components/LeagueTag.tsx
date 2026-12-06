@@ -1,4 +1,5 @@
 import { hueColor } from "@/lib/leagueMeta";
+import { WaiverTag } from "./WaiverTag";
 
 /** Small coloured dot identifying a league; decorative, always paired with text. */
 export function LeagueDot({ hue }: { hue: number }) {
@@ -11,15 +12,20 @@ export function LeagueDot({ hue }: { hue: number }) {
   );
 }
 
-/** League abbreviation with its dot; `name` adds the full league name as a tooltip. */
+/**
+ * League abbreviation with its dot; `name` adds the full league name as a tooltip. `waivers`
+ * marks an On waivers league with "W · {day}"; omit it for a free agent league.
+ */
 export function LeagueTag({
   code,
   hue,
   name,
+  waivers,
 }: {
   code: string;
   hue: number;
   name?: string;
+  waivers?: { clearsAt?: string };
 }) {
   return (
     <span
@@ -28,6 +34,9 @@ export function LeagueTag({
     >
       <LeagueDot hue={hue} />
       {code}
+      {waivers && (
+        <WaiverTag clearsAt={waivers.clearsAt} className="text-attention" />
+      )}
     </span>
   );
 }

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { assert, beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
@@ -132,8 +132,12 @@ describe("LeaguePage (My team)", () => {
     expect(card("Targets")).toHaveTextContent("0");
   });
 
-  it("counts every free target even when the list is limited", async () => {
-    const free = { availableIn: [{ provider: "sleeper", leagueId: "L1" }] };
+  it("counts every available target even when the list is limited", async () => {
+    const free = {
+      availableIn: [
+        { provider: "sleeper", leagueId: "L1", state: "freeAgent" },
+      ],
+    };
     const adds = [1, 2, 3, 4, 5, 6, 7].map((n) => ({
       player: player(`f${n}`, `Free Agent ${n}`, "WR"),
       activityCount: n,
@@ -147,6 +151,54 @@ describe("LeaguePage (My team)", () => {
     ).toHaveTextContent("7");
     const worth = screen.getByRole("region", { name: "Worth a look" });
     expect(within(worth).getAllByRole("listitem").length).toBe(5);
+  });
+
+  it("keeps waiver targets in Worth a look, in trending order, labelled W · day", async () => {
+    vi.stubEnv("TZ", "America/Los_Angeles");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-05T18:00:00Z"));
+    try {
+      const inL1 = (state: object) => ({
+        availableIn: [{ provider: "sleeper", leagueId: "L1", ...state }],
+      });
+      setup(
+        two(),
+        [],
+        [
+          {
+            player: player("w1", "Waiver Wes", "WR"),
+            activityCount: 9,
+            ownership: inL1({
+              state: "onWaivers",
+              waiverClearsAt: "2026-12-07T08:00:00Z",
+            }),
+          },
+          {
+            player: player("f1", "Free Fran", "WR"),
+            activityCount: 8,
+            ownership: inL1({ state: "freeAgent" }),
+          },
+        ],
+      );
+      await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
+      const worth = screen.getByRole("region", { name: "Worth a look" });
+      const rows = within(worth).getAllByRole("listitem");
+      expect(rows.map((r) => within(r).getByRole("link").textContent)).toEqual([
+        "Waiver Wes",
+        "Free Fran",
+      ]);
+      const [waiverRow, freeRow] = rows;
+      assert.isDefined(waiverRow, "Worth a look needs a waiver row");
+      assert.isDefined(freeRow, "Worth a look needs a free agent row");
+      expect(within(waiverRow).getByText("W · Mon")).toBeVisible();
+      expect(
+        within(waiverRow).getByText("On waivers until Mon, Dec 7, 12:00 AM"),
+      ).toHaveClass("sr-only");
+      expect(within(freeRow).queryByText(/On waivers/)).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+    }
   });
 
   it("shows only notable statuses as pills and keeps Active as plain text", async () => {
@@ -228,7 +280,11 @@ describe("LeaguePage injury badges", () => {
   });
 
   it("badges injured trending targets under Worth a look", async () => {
-    const free = { availableIn: [{ provider: "sleeper", leagueId: "L1" }] };
+    const free = {
+      availableIn: [
+        { provider: "sleeper", leagueId: "L1", state: "freeAgent" },
+      ],
+    };
     setup(
       injured(),
       [],

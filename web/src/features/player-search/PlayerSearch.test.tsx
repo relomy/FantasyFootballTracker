@@ -16,13 +16,20 @@ import {
 vi.mock("@/lib/apiClient");
 const mocked = vi.mocked(api);
 
+const ref = (leagueId: string) => ({
+  provider: leagueId === "L3" ? "yahoo" : "sleeper",
+  leagueId,
+  leagueName: leagueId,
+});
 const freeIn = (...ids: string[]) =>
-  ids.map((leagueId) => ({
-    provider: leagueId === "L3" ? "yahoo" : "sleeper",
-    leagueId,
-    leagueName: leagueId,
-    teamName: null,
-  }));
+  ids.map((leagueId) => ({ ...ref(leagueId), state: "freeAgent" as const }));
+const onWaiversIn = (leagueId: string, waiverClearsAt?: string) => ({
+  ...ref(leagueId),
+  state: "onWaivers" as const,
+  waiverClearsAt,
+});
+const rosteredIn = (...ids: string[]) =>
+  ids.map((leagueId) => ({ ...ref(leagueId), teamName: null }));
 
 beforeEach(() => {
   localStorage.clear();
@@ -40,7 +47,7 @@ beforeEach(() => {
 
 /** Dropped players d1 (on t-mine) and d2 (on t-other), both rostered in L1. */
 function dropsOnL1(entryOwnedByMe = false) {
-  const ownedIn = freeIn("L1");
+  const ownedIn = rosteredIn("L1");
   mocked.getTrendingPlayers.mockResolvedValue(
     trending(
       [],
@@ -72,12 +79,12 @@ async function beingDropped() {
 }
 
 describe("Players: empty state", () => {
-  it("lists trending players who are free in your leagues under Worth a look", async () => {
+  it("lists trending players available in your leagues under Worth a look", async () => {
     mocked.getTrendingPlayers.mockResolvedValue(
       trending(
         [
           trendingItem("a1", 4200, { availableIn: freeIn("L1", "L2") }),
-          trendingItem("a2", 900, { availability: "owned" }),
+          trendingItem("a2", 900, { headline: "owned" }),
         ],
         [],
       ),
@@ -88,7 +95,51 @@ describe("Players: empty state", () => {
     )!;
     expect(await within(section).findByText("Player a1")).toBeInTheDocument();
     expect(within(section).queryByText("Player a2")).not.toBeInTheDocument();
-    expect(within(section).getByText("Free in 2 of 3")).toBeInTheDocument();
+    expect(
+      within(section).getByText("Available in 2 of 3"),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps waiver targets in Worth a look, in trending order, labelled W · day", async () => {
+    vi.stubEnv("TZ", "America/Los_Angeles");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-05T18:00:00Z"));
+    try {
+      mocked.getTrendingPlayers.mockResolvedValue(
+        trending(
+          [
+            trendingItem("a1", 4200, {
+              availableIn: [onWaiversIn("L1", "2026-12-07T08:00:00Z")],
+            }),
+            trendingItem("a2", 900, { availableIn: freeIn("L2") }),
+          ],
+          [],
+        ),
+      );
+      renderPlayers();
+      const section = (await screen.findByText("Worth a look")).closest(
+        "section",
+      )!;
+      const names = await within(section).findAllByText(/^Player a/);
+      expect(names.map((n) => n.textContent)).toEqual([
+        "Player a1",
+        "Player a2",
+      ]);
+      const [waiverName, freeName] = names;
+      assert.isDefined(waiverName, "Worth a look needs a waiver row");
+      assert.isDefined(freeName, "Worth a look needs a free agent row");
+      const waiverRow = waiverName.closest("li")!;
+      expect(within(waiverRow).getByText("W · Mon")).toBeVisible();
+      expect(
+        within(waiverRow).getByText("On waivers until Mon, Dec 7, 12:00 AM"),
+      ).toHaveClass("sr-only");
+      expect(
+        within(freeName.closest("li")!).getByText("Free agent"),
+      ).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+    }
   });
 
   it("lists only dropped players on the roster team marked owned-by-me", async () => {
@@ -104,7 +155,7 @@ describe("Players: empty state", () => {
 
   it("uses the Viewing as team pick to find your dropped players", async () => {
     localStorage.setItem("fft-viewing-as:sleeper:L1", "t-mine");
-    const ownedIn = freeIn("L1");
+    const ownedIn = rosteredIn("L1");
     mocked.getTrendingPlayers.mockResolvedValue(
       trending(
         [],
@@ -130,7 +181,7 @@ describe("Players: empty state", () => {
 
   it("does not claim 'none' when nobody is identified as me", async () => {
     mocked.getTrendingPlayers.mockResolvedValue(
-      trending([], [trendingItem("d2", 2000, { ownedIn: freeIn("L1") })]),
+      trending([], [trendingItem("d2", 2000, { ownedIn: rosteredIn("L1") })]),
     );
     mocked.getOwnership.mockImplementation(async (id) =>
       ownership(id, { L1: owned("Other Team") }),
@@ -144,7 +195,7 @@ describe("Players: empty state", () => {
   it("says none are being dropped when a team is picked but nothing matches", async () => {
     localStorage.setItem("fft-viewing-as:sleeper:L1", "t-mine");
     mocked.getTrendingPlayers.mockResolvedValue(
-      trending([], [trendingItem("d2", 2000, { ownedIn: freeIn("L1") })]),
+      trending([], [trendingItem("d2", 2000, { ownedIn: rosteredIn("L1") })]),
     );
     mocked.getOwnership.mockImplementation(async (id) =>
       ownership(id, { L1: { ...owned("Other"), teamId: "t-other" } }),
@@ -158,7 +209,7 @@ describe("Players: empty state", () => {
 
   it("says it can't tell when ownership requests fail", async () => {
     mocked.getTrendingPlayers.mockResolvedValue(
-      trending([], [trendingItem("d2", 2000, { ownedIn: freeIn("L1") })]),
+      trending([], [trendingItem("d2", 2000, { ownedIn: rosteredIn("L1") })]),
     );
     mocked.getOwnership.mockRejectedValue(new Error("boom"));
     renderPlayers();
@@ -253,12 +304,12 @@ describe("Players: results", () => {
     mineInL3();
   });
 
-  it("shows free, rostered-by-team and mine per league", async () => {
+  it("shows free agent, rostered-by-team and mine per league", async () => {
     renderPlayers();
     await userEvent.type(screen.getByRole("searchbox"), "jay");
     const row = (await screen.findByText("Jaylen Waddle")).closest("li")!;
     expect(await within(row).findByText("Gridiron Gang")).toBeInTheDocument();
-    expect(within(row).getByText("Free")).toBeInTheDocument();
+    expect(within(row).getByText("Free agent")).toBeInTheDocument();
     expect(within(row).getByText("You")).toBeInTheDocument();
   });
 
@@ -296,7 +347,7 @@ describe("Players: no results", () => {
 });
 
 describe("Players: detail", () => {
-  it("shows enrichment and where the player is free across your leagues", async () => {
+  it("shows enrichment and where the player is available across your leagues", async () => {
     mocked.getPlayer.mockResolvedValue(
       player("p1", {
         injuryStatus: "Q", // the API sends the code; the page spells it out
@@ -314,9 +365,28 @@ describe("Players: detail", () => {
     expect(screen.getByText("9")).toBeInTheDocument();
     expect(screen.getByText("24")).toBeInTheDocument();
     expect(screen.getByText("Rookie")).toBeInTheDocument();
-    expect(await screen.findByText(/free in 1 of 3/i)).toBeInTheDocument();
+    expect(await screen.findByText(/available in 1 of 3/i)).toBeInTheDocument();
     expect(await screen.findByText("On your roster")).toBeInTheDocument();
     expect(screen.getByText("Gridiron Gang")).toBeInTheDocument();
+  });
+});
+
+describe("Players: detail per-league status", () => {
+  it("shows waivers and no roster slot, leaving no-slot leagues out of the count", async () => {
+    mocked.getOwnership.mockResolvedValue(
+      ownership("k1", {
+        L1: { leagueAvailability: { state: "onWaivers" } },
+        L2: { leagueAvailability: { state: "noRosterSlot" } },
+      }),
+    );
+    renderPlayers("/player?playerId=k1");
+    expect(await screen.findByText("No roster slot")).toBeInTheDocument();
+    expect(screen.getByText("W")).toBeInTheDocument();
+    expect(screen.getByText("On waivers, clear time unknown")).toHaveClass(
+      "sr-only",
+    );
+    expect(screen.getByText("Free agent")).toBeInTheDocument();
+    expect(screen.getByText(/available in 2 of 2/i)).toBeInTheDocument();
   });
 });
 
