@@ -107,7 +107,9 @@ complex. A block that fell to complexity 1 still counts as present. Any other mi
 new-block limit, so a rename alongside an unrelated removal in the same file is not caught. It
 also fails when either build fails or reports no S1541 warning at all. `ComplexityFloorCanaryTests`
 builds a method of complexity 21 under the repo's analyzer settings and fails unless the floor
-build rejects it.
+build rejects it. `RatchetCanaryTests` runs the built ratchet on a temp repo where a commit grows
+a method under `FantasyFootball.Api/`, and fails unless the ratchet does, so a diff or source-root
+filter that matches nothing cannot pass silently.
 
 To verify enforcement after changing this policy, temporarily introduce a nullable dereference and
 a caught-exception `throw exception;` in each project category. Each build must fail with CS8602
