@@ -14,7 +14,23 @@ at 390px and 1440px in light and dark, and exits non-zero on any failure. It is 
 `npm run verify`; run both before merging. Details and fixture rules: `docs/TESTING.md#browser-checks`.
 Extend `web/e2e/` when the change adds UI, and break the new behaviour once to see its spec fail.
 
-## Screenshots
+## Screenshots in the PR (required for UI PRs)
+
+A UI PR's body has a `## Screenshots` section. The repo is private and GitHub's API cannot upload
+attachments, so images live on the orphan branch `pr-screenshots` under `pr-<number>/`, and the
+body embeds `![caption](https://github.com/<owner>/<repo>/blob/pr-screenshots/pr-<n>/<file>.png?raw=true)`.
+The feature branch and main get no PNGs. Synthetic mock data only, never real data.
+
+After opening the PR: `cd web && npm run pr:screens -- <pr-number> [/extra/route ...] --edit`.
+It captures My team, Market, Players and Player detail at 390px and 1440px, light and dark, plus
+the same four views of each extra route; pushes them through a temporary worktree (your checkout
+never switches; an existing `pr-screenshots` branch is reused, a rejected push is fetched,
+rebased and retried, never forced); and replaces the body's Screenshots section with `gh pr edit`.
+Without `--edit` it prints the Markdown; `--dry-run` captures and pushes nothing. `gh` needs
+unsandboxed access. Pass routes for the screens the PR changes, for example `/player?playerId=m-202`.
+Re-run it after changing the UI. Look at the images before handing off.
+
+## Screenshots, local
 
 Mock data, one command: `cd web && npm run capture:ui -- --mock`.
 

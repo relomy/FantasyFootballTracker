@@ -8,18 +8,18 @@
 // Real data: API on :5231 and `npm run dev` running. `--mock`: starts a mock-data dev server itself
 // (port 5175, BASE_URL ignored), so no API or credentials are needed.
 // Once per machine: `npx playwright install chromium`.
-import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { startMockServer } from "./mock-server.mjs";
 
 const webDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const useMock = process.argv.includes("--mock");
 const MOCK_PORT = 5175;
-const BASE = useMock
-  ? `http://localhost:${MOCK_PORT}`
-  : (process.env.BASE_URL ?? "http://localhost:5173");
+const mockServer = useMock ? await startMockServer(MOCK_PORT) : null;
+const BASE =
+  mockServer?.base ?? process.env.BASE_URL ?? "http://localhost:5173";
 const OUT =
   process.env.OUT_DIR ??
   path.join(webDir, "ui-captures", new Date().toISOString().slice(0, 10));
@@ -29,31 +29,6 @@ const VIEWPORTS = {
   desktop: { width: 1440, height: 900 },
   mobile: { width: 390, height: 844 },
 };
-
-/** Starts `vite --mode mock` on MOCK_PORT and resolves once it answers. */
-async function startMockServer() {
-  const viteBin = path.join(webDir, "node_modules", "vite", "bin", "vite.js");
-  const server = spawn(
-    process.execPath,
-    [viteBin, "--mode", "mock", "--port", String(MOCK_PORT), "--strictPort"],
-    { cwd: webDir, stdio: "inherit" },
-  );
-  let exited = false;
-  server.on("exit", () => {
-    exited = true;
-  });
-  for (let i = 0; i < 100; i += 1) {
-    if (exited) throw new Error("the mock dev server exited before it was up");
-    const up = await fetch(BASE).then(
-      (r) => r.ok,
-      () => false,
-    );
-    if (up) return server;
-    await new Promise((resolve) => setTimeout(resolve, 300));
-  }
-  server.kill();
-  throw new Error(`the mock dev server did not answer at ${BASE}`);
-}
 
 async function settle(page) {
   await page.waitForLoadState("networkidle");
@@ -69,7 +44,6 @@ async function getApiJson(route) {
   return res.json();
 }
 
-const mockServer = useMock ? await startMockServer() : null;
 const failures = [];
 const log = [];
 let browser;
@@ -206,7 +180,7 @@ try {
   console.error(`FAIL setup: ${e instanceof Error ? e.message : String(e)}`);
 } finally {
   await browser?.close();
-  mockServer?.kill();
+  mockServer?.stop();
 }
 
 console.log(`Saved ${log.length} screenshots to ${OUT}`);

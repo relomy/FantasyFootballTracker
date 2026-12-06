@@ -36,6 +36,13 @@ Before merging a UI PR, also run `npm run e2e` in `web/`: Playwright specs again
 credentials or backend. It is not part of `npm run verify` (no CI job; it needs Chromium). See
 `docs/TESTING.md#browser-checks`.
 
+### PR screenshots
+
+A UI PR's body must have a `## Screenshots` section. After the PR exists, run
+`npm run pr:screens -- <pr-number> --edit` in `web/`; it captures mock-data views and publishes
+them to the `pr-screenshots` branch (`gh` needs unsandboxed access). Details in the `run-ui`
+skill.
+
 ### UI screenshots
 
 To run the web UI and capture screenshots, use the `run-ui` skill: `.agents/skills/run-ui/SKILL.md`.

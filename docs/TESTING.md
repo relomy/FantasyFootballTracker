@@ -36,6 +36,10 @@ refuses to start with a non-empty `VITE_API_BASE`. Fixture rules:
 Watch a new or changed spec fail: break the behaviour it covers, run it, then restore. A spec that
 cannot fail checks nothing.
 
+`npm run pr:screens -- <pr-number>` publishes mock-data screenshots for a UI PR's body (the
+`run-ui` skill has the convention). Its git logic is tested by `web/scripts/pr-screens.test.mjs`,
+against temporary repos.
+
 `npm run capture:ui` takes screenshots (see the `run-ui` skill); `-- --mock` runs it against a
 mock-data server it starts itself. A step that fails prints `FAIL` and the run exits 1.
 

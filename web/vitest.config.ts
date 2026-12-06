@@ -34,6 +34,13 @@ export default defineConfig({
       },
       {
         test: {
+          name: "scripts",
+          include: ["scripts/*.test.mjs"],
+          environment: "node",
+        },
+      },
+      {
+        test: {
           name: "lint-rules",
           include: ["lint-rules/*.test.js"],
           environment: "node",
