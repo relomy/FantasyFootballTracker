@@ -44,8 +44,9 @@ Adopt option 1.
   HTTP errors, may still propagate unwrapped; every non-cancellation exception means "unavailable".
 - Cancellation (`OperationCanceledException`) is never converted. It propagates unchanged. The one
   carve-out: a cancellation the caller did not request (an HttpClient timeout) is a failure, not
-  cancellation. The Sleeper reader converts it to a `TimeoutException`, keeping the original as
-  the inner exception; the caller's own cancellation still propagates unchanged. This
+  cancellation. The shared `ReadTimeout` helper, used by the Sleeper and ESPN schedule readers,
+  converts it to a `TimeoutException`, keeping the original as the inner exception; the caller's
+  own cancellation still propagates unchanged. This
   holds for every provider catch-all, including the ones that degrade other failures to a fallback
   (league name, waivers, league website cache, ESPN player-name fallback); an architecture test
   enforces it.
@@ -136,6 +137,16 @@ every ownership reader works from that verdict instead of the snapshot's flags (
   transactions under.
 - The game-started signal asks Sleeper's schedule feed about the players ESPN leaves unknown. A
   failed or unusable schedule read is unknown for those players and never throws.
+- Sleeper's feed keeps a game `pre_game` after kickoff, so a kickoff guard wraps it (#199), with
+  or without ESPN enabled: a player it reads NotStarted becomes Started when ESPN's public pro-team
+  schedule (`proTeamSchedules_wl`, one outbound call kept an hour through its own HTTP client: no
+  credentials, a 5 second timeout, no retries, no circuit breaker) gives their team a scheduled
+  (not to-be-decided) kickoff this week that has passed. A kickoff still to come, a time to be
+  decided, a team ESPN does not list (a bye included) or a failed read (kept 10 seconds) leaves
+  the answer as read, never Free agent by it. Teams are joined across providers by code, ESPN's
+  "Wsh" folded to Sleeper's WAS. A failed read, a timeout included (the 5 second policy timeout
+  and an unrequested cancellation alike), is caught under the cancellation rule above; the
+  caller's own cancellation propagates and is not remembered.
 
 Preserved:
 
