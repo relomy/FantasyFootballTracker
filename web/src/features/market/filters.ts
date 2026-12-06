@@ -18,7 +18,7 @@ export function applyFilter(
 }
 
 export const positionsOf = (items: TrendingPlayer[]): string[] =>
-  [...new Set(items.map(({ player }) => player.position))].sort();
+  [...new Set(items.map(({ player }) => player.position))].toSorted();
 
 export function lookbackLabel(hours: number): string {
   return hours === 168 ? "7 days" : `${hours} hours`;

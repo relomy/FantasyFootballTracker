@@ -3,6 +3,9 @@ import { render, screen } from "@testing-library/react";
 import { parentOrThrow } from "@/test/dom";
 import { InjuryBadge } from "./InjuryBadge";
 
+const tone = (label: string) =>
+  parentOrThrow(screen.getByText(`Injury: ${label}`)).className;
+
 // Labels for every code are pinned by lib/injury.test.ts against the shared fixture.
 describe("InjuryBadge", () => {
   it("renders nothing for a healthy player", () => {
@@ -35,8 +38,6 @@ describe("InjuryBadge", () => {
         <InjuryBadge status="IR" />
       </>,
     );
-    const tone = (label: string) =>
-      parentOrThrow(screen.getByText(`Injury: ${label}`)).className;
     expect(tone("Questionable")).toBe(tone("Doubtful"));
     expect(tone("Out")).toBe(tone("Injured reserve"));
     expect(tone("Questionable")).not.toBe(tone("Out"));

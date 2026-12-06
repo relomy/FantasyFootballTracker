@@ -23,14 +23,16 @@ const ref = (leagueId: string) => ({
   leagueName: leagueId,
 });
 const freeIn = (...ids: string[]) =>
-  ids.map((leagueId) => ({ ...ref(leagueId), state: "freeAgent" as const }));
+  ids.map((leagueId) =>
+    Object.assign(ref(leagueId), { state: "freeAgent" as const }),
+  );
 const onWaiversIn = (leagueId: string, waiverClearsAt?: string) => ({
   ...ref(leagueId),
   state: "onWaivers" as const,
   waiverClearsAt,
 });
 const rosteredIn = (...ids: string[]) =>
-  ids.map((leagueId) => ({ ...ref(leagueId), teamName: null }));
+  ids.map((leagueId) => Object.assign(ref(leagueId), { teamName: null }));
 
 beforeEach(() => {
   localStorage.clear();
@@ -335,6 +337,9 @@ describe("Players: deep link", () => {
     await waitFor(() =>
       expect(localStorage.getItem("fft:recentPlayers")).toContain("s9"),
     );
+    // The open list updates too, not just storage (#158 moved this off setState in an effect).
+    const recent = closestOrThrow(await screen.findByText("Recent"), "section");
+    expect(within(recent).getByText("Linked Larry")).toBeInTheDocument();
   });
 });
 
@@ -391,6 +396,11 @@ describe("Players: detail per-league status", () => {
   });
 });
 
+const resultRow = async () =>
+  closestOrThrow(await screen.findByText("Jaylen Waddle"), "li");
+const detail = async () =>
+  closestOrThrow(await screen.findByText("In your leagues"), "section");
+
 // The "You" chip names the Viewing-as team, not the entry's own ownedByMe flag.
 describe("Players: 'You' follows Viewing as", () => {
   beforeEach(() => {
@@ -407,11 +417,6 @@ describe("Players: 'You' follows Viewing as", () => {
       roster(leagueId, ["t-mine", "t-other"], "t-mine"),
     );
   });
-
-  const resultRow = async () =>
-    closestOrThrow(await screen.findByText("Jaylen Waddle"), "li");
-  const detail = async () =>
-    closestOrThrow(await screen.findByText("In your leagues"), "section");
 
   it("moves the You chip in results and detail when Viewing as switches team", async () => {
     localStorage.setItem("fft-viewing-as:sleeper:L1", "t-mine");
@@ -446,16 +451,15 @@ describe("Players: 'You' follows Viewing as", () => {
   });
 });
 
-describe("Players: injury badges", () => {
-  const hurt = (id: string, injuryStatus: string) =>
-    player(id, { injuryStatus });
-  const badges = (el: HTMLElement) =>
-    within(el)
-      .queryAllByText(/^Injury: /)
-      .map((b) => b.textContent);
-  const rowOf = async (name: string) =>
-    closestOrThrow(await screen.findByText(name), "li");
+const hurt = (id: string, injuryStatus: string) => player(id, { injuryStatus });
+const badges = (el: HTMLElement) =>
+  within(el)
+    .queryAllByText(/^Injury: /)
+    .map((b) => b.textContent);
+const rowOf = async (name: string) =>
+  closestOrThrow(await screen.findByText(name), "li");
 
+describe("Players: injury badges", () => {
   it("badges injured search results and leaves healthy ones bare", async () => {
     mocked.suggestPlayers.mockResolvedValue([hurt("s1", "Q"), player("s2")]);
     renderPlayers();

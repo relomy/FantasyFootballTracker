@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "prettier": "ts-standard/prettier.json",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
@@ -56,8 +57,9 @@
     "oxlint-tsgolint": "7.0.2008",
     "playwright": "^1.64.1",
     "postcss": "^8.5.6",
-    "prettier": "^3.9.6",
+    "prettier": "3.10.0",
     "tailwindcss": "^4.1.14",
+    "ts-standard": "github:relomy/ts-standard#v0.5.0",
     "typescript": "7.0.2",
     "vite": "^7.1.7",
     "vitest": "^4.1.12"
