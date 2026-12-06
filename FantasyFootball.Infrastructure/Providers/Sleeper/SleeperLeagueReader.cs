@@ -1,3 +1,4 @@
+using FantasyFootball.Infrastructure.Caching;
 using Microsoft.Extensions.Logging;
 
 namespace FantasyFootball.Infrastructure.Providers.Sleeper;
@@ -101,6 +102,16 @@ public sealed class SleeperLeagueReader(
     internal Task<SleeperState?> GetStateAsync(CancellationToken ct) =>
         cache.State.GetOrLoadAsync("nfl", () => api.GetNflStateAsync(ct), SleeperCache.StateFor);
 
+    /// <summary>
+    /// The regular season's current week; null outside the regular season or when the state names no
+    /// week or season, so there is no week to judge by.
+    /// </summary>
+    internal async Task<SleeperSeasonWeek?> GetRegularSeasonWeekAsync(CancellationToken ct) =>
+        await GetStateAsync(ct).ConfigureAwait(false)
+            is { season_type: "regular", week: int week, season: { } season }
+            ? new SleeperSeasonWeek(season, week)
+            : null;
+
     /// <summary>One round's transactions; null when Sleeper answers 404.</summary>
     internal Task<IReadOnlyList<SleeperTransaction>?> GetTransactionsAsync(
         string resolvedLeagueId,
@@ -125,27 +136,17 @@ public sealed class SleeperLeagueReader(
     ) =>
         cache.Schedules.GetOrLoadAsync(
             season,
-            () => LoadScheduleAsync(season, ct),
+            () =>
+                ReadTimeout.AsFailureAsync(
+                    () => api.GetScheduleAsync(season, ct),
+                    $"the {season} schedule",
+                    ct
+                ),
             cache.ScheduleLifetime,
             SleeperCache.ScheduleFailureFor,
-            _ => !ct.IsCancellationRequested
+            ReadTimeout.Remember(ct)
         );
-
-    // HttpClient reports a timeout as a cancellation nobody asked for. It becomes a TimeoutException
-    // here, so callers that treat a failed read as unknown (and let cancellation through) see it as a
-    // failure; the caller's own cancellation passes through untouched.
-    private async Task<IReadOnlyList<SleeperScheduleGame>> LoadScheduleAsync(
-        string season,
-        CancellationToken ct
-    )
-    {
-        try
-        {
-            return await api.GetScheduleAsync(season, ct);
-        }
-        catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
-        {
-            throw new TimeoutException($"Reading the {season} schedule timed out.", ex);
-        }
-    }
 }
+
+/// <summary>A week of a Sleeper season: the season as Sleeper spells it (a year).</summary>
+internal readonly record struct SleeperSeasonWeek(string Season, int Week);

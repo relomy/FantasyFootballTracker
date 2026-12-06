@@ -81,7 +81,8 @@ internal sealed class SleeperFixture : IDisposable
             NullLogger<SleeperScheduleGameStartedSignal>.Instance
         ));
 
-    private SleeperWaiverStatusLookup LookupWith(Func<TeamCatalog, IGameStartedSignal> games)
+    /// <summary>A lookup whose game lock comes from the signal <paramref name="games"/> builds over the catalog.</summary>
+    public SleeperWaiverStatusLookup LookupWith(Func<TeamCatalog, IGameStartedSignal> games)
     {
         var catalog = new TeamCatalog(Teams);
         return new(

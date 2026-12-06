@@ -39,6 +39,12 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
     public IReadOnlyList<EspnTeamRoster>? EspnRosters { get; set; }
 
     /// <summary>
+    /// ESPN's public pro-team schedule as the stubbed "espn-schedule" client serves it, so the
+    /// Sleeper kickoff guard runs for real with or without ESPN enabled. Null answers 404.
+    /// </summary>
+    public EspnScheduleStub EspnSchedule { get; init; } = new();
+
+    /// <summary>
     /// Registers ESPN as production does (Providers:Espn:Enabled), so its waiver status lookup and
     /// game-started signal run for real over the stubbed "espn" HTTP client. Off by default.
     /// </summary>
@@ -152,6 +158,12 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
             services
                 .AddHttpClient("espn")
                 .ConfigurePrimaryHttpMessageHandler(() => new EspnPoolHandler(this));
+
+            // The kickoff guard's own client never leaves the process either.
+            services
+                .AddHttpClient(EspnProTeamScheduleReader.ClientName)
+                .ConfigurePrimaryHttpMessageHandler(() => EspnSchedule)
+                .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
         });
     }
 
