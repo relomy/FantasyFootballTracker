@@ -142,10 +142,7 @@ if (espnEnabled)
 }
 
 // --- Providers (registered after their prerequisites) ---
-// Sleeper provider (if you have a concrete type)
-builder.Services.AddTransient<IFantasyProvider, SleeperProvider>();
-builder.Services.AddTransient<SleeperProvider>();
-builder.Services.AddTransient<ITrendingSignalSource, SleeperTrendingSignalSource>();
+builder.Services.AddSleeperProvider();
 builder.Services.AddSingleton<ITrendingClock, SystemTrendingClock>();
 
 // Cached Sleeper trending signal (holds the in-memory cache).
@@ -159,11 +156,9 @@ builder.Services.AddSingleton<TrendingPlayersService>(sp => new TrendingPlayersS
 // Cross-league roster snapshot, shared by both ownership readers.
 builder.Services.AddTransient<ILeagueRosterSnapshots, LeagueRosterSnapshots>();
 
-// Each provider's waiver status lookup (ESPN's when enabled); others keep the Free agent answer.
+// Each provider's waiver status lookup (Sleeper's, and ESPN's when enabled).
 builder.Services.AddTransient<IWaiverStatusLookup, WaiverStatusLookupByProvider>();
-
-// "Has this player's NFL game started": ESPN's player pool when enabled, else Unknown.
-builder.Services.TryAddTransient<IGameStartedSignal, NoGameStartedSignal>();
+builder.Services.AddGameStartedSignal();
 builder.Services.AddSingleton<ITrendingPlayersService>(
     sp => new OwnershipEnrichingTrendingPlayersService(
         sp.GetRequiredService<TrendingPlayersService>(),

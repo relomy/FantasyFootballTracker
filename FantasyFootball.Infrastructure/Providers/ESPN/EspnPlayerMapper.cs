@@ -64,6 +64,8 @@ public sealed class EspnPlayerMapper(
             { "pos", reference.Position ?? "UNK" },
             { "team", reference.ProTeam ?? "FA" },
         };
+        // The mapping and drift counters measure roster mapping only; a bulk lookup counts nothing.
+        var metrics = new MappingMetrics(mode == EspnMappingMode.Roster, tags);
         // Each mapping's own line: Information on roster reads, Debug on bulk lookups.
         var level = mode == EspnMappingMode.Roster ? LogLevel.Information : LogLevel.Debug;
 
@@ -77,7 +79,7 @@ public sealed class EspnPlayerMapper(
             var dto = await resolver.ResolveByInternalId(internalId!, ct).ConfigureAwait(false);
             if (dto is not null)
             {
-                CrosswalkHitCounter.Add(1, tags);
+                metrics.Add(CrosswalkHitCounter);
                 logger.Log(
                     level,
                     "[CROSSWALK] mapped ESPN({EspnId}) '{Name}' -> internal '{InternalId}' "
@@ -90,7 +92,7 @@ public sealed class EspnPlayerMapper(
                     dto.Position,
                     dto.NflTeam
                 );
-                RecordDrift(reference, dto);
+                RecordDrift(reference, dto, metrics);
                 return new EspnMapping(dto, EspnMappingOutcome.CrosswalkHit);
             }
 
@@ -107,16 +109,16 @@ public sealed class EspnPlayerMapper(
         else
         {
             // Genuine crosswalk miss: no entry existed for this ESPN id.
-            CrosswalkMissCounter.Add(1, tags);
+            metrics.Add(CrosswalkMissCounter);
         }
 
-        return await FallbackAsync(reference, tags, mode, level, ct).ConfigureAwait(false);
+        return await FallbackAsync(reference, metrics, mode, level, ct).ConfigureAwait(false);
     }
 
     // Normalized drift signal between the ESPN reference and the Sleeper snapshot. DST≡DEF and
     // canonicalized team codes are collapsed first, so defenses and code aliases (e.g. WSH/WAS) no
     // longer register as false mismatches. Detection only (ADR-0002).
-    private void RecordDrift(EspnPlayerRef reference, PlayerDto dto)
+    private void RecordDrift(EspnPlayerRef reference, PlayerDto dto, MappingMetrics metrics)
     {
         var drift = EspnCrosswalkDrift.Classify(
             reference.Position,
@@ -133,7 +135,7 @@ public sealed class EspnPlayerMapper(
             { "team", reference.ProTeam ?? "FA" },
             { "source", DriftSourcePlaceholder },
         };
-        (drift == DriftKind.Hard ? DriftHardCounter : DriftSoftCounter).Add(1, driftTags);
+        metrics.Add(drift == DriftKind.Hard ? DriftHardCounter : DriftSoftCounter, driftTags);
 
         logger.LogDebug(
             "[CROSSWALK] {Drift} drift for ESPN({EspnId}) '{Name}': "
@@ -151,7 +153,7 @@ public sealed class EspnPlayerMapper(
     // 4)/5) The name fallback. A lookup never learns what it finds.
     private async Task<EspnMapping> FallbackAsync(
         EspnPlayerRef reference,
-        TagList tags,
+        MappingMetrics metrics,
         EspnMappingMode mode,
         LogLevel level,
         CancellationToken ct
@@ -160,7 +162,7 @@ public sealed class EspnPlayerMapper(
         // No name to match on -> unmapped ("couldn't try", distinct from "tried and missed").
         if (string.IsNullOrWhiteSpace(reference.Name))
         {
-            UnmappedCounter.Add(1, tags);
+            metrics.Add(UnmappedCounter);
             return new EspnMapping(null, EspnMappingOutcome.Unmapped);
         }
 
@@ -175,7 +177,7 @@ public sealed class EspnPlayerMapper(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // A failed fallback attempt is still a fallback miss; log the exception.
-            FallbackMissCounter.Add(1, tags);
+            metrics.Add(FallbackMissCounter);
             logger.LogWarning(
                 ex,
                 "fallback resolver failed for '{Name}' (ESPN id {EspnId})",
@@ -187,7 +189,7 @@ public sealed class EspnPlayerMapper(
 
         if (match is null)
         {
-            FallbackMissCounter.Add(1, tags);
+            metrics.Add(FallbackMissCounter);
             logger.Log(
                 level,
                 "no match for ESPN({EspnId}) '{Name}' [{Pos}/{Team}]",
@@ -199,7 +201,7 @@ public sealed class EspnPlayerMapper(
             return new EspnMapping(null, EspnMappingOutcome.FallbackMiss);
         }
 
-        FallbackHitCounter.Add(1, tags);
+        metrics.Add(FallbackHitCounter);
         logger.Log(
             level,
             "fallback matched ESPN({EspnId}) '{Name}' -> internal '{InternalId}' [{Pos}/{Team}] ({Confidence})",
@@ -211,7 +213,7 @@ public sealed class EspnPlayerMapper(
             match.Confidence
         );
 
-        var learned = mode == EspnMappingMode.Roster && Learn(reference, match, tags);
+        var learned = mode == EspnMappingMode.Roster && Learn(reference, match, metrics.Tags);
         return new EspnMapping(match.Player, EspnMappingOutcome.FallbackHit, learned);
     }
 
@@ -243,5 +245,17 @@ public sealed class EspnPlayerMapper(
             playerId
         );
         return true;
+    }
+
+    // Counts a measurement only when enabled: roster mapping counts, a bulk lookup does not.
+    private readonly record struct MappingMetrics(bool Enabled, TagList Tags)
+    {
+        public void Add(Counter<long> counter) => Add(counter, Tags);
+
+        public void Add(Counter<long> counter, TagList tags)
+        {
+            if (Enabled)
+                counter.Add(1, tags);
+        }
     }
 }

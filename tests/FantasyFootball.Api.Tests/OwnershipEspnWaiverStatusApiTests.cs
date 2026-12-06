@@ -243,7 +243,7 @@ public sealed class OwnershipEspnWaiverStatusApiTests
     }
 
     [Fact]
-    public async Task Without_espn_the_game_started_signal_is_unknown()
+    public async Task Without_espn_or_a_schedule_the_game_started_signal_is_unknown()
     {
         await using var factory = new ApiTestFactory();
 
@@ -252,7 +252,8 @@ public sealed class OwnershipEspnWaiverStatusApiTests
             .HasStartedAsync(["p2"]);
 
         Assert.Equal(GameStart.Unknown, started["p2"]);
-        Assert.Empty(factory.Services.GetServices<IProviderWaiverStatusLookup>());
+        var lookup = Assert.Single(factory.Services.GetServices<IProviderWaiverStatusLookup>());
+        Assert.Equal("sleeper", lookup.Provider);
     }
 
     private static EspnPoolPlayer Locked(long id)

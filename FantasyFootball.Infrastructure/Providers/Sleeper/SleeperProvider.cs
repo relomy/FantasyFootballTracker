@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Errors;
@@ -11,109 +10,38 @@ namespace FantasyFootball.Infrastructure.Providers.Sleeper;
 public sealed class SleeperProvider : IFantasyProvider
 {
     private readonly SleeperApiClient _api;
+    private readonly SleeperLeagueReader _leagues;
     private readonly IPlayersCatalog _catalog;
     private readonly ILogger<SleeperProvider> _logger;
 
+    // Configured ids resolve forward to their current-season successor through the reader, which
+    // also keeps each league payload (name, lineup) and transaction round in the process-wide
+    // SleeperCache, keyed by the resolved id so a rollover never serves last season's lineup.
     public SleeperProvider(
         SleeperApiClient api,
+        SleeperLeagueReader leagues,
         IPlayersCatalog catalog,
         ILogger<SleeperProvider> log
     )
     {
         _api = api;
+        _leagues = leagues;
         _catalog = catalog;
-        _logger = log; // discard for now
-    }
-
-    // Sleeper issues a NEW league id every season (the old one stays frozen at last season's
-    // final rosters). Configured ids are resolved forward to the current-season successor so the
-    // tracker never reports stale ownership. Results are cached briefly; failures fall back to the
-    // configured id.
-    private static readonly TimeSpan RolloverTtl = TimeSpan.FromHours(1);
-    private const int MaxRolloverHops = 5;
-    private readonly ConcurrentDictionary<string, (string Id, DateTimeOffset Expires)> _rollover =
-        new(StringComparer.Ordinal);
-
-    private async Task<string> ResolveCurrentLeagueIdAsync(string leagueId, CancellationToken ct)
-    {
-        if (_rollover.TryGetValue(leagueId, out var hit) && hit.Expires > DateTimeOffset.UtcNow)
-            return hit.Id;
-
-        var resolved = leagueId;
-        try
-        {
-            var state = await _api.GetNflStateAsync(ct);
-            if (int.TryParse(state?.league_season, out var currentSeason))
-            {
-                for (var hop = 0; hop < MaxRolloverHops; hop++)
-                {
-                    var league = await _api.GetLeagueAsync(resolved, ct);
-                    if (league is null || league.season >= currentSeason)
-                        break;
-
-                    var next = await FindSuccessorAsync(resolved, currentSeason, ct);
-                    if (next is null)
-                        break;
-                    _logger.LogInformation(
-                        "Sleeper league {From} ({Season}) rolled over to {To}.",
-                        resolved,
-                        league.season,
-                        next
-                    );
-                    resolved = next;
-                }
-            }
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _logger.LogWarning(
-                ex,
-                "Sleeper rollover lookup failed for league {LeagueId}.",
-                leagueId
-            );
-            return leagueId; // not cached: retry next call
-        }
-
-        _rollover[leagueId] = (resolved, DateTimeOffset.UtcNow + RolloverTtl);
-        return resolved;
-    }
-
-    // The successor is the league whose previous_league_id is this one. Sleeper has no "next"
-    // pointer, so look through the current-season leagues of this league's members.
-    private async Task<string?> FindSuccessorAsync(
-        string leagueId,
-        int currentSeason,
-        CancellationToken ct
-    )
-    {
-        var users = await _api.GetUsersAsync(leagueId, ct);
-        foreach (var user in users)
-        {
-            var leagues = await _api.GetUserLeaguesAsync(user.user_id, currentSeason, ct);
-            var match = leagues.FirstOrDefault(l => l.previous_league_id == leagueId);
-            if (match is not null)
-                return match.league_id;
-        }
-        return null;
+        _logger = log;
     }
 
     public async Task<LeagueDto?> GetLeagueAsync(string leagueId, CancellationToken ct = default)
     {
-        var configuredId = leagueId;
-        leagueId = await ResolveCurrentLeagueIdAsync(leagueId, ct);
-        var league = await _api.GetLeagueAsync(leagueId, ct);
+        var resolved = await _leagues.ResolveCurrentLeagueIdAsync(leagueId, ct);
+        var league = await _leagues.GetLeagueAsync(resolved, ct);
         if (league is null)
         {
-            _logger.LogInformation("League {LeagueId} not found in Sleeper.", leagueId);
+            _logger.LogInformation("League {LeagueId} not found in Sleeper.", resolved);
             return null; // let API layer return 404 ProblemDetails
         }
 
-        _lineups[configuredId] = (
-            DecodeLineup(league.roster_positions),
-            DateTimeOffset.UtcNow + RolloverTtl
-        );
         return new LeagueDto(
-            configuredId,
+            leagueId,
             league.name,
             league.season,
             Platform: "sleeper",
@@ -121,28 +49,15 @@ public sealed class SleeperProvider : IFantasyProvider
         );
     }
 
-    // The lineup decoded from each league payload GetLeagueAsync fetched, keyed by configured id,
-    // so the ownership path (which reads the league name first) costs no extra request.
-    private readonly ConcurrentDictionary<
-        string,
-        (IReadOnlySet<string>? Lineup, DateTimeOffset Expires)
-    > _lineups = new(StringComparer.Ordinal);
-
     public async Task<IReadOnlySet<string>?> GetLineupPositionsAsync(
         string leagueId,
         CancellationToken ct = default
     )
     {
-        if (CachedLineup(leagueId) is { } hit)
-            return hit.Lineup;
-        await GetLeagueAsync(leagueId, ct);
-        return CachedLineup(leagueId)?.Lineup;
+        var resolved = await _leagues.ResolveCurrentLeagueIdAsync(leagueId, ct);
+        var league = await _leagues.GetLeagueAsync(resolved, ct);
+        return DecodeLineup(league?.roster_positions);
     }
-
-    private (IReadOnlySet<string>? Lineup, DateTimeOffset Expires)? CachedLineup(string leagueId) =>
-        _lineups.TryGetValue(leagueId, out var hit) && hit.Expires > DateTimeOffset.UtcNow
-            ? hit
-            : null;
 
     private static IReadOnlySet<string>? DecodeLineup(List<string>? rosterPositions) =>
         rosterPositions is null
@@ -175,7 +90,7 @@ public sealed class SleeperProvider : IFantasyProvider
     public async Task<RosterDto> GetRostersAsync(string leagueId, CancellationToken ct = default)
     {
         var configuredId = leagueId;
-        leagueId = await ResolveCurrentLeagueIdAsync(leagueId, ct);
+        leagueId = await _leagues.ResolveCurrentLeagueIdAsync(leagueId, ct);
         var (users, rosters, snapshot) = await TaskHelpers.WhenAll(
             _api.GetUsersAsync(leagueId, ct),
             _api.GetRostersAsync(leagueId, ct),
@@ -241,7 +156,7 @@ public sealed class SleeperProvider : IFantasyProvider
         CancellationToken ct = default
     )
     {
-        leagueId = await ResolveCurrentLeagueIdAsync(leagueId, ct);
+        leagueId = await _leagues.ResolveCurrentLeagueIdAsync(leagueId, ct);
         var weeksToFetch = await ResolveWeeksToFetch(week, ct);
 
         // Fetch in parallel
@@ -251,7 +166,7 @@ public sealed class SleeperProvider : IFantasyProvider
 
         // keep (week, task) pairs so we can preserve newest->oldest reliably
         var txnPairs = weeksToFetch
-            .Select(w => (week: w, task: _api.GetTransactionsAsync(leagueId, w, ct)))
+            .Select(w => (week: w, task: _leagues.GetTransactionsAsync(leagueId, w, ct)))
             .ToArray();
 
         await Task.WhenAll(
@@ -298,8 +213,8 @@ public sealed class SleeperProvider : IFantasyProvider
         }
 
         // Current week -> last 3 weeks (down to 0)
-        var state = await _api.GetNflStateAsync(ct);
-        var weekNow = state?.week ?? 1;
+        var state = await _leagues.GetStateAsync(ct);
+        var weekNow = SleeperRounds.Current(state);
 
         var weeksToFetch = new List<int>(3);
         for (int w = weekNow; w >= 0 && weeksToFetch.Count < 3; w--)

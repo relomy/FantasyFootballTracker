@@ -131,6 +131,17 @@ public sealed class SleeperApiClient
     internal async Task<SleeperState?> GetNflStateAsync(CancellationToken ct) =>
         await _http.GetFromJsonAsync<SleeperState>("v1/state/nfl", JsonOpts, ct);
 
+    /// <summary>The season's regular-season games (undocumented <c>GET /schedule/nfl/regular/{season}</c>).</summary>
+    internal async Task<IReadOnlyList<SleeperScheduleGame>> GetScheduleAsync(
+        string season,
+        CancellationToken ct
+    ) =>
+        await _http.GetFromJsonAsync<List<SleeperScheduleGame>>(
+            $"schedule/nfl/regular/{Uri.EscapeDataString(season)}",
+            _jsonOptions,
+            ct
+        ) ?? [];
+
     internal async Task<IReadOnlyList<SleeperTransaction>?> GetTransactionsAsync(
         string leagueId,
         int? week,

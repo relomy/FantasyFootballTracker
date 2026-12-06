@@ -35,3 +35,42 @@ public sealed class NoGameStartedSignal : IGameStartedSignal
                 .ToDictionary(id => id, _ => GameStart.Unknown)
         );
 }
+
+/// <summary>
+/// Asks <paramref name="primary"/> first and <paramref name="fallback"/> only about the players the
+/// primary left Unknown; a player neither can tell stays Unknown.
+/// </summary>
+public sealed class FallbackGameStartedSignal(
+    IGameStartedSignal primary,
+    IGameStartedSignal fallback
+) : IGameStartedSignal
+{
+    public async Task<IReadOnlyDictionary<string, GameStart>> HasStartedAsync(
+        IReadOnlyCollection<string> playerIds,
+        CancellationToken ct = default
+    )
+    {
+        var first = await primary.HasStartedAsync(playerIds, ct).ConfigureAwait(false);
+        var answers = playerIds
+            .Distinct(StringComparer.Ordinal)
+            .ToDictionary(
+                id => id,
+                id => first.GetValueOrDefault(id, GameStart.Unknown),
+                StringComparer.Ordinal
+            );
+        var undecided = answers
+            .Where(a => a.Value == GameStart.Unknown)
+            .Select(a => a.Key)
+            .ToList();
+        if (undecided.Count == 0)
+            return answers;
+        foreach (
+            var (id, start) in await fallback.HasStartedAsync(undecided, ct).ConfigureAwait(false)
+        )
+        {
+            if (answers.ContainsKey(id))
+                answers[id] = start;
+        }
+        return answers;
+    }
+}

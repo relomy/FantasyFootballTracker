@@ -76,7 +76,7 @@ public partial class SleeperProviderTests
         SleeperProvider sut,
         StubHttpMessageHandler stub,
         HttpClient http
-    ) BuildProviderWithStub(Dictionary<string, string> routes)
+    ) BuildProviderWithStub(Dictionary<string, string> routes, TimeProvider? clock = null)
     {
         var handler = new StubHttpMessageHandler();
         foreach (var kvp in routes)
@@ -122,7 +122,12 @@ public partial class SleeperProviderTests
             }
         );
 
-        var sut = new SleeperProvider(api, catalog, NullLogger<SleeperProvider>.Instance);
+        var leagues = new SleeperLeagueReader(
+            api,
+            new SleeperCache(clock ?? TimeProvider.System),
+            NullLogger<SleeperLeagueReader>.Instance
+        );
+        var sut = new SleeperProvider(api, leagues, catalog, NullLogger<SleeperProvider>.Instance);
         return (sut, handler, http);
     }
 

@@ -28,6 +28,9 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
     public FakeSleeperProvider SleeperProvider { get; } = new();
     public FakeTrendingPlayersService TrendingService { get; } = new();
 
+    /// <summary>The stubbed Sleeper API the real Sleeper waiver status lookup reads.</summary>
+    public SleeperApiStub SleeperApi { get; } = new(MinimalPlayersJson());
+
     /// <summary>
     /// ESPN team rosters served through the real <see cref="EspnProvider"/> and player mapper, so
     /// ESPN ids map through the catalog crosswalk. Null keeps "espn" unresolvable, as
@@ -120,17 +123,13 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
             services.RemoveAll<ITrendingPlayersService>();
             services.AddSingleton<ITrendingPlayersService>(TrendingService);
 
-            // Replace the named Sleeper HttpClient with a stub that returns a tiny players payload.
+            // Replace the named Sleeper HttpClient with a stub: a tiny players payload, and the
+            // state, leagues, transactions and schedule the Sleeper waiver status lookup reads.
             services.RemoveAll<IHttpClientFactory>();
             services
                 .AddHttpClient("Sleeper")
-                .ConfigurePrimaryHttpMessageHandler(() =>
-                    new StaticJsonHandler(
-                        path: "/v1/players/nfl",
-                        status: HttpStatusCode.OK,
-                        json: MinimalPlayersJson()
-                    )
-                );
+                .ConfigurePrimaryHttpMessageHandler(() => SleeperApi)
+                .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
 
             // 2) Optional: seed on-disk files to avoid any I/O surprises (catalog will happily load from disk).
             var payloadPath = Path.Combine(sleeperOpts.Directory, sleeperOpts.FileName);
@@ -410,50 +409,6 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
                         Encoding.UTF8,
                         "application/json"
                     ),
-                }
-            );
-        }
-    }
-
-    private sealed class StaticJsonHandler : HttpMessageHandler
-    {
-        private readonly string _path;
-        private readonly HttpStatusCode _status;
-        private readonly string _json;
-
-        public StaticJsonHandler(string path, HttpStatusCode status, string json)
-        {
-            _path = path;
-            _status = status;
-            _json = json;
-        }
-
-        protected override Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request,
-            CancellationToken cancellationToken
-        )
-        {
-            if (
-                request.RequestUri is not null
-                && request.RequestUri.AbsolutePath.EndsWith(
-                    _path,
-                    StringComparison.OrdinalIgnoreCase
-                )
-            )
-            {
-                return Task.FromResult(
-                    new HttpResponseMessage(_status)
-                    {
-                        Content = new StringContent(_json, Encoding.UTF8, "application/json"),
-                    }
-                );
-            }
-
-            // default 404 for anything else
-            return Task.FromResult(
-                new HttpResponseMessage(HttpStatusCode.NotFound)
-                {
-                    Content = new StringContent("{}", Encoding.UTF8, "application/json"),
                 }
             );
         }
