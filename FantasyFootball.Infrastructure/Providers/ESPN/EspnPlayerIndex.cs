@@ -39,6 +39,8 @@ public sealed class EspnPlayerIndex(
     public static readonly TimeSpan IndexFor = TimeSpan.FromHours(24);
     public static readonly TimeSpan FailureFor = TimeSpan.FromMinutes(1);
 
+    // Above ESPN's whole list (about 11.6k players in 2026); without a "players" filter ESPN
+    // returns only a small default page.
     private const string Filter = """{"players":{"limit":20000}}""";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
