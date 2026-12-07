@@ -228,6 +228,58 @@ public sealed class PlayerOwnershipServiceTests
         Assert.Equal("r1", entry.TeamId); // still reports where the player actually sits
     }
 
+    [Theory]
+    [InlineData("sleeper", RosterSlot.Starter)]
+    [InlineData("sleeper", RosterSlot.Bench)]
+    [InlineData("sleeper", RosterSlot.Reserve)]
+    [InlineData("espn", RosterSlot.Starter)]
+    [InlineData("espn", RosterSlot.Bench)]
+    [InlineData("espn", RosterSlot.Reserve)]
+    [InlineData("espn", RosterSlot.Unknown)]
+    public async Task Owned_entry_carries_the_slot_from_the_roster_snapshot(
+        string providerName,
+        RosterSlot slot
+    )
+    {
+        var leagues = new LeaguesOptions { [providerName] = new() { "L1" } };
+        var provider = new FakeRosterProvider(
+            new Dictionary<string, RosterDto>
+            {
+                ["L1"] = new RosterDto(
+                    "L1",
+                    new List<TeamWithPlayersDto>
+                    {
+                        new(
+                            new TeamDto("r1", "Team 1", "Owner"),
+                            new List<PlayerDto>
+                            {
+                                new(PlayerId, PlayerName, "TE", "DET") { Slot = slot },
+                            }
+                        ),
+                    }
+                ),
+            }
+        );
+
+        var entry = Single(
+            await BuildSut(leagues, (providerName, provider)).GetOwnershipAsync(PlayerId)
+        );
+
+        Assert.Equal(slot, entry.Slot);
+    }
+
+    [Fact]
+    public async Task Teamless_entry_has_an_unknown_slot()
+    {
+        var leagues = new LeaguesOptions { ["sleeper"] = new() { "L1" } };
+
+        var entry = Single(
+            await BuildSut(leagues, ("sleeper", Failing("L1"))).GetOwnershipAsync(PlayerId)
+        );
+
+        Assert.Equal(RosterSlot.Unknown, entry.Slot);
+    }
+
     // ----- helpers -----
 
     private static PlayerOwnershipEntryDto Single(PlayerOwnershipDto dto) =>

@@ -7,6 +7,7 @@ import type {
   OwnedLeagueRef,
   PlayerOwnership,
   PlayerOwnershipEntry,
+  RosterSlot,
   UnknownReason,
 } from "@/types/dtos";
 
@@ -17,6 +18,8 @@ export type LeagueState = {
     "freeAgent" | "waivers" | "owned" | "mine" | "unknown" | "noRosterSlot";
   team?: string;
   owner?: string;
+  /** Where the player sits on the owning team; only set when owned. */
+  slot?: RosterSlot;
   /** When a waivers player clears (UTC), if the server knows. */
   clearsAt?: string;
   /** Why an unknown league is unknown, when the server said. */
@@ -199,6 +202,7 @@ function ownedState(
     state: ownedByViewingAsTeam(entry, viewingAs) ? "mine" : "owned",
     team: entry.teamName ?? undefined,
     owner: entry.ownerName ?? undefined,
+    slot: entry.slot,
   };
 }
 

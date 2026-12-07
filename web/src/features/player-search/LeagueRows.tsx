@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { SlotLabel } from "@/components/SlotLabel";
 import { LeagueDot } from "@/components/LeagueTag";
 import { WaiverTag } from "@/components/WaiverTag";
 import { leagueKey, type LeagueMetaMap } from "@/lib/leagueMeta";
@@ -22,8 +23,11 @@ function Shown({ s }: { s: LeagueState }) {
 function OwnedBy({ s }: { s: LeagueState }) {
   return (
     <>
-      <span className="block truncate text-sm font-medium">
-        {s.team ?? LEAGUE_STATE.owned.row}
+      <span className="flex items-baseline justify-end gap-1.5">
+        <span className="truncate text-sm font-medium">
+          {s.team ?? LEAGUE_STATE.owned.row}
+        </span>
+        <SlotLabel slot={s.slot} />
       </span>
       {s.owner && s.owner !== s.team && (
         <span className="block truncate text-xs text-muted-foreground">

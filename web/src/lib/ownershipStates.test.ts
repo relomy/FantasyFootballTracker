@@ -57,6 +57,12 @@ const stateIn = (e: PlayerOwnershipEntry, teams: ViewingAsTeams = NONE) =>
   leagueState(ref(e.leagueId), ownership([e]), teams);
 
 describe("leagueStates", () => {
+  it("carries the owning slot into an owned league's state", () => {
+    expect(stateIn(ownedBy("a", "t1", { slot: "reserve" })).slot).toBe(
+      "reserve",
+    );
+  });
+
   it("is unknown for every league without ownership data", () => {
     const states = leagueStates([ref("a"), ref("b")], undefined, NONE);
     expect(states.every((s) => s.state === "unknown")).toBe(true);
