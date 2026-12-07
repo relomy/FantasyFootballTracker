@@ -42,6 +42,7 @@ public static class EspnServiceCollectionExtensions
         services.AddTransient<IFantasyProvider, EspnProvider>(); // the provider
         services.AddTransient<EspnProvider>();
         services.AddSingleton<EspnPlayerPoolCache>(); // each league's free agents and waivers, 5 min
+        services.AddSingleton<EspnActivityCache>(); // each league's Recent activity, 2 min
         services.AddTransient<EspnPlayerPool>();
         services.AddTransient<IProviderWaiverStatusLookup, EspnWaiverStatusLookup>();
         services.AddTransient<EspnGameStartedSignal>(); // the game-started signal's first source

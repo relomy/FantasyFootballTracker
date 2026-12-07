@@ -85,7 +85,7 @@ whole (a trade of picks alone stays).
 
 **Recent activity** — the feed of a league's **Activity entry**s from the current NFL week and the
 one before, newest first, shown on My Team. A provider read that fails leaves it unavailable, never
-empty. ESPN's feed is not built yet, so it reads as unavailable.
+empty. ESPN counts its weeks as scoring periods back from the league's latest.
 
 ## Trending and ownership
 

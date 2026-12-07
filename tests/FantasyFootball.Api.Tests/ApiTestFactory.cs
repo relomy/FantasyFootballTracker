@@ -191,6 +191,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
                 sp.GetRequiredService<IPlayerResolver>(),
                 NullLogger<EspnPlayerMapper>.Instance
             ),
+            new EspnActivityCache(TimeProvider.System),
             NullLogger<EspnProvider>.Instance
         );
 

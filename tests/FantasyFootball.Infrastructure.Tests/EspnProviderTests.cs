@@ -14,7 +14,8 @@ public sealed partial class EspnProviderTests
         IEspnClient? client = null,
         IEspnPlayerMapper? mapper = null,
         ILogger<EspnProvider>? logger = null,
-        int season = 2025
+        int season = 2025,
+        EspnActivityCache? activityCache = null
     )
     {
         var opts = Options.Create(
@@ -31,15 +32,8 @@ public sealed partial class EspnProviderTests
             client ?? new FakeEspnClient(),
             opts,
             mapper ?? new FakeMapper(),
+            activityCache ?? new EspnActivityCache(TimeProvider.System),
             logger ?? NullLogger<EspnProvider>.Instance
-        );
-    }
-
-    [Fact]
-    public async Task GetActivityAsync_Reads_As_Unavailable_Until_Espn_Activity_Is_Built()
-    {
-        await Assert.ThrowsAsync<ProviderUnavailableException>(() =>
-            CreateProvider().GetActivityAsync("123456")
         );
     }
 
@@ -430,6 +424,8 @@ public sealed partial class EspnProviderTests
         private readonly Exception? _rostersFailure;
         private readonly Dictionary<string, int>? _lineupSlotCounts;
         private readonly bool _website;
+        private readonly EspnTeamStub[]? _teams;
+        private readonly Exception? _transactionsFailure;
 
         public int WebsiteCalls { get; private set; }
 
@@ -442,11 +438,15 @@ public sealed partial class EspnProviderTests
             IReadOnlyDictionary<int, List<EspnTransaction>>? transactionsByPeriod = null,
             Exception? rostersFailure = null,
             Dictionary<string, int>? lineupSlotCounts = null,
-            bool website = false
+            bool website = false,
+            EspnTeamStub[]? teams = null,
+            Exception? transactionsFailure = null
         )
         {
+            _teams = teams;
+            _transactionsFailure = transactionsFailure;
+            _website = website || lineupSlotCounts is not null || teams is not null;
             _lineupSlotCounts = lineupSlotCounts;
-            _website = website || lineupSlotCounts is not null;
             _leagueName = leagueName;
             _rosters = rosters ?? [];
             _rostersFailure = rostersFailure;
@@ -483,6 +483,7 @@ public sealed partial class EspnProviderTests
             return Task.FromResult<EspnLeagueWebsite?>(
                 new EspnLeagueWebsite
                 {
+                    Teams = _teams,
                     Settings = new EspnSettings
                     {
                         RosterSettings = new EspnRosterSettings
@@ -511,6 +512,8 @@ public sealed partial class EspnProviderTests
         )
         {
             RequestedScoringPeriods.Add(scoringPeriodId);
+            if (_transactionsFailure is not null)
+                return Task.FromException<List<EspnTransaction>>(_transactionsFailure);
             return Task.FromResult(
                 scoringPeriodId is int sp && _transactionsByPeriod.TryGetValue(sp, out var txns)
                     ? txns

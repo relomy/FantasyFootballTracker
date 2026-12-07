@@ -12,10 +12,11 @@ using Microsoft.Extensions.Options;
 
 namespace FantasyFootball.Infrastructure.Providers.Espn;
 
-public sealed class EspnProvider(
+public sealed partial class EspnProvider(
     IEspnClient client,
     IOptions<EspnOptions> options,
     IEspnPlayerMapper mapper, // owns the ESPN reference -> internal player protocol
+    EspnActivityCache activityCache, // the process-wide Recent activity memory
     ILogger<EspnProvider> logger
 ) : IFantasyProvider
 {
@@ -258,31 +259,39 @@ public sealed class EspnProvider(
         return result;
     }
 
-    private async Task<List<EspnTransaction>> FetchWaiverTransactionsAsync(
+    private Task<List<EspnTransaction>> FetchWaiverTransactionsAsync(
         string leagueId,
         int? week,
+        CancellationToken ct
+    ) =>
+        // scoringPeriodId is ESPN's native (playoff-inclusive) week numbering; it is
+        // intentionally passed through unmapped rather than remapped to a unified
+        // cross-provider "week" concept (see issue #15).
+        ReadTransactionsAsync(
+            leagueId,
+            () =>
+                week is int requestedWeek
+                    ? client.GetWaiversAsync(_opts.Season, leagueId, requestedWeek, ct)
+                    : GetAllSeasonWaiversAsync(leagueId, ct),
+            ct
+        );
+
+    // The one place an ESPN transactions read becomes a failure: it never reads as "no moves"
+    // (docs/adr/0004), and an unrequested cancellation is a timeout, not a cancellation.
+    private async Task<T> ReadTransactionsAsync<T>(
+        string leagueId,
+        Func<Task<T>> read,
         CancellationToken ct
     )
     {
         try
         {
-            // scoringPeriodId is ESPN's native (playoff-inclusive) week numbering; it is
-            // intentionally passed through unmapped rather than remapped to a unified
-            // cross-provider "week" concept (see issue #15).
             return await ReadTimeout
-                .AsFailureAsync(
-                    () =>
-                        week is int requestedWeek
-                            ? client.GetWaiversAsync(_opts.Season, leagueId, requestedWeek, ct)
-                            : GetAllSeasonWaiversAsync(leagueId, ct),
-                    "ESPN transactions",
-                    ct
-                )
+                .AsFailureAsync(read, "ESPN transactions", ct)
                 .ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // A failed read must never read as "no moves" (docs/adr/0004).
             logger.LogWarning(ex, "ESPN GetTransactionsAsync failed for {LeagueId}", leagueId);
             throw new ProviderUnavailableException(
                 $"ESPN transactions for league {leagueId} could not be loaded.",
@@ -456,12 +465,23 @@ public sealed class EspnProvider(
             final = first;
         }
 
+        return await ReadPeriodsAsync(leagueId, Enumerable.Range(first, final - first + 1), ct)
+            .ConfigureAwait(false);
+    }
+
+    // Reads each scoring period in turn, de-duped by transaction id. A failed period fails the
+    // whole read: a partial window is not "no moves".
+    private async Task<List<EspnTransaction>> ReadPeriodsAsync(
+        string leagueId,
+        IEnumerable<int> periods,
+        CancellationToken ct
+    )
+    {
         var seenIds = new HashSet<string>(StringComparer.Ordinal);
         var all = new List<EspnTransaction>();
 
-        for (var period = first; period <= final; period++)
+        foreach (var period in periods)
         {
-            // A failed period fails the whole read: a partial season is not "no moves".
             var periodTxns = await client
                 .GetWaiversAsync(_opts.Season, leagueId, period, ct)
                 .ConfigureAwait(false);
@@ -476,19 +496,4 @@ public sealed class EspnProvider(
 
         return all;
     }
-
-    /// <summary>
-    /// ESPN's Recent activity is not built yet (#206 ticket 2). It reads as unavailable, never as
-    /// an empty feed (docs/adr/0004), so the route answers 502.
-    /// </summary>
-    public Task<IReadOnlyList<ActivityEntryDto>> GetActivityAsync(
-        string leagueId,
-        int weeks = 2,
-        CancellationToken ct = default
-    ) =>
-        Task.FromException<IReadOnlyList<ActivityEntryDto>>(
-            new ProviderUnavailableException(
-                $"ESPN activity for league {leagueId} is not available yet."
-            )
-        );
 }

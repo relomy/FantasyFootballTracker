@@ -51,6 +51,7 @@ public sealed class EspnCancellationTests : IDisposable
                 }
             ),
             new NoOpMapper(),
+            new EspnActivityCache(TimeProvider.System),
             NullLogger<EspnProvider>.Instance
         );
 
