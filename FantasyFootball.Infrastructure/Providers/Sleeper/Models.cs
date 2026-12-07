@@ -43,7 +43,9 @@ internal sealed record SleeperRoster(
     int roster_id,
     string? owner_id,
     List<string>? players,
-    List<string>? co_owners = null
+    List<string>? co_owners = null,
+    List<string>? starters = null,
+    List<string>? reserve = null
 );
 
 /// <summary>The NFL state. Its leg is the transactions round, the NFL week, which turns over on Wednesday at midnight Pacific.</summary>

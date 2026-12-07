@@ -139,8 +139,7 @@ public sealed class SleeperProvider : IFantasyProvider
                 var playerDtos = new List<PlayerDto>();
                 foreach (var pid in r.players ?? Enumerable.Empty<string>())
                 {
-                    var dto = MapPlayer(pid, snapshot);
-                    playerDtos.Add(dto);
+                    playerDtos.Add(MapPlayer(pid, snapshot) with { Slot = SlotOf(pid, r) });
                 }
 
                 teams.Add(new TeamWithPlayersDto(team, playerDtos));
@@ -416,6 +415,20 @@ public sealed class SleeperProvider : IFantasyProvider
             AddedByOwnerName: info.ownerName,
             BidAmount: bidAmount
         );
+
+    // Sleeper's "0" in starters is an empty-slot sentinel, never a player; it matches no
+    // rostered id, so the lookup ignores it. Taxi folds into Bench. A
+    // payload without starters can't tell starter from bench, so it reads Unknown (not Bench).
+    private static RosterSlot SlotOf(string playerId, SleeperRoster roster)
+    {
+        if (roster.starters is null)
+            return RosterSlot.Unknown;
+        if (roster.starters.Contains(playerId, StringComparer.Ordinal))
+            return RosterSlot.Starter;
+        if (roster.reserve?.Contains(playerId, StringComparer.Ordinal) == true)
+            return RosterSlot.Reserve;
+        return RosterSlot.Bench;
+    }
 
     private static PlayerDto MapPlayer(string playerId, PlayersSnapshot snapshot) =>
         SleeperTransactionRules.TryGetPlayer(playerId, snapshot, out var player)

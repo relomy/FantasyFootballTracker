@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { NameWithBadges } from "@/components/NameWithBadges";
 import { PositionPill } from "@/components/PositionPill";
+import { SlotLabel } from "@/components/SlotLabel";
 import { StatusPill } from "@/components/StatusPill";
 import { sectionLabel } from "@/components/sectionLabel";
 import { DERIVED_NOTE, type PlayerStatus } from "@/lib/crossReference";
@@ -30,6 +31,7 @@ function PlayerRow({ p, status }: { p: Player; status: PlayerStatus }) {
       <span className="w-9 font-mono text-xs text-muted-foreground">
         {p.nflTeam || "FA"}
       </span>
+      <SlotLabel slot={p.slot} />
       <span className="flex w-28 justify-end">
         <StatusPill status={status} />
       </span>
