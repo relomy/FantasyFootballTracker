@@ -1,7 +1,7 @@
-import { useQuery, keepPreviousData } from "@tanstack/react-query";
+import { useQueries, useQuery, keepPreviousData } from "@tanstack/react-query";
 import { getActivity } from "@/lib/apiClient";
 import type { HttpError } from "@/lib/apiClient";
-import type { ActivityEntry } from "@/types/dtos";
+import type { ActivityEntry, ConfiguredLeague } from "@/types/dtos";
 
 export function useActivityQuery(
   provider: string,
@@ -14,5 +14,20 @@ export function useActivityQuery(
     enabled: enabled && !!provider && !!leagueId,
     placeholderData: keepPreviousData,
     staleTime: 60_000,
+  });
+}
+
+/** Activity for several leagues at once; entries line up with `leagues`. */
+export function useActivityForLeagues(
+  leagues: ConfiguredLeague[],
+  weeks: number,
+) {
+  return useQueries({
+    queries: leagues.map((l) => ({
+      queryKey: ["activity", l.provider, l.leagueId, weeks],
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        getActivity(l.provider, l.leagueId, weeks, signal),
+      staleTime: 60_000,
+    })),
   });
 }
