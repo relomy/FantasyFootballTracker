@@ -53,12 +53,13 @@ export const rosters: Record<MockLeagueId, TeamWithPlayers[]> = {
         "m-501": "bench",
       },
     ),
-    team("t2", "Fourth and Long", "jordan_k", [
-      "m-102",
-      "m-201",
-      "m-305",
-      "m-402",
-    ]),
+    team(
+      "t2",
+      "Fourth and Long",
+      "jordan_k",
+      ["m-102", "m-201", "m-305", "m-402"],
+      { "m-305": "bench" },
+    ),
     team("t3", "Red Zone Rebels", "sam_t", ["m-103", "m-204"]),
   ],
   "mock-sl-2": [
@@ -75,7 +76,9 @@ export const rosters: Record<MockLeagueId, TeamWithPlayers[]> = {
       "m-302",
       "m-402",
     ]),
-    team("e2", "Break Room Ballers", "pat_d", ["m-101", "m-305", "m-401"]),
+    team("e2", "Break Room Ballers", "pat_d", ["m-101", "m-305", "m-401"], {
+      "m-305": "reserve",
+    }),
     team("e3", "Spreadsheet Squad", "lee_c", ["m-102", "m-303", "m-501"]),
   ],
 };
