@@ -140,7 +140,14 @@ every ownership reader works from that verdict instead of the snapshot's flags (
   (404) is a round with no transactions. ESPN's feed reads `mTransactions2` for the league's latest
   scoring period and the ones before it (`weeks` of them, never below the first), through
   `ReadTimeout`, and kept 2 minutes. A failing period fails the whole read with
-  `ProviderUnavailableException`, and the route answers 502.
+  `ProviderUnavailableException`, and the route answers 502, and that failure is remembered for
+  10 seconds (a read the caller cancelled never is), so a down ESPN is not asked on every poll.
+  Sleeper keeps a trade of picks alone; ESPN transactions show no pick data (none observed), so an
+  ESPN transaction with no player moves is left out.
+- A transaction names its player by ESPN id alone, so the mapper names it from ESPN's public
+  player list (`players_wl`, no credentials, kept 24 hours, a failed read remembered 1 minute and
+  leaving the id unmapped, never failing the read), then runs its usual name, position and pro
+  team fallback. The list loosens no matching rule.
 - ESPN's waiver list (`GetWaiversAsync`) now fails rather than returning an empty list: a failed
   transactions read, one failing scoring period included, throws
   `ProviderUnavailableException` and the route answers 502. It reads through the shared

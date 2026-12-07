@@ -415,15 +415,39 @@ public sealed partial class EspnProviderTests
     }
 
     [Fact]
-    public async Task GetActivityAsync_Does_Not_Keep_A_Failed_Read()
+    public async Task GetActivityAsync_Remembers_A_Failed_Read_Briefly_Then_Reads_Again()
     {
-        var cache = new EspnActivityCache(TimeProvider.System);
+        var clock = new ManualClockForActivity();
+        var cache = new EspnActivityCache(clock);
+        var down = ActivityClient(failure: new HttpRequestException("down"));
 
         await Assert.ThrowsAsync<ProviderUnavailableException>(() =>
-            ReadEspnActivity(
-                ActivityClient(failure: new HttpRequestException("down")),
-                cache: cache
-            )
+            ReadEspnActivity(down, cache: cache)
+        );
+        var reads = down.RequestedScoringPeriods.Count;
+        await Assert.ThrowsAsync<ProviderUnavailableException>(() =>
+            ReadEspnActivity(down, cache: cache)
+        );
+        Assert.Equal(reads, down.RequestedScoringPeriods.Count);
+
+        clock.Now += EspnActivityCache.FailureFor;
+        Assert.Empty(await ReadEspnActivity(ActivityClient(), cache: cache));
+    }
+
+    [Fact]
+    public async Task GetActivityAsync_Does_Not_Hand_A_Cancelled_Callers_Cancellation_To_The_Next()
+    {
+        var cache = new EspnActivityCache(TimeProvider.System);
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+        var cancelled = CreateProvider(
+            client: ActivityClient(failure: new OperationCanceledException(cts.Token)),
+            mapper: ActivityMapper(),
+            activityCache: cache
+        );
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            cancelled.GetActivityAsync("12345", 2, cts.Token)
         );
         var feed = await ReadEspnActivity(ActivityClient(), cache: cache);
 

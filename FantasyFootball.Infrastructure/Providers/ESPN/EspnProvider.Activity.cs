@@ -14,7 +14,9 @@ public sealed partial class EspnProvider
     /// first. "This week plus last" is ESPN's own <c>scoringPeriodId</c>, counted back from the
     /// league status' latest period and never below its first, so it follows ESPN's numbering
     /// where Sleeper follows its state's leg. A failed read throws (docs/adr/0004), and a feed is
-    /// kept briefly in <see cref="EspnActivityCache"/>.
+    /// kept briefly in <see cref="EspnActivityCache"/>, a failed read too, so a down ESPN is asked
+    /// again only after <see cref="EspnActivityCache.FailureFor"/>. A read the caller cancelled is
+    /// never remembered.
     /// </summary>
     public Task<IReadOnlyList<ActivityEntryDto>> GetActivityAsync(
         string leagueId,
@@ -24,7 +26,9 @@ public sealed partial class EspnProvider
         activityCache.Feeds.GetOrLoadAsync(
             $"{_opts.Season}:{leagueId}:{weeks}",
             () => LoadActivityAsync(leagueId, weeks, ct),
-            EspnActivityCache.EntriesFor
+            _ => EspnActivityCache.EntriesFor,
+            EspnActivityCache.FailureFor,
+            ReadTimeout.Remember(ct)
         );
 
     private async Task<IReadOnlyList<ActivityEntryDto>> LoadActivityAsync(
@@ -73,7 +77,7 @@ public sealed partial class EspnProvider
 
     private async Task<ActivityEntryDto?> BuildActivityEntryAsync(
         EspnTransaction t,
-        Dictionary<int, (string Abbrev, string? OwnerSwid, string? OwnerName)> teamMeta,
+        Dictionary<int, EspnTeamMeta> teamMeta,
         CancellationToken ct
     )
     {
@@ -140,7 +144,7 @@ public sealed partial class EspnProvider
 
     private async Task<List<ActivityMoveDto>> ActivityMovesAsync(
         EspnTransaction t,
-        Dictionary<int, (string Abbrev, string? OwnerSwid, string? OwnerName)> teamMeta,
+        Dictionary<int, EspnTeamMeta> teamMeta,
         CancellationToken ct
     )
     {
@@ -174,7 +178,7 @@ public sealed partial class EspnProvider
     // A trade lists each side's incoming players; the item's from-team is the giver.
     private async Task<ActivityMoveDto?> TradeMoveAsync(
         EspnTransactionItem item,
-        Dictionary<int, (string Abbrev, string? OwnerSwid, string? OwnerName)> teamMeta,
+        Dictionary<int, EspnTeamMeta> teamMeta,
         CancellationToken ct
     )
     {
@@ -206,10 +210,7 @@ public sealed partial class EspnProvider
         return Ci.Equals(item.Type, "DROP") ? ActivityMoveKinds.Drop : null;
     }
 
-    private static string TeamNameOf(
-        Dictionary<int, (string Abbrev, string? OwnerSwid, string? OwnerName)> teamMeta,
-        int teamId
-    ) =>
+    private static string TeamNameOf(Dictionary<int, EspnTeamMeta> teamMeta, int teamId) =>
         teamMeta.TryGetValue(teamId, out var meta)
             ? meta.Abbrev
             : $"Team {teamId.ToString(CultureInfo.InvariantCulture)}";

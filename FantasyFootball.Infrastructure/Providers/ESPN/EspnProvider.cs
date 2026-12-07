@@ -336,10 +336,7 @@ public sealed partial class EspnProvider(
         return swidToMember;
     }
 
-    private static Dictionary<
-        int,
-        (string Abbrev, string? OwnerSwid, string? OwnerName)
-    > BuildTeamMetaLookup(EspnLeagueWebsite? site)
+    private static Dictionary<int, EspnTeamMeta> BuildTeamMetaLookup(EspnLeagueWebsite? site)
     {
         var swidToMember = BuildMemberLookup(site);
 
@@ -361,7 +358,7 @@ public sealed partial class EspnProvider(
                         : mem.DisplayName;
                 }
 
-                return (Abbrev: abbrev, OwnerSwid: firstOwnerSwid, OwnerName: ownerName);
+                return new EspnTeamMeta(abbrev, firstOwnerSwid, ownerName);
             }
         );
     }
@@ -382,7 +379,7 @@ public sealed partial class EspnProvider(
 
     private async Task<WaiverEntryDto> BuildWaiverEntryAsync(
         EspnTransaction transaction,
-        Dictionary<int, (string Abbrev, string? OwnerSwid, string? OwnerName)> teamMeta,
+        Dictionary<int, EspnTeamMeta> teamMeta,
         CancellationToken ct
     )
     {
@@ -497,3 +494,6 @@ public sealed partial class EspnProvider(
         return all;
     }
 }
+
+/// <summary>A team's abbreviation and first owner, from the league website.</summary>
+internal sealed record EspnTeamMeta(string Abbrev, string? OwnerSwid, string? OwnerName);

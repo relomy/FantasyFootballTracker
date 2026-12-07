@@ -37,6 +37,21 @@ public static class EspnServiceCollectionExtensions
                     .CircuitBreakerAsync(5, TimeSpan.FromSeconds(30))
             );
 
+        // ESPN's public player list reads through its own client: no credentials, no retries and
+        // no circuit breaker, so a failing read never touches the league reads' "espn" client.
+        services
+            .AddHttpClient(EspnPlayerIndex.ClientName)
+            .ConfigureHttpClient(http => http.Timeout = Timeout.InfiniteTimeSpan)
+            .ConfigurePrimaryHttpMessageHandler(() =>
+                new HttpClientHandler
+                {
+                    AutomaticDecompression = DecompressionMethods.All,
+                    UseCookies = false, // public endpoint: never send ESPN credentials
+                }
+            )
+            .AddPolicyHandler(Policy.TimeoutAsync<HttpResponseMessage>(TimeSpan.FromSeconds(10)));
+        services.AddSingleton<IEspnPlayerIndex, EspnPlayerIndex>(); // every player's name, a day
+
         services.AddTransient<IEspnClient, EspnApiClient>(); // your HTTP client
         services.AddTransient<IEspnPlayerMapper, EspnPlayerMapper>(); // ESPN ref -> internal
         services.AddTransient<IFantasyProvider, EspnProvider>(); // the provider

@@ -69,7 +69,8 @@ unmapped remainder is silently absent, not represented by a placeholder id.
 
 **Player mapping** — turning an **ESPN player reference** into a canonical internal player. The
 full protocol is: crosswalk the id → resolve the internal id to player detail → (only when a name
-is present) fall back to name matching → learn the discovered mapping back into the crosswalk.
+is present, a bare id being named first from ESPN's player list) fall back to name matching →
+learn the discovered mapping back into the crosswalk.
 
 **Waiver player set** — mapping a batch of ESPN player ids yields a *set of distinct canonical
 players*, not a list of transactions. When two ESPN ids collapse to the same canonical player, the
@@ -79,9 +80,10 @@ faithful record of individual transactions.
 **Activity entry** — one transaction in a league's **Recent activity**: a waiver claim, free-agent
 add, drop, trade or commissioner move, complete or pending. Unlike the **Waiver player set**, it is
 a faithful record of one transaction: its time, its type, the team each player moved to, a waiver
-claim's bid and a trade's draft picks. Failed and cancelled transactions are not entries. A move
-whose player cannot be mapped is left out, and a transaction left with no moves is left out
-whole (a trade of picks alone stays).
+claim's bid and, on Sleeper, a trade's draft picks. Failed and cancelled transactions are not
+entries. A move whose player cannot be mapped is left out, and a transaction left with no moves is
+left out whole. Sleeper keeps a trade of picks alone, since its trades carry picks. ESPN's
+transactions show no pick data (none observed), so an ESPN trade with no player moves is left out.
 
 **Recent activity** — the feed of a league's **Activity entry**s from the current NFL week and the
 one before, newest first, shown on My Team. A provider read that fails leaves it unavailable, never
