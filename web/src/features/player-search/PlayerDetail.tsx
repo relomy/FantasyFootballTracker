@@ -11,6 +11,7 @@ import { useGetOwnership, useGetPlayer } from "@/queries/playerSearch";
 import type { ConfiguredLeague, PlayerDetail as Detail } from "@/types/dtos";
 import { DeltaTag, type Delta } from "./StateChip";
 import { LeagueRows } from "./LeagueRows";
+import { RecentMoves } from "./RecentMoves";
 import { useViewingAsTeams } from "./useViewingAsTeams";
 
 function experience(years: number | null | undefined): string {
@@ -128,6 +129,8 @@ export function PlayerDetail({
           <p className="text-sm text-negative">Could not load ownership.</p>
         )}
       </section>
+
+      <RecentMoves playerId={playerId} leagues={leagues} />
     </div>
   );
 }
