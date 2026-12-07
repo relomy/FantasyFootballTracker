@@ -139,6 +139,11 @@ every ownership reader works from that verdict instead of the snapshot's flags (
   throws and the route answers 502, never an empty feed (#206). A round Sleeper has no payload for
   (404) is a round with no transactions. ESPN's feed is not built yet, so its provider throws
   `ProviderUnavailableException` and the route answers 502 until it is.
+- ESPN's waiver list (`GetWaiversAsync`) now fails rather than returning an empty list: a failed
+  transactions read, one failing scoring period included, throws
+  `ProviderUnavailableException` and the route answers 502. It reads through the shared
+  `ReadTimeout` helper, so an unrequested cancellation is a failure and the caller's own
+  cancellation propagates. **My team** shows an error rather than empty roster statuses.
 - The game-started signal asks Sleeper's schedule feed about the players ESPN leaves unknown. A
   failed or unusable schedule read is unknown for those players and never throws.
 - Sleeper's feed keeps a game `pre_game` after kickoff, so a kickoff guard wraps it (#199), with

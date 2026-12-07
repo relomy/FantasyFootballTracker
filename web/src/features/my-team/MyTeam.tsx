@@ -17,6 +17,21 @@ type Props = { provider: string; leagueId: string };
 // Display limit for the Worth a look list only; the Targets count is never capped.
 const WORTH_A_LOOK_ROWS = 5;
 
+/** Without the league's recent moves, roster statuses such as Just added are incomplete, not empty. */
+function MovesUnavailable({ failed }: { failed: boolean }) {
+  if (!failed) {
+    return null;
+  }
+  return (
+    <Alert variant="destructive">
+      <AlertDescription>
+        Recent moves are unavailable, so roster statuses such as Just added are
+        incomplete.
+      </AlertDescription>
+    </Alert>
+  );
+}
+
 /** My team body: needs an explicit "Viewing as" team; never guesses one (#46). */
 export function MyTeam({ provider, leagueId }: Props) {
   const rosters = useRostersQuery(provider, leagueId, true);
@@ -64,6 +79,7 @@ export function MyTeam({ provider, leagueId }: Props) {
 
   return (
     <div className="space-y-6">
+      <MovesUnavailable failed={!!waivers.error} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h2 className="text-2xl font-semibold tracking-tight">
           {mine?.team.name ?? "My team"}

@@ -5,6 +5,7 @@ using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Errors;
 using FantasyFootball.Application.Ownership;
+using FantasyFootball.Infrastructure.Caching;
 using FantasyFootball.Infrastructure.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -236,10 +237,6 @@ public sealed class EspnProvider(
     )
     {
         var txns = await FetchWaiverTransactionsAsync(leagueId, week, ct).ConfigureAwait(false);
-        if (txns is null)
-        {
-            return Array.Empty<WaiverEntryDto>();
-        }
 
         var site = await FetchLeagueWebsiteSafeAsync(leagueId, ct).ConfigureAwait(false);
         var teamMeta = BuildTeamMetaLookup(site);
@@ -261,7 +258,7 @@ public sealed class EspnProvider(
         return result;
     }
 
-    private async Task<List<EspnTransaction>?> FetchWaiverTransactionsAsync(
+    private async Task<List<EspnTransaction>> FetchWaiverTransactionsAsync(
         string leagueId,
         int? week,
         CancellationToken ct
@@ -272,16 +269,25 @@ public sealed class EspnProvider(
             // scoringPeriodId is ESPN's native (playoff-inclusive) week numbering; it is
             // intentionally passed through unmapped rather than remapped to a unified
             // cross-provider "week" concept (see issue #15).
-            return week is int requestedWeek
-                ? await client
-                    .GetWaiversAsync(_opts.Season, leagueId, requestedWeek, ct)
-                    .ConfigureAwait(false)
-                : await GetAllSeasonWaiversAsync(leagueId, ct).ConfigureAwait(false);
+            return await ReadTimeout
+                .AsFailureAsync(
+                    () =>
+                        week is int requestedWeek
+                            ? client.GetWaiversAsync(_opts.Season, leagueId, requestedWeek, ct)
+                            : GetAllSeasonWaiversAsync(leagueId, ct),
+                    "ESPN transactions",
+                    ct
+                )
+                .ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            // A failed read must never read as "no moves" (docs/adr/0004).
             logger.LogWarning(ex, "ESPN GetTransactionsAsync failed for {LeagueId}", leagueId);
-            return null;
+            throw new ProviderUnavailableException(
+                $"ESPN transactions for league {leagueId} could not be loaded.",
+                ex
+            );
         }
     }
 
@@ -439,7 +445,7 @@ public sealed class EspnProvider(
         // Deliberately not caught here: without a scoring period range there is no safe
         // fallback loop bound, and silently narrowing to one period would reproduce the
         // exact truncation bug this method exists to fix. Let it propagate to the caller's
-        // catch, which logs and returns an empty result instead.
+        // catch, which reports the read as unavailable.
         var league = await client.GetLeagueAsync(_opts.Season, leagueId, ct).ConfigureAwait(false);
 
         var first = league?.Status?.FirstScoringPeriod ?? 1;
@@ -455,23 +461,10 @@ public sealed class EspnProvider(
 
         for (var period = first; period <= final; period++)
         {
-            List<EspnTransaction> periodTxns;
-            try
-            {
-                periodTxns = await client
-                    .GetWaiversAsync(_opts.Season, leagueId, period, ct)
-                    .ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogWarning(
-                    ex,
-                    "ESPN GetWaiversAsync failed for {LeagueId} scoringPeriodId {Period}",
-                    leagueId,
-                    period
-                );
-                continue;
-            }
+            // A failed period fails the whole read: a partial season is not "no moves".
+            var periodTxns = await client
+                .GetWaiversAsync(_opts.Season, leagueId, period, ct)
+                .ConfigureAwait(false);
 
             foreach (
                 var t in periodTxns.Where(t => string.IsNullOrEmpty(t.Id) || seenIds.Add(t.Id))
