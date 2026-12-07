@@ -1,6 +1,7 @@
 using System.Net.Http;
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Dtos;
+using FantasyFootball.Application.Errors;
 using FantasyFootball.Infrastructure.Configuration;
 using FantasyFootball.Infrastructure.Providers.Espn;
 using FantasyFootball.Infrastructure.Tests.Http;
@@ -92,25 +93,43 @@ public sealed class EspnCancellationTests : IDisposable
         int? week
     )
     {
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
         var provider = CreateProvider(new ScriptedClient { Waivers = Cancelled() });
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            provider.GetWaiversAsync("123", week, CancellationToken.None)
+            provider.GetWaiversAsync("123", week, cts.Token)
         );
     }
 
     [Theory]
     [InlineData(1)]
     [InlineData(null)]
-    public async Task Provider_GetWaivers_still_returns_empty_on_other_transaction_failures(
+    public async Task Provider_GetWaivers_throws_ProviderUnavailable_on_other_transaction_failures(
         int? week
     )
     {
         var provider = CreateProvider(new ScriptedClient { Waivers = Failure() });
 
-        var waivers = await provider.GetWaiversAsync("123", week, CancellationToken.None);
+        var ex = await Assert.ThrowsAsync<ProviderUnavailableException>(() =>
+            provider.GetWaiversAsync("123", week, CancellationToken.None)
+        );
 
-        Assert.Empty(waivers);
+        Assert.IsType<HttpRequestException>(ex.InnerException);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(null)]
+    public async Task Provider_GetWaivers_reads_an_unrequested_cancellation_as_a_failure(int? week)
+    {
+        var provider = CreateProvider(new ScriptedClient { Waivers = Cancelled() });
+
+        var ex = await Assert.ThrowsAsync<ProviderUnavailableException>(() =>
+            provider.GetWaiversAsync("123", week, CancellationToken.None)
+        );
+
+        Assert.IsType<TimeoutException>(ex.InnerException);
     }
 
     [Fact]
