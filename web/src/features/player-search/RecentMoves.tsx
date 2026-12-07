@@ -1,6 +1,6 @@
 import { sectionLabel } from "@/components/sectionLabel";
-import { moveSummary, playerMoves } from "@/lib/playerMoves";
-import { useActivityForLeagues } from "@/queries/activity";
+import { moveDetail, moveSummary, playerMoves } from "@/lib/playerMoves";
+import { leagueKey, useActivityForLeagues } from "@/queries/activity";
 import type { ConfiguredLeague } from "@/types/dtos";
 
 const WEEKS = 4;
@@ -20,7 +20,7 @@ type Props = {
   timeZone?: string;
 };
 
-/** The player's adds, drops, waivers and trades across the configured leagues, newest first. */
+/** The player's adds, drops, waivers and trades across the configured leagues, newest first (each league's feed is merged and sorted here). */
 export function RecentMoves({ playerId, leagues, timeZone }: Props) {
   const results = useActivityForLeagues(leagues, WEEKS);
   const failed = leagues.filter((_, i) => results[i]?.isError);
@@ -30,6 +30,7 @@ export function RecentMoves({ playerId, leagues, timeZone }: Props) {
       playerMoves(results[i]?.data ?? [], playerId).map((r) => ({
         league,
         entry: r.entry,
+        move: r.move,
       })),
     )
     .toSorted((a, b) => Date.parse(b.entry.at) - Date.parse(a.entry.at));
@@ -40,26 +41,27 @@ export function RecentMoves({ playerId, leagues, timeZone }: Props) {
       className="rounded-xl border border-border bg-card p-5"
     >
       <h3 id="recent-moves-h" className={`mb-1 ${sectionLabel}`}>
-        Recent moves (last {WEEKS} weeks)
+        Recent activity (last {WEEKS} weeks)
       </h3>
       {rows.length > 0 && (
         <ul>
           {rows.map((r) => (
             <li
-              key={`${r.league.provider}:${r.league.leagueId}:${r.entry.id}`}
+              key={`${leagueKey(r.league)}:${r.entry.id}`}
               className="border-b border-border py-2 text-sm last:border-0"
             >
-              {`${r.league.name} · ${moveSummary(r.entry, playerId)} · `}
+              {`${r.league.name} · ${moveSummary(r.entry, r.move)} · `}
               <time dateTime={r.entry.at} className="text-muted-foreground">
                 {shortDate(r.entry.at, timeZone)}
               </time>
+              {moveDetail(r.entry) && ` · ${moveDetail(r.entry)}`}
             </li>
           ))}
         </ul>
       )}
       {failed.map((l) => (
         <p
-          key={`${l.provider}:${l.leagueId}`}
+          key={leagueKey(l)}
           role="alert"
           className="py-1 text-sm text-negative"
         >

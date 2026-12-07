@@ -2,7 +2,7 @@ import type { ActivityEntry, ActivityMove } from "@/types/dtos";
 
 export type PlayerMoveRow = { entry: ActivityEntry; move: ActivityMove };
 
-/** The entries that move `playerId`, newest first. */
+/** The entries that move `playerId`, each with that move, in the order given (a league's feed is newest first). */
 export function playerMoves(
   entries: ActivityEntry[],
   playerId: string,
@@ -12,29 +12,28 @@ export function playerMoves(
     const move = entry.moves.find((m) => m.player.playerId === playerId);
     if (move) rows.push({ entry, move });
   }
-  return rows.toSorted(
-    (a, b) => Date.parse(b.entry.at) - Date.parse(a.entry.at),
-  );
+  return rows;
 }
 
-/** "Added by Team · waiver ($12)", "Dropped by Team", "Traded from X to Y". */
-export function moveSummary(entry: ActivityEntry, playerId: string): string {
-  const move = entry.moves.find((m) => m.player.playerId === playerId);
-  if (!move) return "";
+/** "Added by Team", "Dropped by Team", "Traded from X to Y". */
+export function moveSummary(entry: ActivityEntry, move: ActivityMove): string {
   if (entry.type === "trade") {
     const from = entry.moves.find((m) => m.teamId === move.fromTeamId);
     return from
       ? `Traded from ${from.teamName} to ${move.teamName}`
       : `Traded to ${move.teamName}`;
   }
-  const base =
-    move.kind === "add"
-      ? `Added by ${move.teamName}`
-      : `Dropped by ${move.teamName}`;
+  return move.kind === "add"
+    ? `Added by ${move.teamName}`
+    : `Dropped by ${move.teamName}`;
+}
+
+/** "waiver ($12)", "waiver" or "commissioner"; empty for other entries. */
+export function moveDetail(entry: ActivityEntry): string {
   if (entry.type === "waiverClaim") {
     return typeof entry.bidAmount === "number" && entry.bidAmount > 0
-      ? `${base} · waiver ($${entry.bidAmount})`
-      : `${base} · waiver`;
+      ? `waiver ($${entry.bidAmount})`
+      : "waiver";
   }
-  return entry.type === "commissioner" ? `${base} · commissioner` : base;
+  return entry.type === "commissioner" ? "commissioner" : "";
 }

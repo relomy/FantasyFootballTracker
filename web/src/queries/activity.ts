@@ -3,17 +3,31 @@ import { getActivity } from "@/lib/apiClient";
 import type { HttpError } from "@/lib/apiClient";
 import type { ActivityEntry, ConfiguredLeague } from "@/types/dtos";
 
+/** Stable key for one configured league across providers. */
+export const leagueKey = (l: Pick<ConfiguredLeague, "provider" | "leagueId">) =>
+  `${l.provider}:${l.leagueId}`;
+
+/** The one place a league's activity query is defined, so every reader stays in step. */
+function activityOptions(provider: string, leagueId: string, weeks: number) {
+  return {
+    queryKey: ["activity", provider, leagueId, weeks] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      getActivity(provider, leagueId, weeks, signal),
+    staleTime: 60_000,
+  };
+}
+
+const MY_TEAM_WEEKS = 2;
+
 export function useActivityQuery(
   provider: string,
   leagueId: string,
   enabled = true,
 ) {
   return useQuery<ActivityEntry[], HttpError>({
-    queryKey: ["activity", provider, leagueId],
-    queryFn: ({ signal }) => getActivity(provider, leagueId, 2, signal),
+    ...activityOptions(provider, leagueId, MY_TEAM_WEEKS),
     enabled: enabled && !!provider && !!leagueId,
     placeholderData: keepPreviousData,
-    staleTime: 60_000,
   });
 }
 
@@ -23,11 +37,6 @@ export function useActivityForLeagues(
   weeks: number,
 ) {
   return useQueries({
-    queries: leagues.map((l) => ({
-      queryKey: ["activity", l.provider, l.leagueId, weeks],
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        getActivity(l.provider, l.leagueId, weeks, signal),
-      staleTime: 60_000,
-    })),
+    queries: leagues.map((l) => activityOptions(l.provider, l.leagueId, weeks)),
   });
 }

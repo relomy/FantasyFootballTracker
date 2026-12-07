@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { playerMoves, moveSummary } from "./playerMoves";
+import { playerMoves, moveSummary, moveDetail } from "./playerMoves";
 import type { ActivityEntry, ActivityMove } from "@/types/dtos";
 
 const mv = (
@@ -31,29 +31,29 @@ const entry = (id: string, over: Partial<ActivityEntry>): ActivityEntry => ({
 });
 
 describe("playerMoves", () => {
-  it("keeps only entries that move the player, newest first", () => {
+  it("keeps only entries that move the player, in feed order", () => {
     const rows = playerMoves(
       [
-        entry("old", {
-          at: "2026-10-30T12:00:00Z",
-          moves: [mv("add", "p1", "t1", "One")],
-        }),
+        entry("first", { moves: [mv("add", "p1", "t1", "One")] }),
         entry("other", { moves: [mv("add", "p2", "t1", "One")] }),
-        entry("new", {
-          at: "2026-11-05T12:00:00Z",
+        entry("second", {
           type: "drop",
           moves: [mv("drop", "p1", "t1", "One")],
         }),
       ],
       "p1",
     );
-    expect(rows.map((r) => r.entry.id)).toEqual(["new", "old"]);
+    expect(rows.map((r) => r.entry.id)).toEqual(["first", "second"]);
   });
 });
 
-const sum = (e: ActivityEntry) => moveSummary(e, "p1");
+const sum = (e: ActivityEntry) => {
+  const move = playerMoves([e], "p1")[0]?.move;
+  if (!move) throw new Error("no p1 move");
+  return [moveSummary(e, move), moveDetail(e)].filter(Boolean).join(" · ");
+};
 
-describe("moveSummary", () => {
+describe("moveSummary and moveDetail", () => {
   it("reads a free agent add", () => {
     expect(sum(entry("a", { moves: [mv("add", "p1", "t1", "One")] }))).toBe(
       "Added by One",

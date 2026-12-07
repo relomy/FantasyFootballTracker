@@ -90,8 +90,9 @@ left out whole. Sleeper keeps a trade of picks alone, since its trades carry pic
 transactions show no pick data (none observed), so an ESPN trade with no player moves is left out.
 
 **Recent activity** — the feed of a league's **Activity entry**s from the current NFL week and the
-one before, newest first, shown on My Team. A provider read that fails leaves it unavailable, never
-empty. ESPN counts its weeks as scoring periods back from the league's latest.
+one before, newest first, shown on My Team. The Player page shows the same feed for the last 4 weeks
+across the configured leagues, filtered to that player's moves. A provider read that fails leaves it
+unavailable, never empty. ESPN counts its weeks as scoring periods back from the league's latest.
 
 ## Trending and ownership
 

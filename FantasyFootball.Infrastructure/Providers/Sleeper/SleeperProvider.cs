@@ -416,18 +416,17 @@ public sealed class SleeperProvider : IFantasyProvider
             BidAmount: bidAmount
         );
 
-    // Sleeper's "0" in starters is an empty-slot sentinel, never a player; it matches no
-    // rostered id, so the lookup ignores it. Taxi folds into Bench. A
-    // payload without starters can't tell starter from bench, so it reads Unknown (not Bench).
+    // Sleeper's "0" in starters is an empty-slot sentinel, never a player; it matches no rostered
+    // id, so the lookup ignores it. Taxi folds into Bench. A payload without starters can't tell
+    // starter from bench, so those players read Unknown (not Bench), though reserve is still
+    // Reserve.
     private static RosterSlot SlotOf(string playerId, SleeperRoster roster)
     {
-        if (roster.starters is null)
-            return RosterSlot.Unknown;
-        if (roster.starters.Contains(playerId, StringComparer.Ordinal))
+        if (roster.starters?.Contains(playerId, StringComparer.Ordinal) == true)
             return RosterSlot.Starter;
         if (roster.reserve?.Contains(playerId, StringComparer.Ordinal) == true)
             return RosterSlot.Reserve;
-        return RosterSlot.Bench;
+        return roster.starters is null ? RosterSlot.Unknown : RosterSlot.Bench;
     }
 
     private static PlayerDto MapPlayer(string playerId, PlayersSnapshot snapshot) =>

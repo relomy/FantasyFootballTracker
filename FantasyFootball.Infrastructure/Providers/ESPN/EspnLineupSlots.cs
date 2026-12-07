@@ -11,16 +11,20 @@ namespace FantasyFootball.Infrastructure.Providers.Espn;
 /// </summary>
 internal static class EspnLineupSlots
 {
+    private const int FirstLineupSlotId = 0;
+    private const int LastLineupSlotId = 19;
     private const int BenchSlotId = 20;
     private const int ReserveSlotId = 21;
+    private const int FirstTrailingLineupSlotId = 23; // FLEX
+    private const int LastTrailingLineupSlotId = 24; // ER
 
     public static RosterSlot ToRosterSlot(int? lineupSlotId) =>
         lineupSlotId switch
         {
             BenchSlotId => RosterSlot.Bench,
             ReserveSlotId => RosterSlot.Reserve,
-            >= 0 and <= 19 => RosterSlot.Starter,
-            23 or 24 => RosterSlot.Starter,
+            >= FirstLineupSlotId and <= LastLineupSlotId => RosterSlot.Starter,
+            >= FirstTrailingLineupSlotId and <= LastTrailingLineupSlotId => RosterSlot.Starter,
             _ => RosterSlot.Unknown,
         };
 }

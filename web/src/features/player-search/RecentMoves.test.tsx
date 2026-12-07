@@ -57,7 +57,7 @@ function renderMoves() {
 }
 
 const section = () =>
-  screen.findByRole("region", { name: "Recent moves (last 4 weeks)" });
+  screen.findByRole("region", { name: "Recent activity (last 4 weeks)" });
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -98,7 +98,7 @@ describe("RecentMoves", () => {
     const items = await within(await section()).findAllByRole("listitem");
     expect(items.map((li) => li.textContent)).toEqual([
       "Beta Squad · Dropped by Team Two · Nov 5",
-      "Alpha League · Added by Team One · waiver ($12) · Oct 30",
+      "Alpha League · Added by Team One · Oct 30 · waiver ($12)",
     ]);
   });
 
