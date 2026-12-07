@@ -39,6 +39,8 @@ const entry = (
   ...over,
 });
 
+const NOW = new Date("2026-11-03T20:00:00Z");
+
 const renderPanel = (
   entries: ActivityEntry[] | undefined,
   viewingTeamId: string | null = null,
@@ -50,6 +52,7 @@ const renderPanel = (
       error={error}
       viewingTeamId={viewingTeamId}
       timeZone="UTC"
+      now={NOW}
     />,
   );
 
@@ -71,12 +74,47 @@ describe("RecentActivity", () => {
       }),
     ]);
     const row = within(panel()).getByRole("listitem");
-    expect(within(row).getByText("Nov 3, 3:42 PM")).toBeInTheDocument();
+    expect(within(row).getByText("3:42 PM")).toBeInTheDocument();
     expect(within(row).getByText("Waiver")).toBeInTheDocument();
     expect(within(row).getByText("Team One")).toBeInTheDocument();
     expect(within(row).getByText("Sam Added")).toBeInTheDocument();
     expect(within(row).getByText("Dee Dropped")).toBeInTheDocument();
     expect(within(row).getByText("$17")).toBeInTheDocument();
+  });
+
+  it("groups rows under Today, Yesterday and dated day headings, newest first", () => {
+    renderPanel([
+      entry("a", { at: "2026-11-03T15:42:00Z" }),
+      entry("b", { at: "2026-11-03T09:00:00Z" }),
+      entry("c", { at: "2026-11-02T23:30:00Z" }),
+      entry("d", { at: "2026-10-27T12:00:00Z" }),
+    ]);
+    const headings = within(panel()).getAllByRole("heading", { level: 3 });
+    expect(headings.map((h) => h.textContent)).toEqual([
+      "Today",
+      "Yesterday",
+      "Tue Oct 27",
+    ]);
+    const todayRows = within(
+      closestOrThrow(within(panel()).getByText("Today"), "section"),
+    ).getAllByRole("listitem");
+    expect(todayRows).toHaveLength(2);
+    expect(todayRows[0]).toHaveTextContent("Added a");
+  });
+
+  it("decides the day in the viewer's time zone", () => {
+    render(
+      <RecentActivity
+        entries={[entry("a", { at: "2026-11-03T03:00:00Z" })]}
+        error={null}
+        viewingTeamId={null}
+        timeZone="America/Los_Angeles"
+        now={NOW}
+      />,
+    );
+    expect(
+      within(panel()).getByRole("heading", { level: 3 }),
+    ).toHaveTextContent("Yesterday");
   });
 
   it("labels each type", () => {
