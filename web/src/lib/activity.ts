@@ -27,6 +27,12 @@ function dayKey(at: Date, timeZone?: string): string {
   }).format(at);
 }
 
+/** The day before a "YYYY-MM-DD" key; calendar arithmetic, so DST day lengths don't matter. */
+function previousDayKey(key: string): string {
+  const utcMidnight = Date.parse(`${key}T00:00:00Z`);
+  return new Date(utcMidnight - 24 * 3_600_000).toISOString().slice(0, 10);
+}
+
 /** "Tue Oct 27". */
 function dayLabel(at: Date, timeZone?: string): string {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -55,7 +61,7 @@ export function groupActivityByDay(
   timeZone?: string,
 ): ActivityDay[] {
   const today = dayKey(now, timeZone);
-  const yesterday = dayKey(new Date(now.getTime() - 24 * 3_600_000), timeZone);
+  const yesterday = previousDayKey(today);
   const days: ActivityDay[] = [];
   for (const e of entries) {
     const at = new Date(e.at);

@@ -167,7 +167,7 @@ function Body({
         <section key={d.key} aria-labelledby={`activity-day-${d.key}`}>
           <h3
             id={`activity-day-${d.key}`}
-            className="mt-3 text-xs font-semibold uppercase text-muted-foreground first:mt-0"
+            className={`mt-3 first:mt-0 ${sectionLabel}`}
           >
             {d.label}
           </h3>
