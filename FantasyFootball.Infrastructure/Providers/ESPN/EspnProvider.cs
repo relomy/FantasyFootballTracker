@@ -165,6 +165,7 @@ public sealed partial class EspnProvider(
                 var dto = mapping.Player;
                 if (dto is not null)
                 {
+                    dto = dto with { Slot = EspnLineupSlots.ToRosterSlot(p.LineupSlotId) };
                     if (seenInternalIds.Add(dto.PlayerId))
                     {
                         players.Add(dto);

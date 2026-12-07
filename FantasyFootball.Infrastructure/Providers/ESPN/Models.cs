@@ -104,6 +104,9 @@ public sealed class EspnRosterPlayer
     public string Position { get; init; } = ""; // e.g., "RB"
     public string ProTeam { get; init; } = ""; // e.g., "SF"
 
+    /// <summary>mRoster <c>entry.lineupSlotId</c>; null when the entry did not carry one.</summary>
+    public int? LineupSlotId { get; init; }
+
     public override string ToString() => $"ESPN ID: {EspnId} {FullName} ({Position} - {ProTeam})";
 }
 
