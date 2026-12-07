@@ -29,6 +29,10 @@ export type League = {
 };
 
 // Roster shapes (for later steps)
+
+/** Where a rostered player sits in the lineup (GLOSSARY.md "Roster slot"). */
+export type RosterSlot = "starter" | "bench" | "reserve" | "unknown";
+
 export type Player = {
   playerId: string;
   fullName: string;
@@ -39,6 +43,8 @@ export type Player = {
   // True when the player's NFL team is on its bye week this week (GLOSSARY.md "Bye week");
   // sent on roster rows only, false or absent otherwise.
   byeThisWeek?: boolean;
+  // Lineup slot on a roster row; "unknown" or absent when the provider can't tell.
+  slot?: RosterSlot;
 };
 
 export type Team = {

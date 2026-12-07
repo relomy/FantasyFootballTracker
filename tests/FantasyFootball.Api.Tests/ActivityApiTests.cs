@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using FantasyFootball.Application.Dtos;
 
 namespace FantasyFootball.Api.Tests;
@@ -32,7 +34,13 @@ public class ActivityApiTests
             .GetAsync("/api/leagues/sleeper/demo-league/activity");
 
         res.EnsureSuccessStatusCode();
-        var feed = await res.Content.ReadFromJsonAsync<List<ActivityEntryDto>>();
+        var feed = await res.Content.ReadFromJsonAsync<List<ActivityEntryDto>>(
+            // The wire carries enums (the player's roster slot) as strings.
+            new JsonSerializerOptions(JsonSerializerDefaults.Web)
+            {
+                Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+            }
+        );
         Assert.Equal("t1", Assert.Single(feed!).Id);
         Assert.Equal(2, factory.SleeperProvider.LastActivityWeeksRequested);
     }

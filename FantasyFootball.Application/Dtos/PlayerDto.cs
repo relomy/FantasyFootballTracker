@@ -19,4 +19,10 @@ public sealed record PlayerDto(
     /// <see cref="Players.RosterByeWeeks"/> on the roster path, never by a provider.
     /// </summary>
     public bool ByeThisWeek { get; init; }
+
+    /// <summary>
+    /// The player's lineup slot on a roster (GLOSSARY.md "Roster slot"). Set by the provider on the
+    /// roster path; <see cref="RosterSlot.Unknown"/> everywhere else.
+    /// </summary>
+    public RosterSlot Slot { get; init; }
 }

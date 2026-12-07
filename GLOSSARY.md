@@ -50,6 +50,10 @@ in the catalog has none.
 transactions it carries the id *alone*. The available fields differ by call site, which is why
 mapping cannot always fall back to name matching.
 
+**Roster slot** — where a rostered player sits in the lineup: Starter, Bench, Reserve (shown as "IR")
+or Unknown. The provider sets it; when it cannot tell it is Unknown, never Bench, and the UI shows
+nothing for Unknown. Distinct from **No roster slot**, which is about a league's lineup positions.
+
 **Crosswalk** — the mapping from an **ESPN player id** to a **canonical internal player id**. Has
 two sources of differing trust:
 
