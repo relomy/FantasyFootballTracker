@@ -53,6 +53,24 @@ public sealed class EspnApiClientTests : IDisposable
     }
 
     [Fact]
+    public async Task GetRostersAsync_Reads_LineupSlotId_Per_Entry_And_Leaves_It_Null_When_Absent()
+    {
+        _stub.AddJson(
+            $"{League}?view=mRoster",
+            """
+            { "teams": [ { "id": 1, "roster": { "entries": [
+              { "lineupSlotId": 20, "playerPoolEntry": { "player": { "id": 111, "fullName": "Player One" } } },
+              { "playerPoolEntry": { "player": { "id": 222, "fullName": "Player Two" } } }
+            ] } } ] }
+            """
+        );
+
+        var teams = await _client.GetRostersAsync(2025, "123", CancellationToken.None);
+
+        Assert.Equal([20, null], teams[0].Players.Select(p => p.LineupSlotId));
+    }
+
+    [Fact]
     public async Task GetRostersAsync_Returns_Empty_For_A_League_With_No_Teams()
     {
         _stub.AddJson($"{League}?view=mRoster", """{ "teams": [] }""");
