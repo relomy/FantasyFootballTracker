@@ -5,6 +5,7 @@ using System.Text.Json;
 using FantasyFootball.Api.Tests.TestLogging;
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Dtos;
+using FantasyFootball.Application.Errors;
 using FantasyFootball.Application.Ownership;
 using FantasyFootball.Application.Players;
 using FantasyFootball.Application.Trending;
@@ -321,6 +322,24 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
         {
             LastWeekRequested = week;
             return Task.FromResult<IReadOnlyList<WaiverEntryDto>>(Array.Empty<WaiverEntryDto>());
+        }
+
+        public int? LastActivityWeeksRequested { get; private set; }
+
+        /// <summary>The feed every league answers, unless it is in <see cref="FailingLeagues"/>.</summary>
+        public List<ActivityEntryDto> Activity { get; } = [];
+
+        public Task<IReadOnlyList<ActivityEntryDto>> GetActivityAsync(
+            string leagueId,
+            int weeks = 2,
+            CancellationToken ct = default
+        )
+        {
+            LastActivityWeeksRequested = weeks;
+            if (FailingLeagues.Contains(leagueId))
+                throw new ProviderUnavailableException($"activity fetch failed for {leagueId}");
+
+            return Task.FromResult<IReadOnlyList<ActivityEntryDto>>(Activity.ToArray());
         }
     }
 

@@ -77,6 +77,43 @@ test.describe("My team", () => {
     await expect(page.getByLabel("Viewing as")).toHaveValue("t3");
   });
 
+  test("lists recent activity of every type, marks my team (you), and expands with Show all", async ({
+    page,
+    theme,
+  }) => {
+    await page.goto("/league/sleeper/mock-sl-1");
+
+    const feed = page.getByRole("region", { name: "Recent activity" });
+    await expect(feed.getByRole("listitem")).toHaveCount(8);
+    await expect(feed.getByTestId("activity-type").first()).toHaveText(
+      "Waiver",
+    );
+    await expect(feed.getByText("Pending")).toBeVisible();
+    await expect(feed.getByText("(you)").first()).toBeVisible();
+
+    await feed.getByRole("button", { name: "Show all 10" }).click();
+    await expect(feed.getByRole("listitem")).toHaveCount(10);
+    await expect(feed.getByTestId("activity-type")).toHaveText([
+      "Waiver",
+      "Free agent",
+      "Trade",
+      "Drop",
+      "Commissioner",
+      "Waiver",
+      "Waiver",
+      "Free agent",
+      "Drop",
+      "Free agent",
+    ]);
+    await expect(
+      feed.getByRole("group", { name: /Pigskin Prophets/ }),
+    ).toContainText("Jonah Pike");
+    await expect(
+      feed.getByRole("group", { name: /Red Zone Rebels/ }),
+    ).toContainText("2027 round 2 pick");
+    await expectLayout(page, theme);
+  });
+
   test("opens a roster player's detail", async ({ page }) => {
     await page.goto("/league/sleeper/mock-sl-1");
 

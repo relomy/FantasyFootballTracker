@@ -33,7 +33,9 @@ test.describe("League page", () => {
     await expect(
       page.getByRole("heading", { name: "Teams · 3" }),
     ).toBeVisible();
-    await expect(page.getByText("No recent moves.")).toBeVisible();
+    await expect(
+      page.getByText("No moves in the last two weeks."),
+    ).toBeVisible();
     await expectLayout(page, theme);
 
     // selectOption skips the hit test; a trial click proves the picker can be clicked.

@@ -36,6 +36,14 @@ public sealed partial class EspnProviderTests
     }
 
     [Fact]
+    public async Task GetActivityAsync_Reads_As_Unavailable_Until_Espn_Activity_Is_Built()
+    {
+        await Assert.ThrowsAsync<ProviderUnavailableException>(() =>
+            CreateProvider().GetActivityAsync("123456")
+        );
+    }
+
+    [Fact]
     public async Task GetLeague_ReturnsLeagueDto_WithPlatformAndSeason()
     {
         var client = new FakeEspnClient(leagueName: "Unit Test League");

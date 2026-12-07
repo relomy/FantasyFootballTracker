@@ -123,21 +123,3 @@ export function buildStatusLookup(input: {
     return STATUS.active;
   };
 }
-
-export type MoveGroup = {
-  team: string;
-  teamId: string | null;
-  moves: WaiverEntry[];
-};
-
-/** League "on the move": consecutive waiver moves grouped under one team heading. */
-export function groupMovesByTeam(waivers: WaiverEntry[]): MoveGroup[] {
-  const out: MoveGroup[] = [];
-  for (const w of waivers) {
-    const team = w.addedByTeamName ?? w.addedByTeamId ?? "Unknown team";
-    const last = out[out.length - 1];
-    if (last && last.team === team) last.moves.push(w);
-    else out.push({ team, teamId: w.addedByTeamId, moves: [w] });
-  }
-  return out;
-}
