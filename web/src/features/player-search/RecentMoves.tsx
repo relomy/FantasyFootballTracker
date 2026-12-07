@@ -45,18 +45,21 @@ export function RecentMoves({ playerId, leagues, timeZone }: Props) {
       </h3>
       {rows.length > 0 && (
         <ul>
-          {rows.map((r) => (
-            <li
-              key={`${leagueKey(r.league)}:${r.entry.id}`}
-              className="border-b border-border py-2 text-sm last:border-0"
-            >
-              {`${r.league.name} · ${moveSummary(r.entry, r.move)} · `}
-              <time dateTime={r.entry.at} className="text-muted-foreground">
-                {shortDate(r.entry.at, timeZone)}
-              </time>
-              {moveDetail(r.entry) && ` · ${moveDetail(r.entry)}`}
-            </li>
-          ))}
+          {rows.map((r) => {
+            const detail = moveDetail(r.entry);
+            return (
+              <li
+                key={`${leagueKey(r.league)}:${r.entry.id}`}
+                className="border-b border-border py-2 text-sm last:border-0"
+              >
+                {`${r.league.name} · ${moveSummary(r.entry, r.move)} · `}
+                <time dateTime={r.entry.at} className="text-muted-foreground">
+                  {shortDate(r.entry.at, timeZone)}
+                </time>
+                {detail && ` · ${detail}`}
+              </li>
+            );
+          })}
         </ul>
       )}
       {failed.map((l) => (

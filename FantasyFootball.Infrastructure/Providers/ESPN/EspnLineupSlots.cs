@@ -15,8 +15,8 @@ internal static class EspnLineupSlots
     private const int LastLineupSlotId = 19;
     private const int BenchSlotId = 20;
     private const int ReserveSlotId = 21;
-    private const int FirstTrailingLineupSlotId = 23; // FLEX
-    private const int LastTrailingLineupSlotId = 24; // ER
+    private const int FlexSlotId = 23;
+    private const int EdgeRusherSlotId = 24; // ER, an IDP slot
 
     public static RosterSlot ToRosterSlot(int? lineupSlotId) =>
         lineupSlotId switch
@@ -24,7 +24,7 @@ internal static class EspnLineupSlots
             BenchSlotId => RosterSlot.Bench,
             ReserveSlotId => RosterSlot.Reserve,
             >= FirstLineupSlotId and <= LastLineupSlotId => RosterSlot.Starter,
-            >= FirstTrailingLineupSlotId and <= LastTrailingLineupSlotId => RosterSlot.Starter,
+            FlexSlotId or EdgeRusherSlotId => RosterSlot.Starter,
             _ => RosterSlot.Unknown,
         };
 }
