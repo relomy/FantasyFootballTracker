@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Net.Http;
 using System.Threading.Tasks;
 using FantasyFootball.Application.Configuration;
+using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Errors;
 using FantasyFootball.Application.Ownership;
 using FantasyFootball.Application.Players;

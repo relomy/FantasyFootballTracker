@@ -138,6 +138,41 @@ public sealed partial class EspnProviderTests
         Assert.Contains(team.Players, x => x.PlayerId == "pB" && x.FullName == "Bob Catcher");
     }
 
+    [Theory]
+    [InlineData(0, RosterSlot.Starter)]
+    [InlineData(2, RosterSlot.Starter)]
+    [InlineData(4, RosterSlot.Starter)]
+    [InlineData(6, RosterSlot.Starter)]
+    [InlineData(16, RosterSlot.Starter)]
+    [InlineData(17, RosterSlot.Starter)]
+    [InlineData(23, RosterSlot.Starter)]
+    [InlineData(20, RosterSlot.Bench)]
+    [InlineData(21, RosterSlot.Reserve)]
+    [InlineData(22, RosterSlot.Unknown)]
+    [InlineData(25, RosterSlot.Unknown)]
+    [InlineData(999, RosterSlot.Unknown)]
+    [InlineData(null, RosterSlot.Unknown)]
+    public async Task GetRosters_Maps_LineupSlotId_To_Slot(int? lineupSlotId, RosterSlot expected)
+    {
+        var client = new FakeEspnClient(
+            rosters: new[]
+            {
+                new EspnTeamRoster
+                {
+                    TeamId = "t1",
+                    TeamName = "Alpha",
+                    Players = { Roster("111", lineupSlotId) },
+                },
+            }
+        );
+        var mapper = new FakeMapper(new() { ["111"] = Hit("pA", "Alice Runner") });
+        var p = CreateProvider(client: client, mapper: mapper);
+
+        var roster = await p.GetRostersAsync("L-1", CancellationToken.None);
+
+        Assert.Equal(expected, Assert.Single(roster.Teams[0].Players).Slot);
+    }
+
     [Fact]
     public async Task GetRosters_SurfacesOwnerSwids_AsOwnerIdentityTokens()
     {
@@ -355,9 +390,10 @@ public sealed partial class EspnProviderTests
         Assert.Equal(2, waivers.Count);
     }
 
-    private static EspnRosterPlayer Roster(string espnId) =>
+    private static EspnRosterPlayer Roster(string espnId, int? lineupSlotId = null) =>
         new()
         {
+            LineupSlotId = lineupSlotId,
             EspnId = espnId,
             FullName = $"Player {espnId}",
             Position = "RB",

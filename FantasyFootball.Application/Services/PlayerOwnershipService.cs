@@ -54,7 +54,7 @@ public sealed class PlayerOwnershipService(
             )
                 LogIdentityMismatch(league, me);
 
-            entries.Add(Project(league, availability, me));
+            entries.Add(Project(league, availability, playerId, me));
         }
 
         return new PlayerOwnershipDto(playerId, fullName, entries);
@@ -75,23 +75,38 @@ public sealed class PlayerOwnershipService(
     private static PlayerOwnershipEntryDto Project(
         LeagueRosterSnapshotLeague league,
         LeagueAvailability availability,
+        string playerId,
         MyIdentity me
     ) =>
-        availability is LeagueAvailability.Owned { Team.Team: var team }
-            ? new PlayerOwnershipEntryDto(
-                Provider: league.Provider,
-                LeagueId: league.LeagueId,
-                LeagueName: league.LeagueName,
-                TeamId: team.TeamId,
-                TeamName: team.Name,
-                OwnerName: team.Owner,
-                LeagueAvailability: LeagueAvailabilityDto.Owned
-            )
-            {
-                OwnedByMe = me.Owns(team),
-                OwnerIdentityTokens = team.OwnerIdentityTokens,
-            }
+        availability is LeagueAvailability.Owned { Team: var owner }
+            ? ProjectOwned(league, owner, playerId, me)
             : TeamlessEntry(league, TeamlessVerdict(availability));
+
+    private static PlayerOwnershipEntryDto ProjectOwned(
+        LeagueRosterSnapshotLeague league,
+        TeamWithPlayersDto owner,
+        string playerId,
+        MyIdentity me
+    )
+    {
+        var team = owner.Team;
+        return new PlayerOwnershipEntryDto(
+            Provider: league.Provider,
+            LeagueId: league.LeagueId,
+            LeagueName: league.LeagueName,
+            TeamId: team.TeamId,
+            TeamName: team.Name,
+            OwnerName: team.Owner,
+            LeagueAvailability: LeagueAvailabilityDto.Owned
+        )
+        {
+            OwnedByMe = me.Owns(team),
+            OwnerIdentityTokens = team.OwnerIdentityTokens,
+            Slot =
+                owner.Players.FirstOrDefault(p => p.PlayerId == playerId)?.Slot
+                ?? RosterSlot.Unknown,
+        };
+    }
 
     // On waivers carries its clear time when known; Unknown carries its reason.
     private static LeagueAvailabilityDto TeamlessVerdict(LeagueAvailability availability) =>

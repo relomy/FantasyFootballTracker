@@ -250,8 +250,16 @@ public sealed partial class EspnApiClient : IEspnClient
             FullName = fullName,
             Position = MapEspnPosition(posId),
             ProTeam = MapEspnProTeam(teamIdNfl),
+            LineupSlotId = ParseLineupSlotId(entryEl),
         };
     }
+
+    private static int? ParseLineupSlotId(JsonElement entryEl) =>
+        entryEl.TryGetProperty("lineupSlotId", out var slotEl)
+        && slotEl.ValueKind == JsonValueKind.Number
+        && slotEl.TryGetInt32(out var slotId)
+            ? slotId
+            : null;
 
     // Minimal mappings (extend as needed)
     internal static string MapEspnPosition(int id) =>

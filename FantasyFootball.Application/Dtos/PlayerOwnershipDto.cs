@@ -38,6 +38,12 @@ public sealed record PlayerOwnershipEntryDto(
     /// can reason about ownership without re-deriving it (see the "owner identity token" glossary term).
     /// </summary>
     public IReadOnlyList<string> OwnerIdentityTokens { get; init; } = Array.Empty<string>();
+
+    /// <summary>
+    /// Where the player sits on the owning team's roster, read from the roster snapshot (no extra
+    /// provider call). <see cref="RosterSlot.Unknown"/> unless Owned and the provider could tell.
+    /// </summary>
+    public RosterSlot Slot { get; init; }
 }
 
 /// <summary>

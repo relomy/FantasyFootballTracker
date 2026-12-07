@@ -324,7 +324,7 @@ describe("LeaguePage (waivers failure)", () => {
     });
     renderLeague();
     expect(screen.getByRole("alert")).toHaveTextContent(
-      /recent moves.*unavailable.*roster statuses such as just added.*incomplete/i,
+      /recent activity.*unavailable.*roster statuses such as just added.*incomplete/i,
     );
     expect(screen.getByRole("alert")).not.toHaveTextContent(/league pulse/i);
   });

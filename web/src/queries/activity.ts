@@ -1,7 +1,23 @@
-import { useQuery, keepPreviousData } from "@tanstack/react-query";
+import { useQueries, useQuery, keepPreviousData } from "@tanstack/react-query";
 import { getActivity } from "@/lib/apiClient";
 import type { HttpError } from "@/lib/apiClient";
-import type { ActivityEntry } from "@/types/dtos";
+import type { ActivityEntry, ConfiguredLeague } from "@/types/dtos";
+
+/** Stable key for one configured league across providers. */
+export const leagueKey = (l: Pick<ConfiguredLeague, "provider" | "leagueId">) =>
+  `${l.provider}:${l.leagueId}`;
+
+/** The one place a league's activity query is defined, so every reader stays in step. */
+function activityOptions(provider: string, leagueId: string, weeks: number) {
+  return {
+    queryKey: ["activity", provider, leagueId, weeks] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      getActivity(provider, leagueId, weeks, signal),
+    staleTime: 60_000,
+  };
+}
+
+const MY_TEAM_WEEKS = 2;
 
 export function useActivityQuery(
   provider: string,
@@ -9,10 +25,18 @@ export function useActivityQuery(
   enabled = true,
 ) {
   return useQuery<ActivityEntry[], HttpError>({
-    queryKey: ["activity", provider, leagueId],
-    queryFn: ({ signal }) => getActivity(provider, leagueId, 2, signal),
+    ...activityOptions(provider, leagueId, MY_TEAM_WEEKS),
     enabled: enabled && !!provider && !!leagueId,
     placeholderData: keepPreviousData,
-    staleTime: 60_000,
+  });
+}
+
+/** Activity for several leagues at once; entries line up with `leagues`. */
+export function useActivityForLeagues(
+  leagues: ConfiguredLeague[],
+  weeks: number,
+) {
+  return useQueries({
+    queries: leagues.map((l) => activityOptions(l.provider, l.leagueId, weeks)),
   });
 }

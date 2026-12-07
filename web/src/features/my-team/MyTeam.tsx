@@ -17,7 +17,7 @@ type Props = { provider: string; leagueId: string };
 // Display limit for the Worth a look list only; the Targets count is never capped.
 const WORTH_A_LOOK_ROWS = 5;
 
-/** Without the league's recent moves, roster statuses such as Just added are incomplete, not empty. */
+/** Without the league's Recent activity, roster statuses such as Just added are incomplete, not empty. */
 function MovesUnavailable({ failed }: { failed: boolean }) {
   if (!failed) {
     return null;
@@ -25,8 +25,8 @@ function MovesUnavailable({ failed }: { failed: boolean }) {
   return (
     <Alert variant="destructive">
       <AlertDescription>
-        Recent moves are unavailable, so roster statuses such as Just added are
-        incomplete.
+        Recent activity is unavailable, so roster statuses such as Just added
+        are incomplete.
       </AlertDescription>
     </Alert>
   );
