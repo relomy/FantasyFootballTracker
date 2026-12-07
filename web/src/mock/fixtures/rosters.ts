@@ -1,5 +1,10 @@
 // GET /api/leagues/{provider}/{leagueId}/roster and .../waivers. Synthetic teams and owners.
-import type { Roster, TeamWithPlayers, WaiverEntry } from "@/types/dtos";
+import type {
+  Roster,
+  RosterSlot,
+  TeamWithPlayers,
+  WaiverEntry,
+} from "@/types/dtos";
 import type { MockLeagueId } from "./leagues.ts";
 import { MOCK_NFL_WEEK, fixturePlayer, lite } from "./players.ts";
 
@@ -15,12 +20,18 @@ const team = (
   name: string,
   owner: string,
   playerIds: string[],
+  // Players not listed are starters.
+  slots: Record<string, RosterSlot> = {},
 ): TeamWithPlayers => ({
   team: { teamId, name, owner, ownedByMe: isMineTeam(teamId) },
   // Roster rows also say whether the player's team is on its bye this week.
   players: playerIds.map((id) => {
     const player = fixturePlayer(id);
-    return { ...lite(player), byeThisWeek: player.byeWeek === MOCK_NFL_WEEK };
+    return {
+      ...lite(player),
+      byeThisWeek: player.byeWeek === MOCK_NFL_WEEK,
+      slot: slots[id] ?? "starter",
+    };
   }),
 });
 
@@ -30,16 +41,18 @@ const team = (
  */
 export const rosters: Record<MockLeagueId, TeamWithPlayers[]> = {
   "mock-sl-1": [
-    team("t1", "Pigskin Prophets", "casey_m", [
-      "m-101",
-      "m-202",
-      "m-203",
-      "m-302",
-      "m-303",
-      "m-304",
-      "m-401",
-      "m-501",
-    ]),
+    team(
+      "t1",
+      "Pigskin Prophets",
+      "casey_m",
+      ["m-101", "m-202", "m-203", "m-302", "m-303", "m-304", "m-401", "m-501"],
+      {
+        "m-302": "bench",
+        "m-303": "reserve",
+        "m-401": "bench",
+        "m-501": "bench",
+      },
+    ),
     team("t2", "Fourth and Long", "jordan_k", [
       "m-102",
       "m-201",
@@ -51,7 +64,9 @@ export const rosters: Record<MockLeagueId, TeamWithPlayers[]> = {
   "mock-sl-2": [
     team("h1", "Harbor Hawks", "alex_r", ["m-301", "m-101", "m-204"]),
     team("h2", "Dockside Dogs", "morgan_l", ["m-102", "m-201", "m-401"]),
-    team("h3", "Tidewater Titans", "jamie_w", ["m-103", "m-302", "m-305"]),
+    team("h3", "Tidewater Titans", "jamie_w", ["m-103", "m-302", "m-305"], {
+      "m-302": "reserve",
+    }),
   ],
   "mock-espn-1": [
     team("e1", "Cubicle Kings", "casey_m", [

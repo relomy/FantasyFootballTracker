@@ -7,6 +7,7 @@ import type {
   OwnershipSummary,
   PlayerOwnership,
   PlayerOwnershipEntry,
+  TeamWithPlayers,
 } from "@/types/dtos";
 import { configuredLeagues, type MockLeagueId } from "./leagues.ts";
 import { MOCK_NOW, playerById } from "./players.ts";
@@ -34,6 +35,9 @@ const verdicts: Partial<
   },
 };
 
+const slotIn = (team: TeamWithPlayers, playerId: string) =>
+  team.players.find((x) => x.playerId === playerId)?.slot;
+
 function entryFor(
   playerId: string,
   league: (typeof configuredLeagues)[number],
@@ -52,6 +56,7 @@ function entryFor(
       teamId: owner.team.teamId,
       teamName: owner.team.name,
       ownerName: owner.team.owner,
+      slot: slotIn(owner, playerId),
       ownedByMe: isMineTeam(owner.team.teamId),
       leagueAvailability: { state: "owned" },
     };
