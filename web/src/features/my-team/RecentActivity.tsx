@@ -5,6 +5,7 @@ import {
   ACTIVITY_TYPE_LABEL,
   activitySides,
   formatActivityTime,
+  groupActivityByDay,
   type ActivitySide,
 } from "@/lib/activity";
 import type { ActivityEntry } from "@/types/dtos";
@@ -21,6 +22,8 @@ type Props = {
   teamNames?: Record<string, string>;
   /** Defaults to the viewer's own zone; tests pin one. */
   timeZone?: string;
+  /** Defaults to the current time; tests pin it. */
+  now?: Date;
 };
 
 function TeamName({ side, mine }: { side: ActivitySide; mine: boolean }) {
@@ -134,7 +137,8 @@ function Body({
   viewingTeamId,
   teamNames,
   timeZone,
-}: Props & { showAll: boolean }) {
+  now,
+}: Omit<Props, "now"> & { showAll: boolean; now: Date }) {
   if (error !== null) {
     return (
       <p role="alert" className="text-sm text-destructive">
@@ -152,24 +156,42 @@ function Body({
       </p>
     );
   }
+  const days = groupActivityByDay(
+    showAll ? entries : entries.slice(0, LIMIT),
+    now,
+    timeZone,
+  );
   return (
-    <ul>
-      {(showAll ? entries : entries.slice(0, LIMIT)).map((e) => (
-        <Row
-          key={e.id}
-          entry={e}
-          viewingTeamId={viewingTeamId}
-          teamNames={teamNames}
-          timeZone={timeZone}
-        />
+    <div>
+      {days.map((d) => (
+        <section key={d.key} aria-labelledby={`activity-day-${d.key}`}>
+          <h3
+            id={`activity-day-${d.key}`}
+            className="mt-3 text-xs font-semibold uppercase text-muted-foreground first:mt-0"
+          >
+            {d.label}
+          </h3>
+          <ul>
+            {d.entries.map((e) => (
+              <Row
+                key={e.id}
+                entry={e}
+                viewingTeamId={viewingTeamId}
+                teamNames={teamNames}
+                timeZone={timeZone}
+              />
+            ))}
+          </ul>
+        </section>
       ))}
-    </ul>
+    </div>
   );
 }
 
 /** Every complete or pending move in the league this NFL week and last, newest first. */
 export function RecentActivity(props: Props) {
   const [showAll, setShowAll] = useState(false);
+  const [now] = useState(() => props.now ?? new Date());
   const total = props.error === null ? (props.entries?.length ?? 0) : 0;
   return (
     <section
@@ -179,7 +201,7 @@ export function RecentActivity(props: Props) {
       <h2 id="activity-h" className={`mb-3 ${sectionLabel}`}>
         Recent activity
       </h2>
-      <Body {...props} showAll={showAll} />
+      <Body {...props} now={now} showAll={showAll} />
       {!showAll && total > LIMIT && (
         <Button
           variant="outline"
