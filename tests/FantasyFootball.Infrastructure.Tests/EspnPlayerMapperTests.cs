@@ -11,8 +11,57 @@ public sealed class EspnPlayerMapperTests
 {
     private static EspnPlayerMapper CreateMapper(
         IPlayerIdCrosswalk crosswalk,
-        IPlayerResolver resolver
-    ) => new(crosswalk, resolver, NullLogger<EspnPlayerMapper>.Instance);
+        IPlayerResolver resolver,
+        IEspnPlayerIndex? index = null
+    ) => new(crosswalk, resolver, NullLogger<EspnPlayerMapper>.Instance, index);
+
+    // An id-only reference (a transaction names no one) takes its name, position and team from
+    // ESPN's player index, so the same name fallback a roster reference gets can run.
+    [Fact]
+    public async Task An_id_only_reference_the_crosswalk_misses_maps_by_the_name_the_index_gives()
+    {
+        var crosswalk = new FakeCrosswalk();
+        var resolver = new FakeResolver(byName: new() { ["Bob Catcher"] = Player("pB") });
+        var index = new FakeIndex(
+            new() { ["222"] = new EspnPlayerRef("222", "Bob Catcher", "WR", "DAL") }
+        );
+        var mapper = CreateMapper(crosswalk, resolver, index);
+
+        var result = await mapper.Map(new EspnPlayerRef("222"), CancellationToken.None);
+
+        Assert.Equal(EspnMappingOutcome.FallbackHit, result.Outcome);
+        Assert.Equal("pB", result.Player!.PlayerId);
+        Assert.True(result.Learned);
+        Assert.Equal(("222", "pB"), crosswalk.LastLearn);
+        Assert.Equal(("Bob Catcher", "WR", "DAL"), resolver.LastQuery);
+    }
+
+    [Fact]
+    public async Task An_id_only_reference_the_index_does_not_know_stays_unmapped()
+    {
+        var mapper = CreateMapper(new FakeCrosswalk(), new FakeResolver(), new FakeIndex());
+
+        var result = await mapper.Map(new EspnPlayerRef("222"), CancellationToken.None);
+
+        Assert.Equal(EspnMappingOutcome.Unmapped, result.Outcome);
+    }
+
+    [Fact]
+    public async Task The_index_is_not_asked_when_the_crosswalk_resolves_or_a_name_is_given()
+    {
+        var crosswalk = new FakeCrosswalk(new() { ["111"] = "pA" });
+        var resolver = new FakeResolver(byId: new() { ["pA"] = Player("pA") });
+        var index = new FakeIndex();
+        var mapper = CreateMapper(crosswalk, resolver, index);
+
+        await mapper.Map(new EspnPlayerRef("111"), CancellationToken.None);
+        await mapper.Map(
+            new EspnPlayerRef("222", "Bob Catcher", "WR", "DAL"),
+            CancellationToken.None
+        );
+
+        Assert.Empty(index.Asked);
+    }
 
     [Fact]
     public async Task CrosswalkHit_ResolvesCleanly_IsCrosswalkHit_NoNameCall_NoLearn()
@@ -402,6 +451,18 @@ public sealed class EspnPlayerMapperTests
         }
     }
 
+    private sealed class FakeIndex(Dictionary<string, EspnPlayerRef>? known = null)
+        : IEspnPlayerIndex
+    {
+        public List<string> Asked { get; } = [];
+
+        public Task<EspnPlayerRef?> FindAsync(string espnId, CancellationToken ct)
+        {
+            Asked.Add(espnId);
+            return Task.FromResult(known?.GetValueOrDefault(espnId));
+        }
+    }
+
     private sealed class FakeResolver : IPlayerResolver
     {
         private readonly Dictionary<string, PlayerDto> _byId;
@@ -421,6 +482,8 @@ public sealed class EspnPlayerMapperTests
 
         public int NameCalls { get; private set; }
 
+        public (string? Name, string? Position, string? Team)? LastQuery { get; private set; }
+
         public Task<PlayerDto?> ResolveByInternalId(
             string playerId,
             CancellationToken ct = default
@@ -434,6 +497,7 @@ public sealed class EspnPlayerMapperTests
         )
         {
             NameCalls++;
+            LastQuery = (fullName, position, nflTeam);
             return Task.FromResult(
                 _byName.TryGetValue(fullName, out var p) ? new NameMatch(p, _confidence) : null
             );

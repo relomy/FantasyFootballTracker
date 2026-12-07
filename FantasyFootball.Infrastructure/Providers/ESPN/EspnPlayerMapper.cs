@@ -14,7 +14,8 @@ namespace FantasyFootball.Infrastructure.Providers.Espn;
 public sealed class EspnPlayerMapper(
     IPlayerIdCrosswalk crosswalk, // ESPN -> internal (Sleeper is source of truth)
     IPlayerResolver resolver, // internal -> PlayerDto (from Sleeper snapshot)
-    ILogger<EspnPlayerMapper> logger
+    ILogger<EspnPlayerMapper> logger,
+    IEspnPlayerIndex? index = null // names a bare id; absent leaves such an id to the crosswalk alone
 ) : IEspnPlayerMapper
 {
     // -------- metrics (tagged with pos/team only; the mapper does not know team boundaries) --------
@@ -159,6 +160,8 @@ public sealed class EspnPlayerMapper(
         CancellationToken ct
     )
     {
+        reference = await NamedAsync(reference, ct).ConfigureAwait(false);
+
         // No name to match on -> unmapped ("couldn't try", distinct from "tried and missed").
         if (string.IsNullOrWhiteSpace(reference.Name))
         {
@@ -215,6 +218,15 @@ public sealed class EspnPlayerMapper(
 
         var learned = mode == EspnMappingMode.Roster && Learn(reference, match, metrics.Tags);
         return new EspnMapping(match.Player, EspnMappingOutcome.FallbackHit, learned);
+    }
+
+    // A bare id (a transaction names no one) is named by ESPN's player list, so it gets the same
+    // position and pro team match as a roster reference. Any other reference is returned as is.
+    private async Task<EspnPlayerRef> NamedAsync(EspnPlayerRef reference, CancellationToken ct)
+    {
+        if (!string.IsNullOrWhiteSpace(reference.Name) || index is null)
+            return reference;
+        return await index.FindAsync(reference.EspnId, ct).ConfigureAwait(false) ?? reference;
     }
 
     // Only persist high-confidence matches. A low-confidence match (a close same-name runner-up
