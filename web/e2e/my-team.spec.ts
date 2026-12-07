@@ -90,9 +90,16 @@ test.describe("My team", () => {
     );
     await expect(feed.getByText("Pending")).toBeVisible();
     await expect(feed.getByText("(you)").first()).toBeVisible();
+    await expect(feed.getByRole("heading", { level: 3 })).toHaveText([
+      "Today",
+      "Yesterday",
+      "Mon Nov 2",
+      "Sat Oct 31",
+    ]);
 
     await feed.getByRole("button", { name: "Show all 10" }).click();
     await expect(feed.getByRole("listitem")).toHaveCount(10);
+    await expect(feed.getByRole("heading", { level: 3 })).toHaveCount(6);
     await expect(feed.getByTestId("activity-type")).toHaveText([
       "Waiver",
       "Free agent",
