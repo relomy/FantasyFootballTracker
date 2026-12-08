@@ -30,6 +30,9 @@ if (!existsSync(path.join(webDir, "node_modules", ".bin"))) {
   process.exit(1);
 }
 
+// VERIFY_BASE_REF names the ratchet's base commit where no origin/main exists (a remote-less
+// clone, such as an agent sandbox). Unset, the ratchet uses its merge-base with origin/main.
+const baseRef = process.env.VERIFY_BASE_REF || null;
 const hasOriginMain =
   spawnSync("git", ["rev-parse", "--verify", "--quiet", "origin/main"], {
     cwd: repoRoot,
@@ -53,10 +56,16 @@ const steps = [
   },
   {
     name: "Complexity ratchet (touched code)",
-    cmd: ["node", ".github/complexity-ratchet-web/ratchet.mjs"],
+    cmd: [
+      "node",
+      ".github/complexity-ratchet-web/ratchet.mjs",
+      ...(baseRef ? ["--base", baseRef] : []),
+    ],
     cwd: repoRoot,
     skipIf:
-      !hasOriginMain && "no origin/main ref; run `git fetch origin` to enable",
+      !baseRef &&
+      !hasOriginMain &&
+      "no origin/main ref; run `git fetch origin` or set VERIFY_BASE_REF to enable",
   },
 ];
 

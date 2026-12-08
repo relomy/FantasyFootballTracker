@@ -7,8 +7,11 @@ CDPATH= cd "$(dirname "$0")/.."
 # Per-test hang bound for every test step (see docs/TESTING.md#backend-correctness-checks).
 HANG_TIMEOUT=2m
 
-if ! git rev-parse --verify --quiet origin/main >/dev/null; then
-    printf '%s\n' 'Backend verification requires origin/main; run git fetch origin first.' >&2
+# VERIFY_BASE_REF names the ratchet's base commit where no origin/main exists (a remote-less
+# clone, such as an agent sandbox). Unset, the ratchet uses its merge-base with origin/main.
+VERIFY_BASE_REF=${VERIFY_BASE_REF:-}
+if [ -z "$VERIFY_BASE_REF" ] && ! git rev-parse --verify --quiet origin/main >/dev/null; then
+    printf '%s\n' 'Backend verification requires origin/main; run git fetch origin first, or set VERIFY_BASE_REF.' >&2
     exit 1
 fi
 
@@ -36,8 +39,13 @@ run_step 'Test' dotnet test FantasyFootballTracker.sln --no-build --configuratio
 run_step 'Complexity ratchet unit tests' \
     dotnet test .github/ComplexityRatchet.Tests/ComplexityRatchet.Tests.csproj --configuration Release \
     --blame-hang-timeout "$HANG_TIMEOUT"
-run_step 'Complexity ratchet (touched code)' \
-    dotnet run --project .github/ComplexityRatchet --configuration Release
+if [ -n "$VERIFY_BASE_REF" ]; then
+    run_step 'Complexity ratchet (touched code)' \
+        dotnet run --project .github/ComplexityRatchet --configuration Release -- --base "$VERIFY_BASE_REF"
+else
+    run_step 'Complexity ratchet (touched code)' \
+        dotnet run --project .github/ComplexityRatchet --configuration Release
+fi
 run_step 'Format check' dotnet csharpier check .
 
 printf '\nBackend verification passed: all steps ran.\n'

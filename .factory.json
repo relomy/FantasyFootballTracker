@@ -1,0 +1,12 @@
+{
+  "setup": [
+    "dotnet restore FantasyFootballTracker.sln",
+    "dotnet tool restore",
+    "npm ci --prefix web"
+  ],
+  "checks": [
+    "sh scripts/check-token-budget.sh --tracked && sh scripts/check-adr-numbers.sh && sh scripts/check-glossary.sh && sh scripts/check-long-ids.sh",
+    "base=${FACTORY_DIFF_BASE:?} && VERIFY_BASE_REF=$base sh scripts/verify-backend.sh",
+    "base=${FACTORY_DIFF_BASE:?} && cd web && VERIFY_BASE_REF=$base npm run verify"
+  ]
+}
