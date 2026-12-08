@@ -105,7 +105,8 @@ sh scripts/verify-backend.sh
 floor, solution tests, complexity-tooling tests, touched-code ratchet, and CSharpier check. It stops
 at the first failure and names the failed step; it never skips a gate. A test that hangs for 2 minutes
 is aborted with a hang dump and fails the test step; the bound is `HANG_TIMEOUT` in `scripts/verify-backend.sh`. Fetch `origin/main` first if
-the clone lacks that ref. Full verification is explicit; the pre-commit hook remains the fast
+the clone lacks that ref, or set `VERIFY_BASE_REF` to the base commit; both verify scripts pass it to
+their ratchet as `--base` (`.factory.json` does this with the factory's diff base). Full verification is explicit; the pre-commit hook remains the fast
 staged token-budget check.
 
 `global.json` declares the SDK baseline used locally and installed by CI's .NET setup step. It
