@@ -1,4 +1,3 @@
-using System.Net;
 using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Ownership;
 using FantasyFootball.Application.Players;
@@ -8,54 +7,57 @@ using FantasyFootball.Infrastructure.Players;
 using FantasyFootball.Infrastructure.Providers.Sleeper;
 using Microsoft.Extensions.Logging;
 
-namespace FantasyFootball.Infrastructure.Providers.FantasyPros;
+namespace FantasyFootball.Infrastructure.WaiverRanks;
 
 /// <summary>
-/// The Waiver ranks module: FantasyPros' ranking of each position for Sleeper's current week,
-/// joined to canonical players (<see cref="FantasyProsPlayerMatcher"/>; an Unmatched player stays,
-/// Unknown in every league), with each configured league's League availability. Only the rankings
-/// are cached; matching and availability are done on every call.
+/// The Waiver ranks module: an Expert panel's ranking of each position for Sleeper's current week,
+/// joined to canonical players (<see cref="RankedPlayerMatcher"/>; an Unmatched player stays,
+/// Unknown in every league), with each configured league's League availability. The panel's
+/// <see cref="IExpertPanelFeed"/> reads it; only the rankings are cached, while matching and
+/// availability are done on every call.
 /// </summary>
-public sealed class FantasyProsWaiverRanks(
+internal sealed class WaiverRanksModule(
     SleeperLeagueReader sleeper,
-    FantasyProsRankings rankings,
+    ExpertPanelRankings rankings,
     SleeperPlayersCatalog catalog,
     ILeagueRosterSnapshots snapshots,
     IPlayerSearchRanker names,
     TimeProvider clock,
-    ILogger<FantasyProsWaiverRanks> logger
+    ILogger<WaiverRanksModule> logger
 ) : IWaiverRanks
 {
-    private static readonly string[] Positions = ["QB", "RB", "WR", "TE", "DST"];
+    private static readonly string[] Positions = WaiverPositions.All;
 
-    public async Task<WaiverRanksDto> GetAsync(CancellationToken ct = default)
+    public async Task<WaiverRanksDto> GetAsync(ExpertPanel panel, CancellationToken ct = default)
     {
-        if (!rankings.IsConfigured)
-            return WaiverRanksDto.NotConfigured();
+        var feed = rankings.FeedFor(panel);
+        if (!feed.IsConfigured)
+            return WaiverRanksDto.NotConfigured(panel);
         if (await SeasonAsync(ct).ConfigureAwait(false) is not { } season)
-            return WaiverRanksDto.Unavailable();
+            return WaiverRanksDto.Unavailable(panel);
         if (season.RegularSeasonWeek is not int current)
-            return WaiverRanksDto.Offseason();
+            return WaiverRanksDto.Offseason(panel);
         var week = new SleeperSeasonWeek(season.Season, current);
-        var reads = await Task.WhenAll(Positions.Select(p => rankings.GetAsync(week, p, ct)))
-            .ConfigureAwait(false);
-        return await AnswerAsync(current, reads, ct).ConfigureAwait(false);
+        var reads = await rankings.GetAsync(feed, week, ct).ConfigureAwait(false);
+        return await AnswerAsync(panel, current, reads, ct).ConfigureAwait(false);
     }
 
     // The answer is notPublished or unavailable only when every position is; a mix is ready.
     private async Task<WaiverRanksDto> AnswerAsync(
+        ExpertPanel panel,
         int week,
-        FantasyProsRead[] reads,
+        PositionRead[] reads,
         CancellationToken ct
     )
     {
         if (reads.All(r => r.State == WaiverRankingState.NotPublished))
-            return WaiverRanksDto.NotPublished(week);
+            return WaiverRanksDto.NotPublished(panel, week);
         if (reads.All(r => r.State == WaiverRankingState.Unavailable))
-            return WaiverRanksDto.Unavailable();
+            return WaiverRanksDto.Unavailable(panel);
         // The update time and staleness speak only for the positions that have ranks.
-        FantasyProsRead[] withRanks = [.. reads.Where(r => r.State == WaiverRankingState.Ready)];
+        PositionRead[] withRanks = [.. reads.Where(r => r.State == WaiverRankingState.Ready)];
         return WaiverRanksDto.Ready(
+            panel,
             week,
             withRanks.Min(r => r.Ranking?.FetchedAtUtc),
             withRanks.Any(r => r.IsStale),
@@ -81,13 +83,13 @@ public sealed class FantasyProsWaiverRanks(
 
     /// <summary>One ranking per entry of <see cref="Positions"/>, from one roster snapshot.</summary>
     private async Task<IReadOnlyList<WaiverRankingDto>> RankingsAsync(
-        FantasyProsRead[] reads,
+        PositionRead[] reads,
         CancellationToken ct
     )
     {
         // The Sportradar index is only filled once the catalog has loaded.
         var players = await catalog.GetSnapshotAsync(ct).ConfigureAwait(false);
-        var matcher = new FantasyProsPlayerMatcher(catalog, players, names);
+        var matcher = new RankedPlayerMatcher(catalog, players, names);
         var matches = reads.Select(r => matcher.Match(r.Ranking?.Players ?? [])).ToArray();
         PlayerDetail[] matched =
         [
@@ -120,7 +122,7 @@ public sealed class FantasyProsWaiverRanks(
 
     private static WaiverRankingDto ToRankingDto(
         string position,
-        FantasyProsRead read,
+        PositionRead read,
         IReadOnlyList<WaiverRankEntryDto> entries
     ) =>
         read.State switch
@@ -142,19 +144,18 @@ public sealed class FantasyProsWaiverRanks(
     )
     {
         var (ranked, player) = match;
-        var note = WebUtility.HtmlDecode(ranked.Note); // the feed sends entities
         if (player is null)
             return WaiverRankEntryDto.UnmatchedPlayer(
-                new UnmatchedPlayerDto(ranked.Name, ranked.PositionId, ranked.TeamId),
+                new UnmatchedPlayerDto(ranked.Name, ranked.Position, ranked.Team),
                 ranked.PosRank,
-                note,
+                ranked.Note,
                 ranked.PlayerPageUrl,
                 rosters.Leagues.Select(RefOf)
             );
         return WaiverRankEntryDto.Matched(
             player,
             ranked.PosRank,
-            note,
+            ranked.Note,
             ranked.PlayerPageUrl,
             AvailabilityByLeague(rosters, player.PlayerId),
             summaries[player.PlayerId].Headline

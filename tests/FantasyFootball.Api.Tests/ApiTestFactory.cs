@@ -151,7 +151,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
                 .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
 
             services
-                .AddHttpClient(FantasyProsRankings.ClientName)
+                .AddHttpClient(FantasyProsFeed.ClientName)
                 .ConfigurePrimaryHttpMessageHandler(() => FantasyPros)
                 .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
 

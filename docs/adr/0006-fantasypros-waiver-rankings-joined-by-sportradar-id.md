@@ -55,3 +55,11 @@ A failed ranking read counts as that window's attempt: it is not retried for 6 h
   it cannot serve a stale copy, and lets concurrent misses each load, spending quota.
 - The record of attempts is in memory, so each restart or deploy can cost up to 5 calls, within the
   quota.
+
+## Amendment (2026-12-08): the Expert panel seam and reading the public page JSON
+
+- Waiver ranks serves one **Expert panel** per request: FantasyPros (as above) and The Fantasy
+  Footballers. The module reaches each through an internal Expert panel feed seam inside the module,
+  not an Application-layer port. The module keeps the cache, the record of attempts (now per panel and
+  week), stale copies, matching, availability and the states. `notConfigured` and every other state
+  are per panel.

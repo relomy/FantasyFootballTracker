@@ -1,20 +1,20 @@
 using FantasyFootball.Application.Players;
 using FantasyFootball.Infrastructure.Players;
 
-namespace FantasyFootball.Infrastructure.Providers.FantasyPros;
+namespace FantasyFootball.Infrastructure.WaiverRanks;
 
 /// <summary>A ranked player with their canonical player; null when unmatched.</summary>
-internal sealed record MatchedRank(FantasyProsPlayer Ranked, PlayerDetail? Player);
+internal sealed record MatchedRank(RankedPlayer Ranked, PlayerDetail? Player);
 
-/// <summary>Joins ranked FantasyPros players to canonical players (docs/adr/0006).</summary>
-internal sealed class FantasyProsPlayerMatcher(
+/// <summary>Joins ranked players to canonical players (docs/adr/0006).</summary>
+internal sealed class RankedPlayerMatcher(
     SleeperPlayersCatalog catalog,
     PlayersSnapshot players,
     IPlayerSearchRanker names
 )
 {
     /// <summary>Each ranked player matched, in order.</summary>
-    public IReadOnlyList<MatchedRank> Match(IReadOnlyList<FantasyProsPlayer> ranked)
+    public IReadOnlyList<MatchedRank> Match(IReadOnlyList<RankedPlayer> ranked)
     {
         var byIdOrDefense = ranked
             .Select(r => new MatchedRank(r, BySportradarId(r) ?? ByDefenseTeam(r)))
@@ -36,12 +36,12 @@ internal sealed class FantasyProsPlayerMatcher(
     // The fallback: exactly one player with this normalised name, team and position. It is a guess,
     // so it is made afresh on every read, never kept or learned, and never takes a player an id
     // already claimed.
-    private PlayerDetail? ByName(FantasyProsPlayer ranked, HashSet<string?> claimed)
+    private PlayerDetail? ByName(RankedPlayer ranked, HashSet<string?> claimed)
     {
-        var team = NflCodes.NormalizeTeam(ranked.TeamId);
+        var team = NflCodes.NormalizeTeam(ranked.Team);
         if (team.Length == 0)
             return null;
-        var position = NflCodes.NormalizePositionClass(ranked.PositionId);
+        var position = NflCodes.NormalizePositionClass(ranked.Position);
         var candidates = players
             .All.Where(p =>
                 NflCodes.NormalizeTeam(p.NflTeam) == team
@@ -88,14 +88,14 @@ internal sealed class FantasyProsPlayerMatcher(
     }
 
     // Sleeper's team defense has no Sportradar id: its player id is the team code.
-    private PlayerDetail? ByDefenseTeam(FantasyProsPlayer ranked) =>
-        NflCodes.NormalizePositionClass(ranked.PositionId) == "DEF"
-        && players.TryGetDetail(NflCodes.NormalizeTeam(ranked.TeamId), out var defense)
+    private PlayerDetail? ByDefenseTeam(RankedPlayer ranked) =>
+        NflCodes.NormalizePositionClass(ranked.Position) == "DEF"
+        && players.TryGetDetail(NflCodes.NormalizeTeam(ranked.Team), out var defense)
             ? defense
             : null;
 
-    private PlayerDetail? BySportradarId(FantasyProsPlayer ranked) =>
-        catalog.TryMapSportradarToInternal(ranked.SportsdataId ?? "", out var id)
+    private PlayerDetail? BySportradarId(RankedPlayer ranked) =>
+        catalog.TryMapSportradarToInternal(ranked.SportradarId ?? "", out var id)
         && players.TryGetDetail(id, out var player)
             ? player
             : null;
