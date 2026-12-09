@@ -116,20 +116,22 @@ public sealed class FantasyFootballersFeed(
             ? new FaabRangeDto(low, high)
             : null;
 
+    // ToString is a string's text and a number's own digits.
     private static decimal? BoundOf(JsonElement? value) =>
-        value switch
-        {
-            { ValueKind: JsonValueKind.Number } number when number.TryGetDecimal(out var bound) =>
-                bound,
-            { ValueKind: JsonValueKind.String } text
-                when decimal.TryParse(
-                    text.GetString(),
-                    NumberStyles.AllowDecimalPoint,
-                    CultureInfo.InvariantCulture,
-                    out var bound
-                ) => bound,
-            _ => null,
-        };
+        value is { ValueKind: JsonValueKind.Number or JsonValueKind.String } bound
+            ? ParseBound(bound.ToString())
+            : null;
+
+    // A bound is a plain decimal, as text or as the number's own digits.
+    private static decimal? ParseBound(string? text) =>
+        decimal.TryParse(
+            text,
+            NumberStyles.AllowDecimalPoint,
+            CultureInfo.InvariantCulture,
+            out var bound
+        )
+            ? bound
+            : null;
 }
 
 /// <summary>Only the fields the Waiver ranks use; the page's others are never read.</summary>
