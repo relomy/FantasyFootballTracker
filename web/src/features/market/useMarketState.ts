@@ -13,7 +13,7 @@ export type MarketView = MarketKind | "waiverRanks";
 /** Controls, configured leagues and trending data behind the Market page. */
 export function useMarketState() {
   const [hours, setHours] = useState(24);
-  const [tab, setViewTab] = useState<MarketView>("add");
+  const [tab, setTabKeepingPanel] = useState<MarketView>("add");
   const [panel, setPanel] = useState<ExpertPanel>(DEFAULT_PANEL);
   const [selected, setSelected] = useState<string | null>(null);
   const [filter, setFilter] = useState<MarketFilter>({
@@ -30,9 +30,9 @@ export function useMarketState() {
     ...(trending.data?.adds.items ?? []),
     ...(trending.data?.drops.items ?? []),
   ]);
-  // The Expert panel is not remembered: leaving Waiver ranks forgets it.
-  const setTab = (view: MarketView) => {
-    setViewTab(view);
+  // Unlike setTabKeepingPanel, this also forgets the Expert panel: it is not remembered once Waiver ranks is left.
+  const setTabForgettingPanel = (view: MarketView) => {
+    setTabKeepingPanel(view);
     setPanel(DEFAULT_PANEL);
   };
   return {
@@ -41,7 +41,7 @@ export function useMarketState() {
     hours,
     setHours,
     tab,
-    setTab,
+    setTabForgettingPanel,
     selected,
     setSelected,
     filter,

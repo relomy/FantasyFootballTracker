@@ -101,11 +101,11 @@ async function openFfbs() {
 }
 
 describe("Waiver ranks FAAB range", () => {
-  it("reads 'RB1 · FAAB 0–10', 'RB2 · FAAB 0' for 0–0 and just the rank for none, as bare numbers", async () => {
+  it("reads 'FAAB 0–10' under RB1, 'FAAB 0' under RB2 for 0–0 and just the rank for none, as bare numbers", async () => {
     await openFfbs();
 
-    expect(rowOf("Ann Range")).toHaveTextContent(/^RB1 · FAAB 0–10Ann Range/);
-    expect(rowOf("Bo Zero")).toHaveTextContent(/^RB2 · FAAB 0Bo Zero/);
+    expect(rowOf("Ann Range")).toHaveTextContent(/^RB1FAAB 0–10Ann Range/);
+    expect(rowOf("Bo Zero")).toHaveTextContent(/^RB2FAAB 0Bo Zero/);
     expect(rowOf("Bo Zero")).not.toHaveTextContent("0–0");
     expect(rowOf("Cy None")).not.toHaveTextContent("FAAB");
     expect(rowOf("Cy None")).toHaveTextContent(/^RB3Cy None/);

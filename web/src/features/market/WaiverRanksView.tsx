@@ -4,7 +4,7 @@ import { LeagueDot } from "@/components/LeagueTag";
 import { WaiverTag } from "@/components/WaiverTag";
 import { ErrorState, LoadingState } from "@/features/market/LoadStates";
 import { Notice } from "@/features/market/SignalNotices";
-import { fullNameOf } from "./expertPanels";
+import { fullNameOf, panelOf } from "./expertPanels";
 import { RosteredToggle } from "./RosteredToggle";
 import { labelLeagues, type LabelledLeague } from "@/lib/leagueMeta";
 import { LEAGUE_STATE, textOf, verdictState } from "@/lib/ownershipStates";
@@ -56,10 +56,10 @@ function LeagueChip({
   );
 }
 
-function ExpertNote({ note }: { note: string }) {
+function ExpertNote({ panel, note }: { panel: ExpertPanel; note: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="pl-12">
+    <div className={columnOf(panel).indent}>
       <button
         type="button"
         aria-expanded={open}
@@ -81,8 +81,8 @@ function ExpertNote({ note }: { note: string }) {
   );
 }
 
-/** The FantasyPros page of a player; nothing when the Expert panel has none. */
-function PlayerLink({ url }: { url?: string }) {
+/** The Expert panel's page of a player; nothing when the panel has none. */
+function PlayerLink({ panel, url }: { panel: ExpertPanel; url?: string }) {
   return url ? (
     <a
       href={url}
@@ -90,7 +90,7 @@ function PlayerLink({ url }: { url?: string }) {
       rel="noreferrer"
       className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
     >
-      FantasyPros
+      {fullNameOf(panel)}
       <ExternalLink aria-hidden="true" size={11} />
     </a>
   ) : null;
@@ -101,15 +101,31 @@ function faabText({ low, high }: FaabRange) {
   return low === 0 && high === 0 ? "0" : `${low}–${high}`;
 }
 
-// "RB3", with the panel's FAAB range after it when it gave one: "RB3 · FAAB 0–10".
-function RankLabel({ entry }: { entry: WaiverRankEntry }) {
+// The rank column is one fixed width in a list, so names line up whether or not a row has a FAAB
+// range. A panel that gives ranges gets a wider column, and the chips below indent to match.
+const RANK_COLUMN = {
+  narrow: { width: "w-10", indent: "pl-12" },
+  wide: { width: "w-16", indent: "pl-[4.5rem]" },
+};
+const columnOf = (panel: ExpertPanel) =>
+  RANK_COLUMN[panelOf(panel).faab ? "wide" : "narrow"];
+
+// "RB3", with the panel's FAAB range under it when it gave one: "RB3" over "FAAB 0–10".
+function RankLabel({
+  panel,
+  entry,
+}: {
+  panel: ExpertPanel;
+  entry: WaiverRankEntry;
+}) {
   return (
-    <span className="min-w-10 shrink-0 text-xs font-semibold tabular-nums text-muted-foreground">
+    <span
+      className={`${columnOf(panel).width} shrink-0 text-xs font-semibold tabular-nums text-muted-foreground`}
+    >
       {entry.waiverRank}
       {entry.faabRange && (
-        <span className="font-normal">
-          {" · FAAB "}
-          {faabText(entry.faabRange)}
+        <span className="block whitespace-nowrap text-[11px] font-normal">
+          FAAB {faabText(entry.faabRange)}
         </span>
       )}
     </span>
@@ -117,10 +133,12 @@ function RankLabel({ entry }: { entry: WaiverRankEntry }) {
 }
 
 function Row({
+  panel,
   entry,
   leagues,
   dim,
 }: {
+  panel: ExpertPanel;
   entry: WaiverRankEntry;
   leagues: LabelledLeague[];
   dim?: boolean;
@@ -128,8 +146,8 @@ function Row({
   const { fullName, nflTeam } = entry.player ?? entry.unmatched;
   return (
     <li className={`px-4 py-3 ${dim ? "opacity-60" : ""}`}>
-      <div className="flex items-center gap-2">
-        <RankLabel entry={entry} />
+      <div className="flex items-baseline gap-2">
+        <RankLabel panel={panel} entry={entry} />
         <span className="min-w-0 flex-1 truncate text-sm font-medium">
           {fullName}
         </span>
@@ -139,26 +157,28 @@ function Row({
           </span>
         )}
         <span className="text-xs text-muted-foreground">{nflTeam}</span>
-        <PlayerLink url={entry.playerPageUrl} />
+        <PlayerLink panel={panel} url={entry.playerPageUrl} />
       </div>
       <ul
         aria-label={`${fullName} by league`}
-        className="mt-2 flex flex-wrap gap-1.5 pl-12"
+        className={`mt-2 flex flex-wrap gap-1.5 ${columnOf(panel).indent}`}
       >
         {leagues.map((l) => (
           <LeagueChip key={l.key} entry={entry} labelled={l} />
         ))}
       </ul>
-      {entry.expertNote && <ExpertNote note={entry.expertNote} />}
+      {entry.expertNote && <ExpertNote panel={panel} note={entry.expertNote} />}
     </li>
   );
 }
 
 function Rows({
+  panel,
   entries,
   leagues,
   dim,
 }: {
+  panel: ExpertPanel;
   entries: WaiverRankEntry[];
   leagues: LabelledLeague[];
   dim?: boolean;
@@ -166,16 +186,19 @@ function Rows({
   return (
     <ol className="mt-2 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
       {entries.map((e) => (
-        <Row key={e.waiverRank} entry={e} leagues={leagues} dim={dim} />
+        <Row
+          key={e.waiverRank}
+          panel={panel}
+          entry={e}
+          leagues={leagues}
+          dim={dim}
+        />
       ))}
     </ol>
   );
 }
 
 const sectionId = (position: string) => `waiver-ranks-${position}`;
-
-// FantasyPros sends the top 10 of a longer list, so it states the cut; FFBs sends its whole list.
-const CAPPED_PANELS = new Set<ExpertPanel>(["fantasyPros"]);
 
 function CapNote({
   panel,
@@ -186,7 +209,7 @@ function CapNote({
   shown: number;
   total: number;
 }) {
-  return CAPPED_PANELS.has(panel) && total > shown ? (
+  return panelOf(panel).capped && total > shown ? (
     <p className="text-xs text-muted-foreground">
       Top {shown} of {total}
     </p>
@@ -217,10 +240,10 @@ function RankedPlayers({
           Every {position} waiver rank shown is rostered in every league.
         </p>
       ) : (
-        <Rows entries={listed} leagues={leagues} />
+        <Rows panel={panel} entries={listed} leagues={leagues} />
       )}
       <RosteredToggle scope="every league" count={rostered.length}>
-        <Rows entries={rostered} leagues={leagues} dim />
+        <Rows panel={panel} entries={rostered} leagues={leagues} dim />
       </RosteredToggle>
     </>
   );
@@ -245,11 +268,12 @@ const NO_RANKS_MESSAGES: Record<NoRanks["state"], (about: NoRanks) => string> =
       `${position ? `${position} waiver` : "Waiver"} ranks unavailable right now`,
   };
 
-// Only FantasyPros has a key to configure; for any other panel it can't be told why, so it is
+// Only a panel with a key can be not configured; for any other it can't be told why, so it is
 // unavailable rather than a message blaming FantasyPros.
 const noRanksMessage = (about: NoRanks) =>
   NO_RANKS_MESSAGES[
-    about.state === "notConfigured" && about.panel !== "fantasyPros"
+    about.state === "notConfigured" &&
+    !(about.panel && panelOf(about.panel).needsKey)
       ? "unavailable"
       : about.state
   ](about);

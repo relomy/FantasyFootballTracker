@@ -119,7 +119,7 @@ function MarketControls({
           label="View"
           options={TABS}
           value={state.tab}
-          onChange={state.setTab}
+          onChange={state.setTabForgettingPanel}
         />
         {trending ? (
           <SegmentedControl
