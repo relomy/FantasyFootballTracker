@@ -105,7 +105,10 @@ export type ActivityEntry = {
 // The server's League availability verdict for one league (GLOSSARY.md). `reason` comes only with
 // unknown; `waiverClearsAt` (UTC) only with onWaivers, and only when the clear time is known.
 export type UnknownReason =
-  "unavailableLeague" | "incompleteRoster" | "waiverStatusUnavailable";
+  | "unavailableLeague"
+  | "incompleteRoster"
+  | "waiverStatusUnavailable"
+  | "unmatchedPlayer";
 
 export type LeagueAvailability =
   | { state: "owned" }
@@ -206,4 +209,53 @@ export type TrendingPlayers = {
   query: { lookbackHours: number; limit: number };
   adds: TrendingSection;
   drops: TrendingSection;
+};
+
+// GET /api/waiver-ranks: this week's Waiver ranking per position, in the publisher's order.
+export type WaiverRanks =
+  | ReadyWaiverRanks
+  | { state: "notPublished"; week: number }
+  // "unavailable": a read failed and there is no earlier good copy.
+  | { state: "notConfigured" | "offseason" | "unavailable" };
+
+export type ReadyWaiverRanks = {
+  state: "ready";
+  week: number;
+  lastUpdatedUtc?: string; // oldest fetch of the ranks shown; absent with none
+  isStale: boolean; // a later refresh failed
+  positions: WaiverRanking[];
+};
+
+export type WaiverRanking =
+  | ReadyWaiverRanking
+  // "unavailable": the read failed and there is no earlier good copy.
+  | { position: string; state: "notPublished" | "unavailable" };
+
+export type ReadyWaiverRanking = {
+  position: string;
+  state: "ready";
+  isStale: boolean; // a later refresh failed
+  totalRanked: number; // how many the publisher ranked; `entries` can be fewer
+  entries: WaiverRankEntry[];
+};
+
+// The canonical player, or what the publisher called an Unmatched player (GLOSSARY.md).
+export type WaiverRankEntry = (
+  | { player: PlayerDetail; unmatched?: never }
+  | { unmatched: UnmatchedPlayer; player?: never }
+) & {
+  waiverRank: string; // the publisher's positional rank, e.g. "RB3"
+  expertNote?: string;
+  playerPageUrl: string;
+  leagues: WaiverRankLeague[];
+  ownershipHeadline: OwnershipHeadline;
+};
+
+export type UnmatchedPlayer = Pick<
+  PlayerDetail,
+  "fullName" | "position" | "nflTeam"
+>;
+
+export type WaiverRankLeague = LeagueRef & {
+  leagueAvailability: LeagueAvailability;
 };

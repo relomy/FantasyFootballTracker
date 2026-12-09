@@ -80,6 +80,19 @@ public sealed record LeagueAvailabilityDto
     public static LeagueAvailabilityDto Unknown(LeagueAvailability.UnknownReason reason) =>
         new(LeagueAvailabilityState.Unknown, reason, null);
 
+    /// <summary>The wire form of <paramref name="verdict"/>; an owning team is not carried.</summary>
+    public static LeagueAvailabilityDto From(LeagueAvailability verdict) =>
+        verdict switch
+        {
+            LeagueAvailability.Owned => Owned,
+            LeagueAvailability.FreeAgent => FreeAgent,
+            LeagueAvailability.OnWaivers { ClearsAt: var clearsAt } => OnWaivers(clearsAt),
+            LeagueAvailability.Unknown { Reason: var reason } => Unknown(reason),
+            LeagueAvailability.NoRosterSlot => NoRosterSlot,
+            // A new verdict must be projected on purpose, never skipped silently.
+            _ => throw new System.Diagnostics.UnreachableException(),
+        };
+
     public LeagueAvailabilityState State { get; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

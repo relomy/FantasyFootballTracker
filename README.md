@@ -89,6 +89,22 @@ Non-secret config lives in [`FantasyFootball.Api/appsettings.Development.json`](
   `user_id` through Sleeper's public API) or your numeric `user_id` (durable; no lookup). ESPN identity is derived automatically from the `Espn:Swid` credential you already
   supply, so there is no `MyTeams:espn` entry. See [`docs/adr/0005`](docs/adr/0005-identity-aware-ownership.md).
 
+### FantasyPros API key (Waiver ranks)
+
+Market's Waiver ranks view reads FantasyPros' weekly consensus rankings and needs an API key. It is a
+secret, so set it with user-secrets:
+
+```bash
+cd FantasyFootball.Api
+dotnet user-secrets set "FantasyPros:ApiKey" "<your key>"
+```
+
+A refresh is one call per position (QB, RB, WR, TE, DST), a second apart, at most once every 6
+hours, so the first load after that takes a few seconds.
+
+Without a key the view says it is not configured; the rest of the app works normally. See
+[`docs/adr/0006`](docs/adr/0006-fantasypros-waiver-rankings-joined-by-sportradar-id.md).
+
 ### ESPN secrets (private leagues)
 
 ESPN private leagues require your session cookies, `espn_s2` and `SWID`. These are secrets, so they are

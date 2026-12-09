@@ -127,5 +127,6 @@ internal sealed record SleeperPlayer(
     // Tier-1 enrichment (all optional in the bulk payload)
     string? injury_status = null,
     int? age = null,
-    int? years_exp = null
+    int? years_exp = null,
+    string? sportradar_id = null
 );

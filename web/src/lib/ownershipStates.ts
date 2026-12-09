@@ -140,6 +140,7 @@ export const LEAGUE_STATE: Record<StateKey, StateLook> = {
       waiverStatusUnavailable: "Unknown · waiver status",
       unavailableLeague: "Unknown · league unavailable",
       incompleteRoster: "Unknown · incomplete roster",
+      unmatchedPlayer: "Unknown · not matched",
     },
   },
   noRosterSlot: {
@@ -168,6 +169,17 @@ const fromVerdict = (
   clearsAt: v.waiverClearsAt,
   reason: v.reason,
 });
+
+/** The state of a verdict that names no team; a league that sent none is "unknown". */
+export function verdictState(
+  ref: Ref,
+  verdict: LeagueAvailability | undefined,
+): LeagueState {
+  const base = { provider: ref.provider, leagueId: ref.leagueId };
+  if (!verdict) return { ...base, state: "unknown" };
+  if (verdict.state === "owned") return { ...base, state: "owned" };
+  return fromVerdict(base, verdict);
+}
 
 /** A state's fixed chip and row text; the row names an Unknown reason where the table has one. */
 export function textOf(s: LeagueState): { chip: string; row: string } {

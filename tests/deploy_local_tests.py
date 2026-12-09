@@ -166,7 +166,8 @@ class DeployLocalTests(DeployLocalHarness):
             result.stderr.splitlines(),
             [
                 f"Refusing to deploy: {self.live / HOST_CONFIG} line 5 is not KEY=value with a"
-                " known key (WEB_ALLOWED_HOSTS MyTeams__sleeper LEAGUE_IDS_SLEEPER LEAGUE_IDS_ESPN).",
+                " known key (WEB_ALLOWED_HOSTS MyTeams__sleeper LEAGUE_IDS_SLEEPER LEAGUE_IDS_ESPN"
+                " FantasyPros__ApiKey).",
             ],
         )
         self.assertEqual(self.calls(), [])

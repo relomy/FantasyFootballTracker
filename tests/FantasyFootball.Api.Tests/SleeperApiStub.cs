@@ -16,6 +16,9 @@ public sealed class SleeperApiStub(string playersJson) : HttpMessageHandler
     public string State { get; set; } =
         """{ "season_type":"off", "week":1, "leg":1, "season":"2026", "league_season":"2026" }""";
 
+    /// <summary>When set, the NFL state read ends as an <see cref="HttpClient"/> timeout does.</summary>
+    public bool StateTimesOut { get; set; }
+
     /// <summary>Every league's <c>settings</c> object.</summary>
     public string Settings { get; set; } =
         """{ "waiver_clear_days":2, "waiver_day_of_week":2, "daily_waivers":0 }""";
@@ -35,6 +38,8 @@ public sealed class SleeperApiStub(string playersJson) : HttpMessageHandler
     )
     {
         var path = (request.RequestUri?.AbsolutePath ?? "").Trim('/').Split('/');
+        if (StateTimesOut && path is ["v1", "state", "nfl"])
+            throw new TaskCanceledException("Invented timeout.");
         var (status, json) = path switch
         {
             ["v1", "players", "nfl"] => (HttpStatusCode.OK, playersJson),

@@ -1,7 +1,7 @@
 import { AlertTriangle } from "lucide-react";
 import type { TrendingSection } from "@/types/dtos";
 
-function Notice({ message, warn }: { message: string; warn: boolean }) {
+export function Notice({ message, warn }: { message: string; warn: boolean }) {
   return (
     <div
       className={`mt-3 flex items-center gap-2 rounded-md border p-2 text-xs ${

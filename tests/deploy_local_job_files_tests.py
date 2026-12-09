@@ -75,6 +75,17 @@ class DeployLocalJobFilesTests(DeployLocalHarness):
             self.job_file(WEB_LABEL)["EnvironmentVariables"], {"VITE_API_BASE": "", **host}
         )
 
+    def test_host_config_fantasypros_api_key_reaches_the_api_job(self):
+        (self.live / HOST_CONFIG).write_text("FantasyPros__ApiKey=example_key\n")
+        self.fake("curl", stdout="200")
+
+        result = self.deploy()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            self.job_file(API_LABEL)["EnvironmentVariables"]["FantasyPros__ApiKey"], "example_key"
+        )
+
     def test_host_config_values_are_xml_escaped_and_empty_values_left_unset(self):
         (self.live / HOST_CONFIG).write_text("WEB_ALLOWED_HOSTS=a&b<c>\nMyTeams__sleeper=\n")
         self.fake("curl", stdout="200")

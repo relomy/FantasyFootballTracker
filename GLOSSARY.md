@@ -131,7 +131,8 @@ across leagues. It takes one of five forms (the fifth is **No roster slot**):
 - **On waivers** — the league's roster is complete and the player is not on it, but the player can
   only be claimed. Carries the **Waiver clear time** when it is known.
 - **Unknown** — the league's ownership cannot be determined, with a reason: an **Unavailable league**,
-  an **Incomplete roster**, or **Waiver status unavailable**. Never reported as **Free agent**.
+  an **Incomplete roster**, **Waiver status unavailable**, or an **Unmatched player**. Never
+  reported as **Free agent**.
 
 **Waiver clear time** — when an **On waivers** player stops being claim-only in a league and becomes
 a **Free agent**.
@@ -180,9 +181,30 @@ not use (e.g. a kicker in a league without a kicker slot). That league is left o
 **Sleeper trending signal** — a market-activity signal sourced from Sleeper and enriched with
 ownership information from the tracker's configured leagues, which may include other providers.
 
+## Waiver rankings
+
+**Waiver ranks** — the Market view of the current NFL week's recommended pickups, and the answer
+behind it: one **Waiver ranking** per position.
+
+**Waiver ranking** — a publisher's consensus list of recommended pickups for one NFL week and one
+position, in the publisher's order. An expert opinion about who to claim, distinct from a
+**Trending player**, which is market activity.
+_Avoid_: Waiver wire rankings, WW, FAAB recommendation
+
+**Waiver rank** — a player's place in a **Waiver ranking**, e.g. RB3. It is the publisher's number
+and stays the same when the app hides some of the players ranked above.
+
+**Expert note** — the analyst's write-up for one player in a **Waiver ranking**. Not every ranked
+player has one.
+
+**Unmatched player** — a player in a **Waiver ranking** who could not be joined to a canonical
+internal player. Unlike an **Unmapped player**, they stay in the list, under the publisher's name,
+with every league's **League availability** Unknown.
+
 ## Two verbs, kept distinct
 
-**Map** — ESPN player reference → canonical internal player id. The direction the crosswalk and the
+**Map** — an external provider's player id (an **ESPN player reference**'s, or a Sportradar id) →
+canonical internal player id. The direction the crosswalk, the Sportradar lookup and the
 `EspnPlayerMapper` work in.
 
 **Resolve** — canonical internal player id → player detail (name/position/team), read from the

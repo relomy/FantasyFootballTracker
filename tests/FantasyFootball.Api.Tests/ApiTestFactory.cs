@@ -12,6 +12,7 @@ using FantasyFootball.Application.Trending;
 using FantasyFootball.Infrastructure.Configuration;
 using FantasyFootball.Infrastructure.Players;
 using FantasyFootball.Infrastructure.Providers.Espn;
+using FantasyFootball.Infrastructure.Providers.FantasyPros;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -30,7 +31,10 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
     public FakeTrendingPlayersService TrendingService { get; } = new();
 
     /// <summary>The stubbed Sleeper API the real Sleeper waiver status lookup reads.</summary>
-    public SleeperApiStub SleeperApi { get; } = new(MinimalPlayersJson());
+    public SleeperApiStub SleeperApi { get; } = new(TestPlayers.Json);
+
+    /// <summary>The stubbed FantasyPros API the real Waiver ranks module reads.</summary>
+    public FantasyProsStub FantasyPros { get; } = new();
 
     /// <summary>
     /// ESPN team rosters served through the real <see cref="EspnProvider"/> and player mapper, so
@@ -65,6 +69,9 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
 
     private int _espnPoolReads;
 
+    /// <summary>The app's clock: the system clock unless a test supplies its own.</summary>
+    public TimeProvider Clock { get; init; } = TimeProvider.System;
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
@@ -88,6 +95,8 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
                     ["PlayersStore:MetaFileName"] = "players-nfl.meta.json",
                     ["PlayersStore:MaxAgeHours"] = "24",
                     ["PlayersStore:Compressed"] = "false",
+                    // A developer's user-secret must not reach tests.
+                    ["FantasyPros:ApiKey"] = "",
                 };
                 cfg.AddInMemoryCollection(dict);
             }
@@ -121,6 +130,9 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
             var sleeperOpts = sp.GetRequiredService<IOptions<SleeperStoreOptions>>().Value;
             Directory.CreateDirectory(sleeperOpts.Directory);
 
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton(Clock);
+
             // Replace the provider resolver so "sleeper" resolves to a fake provider
             services.RemoveAll<IProviderResolver>();
             services.AddSingleton<IProviderResolver>(sp => new FakeResolver(
@@ -138,10 +150,15 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
                 .ConfigurePrimaryHttpMessageHandler(() => SleeperApi)
                 .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
 
+            services
+                .AddHttpClient(FantasyProsRankings.ClientName)
+                .ConfigurePrimaryHttpMessageHandler(() => FantasyPros)
+                .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+
             // 2) Optional: seed on-disk files to avoid any I/O surprises (catalog will happily load from disk).
             var payloadPath = Path.Combine(sleeperOpts.Directory, sleeperOpts.FileName);
             var metaPath = Path.Combine(sleeperOpts.Directory, sleeperOpts.MetaFileName);
-            File.WriteAllText(payloadPath, MinimalPlayersJson());
+            File.WriteAllText(payloadPath, TestPlayers.Json);
             File.WriteAllText(
                 metaPath,
                 JsonSerializer.Serialize(
@@ -168,20 +185,6 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
         });
     }
 
-    private static string MinimalPlayersJson()
-    {
-        // Just enough fields your catalog needs. Keys are internal player IDs.
-        // Include a couple so search/ownership code doesn’t choke.
-        return """
-            {
-              "p1": { "full_name": "Player One", "position": "RB", "team": "SF",  "espn_id": "111", "injury_status": "Questionable", "age": 27, "years_exp": 5 },
-              "p2": { "full_name": "Player Two", "position": "WR", "team": "MIN", "espn_id": "222" },
-              "k3": { "full_name": "Kicker Three", "position": "K", "team": "KC" },
-              "HOU": { "first_name": "Houston", "last_name": "Texans", "position": "DEF", "team": "HOU" }
-            }
-            """;
-    }
-
     private static EspnProvider CreateEspnProvider(IServiceProvider sp, ApiTestFactory factory) =>
         new(
             new FakeEspnClient(factory),
@@ -191,7 +194,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
                 sp.GetRequiredService<IPlayerResolver>(),
                 NullLogger<EspnPlayerMapper>.Instance
             ),
-            new EspnActivityCache(TimeProvider.System),
+            new EspnActivityCache(factory.Clock),
             NullLogger<EspnProvider>.Instance
         );
 

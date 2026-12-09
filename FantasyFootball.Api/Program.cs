@@ -143,6 +143,7 @@ if (espnEnabled)
 
 // --- Providers (registered after their prerequisites) ---
 builder.Services.AddSleeperProvider();
+builder.Services.AddWaiverRanks(builder.Configuration);
 builder.Services.AddSingleton<ITrendingClock, SystemTrendingClock>();
 
 // Cached Sleeper trending signal (holds the in-memory cache).
@@ -443,6 +444,7 @@ app.MapGet(
     .ProducesProblem(StatusCodes.Status404NotFound);
 
 app.MapActivityEndpoint();
+app.MapWaiverRanksEndpoint();
 
 app.MapGet(
         "/api/players/{playerId}/ownership",

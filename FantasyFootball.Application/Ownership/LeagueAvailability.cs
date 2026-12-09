@@ -38,5 +38,8 @@ public abstract record LeagueAvailability
 
         /// <summary>Free agent or On waivers could not be told (GLOSSARY "Waiver status unavailable").</summary>
         WaiverStatusUnavailable,
+
+        /// <summary>A ranked player has no canonical player to look up (GLOSSARY "Unmatched player").</summary>
+        UnmatchedPlayer,
     }
 }

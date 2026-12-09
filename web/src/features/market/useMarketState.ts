@@ -5,10 +5,13 @@ import { useTrendingPlayers } from "@/queries/trending";
 import { NO_POSITION, positionsOf, type MarketFilter } from "./filters";
 import type { MarketKind } from "./MarketRow";
 
+/** Rising, Falling (trending adds and drops) or Waiver ranks. */
+export type MarketView = MarketKind | "waiverRanks";
+
 /** Controls, configured leagues and trending data behind the Market page. */
 export function useMarketState() {
   const [hours, setHours] = useState(24);
-  const [tab, setTab] = useState<MarketKind>("add");
+  const [tab, setTab] = useState<MarketView>("add");
   const [selected, setSelected] = useState<string | null>(null);
   const [filter, setFilter] = useState<MarketFilter>({
     query: "",
