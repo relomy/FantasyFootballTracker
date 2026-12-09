@@ -1,4 +1,6 @@
 using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace FantasyFootball.Api.Tests;
 
@@ -42,6 +44,11 @@ public sealed partial class WaiverRanksApiTests
         using var response = await host.GetAsync($"?panel={panel}");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(
+            $"Unknown Expert panel '{panel}'. Ask for fantasyPros or fantasyFootballers.",
+            problem.GetProperty("detail").GetString()
+        );
         Assert.Empty(host.Stubs.FantasyPros.Requests);
         Assert.Empty(host.Stubs.FantasyFootballers.Requests);
     }

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using FantasyFootball.Application.WaiverRanks;
 using FantasyFootball.Infrastructure.WaiverRanks;
 using Microsoft.AspNetCore.Mvc;
@@ -24,7 +25,14 @@ public static class WaiverRanksEndpoint
                     [FromServices] IWaiverRanks waiverRanks,
                     CancellationToken ct,
                     string? panel = null
-                ) => Results.Ok(await waiverRanks.GetAsync(PanelOf(panel), ct))
+                ) =>
+                    ParsePanel(panel) is { } expertPanel
+                        ? Results.Ok(await waiverRanks.GetAsync(expertPanel, ct))
+                        : Results.Problem(
+                            title: "Unknown Expert panel",
+                            detail: $"Unknown Expert panel '{panel}'. Ask for {PanelNames}.",
+                            statusCode: StatusCodes.Status400BadRequest
+                        )
             )
             .WithName("GetWaiverRanks")
             .WithSummary(
@@ -36,16 +44,23 @@ public static class WaiverRanksEndpoint
         return app;
     }
 
-    // Names only, in any case: a number is no panel, though Enum.TryParse would take it.
-    private static ExpertPanel PanelOf(string? name)
+    // The names as the wire spells them.
+    private static string PanelNames =>
+        string.Join(
+            " or ",
+            Enum.GetNames<ExpertPanel>().Select(JsonNamingPolicy.CamelCase.ConvertName)
+        );
+
+    // Names only, in any case: a number is no panel, though Enum.TryParse would take it. A missing
+    // panel is FantasyPros; an unknown one is null.
+    private static ExpertPanel? ParsePanel(string? name)
     {
         if (name is null)
             return ExpertPanel.FantasyPros;
-        var named = Enum.GetValues<ExpertPanel>()
-            .Where(p => string.Equals(p.ToString(), name, StringComparison.OrdinalIgnoreCase))
+        return Enum.GetValues<ExpertPanel>()
             .Select(p => (ExpertPanel?)p)
-            .FirstOrDefault();
-        return named
-            ?? throw new ArgumentException($"Unknown Expert panel '{name}'.", nameof(name));
+            .FirstOrDefault(p =>
+                string.Equals(p.ToString(), name, StringComparison.OrdinalIgnoreCase)
+            );
     }
 }

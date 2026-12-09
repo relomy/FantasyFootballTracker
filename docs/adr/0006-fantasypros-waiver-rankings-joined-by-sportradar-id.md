@@ -63,6 +63,9 @@ A failed ranking read counts as that window's attempt: it is not retried for 6 h
   not an Application-layer port. The module keeps the cache, the record of attempts (now per panel and
   week), stale copies, matching, availability and the states. `notConfigured` and every other state
   are per panel.
+- The endpoint takes `?panel=` (`fantasyPros` or `fantasyFootballers`, any case). A missing value
+  means FantasyPros, so existing callers keep working; an unknown value, including an empty or numeric
+  one, is a 400 problem answered by the endpoint itself, before the module is called.
 - The rejection of parsing publisher articles does not forbid reading the JSON that the Fantasy
   Footballers' public rankings page embeds for any visitor: it is structured data, not article markup,
   and an unreadable page reads as `unavailable` for that panel only.

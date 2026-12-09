@@ -57,12 +57,12 @@ public sealed class FantasyFootballersFeed(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "The Fantasy Footballers page could not be read.");
-            return Every(new PositionOutcome.Unavailable());
+            return AllPositions(new PositionOutcome.Unavailable());
         }
     }
 
     // One page answers every position alike when it cannot be read.
-    private static Dictionary<string, PositionOutcome> Every(PositionOutcome outcome) =>
+    private static Dictionary<string, PositionOutcome> AllPositions(PositionOutcome outcome) =>
         WaiverPositions.All.ToDictionary(p => p, _ => outcome);
 
     private async Task<IReadOnlyDictionary<string, PositionOutcome>> LoadAsync(
@@ -74,7 +74,7 @@ public sealed class FantasyFootballersFeed(
         var html = await client.GetStringAsync(string.Empty).ConfigureAwait(false);
         var page = ReadData(html);
         if (page.Week != week.Week)
-            return Every(new PositionOutcome.NotPublished()); // another week's list is no ranking for this one
+            return AllPositions(new PositionOutcome.NotPublished()); // another week's list is no ranking for this one
         return WaiverPositions.All.ToDictionary(p => p, p => Rank(p, page));
     }
 
