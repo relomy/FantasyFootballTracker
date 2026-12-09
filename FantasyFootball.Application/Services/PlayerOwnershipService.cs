@@ -80,7 +80,7 @@ public sealed class PlayerOwnershipService(
     ) =>
         availability is LeagueAvailability.Owned { Team: var owner }
             ? ProjectOwned(league, owner, playerId, me)
-            : TeamlessEntry(league, TeamlessVerdict(availability));
+            : TeamlessEntry(league, LeagueAvailabilityDto.From(availability));
 
     private static PlayerOwnershipEntryDto ProjectOwned(
         LeagueRosterSnapshotLeague league,
@@ -107,21 +107,6 @@ public sealed class PlayerOwnershipService(
                 ?? RosterSlot.Unknown,
         };
     }
-
-    // On waivers carries its clear time when known; Unknown carries its reason.
-    private static LeagueAvailabilityDto TeamlessVerdict(LeagueAvailability availability) =>
-        availability switch
-        {
-            LeagueAvailability.FreeAgent => LeagueAvailabilityDto.FreeAgent,
-            LeagueAvailability.OnWaivers { ClearsAt: var clearsAt } =>
-                LeagueAvailabilityDto.OnWaivers(clearsAt),
-            LeagueAvailability.Unknown { Reason: var reason } => LeagueAvailabilityDto.Unknown(
-                reason
-            ),
-            LeagueAvailability.NoRosterSlot => LeagueAvailabilityDto.NoRosterSlot,
-            // A new verdict must be projected on purpose, never skipped silently.
-            _ => throw new System.Diagnostics.UnreachableException(),
-        };
 
     // A configured identity that matches no team in this league is a normal neutral outcome (a
     // typo or a stale handle), logged for diagnosis — never an error.
