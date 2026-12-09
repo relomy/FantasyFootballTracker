@@ -12,6 +12,7 @@ import { useLeaguesQuery } from "@/queries/leagues";
 import { useWaiverRanks } from "@/queries/waiverRanks";
 import type {
   ExpertPanel,
+  FaabRange,
   ReadyWaiverRanking,
   ReadyWaiverRanks,
   WaiverRankEntry,
@@ -95,6 +96,26 @@ function PlayerLink({ url }: { url?: string }) {
   ) : null;
 }
 
+// The panel's own numbers, bare: no unit is stated anywhere. A 0–0 range reads "0" (bid nothing).
+function faabText({ low, high }: FaabRange) {
+  return low === 0 && high === 0 ? "0" : `${low}–${high}`;
+}
+
+// "RB3", with the panel's FAAB range after it when it gave one: "RB3 · FAAB 0–10".
+function RankLabel({ entry }: { entry: WaiverRankEntry }) {
+  return (
+    <span className="min-w-10 shrink-0 text-xs font-semibold tabular-nums text-muted-foreground">
+      {entry.waiverRank}
+      {entry.faabRange && (
+        <span className="font-normal">
+          {" · FAAB "}
+          {faabText(entry.faabRange)}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function Row({
   entry,
   leagues,
@@ -108,9 +129,7 @@ function Row({
   return (
     <li className={`px-4 py-3 ${dim ? "opacity-60" : ""}`}>
       <div className="flex items-center gap-2">
-        <span className="w-10 shrink-0 text-xs font-semibold tabular-nums text-muted-foreground">
-          {entry.waiverRank}
-        </span>
+        <RankLabel entry={entry} />
         <span className="min-w-0 flex-1 truncate text-sm font-medium">
           {fullName}
         </span>

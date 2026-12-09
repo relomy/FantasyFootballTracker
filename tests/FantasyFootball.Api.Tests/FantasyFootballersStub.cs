@@ -85,6 +85,12 @@ public sealed class FantasyFootballersStub : HttpMessageHandler
             </body></html>
             """;
 
+    // A string as the page gives it, or null; anything else is passed as written.
+    private static string Faab(string? low, string? high) =>
+        $"\"faab_low\":{Raw(low)},\"faab_high\":{Raw(high)}";
+
+    private static string Raw(string? value) => value is null ? "null" : $"\"{value}\"";
+
     /// <summary>One invented row in the real shape; every number is a string there but the consensus.</summary>
     public static string Row(
         int consensus,
@@ -92,14 +98,16 @@ public sealed class FantasyFootballersStub : HttpMessageHandler
         string team,
         string position,
         int playerId,
-        int rank = 1
+        int rank = 1,
+        string? faabLow = "0",
+        string? faabHigh = "10"
     ) =>
         $$"""
             {"season":"2026","week":"13","type":"waiv_all","analyst_id":"1","player_id":"9{{playerId}}",
              "rank":"{{rank}}","name":"{{name}}","team":"{{team}}","bye_week":"10",
              "fantasy_position":"{{position}}","slug":"invented-{{playerId}}","college_player_id":null,
              "headshot":null,"team_primary_color":"000000","team_secondary_color":"FFFFFF",
-             "faab_low":"0","faab_high":"10","pickup_type":"","college_headshot":null,
+             {{Faab(faabLow, faabHigh)}},"pickup_type":"","college_headshot":null,
              "avg":{{consensus}}.5,"andy":"{{rank}}","jason":"2","mike":"3","consensus":{{consensus}}}
             """;
 }

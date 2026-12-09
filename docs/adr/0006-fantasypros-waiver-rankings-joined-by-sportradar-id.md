@@ -70,3 +70,5 @@ A failed ranking read counts as that window's attempt: it is not retried for 6 h
   punctuation and suffixes, is its primary join. Matches stay provisional; an unmatched player is kept.
 - The embedded page data is read at request time and cached in memory. It is never stored in the
   repo: fixtures are synthetic.
+- Superseded: the sentence "The app shows no FAAB figures" (Considered Options) no longer holds for
+  every Expert panel that offers one.

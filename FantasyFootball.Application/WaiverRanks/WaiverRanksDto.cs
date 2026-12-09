@@ -139,8 +139,8 @@ public enum WaiverRankingState
 }
 
 /// <summary>
-/// A ranked player: the panel's <see cref="WaiverRank"/> (e.g. "RB3"), Expert note and player page
-/// (both only when the panel gives them), and the
+/// A ranked player: the panel's <see cref="WaiverRank"/> (e.g. "RB3"), Expert note, player page and
+/// <see cref="FaabRange"/> (each only when the panel gives one), and the
 /// player's League availability in each configured league. It carries either the canonical
 /// <see cref="Player"/> or, for an Unmatched player, what the panel called them.
 /// </summary>
@@ -152,6 +152,7 @@ public sealed record WaiverRankEntryDto
         string waiverRank,
         string? expertNote,
         string? playerPageUrl,
+        FaabRangeDto? faabRange,
         IReadOnlyList<WaiverRankLeagueDto> leagues,
         OwnershipHeadline ownershipHeadline
     )
@@ -161,6 +162,7 @@ public sealed record WaiverRankEntryDto
         WaiverRank = waiverRank;
         ExpertNote = expertNote;
         PlayerPageUrl = playerPageUrl;
+        FaabRange = faabRange;
         Leagues = leagues;
         OwnershipHeadline = ownershipHeadline;
     }
@@ -170,9 +172,20 @@ public sealed record WaiverRankEntryDto
         string waiverRank,
         string? expertNote,
         string? playerPageUrl,
+        FaabRangeDto? faabRange,
         IReadOnlyList<WaiverRankLeagueDto> leagues,
         OwnershipHeadline ownershipHeadline
-    ) => new(player, null, waiverRank, expertNote, playerPageUrl, leagues, ownershipHeadline);
+    ) =>
+        new(
+            player,
+            null,
+            waiverRank,
+            expertNote,
+            playerPageUrl,
+            faabRange,
+            leagues,
+            ownershipHeadline
+        );
 
     /// <summary>No canonical player to look up, so every league in <paramref name="leagues"/> is Unknown.</summary>
     public static WaiverRankEntryDto UnmatchedPlayer(
@@ -180,6 +193,7 @@ public sealed record WaiverRankEntryDto
         string waiverRank,
         string? expertNote,
         string? playerPageUrl,
+        FaabRangeDto? faabRange,
         IEnumerable<LeagueRef> leagues
     ) =>
         new(
@@ -188,6 +202,7 @@ public sealed record WaiverRankEntryDto
             waiverRank,
             expertNote,
             playerPageUrl,
+            faabRange,
             [
                 .. leagues.Select(l =>
                     WaiverRankLeagueDto.For(
@@ -214,9 +229,19 @@ public sealed record WaiverRankEntryDto
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? PlayerPageUrl { get; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FaabRangeDto? FaabRange { get; }
+
     public IReadOnlyList<WaiverRankLeagueDto> Leagues { get; }
     public OwnershipHeadline OwnershipHeadline { get; }
 }
+
+/// <summary>
+/// An Expert panel's suggested FAAB bid for a player, in the panel's own numbers (no unit is
+/// stated). <c>Low</c> = <c>High</c> = 0 is a real range: bid nothing.
+/// </summary>
+public sealed record FaabRangeDto(decimal Low, decimal High);
 
 /// <summary>The panel's name, position and NFL team for an Unmatched player.</summary>
 public sealed record UnmatchedPlayerDto(string FullName, string Position, string NflTeam);

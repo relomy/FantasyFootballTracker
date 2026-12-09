@@ -150,6 +150,7 @@ internal sealed class WaiverRanksModule(
                 ranked.PosRank,
                 ranked.Note,
                 ranked.PlayerPageUrl,
+                ranked.Faab,
                 rosters.Leagues.Select(RefOf)
             );
         return WaiverRankEntryDto.Matched(
@@ -157,6 +158,7 @@ internal sealed class WaiverRanksModule(
             ranked.PosRank,
             ranked.Note,
             ranked.PlayerPageUrl,
+            ranked.Faab,
             AvailabilityByLeague(rosters, player.PlayerId),
             summaries[player.PlayerId].Headline
         );

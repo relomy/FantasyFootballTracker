@@ -42,10 +42,104 @@ public sealed partial class WaiverRanksApiTests
         Assert.Equal("""{"state":"owned"}""", Availability(rbs[4], "L1"));
         // No expert note, no player link and no per-analyst rank.
         Assert.Equal(
-            ["player", "waiverRank", "leagues", "ownershipHeadline"],
+            ["player", "waiverRank", "faabRange", "leagues", "ownershipHeadline"],
             rbs[0].EnumerateObject().Select(p => p.Name)
         );
     }
+
+    // Rows are in consensus order: the page's own strings, a 0-0 pair, nulls and unreadable values.
+    [Fact]
+    public async Task FFBs_entries_carry_the_FAAB_range_as_given_and_none_when_absent_or_unreadable()
+    {
+        var rbs = await FfbsRbsAsync(
+            FantasyFootballersStub.Row(
+                1,
+                "Player Four",
+                "SF",
+                "RB",
+                1,
+                faabLow: "0",
+                faabHigh: "15"
+            ),
+            FantasyFootballersStub.Row(
+                2,
+                "Nobody Atall",
+                "SF",
+                "RB",
+                2,
+                faabLow: "0",
+                faabHigh: "0"
+            ),
+            FantasyFootballersStub.Row(
+                3,
+                "Player One",
+                "SF",
+                "RB",
+                3,
+                faabLow: null,
+                faabHigh: null
+            ),
+            FantasyFootballersStub.Row(
+                4,
+                "Rex Suffixton",
+                "SF",
+                "RB",
+                4,
+                faabLow: "n/a",
+                faabHigh: "9"
+            ),
+            FantasyFootballersStub.Row(
+                5,
+                "Zoé O'Fallback",
+                "JAC",
+                "RB",
+                5,
+                faabLow: "5",
+                faabHigh: null
+            ),
+            FantasyFootballersStub.Row(
+                6,
+                "Milt Thirdman III",
+                "SF",
+                "RB",
+                6,
+                faabLow: "12",
+                faabHigh: "3"
+            )
+        );
+
+        Assert.Equal(6, rbs.Length);
+        Assert.Equal("""{"low":0,"high":15}""", FaabRange(rbs[0]));
+        Assert.Equal("""{"low":0,"high":0}""", FaabRange(rbs[1]));
+        Assert.All(rbs[2..], r => Assert.Null(FaabRange(r)));
+    }
+
+    [Fact]
+    public async Task A_FFBs_page_whose_FAAB_values_are_not_text_still_ranks_every_player()
+    {
+        await using var host = new Host(apiKey: null);
+        host.Stubs.FantasyFootballers.Html = FantasyFootballersStub
+            .Page(rankings: FantasyFootballersStub.Row(1, "Player Four", "SF", "RB", 1))
+            .Replace("\"faab_low\":\"0\",\"faab_high\":\"10\"", "\"faab_low\":{},\"faab_high\":7");
+
+        var rbs = Rbs(await host.ReadAsync(Ffbs));
+
+        Assert.Equal(["p4"], rbs.Select(PlayerId));
+        Assert.Null(FaabRange(rbs[0]));
+    }
+
+    [Fact]
+    public async Task FPros_entries_carry_no_FAAB_range()
+    {
+        await using var host = new Host();
+
+        var rbs = Rbs(await host.ReadAsync());
+
+        Assert.All(rbs, r => Assert.Null(FaabRange(r)));
+    }
+
+    private static string? FaabRange(JsonElement entry) =>
+        entry.TryGetProperty("faabRange", out var range) ? range.GetRawText() : null;
 
     private static async Task<JsonElement[]> FfbsRbsAsync(params string[] rows)
     {

@@ -254,9 +254,13 @@ export type WaiverRankEntry = (
   waiverRank: string; // the Expert panel's positional rank, e.g. "RB3"
   expertNote?: string;
   playerPageUrl?: string; // absent when the Expert panel has no page for the player
+  faabRange?: FaabRange; // absent when the Expert panel gave none
   leagues: WaiverRankLeague[];
   ownershipHeadline: OwnershipHeadline;
 };
+
+// An Expert panel's suggested FAAB bid, in its own numbers (no unit is stated); 0–0 means bid nothing.
+export type FaabRange = { low: number; high: number };
 
 export type UnmatchedPlayer = Pick<
   PlayerDetail,

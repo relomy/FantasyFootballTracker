@@ -194,7 +194,7 @@ behind it: one **Waiver ranking** per position, for one **Expert panel**.
 **Waiver ranking** — an **Expert panel**'s consensus list of recommended pickups for one NFL week and
 one position, in the panel's order. An expert opinion about who to claim, distinct from a
 **Trending player**, which is market activity.
-_Avoid_: Waiver wire rankings, WW, FAAB recommendation
+_Avoid_: Waiver wire rankings, WW, FAAB recommendation (use **FAAB range**)
 
 **Waiver rank** — a player's place in a **Waiver ranking**, e.g. RB3. It is the **Expert panel**'s number
 and stays the same when the app hides some of the players ranked above. An Expert panel that ranks all
@@ -206,6 +206,13 @@ player has one.
 **Unmatched player** — a player in a **Waiver ranking** who could not be joined to a canonical
 internal player. Unlike an **Unmapped player**, they stay in the list, under the panel's name for them,
 with every league's **League availability** Unknown.
+
+**FAAB** — Free Agent Acquisition Budget: a league's season-long budget that managers bid from in
+blind waiver claims; the highest bid wins the player.
+
+**FAAB range** — an **Expert panel**'s suggested low–high **FAAB** bid for a player in a **Waiver
+ranking**, in the panel's own numbers. Not every panel or player has one; a 0–0 range means "bid
+nothing", and is distinct from having none.
 
 ## Two verbs, kept distinct
 
