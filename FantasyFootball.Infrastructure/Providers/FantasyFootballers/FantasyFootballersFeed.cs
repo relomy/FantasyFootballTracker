@@ -70,9 +70,8 @@ public sealed class FantasyFootballersFeed(
     )
     {
         using var client = http.CreateClient(ClientName);
-        var html = await client
-            .GetStringAsync($"https://www.thefantasyfootballers.com/fantasy-football-waivers/")
-            .ConfigureAwait(false);
+        // The client's BaseAddress is the page (WaiverRanksRegistration): an empty path is the page.
+        var html = await client.GetStringAsync(string.Empty).ConfigureAwait(false);
         var page = ReadData(html);
         if (page.Week != week.Week)
             return Every(new PositionOutcome.NotPublished()); // another week's list is no ranking for this one

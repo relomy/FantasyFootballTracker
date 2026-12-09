@@ -25,7 +25,17 @@ public static class WaiverRanksRegistration
         services.AddSingleton<IExpertPanelFeed>(sp => sp.GetRequiredService<FantasyProsFeed>());
         services
             .AddHttpClient(FantasyFootballersFeed.ClientName)
-            .ConfigureHttpClient(http => http.Timeout = TimeSpan.FromSeconds(10));
+            .ConfigureHttpClient(http =>
+            {
+                // The Waiver Wire Rankings page itself: the feed asks for the empty path.
+                http.BaseAddress = new UriBuilder(
+                    Uri.UriSchemeHttps,
+                    "www.thefantasyfootballers.com",
+                    -1,
+                    "/fantasy-football-waivers/"
+                ).Uri;
+                http.Timeout = TimeSpan.FromSeconds(10);
+            });
         services.AddSingleton<IExpertPanelFeed, FantasyFootballersFeed>();
         services.AddSingleton<ExpertPanelRankings>(); // holds the 6 hour cache
         services.AddTransient<IWaiverRanks, WaiverRanksModule>();
