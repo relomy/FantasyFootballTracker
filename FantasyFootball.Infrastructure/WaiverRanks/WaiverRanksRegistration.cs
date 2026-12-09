@@ -1,4 +1,5 @@
 using FantasyFootball.Application.WaiverRanks;
+using FantasyFootball.Infrastructure.Providers.FantasyFootballers;
 using FantasyFootball.Infrastructure.Providers.FantasyPros;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,6 +23,10 @@ public static class WaiverRanksRegistration
             .ConfigureHttpClient(http => http.Timeout = TimeSpan.FromSeconds(10));
         services.AddSingleton<FantasyProsFeed>();
         services.AddSingleton<IExpertPanelFeed>(sp => sp.GetRequiredService<FantasyProsFeed>());
+        services
+            .AddHttpClient(FantasyFootballersFeed.ClientName)
+            .ConfigureHttpClient(http => http.Timeout = TimeSpan.FromSeconds(10));
+        services.AddSingleton<IExpertPanelFeed, FantasyFootballersFeed>();
         services.AddSingleton<ExpertPanelRankings>(); // holds the 6 hour cache
         services.AddTransient<IWaiverRanks, WaiverRanksModule>();
         return services;

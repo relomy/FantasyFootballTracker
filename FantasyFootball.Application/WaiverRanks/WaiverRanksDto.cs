@@ -139,7 +139,8 @@ public enum WaiverRankingState
 }
 
 /// <summary>
-/// A ranked player: the panel's <see cref="WaiverRank"/> (e.g. "RB3") and Expert note, and the
+/// A ranked player: the panel's <see cref="WaiverRank"/> (e.g. "RB3"), Expert note and player page
+/// (both only when the panel gives them), and the
 /// player's League availability in each configured league. It carries either the canonical
 /// <see cref="Player"/> or, for an Unmatched player, what the panel called them.
 /// </summary>
@@ -150,7 +151,7 @@ public sealed record WaiverRankEntryDto
         UnmatchedPlayerDto? unmatched,
         string waiverRank,
         string? expertNote,
-        string playerPageUrl,
+        string? playerPageUrl,
         IReadOnlyList<WaiverRankLeagueDto> leagues,
         OwnershipHeadline ownershipHeadline
     )
@@ -168,7 +169,7 @@ public sealed record WaiverRankEntryDto
         PlayerDetail player,
         string waiverRank,
         string? expertNote,
-        string playerPageUrl,
+        string? playerPageUrl,
         IReadOnlyList<WaiverRankLeagueDto> leagues,
         OwnershipHeadline ownershipHeadline
     ) => new(player, null, waiverRank, expertNote, playerPageUrl, leagues, ownershipHeadline);
@@ -178,7 +179,7 @@ public sealed record WaiverRankEntryDto
         UnmatchedPlayerDto player,
         string waiverRank,
         string? expertNote,
-        string playerPageUrl,
+        string? playerPageUrl,
         IEnumerable<LeagueRef> leagues
     ) =>
         new(
@@ -211,7 +212,8 @@ public sealed record WaiverRankEntryDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ExpertNote { get; }
 
-    public string PlayerPageUrl { get; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PlayerPageUrl { get; }
     public IReadOnlyList<WaiverRankLeagueDto> Leagues { get; }
     public OwnershipHeadline OwnershipHeadline { get; }
 }

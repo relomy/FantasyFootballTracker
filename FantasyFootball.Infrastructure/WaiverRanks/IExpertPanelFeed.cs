@@ -48,7 +48,7 @@ internal abstract record PositionOutcome
 
 /// <summary>
 /// A player as an Expert panel ranks them, whatever the panel is. <c>PosRank</c> is the panel's
-/// position number, e.g. "RB3".
+/// position number, e.g. "RB3". <c>PlayerPageUrl</c> is null when the panel has no page for them.
 /// </summary>
 internal sealed record RankedPlayer(
     string Name,
@@ -56,6 +56,6 @@ internal sealed record RankedPlayer(
     string Position,
     string PosRank,
     string? Note,
-    string PlayerPageUrl,
+    string? PlayerPageUrl,
     string? SportradarId
 );

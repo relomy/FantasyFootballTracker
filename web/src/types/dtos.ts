@@ -211,14 +211,21 @@ export type TrendingPlayers = {
   drops: TrendingSection;
 };
 
-// GET /api/waiver-ranks: this week's Waiver ranking per position, in the publisher's order.
+// Whose Waiver ranking an answer is: one Expert panel's, never merged with another's.
+export type ExpertPanel = "fantasyPros" | "fantasyFootballers";
+
+// GET /api/waiver-ranks?panel=: this week's Waiver ranking per position, in the Expert panel's order.
 export type WaiverRanks =
   | ReadyWaiverRanks
-  | { state: "notPublished"; week: number }
+  | { panel: ExpertPanel; state: "notPublished"; week: number }
   // "unavailable": a read failed and there is no earlier good copy.
-  | { state: "notConfigured" | "offseason" | "unavailable" };
+  | {
+      panel: ExpertPanel;
+      state: "notConfigured" | "offseason" | "unavailable";
+    };
 
 export type ReadyWaiverRanks = {
+  panel: ExpertPanel;
   state: "ready";
   week: number;
   lastUpdatedUtc?: string; // oldest fetch of the ranks shown; absent with none
@@ -235,18 +242,18 @@ export type ReadyWaiverRanking = {
   position: string;
   state: "ready";
   isStale: boolean; // a later refresh failed
-  totalRanked: number; // how many the publisher ranked; `entries` can be fewer
+  totalRanked: number; // how many the Expert panel ranked; `entries` can be fewer
   entries: WaiverRankEntry[];
 };
 
-// The canonical player, or what the publisher called an Unmatched player (GLOSSARY.md).
+// The canonical player, or what the Expert panel called an Unmatched player (GLOSSARY.md).
 export type WaiverRankEntry = (
   | { player: PlayerDetail; unmatched?: never }
   | { unmatched: UnmatchedPlayer; player?: never }
 ) & {
-  waiverRank: string; // the publisher's positional rank, e.g. "RB3"
+  waiverRank: string; // the Expert panel's positional rank, e.g. "RB3"
   expertNote?: string;
-  playerPageUrl: string;
+  playerPageUrl?: string; // absent when the Expert panel has no page for the player
   leagues: WaiverRankLeague[];
   ownershipHeadline: OwnershipHeadline;
 };

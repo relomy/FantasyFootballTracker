@@ -63,3 +63,10 @@ A failed ranking read counts as that window's attempt: it is not retried for 6 h
   not an Application-layer port. The module keeps the cache, the record of attempts (now per panel and
   week), stale copies, matching, availability and the states. `notConfigured` and every other state
   are per panel.
+- The rejection of parsing publisher articles does not forbid reading the JSON that the Fantasy
+  Footballers' public rankings page embeds for any visitor: it is structured data, not article markup,
+  and an unreadable page reads as `unavailable` for that panel only.
+- The Fantasy Footballers' list carries no ids, so name + team + position, normalised for accents,
+  punctuation and suffixes, is its primary join. Matches stay provisional; an unmatched player is kept.
+- The embedded page data is read at request time and cached in memory. It is never stored in the
+  repo: fixtures are synthetic.

@@ -4,12 +4,14 @@ import { LeagueDot } from "@/components/LeagueTag";
 import { WaiverTag } from "@/components/WaiverTag";
 import { ErrorState, LoadingState } from "@/features/market/LoadStates";
 import { Notice } from "@/features/market/SignalNotices";
+import { fullNameOf } from "./expertPanels";
 import { RosteredToggle } from "./RosteredToggle";
 import { labelLeagues, type LabelledLeague } from "@/lib/leagueMeta";
 import { LEAGUE_STATE, textOf, verdictState } from "@/lib/ownershipStates";
 import { useLeaguesQuery } from "@/queries/leagues";
 import { useWaiverRanks } from "@/queries/waiverRanks";
 import type {
+  ExpertPanel,
   ReadyWaiverRanking,
   ReadyWaiverRanks,
   WaiverRankEntry,
@@ -78,6 +80,21 @@ function ExpertNote({ note }: { note: string }) {
   );
 }
 
+/** The FantasyPros page of a player; nothing when the Expert panel has none. */
+function PlayerLink({ url }: { url?: string }) {
+  return url ? (
+    <a
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+    >
+      FantasyPros
+      <ExternalLink aria-hidden="true" size={11} />
+    </a>
+  ) : null;
+}
+
 function Row({
   entry,
   leagues,
@@ -103,15 +120,7 @@ function Row({
           </span>
         )}
         <span className="text-xs text-muted-foreground">{nflTeam}</span>
-        <a
-          href={entry.playerPageUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-        >
-          FantasyPros
-          <ExternalLink aria-hidden="true" size={11} />
-        </a>
+        <PlayerLink url={entry.playerPageUrl} />
       </div>
       <ul
         aria-label={`${fullName} by league`}
@@ -138,12 +147,7 @@ function Rows({
   return (
     <ol className="mt-2 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
       {entries.map((e) => (
-        <Row
-          key={e.player?.playerId ?? e.playerPageUrl}
-          entry={e}
-          leagues={leagues}
-          dim={dim}
-        />
+        <Row key={e.waiverRank} entry={e} leagues={leagues} dim={dim} />
       ))}
     </ol>
   );
@@ -261,13 +265,13 @@ function JumpBar({ positions }: { positions: string[] }) {
 }
 
 /** The line under Market's title; names the week once the ranks are in. */
-export function WaiverRanksSubtitle() {
-  const { data } = useWaiverRanks();
+export function WaiverRanksSubtitle({ panel }: { panel: ExpertPanel }) {
+  const { data } = useWaiverRanks(panel);
   const week = data && "week" in data ? data.week : undefined;
   const subject = week === undefined ? "Waiver" : `Week ${week} waiver`;
   return (
     <p className="mt-1 text-sm text-muted-foreground">
-      {`${subject} ranks from FantasyPros experts, seen through your leagues.`}
+      {`${subject} ranks from ${fullNameOf(panel)}, seen through your leagues.`}
     </p>
   );
 }
@@ -315,9 +319,9 @@ function ReadyView({ ranks }: { ranks: ReadyWaiverRanks }) {
   );
 }
 
-/** This week's Waiver rankings, position by position, with each configured league's League availability. */
-export function WaiverRanksView() {
-  const ranks = useWaiverRanks();
+/** One Expert panel's Waiver rankings for this week, position by position, with each configured league's League availability. */
+export function WaiverRanksView({ panel }: { panel: ExpertPanel }) {
+  const ranks = useWaiverRanks(panel);
   if (ranks.isError) return <LoadError />;
   if (ranks.isPending) return <Loading />;
   if (ranks.data.state !== "ready")

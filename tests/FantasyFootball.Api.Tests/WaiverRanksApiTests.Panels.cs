@@ -30,12 +30,11 @@ public sealed partial class WaiverRanksApiTests
         AssertCalls(host, refreshes: 1);
     }
 
-    // "fantasyFootballers" is a panel, but has no feed yet; "0" is not a name.
+    // "0" is not a name.
     [Theory]
     [InlineData("bogus")]
     [InlineData("")]
     [InlineData("0")]
-    [InlineData("fantasyFootballers")]
     public async Task An_unknown_panel_is_a_client_error_and_calls_nothing(string panel)
     {
         await using var host = new Host();
@@ -44,6 +43,7 @@ public sealed partial class WaiverRanksApiTests
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Empty(host.Stubs.FantasyPros.Requests);
+        Assert.Empty(host.Stubs.FantasyFootballers.Requests);
     }
 
     // A refresh is one attempt for a panel and week: the next week is a different one.
