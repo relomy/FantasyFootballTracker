@@ -167,6 +167,39 @@ describe("Market Waiver ranks view", () => {
     ).toBeInTheDocument();
   });
 
+  it("keeps an unmatched player, labelled not matched, with every league Unknown", async () => {
+    const unknown: LeagueAvailability = {
+      state: "unknown",
+      reason: "unmatchedPlayer",
+    };
+    getWaiverRanks.mockResolvedValue(
+      ranks([
+        entry(1, "Ada Invented", [verdict("L1", { state: "freeAgent" })]),
+        {
+          unmatched: { fullName: "Nix Atall", position: "RB", nflTeam: "SF" },
+          waiverRank: "RB2",
+          playerPageUrl:
+            "https://www.fantasypros.com/nfl/players/invented-2.php",
+          leagues: [
+            verdict("L1", unknown),
+            verdict("L2", unknown),
+            verdict("L3", unknown),
+          ],
+          ownershipHeadline: "unknown",
+        },
+      ]),
+    );
+    await openWaiverRanks();
+
+    const [matched, unmatched] = await rows();
+    expect(unmatched).toHaveTextContent(/RB2.*Nix Atall.*not matched.*SF/);
+    expect(matched).not.toHaveTextContent("not matched");
+    expect(chips("Nix Atall")).toEqual(["ALUnknown", "BBUnknown", "CCUnknown"]);
+    expect(
+      screen.getByTitle("Alpha League: Unknown · not matched"),
+    ).toBeInTheDocument();
+  });
+
   it("says when there is no ranked player to show", async () => {
     getWaiverRanks.mockResolvedValue(ranks([]));
     await openWaiverRanks();

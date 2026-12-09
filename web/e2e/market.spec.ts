@@ -117,6 +117,10 @@ test.describe("Market", () => {
     await expect(
       page.getByRole("list", { name: "Marcus Reed by league" }),
     ).toHaveText(/Rostered.*Rostered.*Rostered/);
+    await expect(page.getByText("not matched", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("list", { name: "Remy Offbook by league" }),
+    ).toHaveText(/Unknown.*Unknown.*Unknown/);
     await expect(
       page.getByRole("link", { name: "FantasyPros" }).first(),
     ).toHaveAttribute("href", /fantasypros\.com/);

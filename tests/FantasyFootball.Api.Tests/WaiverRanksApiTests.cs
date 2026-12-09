@@ -10,7 +10,7 @@ namespace FantasyFootball.Api.Tests;
 // The real Waiver ranks module behind GET /api/waiver-ranks. Only the outside world is stubbed:
 // FantasyPros, Sleeper, the league providers and the clock, set to Saturday Dec 5 2026 12:00
 // Pacific in week 13, a free-agent day in the leagues' Mon-Fri daily waivers.
-public sealed class WaiverRanksApiTests
+public sealed partial class WaiverRanksApiTests
 {
     private static readonly DateTimeOffset Saturday = new(2026, 12, 5, 20, 0, 0, TimeSpan.Zero);
 
@@ -63,12 +63,26 @@ public sealed class WaiverRanksApiTests
         }
     }
 
-    private static JsonElement[] Rbs(JsonElement body)
-    {
-        var rb = Assert.Single(body.GetProperty("positions").EnumerateArray());
-        Assert.Equal("RB", rb.GetProperty("position").GetString());
-        return [.. rb.GetProperty("entries").EnumerateArray()];
-    }
+    private static JsonElement[] Entries(JsonElement body, string position) =>
+        [
+            .. body.GetProperty("positions")
+                .EnumerateArray()
+                .Single(p => p.GetProperty("position").GetString() == position)
+                .GetProperty("entries")
+                .EnumerateArray(),
+        ];
+
+    private static JsonElement[] Rbs(JsonElement body) => Entries(body, "RB");
+
+    // The positions asked of FantasyPros, one per call; sorted, as the calls run together.
+    private static string[] Fetched(Host host) =>
+        [
+            .. host
+                .Stubs.FantasyPros.Requests.Select(r =>
+                    r.Url.Query.Split("position=")[1].Split('&')[0]
+                )
+                .Order(),
+        ];
 
     private static string[] Strings(IEnumerable<JsonElement> entries, string property) =>
         [.. entries.Select(e => e.GetProperty(property).GetString()!)];
@@ -82,7 +96,7 @@ public sealed class WaiverRanksApiTests
             .GetRawText();
 
     [Fact]
-    public async Task This_weeks_RB_ranking_is_ready_in_waiver_rank_order()
+    public async Task This_weeks_rankings_are_ready_in_waiver_rank_order()
     {
         await using var host = new Host();
 
@@ -92,19 +106,19 @@ public sealed class WaiverRanksApiTests
         Assert.Equal(13, body.GetProperty("week").GetInt32());
         Assert.Equal(Saturday, body.GetProperty("lastUpdatedUtc").GetDateTimeOffset());
         var entries = Rbs(body);
-        // RB2 has no Sportradar match and is left out; RB3 keeps the publisher's number.
-        Assert.Equal(["RB1", "RB3"], Strings(entries, "waiverRank"));
+        Assert.Equal(["RB1", "RB2", "RB3"], Strings(entries, "waiverRank"));
         var player = entries[0].GetProperty("player");
         Assert.Equal("p4", player.GetProperty("playerId").GetString());
         Assert.Equal("Player Four", player.GetProperty("fullName").GetString());
         Assert.Equal("SF", player.GetProperty("nflTeam").GetString());
 
-        var request = Assert.Single(host.Stubs.FantasyPros.Requests);
+        Assert.Equal(["DST", "RB"], Fetched(host));
+        var request = host.Stubs.FantasyPros.Requests.Single(r => r.Url.Query.Contains("RB"));
         Assert.Equal(
             "https://api.fantasypros.com/public/v2/json/nfl/2026/consensus-rankings?type=WW&week=13&position=RB&scoring=PPR",
             request.Url.AbsoluteUri
         );
-        Assert.Equal("test-key", request.ApiKey);
+        Assert.All(host.Stubs.FantasyPros.Requests, r => Assert.Equal("test-key", r.ApiKey));
     }
 
     [Fact]
@@ -127,7 +141,7 @@ public sealed class WaiverRanksApiTests
             ["player", "waiverRank", "expertNote", "playerPageUrl", "leagues", "ownershipHeadline"],
             entries[0].EnumerateObject().Select(p => p.Name)
         );
-        Assert.False(entries[1].TryGetProperty("expertNote", out _));
+        Assert.False(entries[2].TryGetProperty("expertNote", out _));
     }
 
     [Fact]
@@ -139,7 +153,7 @@ public sealed class WaiverRanksApiTests
 
         var entries = Rbs(await host.ReadAsync());
 
-        var (p4, p1) = (entries[0], entries[1]);
+        var (p4, p1) = (entries[0], entries[2]);
         Assert.Equal("""{"state":"freeAgent"}""", Availability(p4, "L1"));
         Assert.Equal(
             """{"state":"onWaivers","waiverClearsAt":"2026-12-08T08:00:00+00:00"}""",
@@ -165,9 +179,9 @@ public sealed class WaiverRanksApiTests
 
         var entries = Rbs(await host.ReadAsync());
 
-        Assert.Equal("owned", entries[1].GetProperty("ownershipHeadline").GetString());
+        Assert.Equal("owned", entries[2].GetProperty("ownershipHeadline").GetString());
         // Ownership never moves a Waiver rank.
-        Assert.Equal(["RB1", "RB3"], Strings(entries, "waiverRank"));
+        Assert.Equal(["RB1", "RB2", "RB3"], Strings(entries, "waiverRank"));
     }
 
     [Fact]
@@ -178,12 +192,12 @@ public sealed class WaiverRanksApiTests
 
         host.Clock.Now = Saturday.AddHours(6).AddSeconds(-1);
         var cached = await host.ReadAsync();
-        Assert.Single(host.Stubs.FantasyPros.Requests);
+        Assert.Equal(["DST", "RB"], Fetched(host));
         Assert.Equal(Saturday, cached.GetProperty("lastUpdatedUtc").GetDateTimeOffset());
 
         host.Clock.Now = Saturday.AddHours(6);
         var refreshed = await host.ReadAsync();
-        Assert.Equal(2, host.Stubs.FantasyPros.Requests.Count);
+        Assert.Equal(["DST", "DST", "RB", "RB"], Fetched(host));
         Assert.Equal(host.Clock.Now, refreshed.GetProperty("lastUpdatedUtc").GetDateTimeOffset());
     }
 
@@ -199,7 +213,7 @@ public sealed class WaiverRanksApiTests
         answer.SetResult();
         await Task.WhenAll(reads);
 
-        Assert.Single(host.Stubs.FantasyPros.Requests);
+        Assert.Equal(["DST", "RB"], Fetched(host));
     }
 
     [Fact]
@@ -218,7 +232,7 @@ public sealed class WaiverRanksApiTests
         answer.SetResult();
         await host.ReadAsync();
 
-        Assert.Single(host.Stubs.FantasyPros.Requests);
+        Assert.Equal(["DST", "RB"], Fetched(host));
     }
 
     [Theory]
@@ -244,14 +258,14 @@ public sealed class WaiverRanksApiTests
 
         Assert.Equal(HttpStatusCode.BadGateway, first.StatusCode);
         Assert.Equal(HttpStatusCode.BadGateway, second.StatusCode);
-        Assert.Single(host.Stubs.FantasyPros.Requests);
+        Assert.Equal(["DST", "RB"], Fetched(host));
 
         host.Stubs.FantasyPros.Status = null;
         host.Stubs.FantasyPros.TimesOut = false;
         host.Stubs.FantasyPros.Json = FantasyProsStub.Ranking();
         host.Clock.Now = Saturday.AddHours(6);
         await host.ReadAsync();
-        Assert.Equal(2, host.Stubs.FantasyPros.Requests.Count);
+        Assert.Equal(["DST", "DST", "RB", "RB"], Fetched(host));
     }
 
     [Fact]

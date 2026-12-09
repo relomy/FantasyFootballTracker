@@ -10,80 +10,93 @@ namespace FantasyFootball.Infrastructure.Providers.FantasyPros;
 
 /// <summary>
 /// The Waiver ranks module: FantasyPros' ranking for Sleeper's current week, joined to canonical
-/// players by Sportradar id (a player with no match is left out), with each configured league's
-/// League availability. Only the ranking is cached; availability is read on every call.
+/// players (<see cref="FantasyProsPlayerMatcher"/>; an Unmatched player stays, Unknown in every
+/// league), with each configured league's League availability. Only the ranking is cached;
+/// matching and availability are done on every call.
 /// </summary>
 public sealed class FantasyProsWaiverRanks(
     SleeperLeagueReader sleeper,
     FantasyProsRankings rankings,
     SleeperPlayersCatalog catalog,
     ILeagueRosterSnapshots snapshots,
+    IPlayerSearchRanker names,
     TimeProvider clock
 ) : IWaiverRanks
 {
-    private const string Position = "RB";
+    private static readonly string[] Positions = ["RB", "DST"];
 
     public async Task<WaiverRanksDto> GetAsync(CancellationToken ct = default)
     {
         var week =
             await sleeper.GetRegularSeasonWeekAsync(ct).ConfigureAwait(false)
             ?? throw new ProviderUnavailableException("There is no regular-season week.");
-        var ranking = await rankings.GetAsync(week, Position, ct).ConfigureAwait(false);
-        var entries = await EntriesAsync(ranking, ct).ConfigureAwait(false);
+        var fetched = await Task.WhenAll(Positions.Select(p => rankings.GetAsync(week, p, ct)))
+            .ConfigureAwait(false);
         return WaiverRanksDto.Ready(
             week.Week,
-            ranking.FetchedAtUtc,
-            [new WaiverRankingDto(Position, entries)]
+            fetched.Min(r => r.FetchedAtUtc),
+            await RankingsAsync(fetched, ct).ConfigureAwait(false)
         );
     }
 
-    private async Task<IReadOnlyList<WaiverRankEntryDto>> EntriesAsync(
-        FantasyProsRanking ranking,
-        CancellationToken ct
-    )
-    {
-        var matched = await MatchAsync(ranking, ct).ConfigureAwait(false);
-        var rosters = await snapshots
-            .CaptureAsync(
-                [.. matched.Select(m => new PlayerPosition(m.Player.PlayerId, m.Player.Position))],
-                ct
-            )
-            .ConfigureAwait(false);
-        var summaries = OwnershipSummaryAggregator.Summarize(
-            rosters,
-            [.. matched.Select(m => m.Player.PlayerId)],
-            clock.GetUtcNow()
-        );
-        return
-        [
-            .. matched.Select(m => new WaiverRankEntryDto(
-                m.Player,
-                m.Ranked.PosRank,
-                m.Ranked.Note,
-                m.Ranked.PlayerPageUrl,
-                LeaguesOf(rosters, m.Player.PlayerId),
-                summaries[m.Player.PlayerId].Headline
-            )),
-        ];
-    }
-
-    private async Task<List<(FantasyProsPlayer Ranked, PlayerDetail Player)>> MatchAsync(
-        FantasyProsRanking ranking,
+    // One roster capture covers every position's matched players.
+    private async Task<IReadOnlyList<WaiverRankingDto>> RankingsAsync(
+        IReadOnlyList<FantasyProsRanking> fetched,
         CancellationToken ct
     )
     {
         // The Sportradar index is only filled once the catalog has loaded.
         var players = await catalog.GetSnapshotAsync(ct).ConfigureAwait(false);
-        var matched = new List<(FantasyProsPlayer, PlayerDetail)>();
-        foreach (var ranked in ranking.Players)
-        {
-            if (
-                catalog.TryMapSportradarToInternal(ranked.SportsdataId ?? "", out var id)
-                && players.TryGetDetail(id, out var player)
-            )
-                matched.Add((ranked, player));
-        }
-        return matched;
+        var matcher = new FantasyProsPlayerMatcher(catalog, players, names);
+        var matches = fetched.Select(r => matcher.Match(r.Players)).ToArray();
+        PlayerDetail[] matched =
+        [
+            .. matches.SelectMany(m => m).Select(m => m.Player).OfType<PlayerDetail>(),
+        ];
+        var rosters = await snapshots
+            .CaptureAsync([.. matched.Select(p => new PlayerPosition(p.PlayerId, p.Position))], ct)
+            .ConfigureAwait(false);
+        var summaries = OwnershipSummaryAggregator.Summarize(
+            rosters,
+            [.. matched.Select(p => p.PlayerId)],
+            clock.GetUtcNow()
+        );
+        return
+        [
+            .. Positions.Zip(
+                matches,
+                (position, ranked) =>
+                    new WaiverRankingDto(
+                        position,
+                        [.. ranked.Select(m => EntryOf(m, rosters, summaries))]
+                    )
+            ),
+        ];
+    }
+
+    private static WaiverRankEntryDto EntryOf(
+        (FantasyProsPlayer Ranked, PlayerDetail? Player) match,
+        LeagueRosterSnapshot rosters,
+        IReadOnlyDictionary<string, OwnershipSummary> summaries
+    )
+    {
+        var (ranked, player) = match;
+        if (player is null)
+            return WaiverRankEntryDto.UnmatchedPlayer(
+                new UnmatchedPlayerDto(ranked.Name, ranked.PositionId, ranked.TeamId),
+                ranked.PosRank,
+                ranked.Note,
+                ranked.PlayerPageUrl,
+                rosters.Leagues.Select(l => (l.Provider, l.LeagueId, l.LeagueName))
+            );
+        return WaiverRankEntryDto.Matched(
+            player,
+            ranked.PosRank,
+            ranked.Note,
+            ranked.PlayerPageUrl,
+            LeaguesOf(rosters, player.PlayerId),
+            summaries[player.PlayerId].Headline
+        );
     }
 
     private static IReadOnlyList<WaiverRankLeagueDto> LeaguesOf(

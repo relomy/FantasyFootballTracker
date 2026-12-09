@@ -140,6 +140,7 @@ export const LEAGUE_STATE: Record<StateKey, StateLook> = {
       waiverStatusUnavailable: "Unknown · waiver status",
       unavailableLeague: "Unknown · league unavailable",
       incompleteRoster: "Unknown · incomplete roster",
+      unmatchedPlayer: "Unknown · not matched",
     },
   },
   noRosterSlot: {

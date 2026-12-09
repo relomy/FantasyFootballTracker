@@ -82,19 +82,25 @@ public static class EspnCrosswalkDrift
         };
     }
 
+    // Spellings that are not Sleeper's; the no-team placeholders read as no team.
+    private static readonly Dictionary<string, string> TeamAliases = new(StringComparer.Ordinal)
+    {
+        ["FA"] = string.Empty,
+        ["RET"] = string.Empty,
+        ["NONE"] = string.Empty,
+        ["WSH"] = "WAS",
+        ["JAC"] = "JAX",
+    };
+
     /// <summary>
     /// Canonicalizes pro-team codes so equivalent codes compare equal. ESPN and Sleeper share most
-    /// codes; the known divergence is Washington (ESPN "WSH" vs Sleeper "WAS"). Free-agent/no-team
-    /// placeholders collapse to empty so they never register as a team change.
+    /// codes; the known divergences are Washington (ESPN "WSH" vs Sleeper "WAS") and Jacksonville
+    /// (FantasyPros "JAC" vs Sleeper "JAX"). Free-agent/no-team placeholders collapse to empty so
+    /// they never register as a team change.
     /// </summary>
     public static string NormalizeTeam(string? team)
     {
         var t = (team ?? string.Empty).Trim().ToUpperInvariant();
-        return t switch
-        {
-            "FA" or "RET" or "NONE" => string.Empty,
-            "WSH" => "WAS",
-            _ => t,
-        };
+        return TeamAliases.GetValueOrDefault(t, t);
     }
 }

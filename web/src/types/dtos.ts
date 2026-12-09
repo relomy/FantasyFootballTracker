@@ -105,7 +105,10 @@ export type ActivityEntry = {
 // The server's League availability verdict for one league (GLOSSARY.md). `reason` comes only with
 // unknown; `waiverClearsAt` (UTC) only with onWaivers, and only when the clear time is known.
 export type UnknownReason =
-  "unavailableLeague" | "incompleteRoster" | "waiverStatusUnavailable";
+  | "unavailableLeague"
+  | "incompleteRoster"
+  | "waiverStatusUnavailable"
+  | "unmatchedPlayer";
 
 export type LeagueAvailability =
   | { state: "owned" }
@@ -218,14 +221,22 @@ export type WaiverRanks = {
 
 export type WaiverRanking = { position: string; entries: WaiverRankEntry[] };
 
-export type WaiverRankEntry = {
-  player: PlayerDetail;
+// The canonical player, or what the publisher called an Unmatched player (GLOSSARY.md).
+export type WaiverRankEntry = (
+  | { player: PlayerDetail; unmatched?: never }
+  | { unmatched: UnmatchedPlayer; player?: never }
+) & {
   waiverRank: string; // the publisher's positional rank, e.g. "RB3"
   expertNote?: string;
   playerPageUrl: string;
   leagues: WaiverRankLeague[];
   ownershipHeadline: OwnershipHeadline;
 };
+
+export type UnmatchedPlayer = Pick<
+  PlayerDetail,
+  "fullName" | "position" | "nflTeam"
+>;
 
 export type WaiverRankLeague = LeagueRef & {
   leagueAvailability: LeagueAvailability;

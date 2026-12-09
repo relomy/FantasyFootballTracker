@@ -51,7 +51,7 @@ function Row({
   entry: WaiverRankEntry;
   leagues: LabelledLeague[];
 }) {
-  const { fullName, nflTeam } = entry.player;
+  const { fullName, nflTeam } = entry.player ?? entry.unmatched;
   return (
     <li className="px-4 py-3">
       <div className="flex items-center gap-2">
@@ -61,6 +61,11 @@ function Row({
         <span className="min-w-0 flex-1 truncate text-sm font-medium">
           {fullName}
         </span>
+        {entry.unmatched && (
+          <span className="shrink-0 text-[11px] text-muted-foreground">
+            not matched
+          </span>
+        )}
         <span className="text-xs text-muted-foreground">{nflTeam}</span>
         <a
           href={entry.playerPageUrl}
@@ -103,7 +108,11 @@ function Ranking({
       ) : (
         <ol className="mt-2 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
           {entries.map((e) => (
-            <Row key={e.player.playerId} entry={e} leagues={leagues} />
+            <Row
+              key={e.player?.playerId ?? e.playerPageUrl}
+              entry={e}
+              leagues={leagues}
+            />
           ))}
         </ol>
       )}

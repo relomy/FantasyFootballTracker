@@ -131,7 +131,8 @@ across leagues. It takes one of five forms (the fifth is **No roster slot**):
 - **On waivers** — the league's roster is complete and the player is not on it, but the player can
   only be claimed. Carries the **Waiver clear time** when it is known.
 - **Unknown** — the league's ownership cannot be determined, with a reason: an **Unavailable league**,
-  an **Incomplete roster**, or **Waiver status unavailable**. Never reported as **Free agent**.
+  an **Incomplete roster**, **Waiver status unavailable**, or an **Unmatched player**. Never
+  reported as **Free agent**.
 
 **Waiver clear time** — when an **On waivers** player stops being claim-only in a league and becomes
 a **Free agent**.
@@ -192,6 +193,10 @@ and stays the same when the app hides some of the players ranked above.
 
 **Expert note** — the analyst's write-up for one player in a **Waiver ranking**. Not every ranked
 player has one.
+
+**Unmatched player** — a player in a **Waiver ranking** who could not be joined to a canonical
+internal player. Unlike an **Unmapped player**, they stay in the list, under the publisher's name,
+with every league's **League availability** Unknown.
 
 ## Two verbs, kept distinct
 

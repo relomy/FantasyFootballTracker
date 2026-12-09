@@ -114,6 +114,9 @@ internal sealed record FantasyProsPayload(
 
 /// <summary>Only the fields the Waiver ranks use; the payload's others are never read.</summary>
 internal sealed record FantasyProsPlayer(
+    [property: JsonPropertyName("player_name")] string Name,
+    [property: JsonPropertyName("player_team_id")] string TeamId,
+    [property: JsonPropertyName("player_position_id")] string PositionId,
     [property: JsonPropertyName("pos_rank")] string PosRank,
     [property: JsonPropertyName("player_page_url")] string PlayerPageUrl,
     [property: JsonPropertyName("sportsdata_id")] string? SportsdataId = null,
