@@ -14,6 +14,7 @@ namespace FantasyFootball.Infrastructure.Providers.FantasyFootballers;
 /// <see cref="ClientName"/> HTTP client: the Expert panel feed of
 /// <see cref="ExpertPanel.FantasyFootballers"/>. The page embeds the whole week as JSON
 /// (<c>window.tool.waiverRankings.data</c>), so one fetch answers every position; it needs no key.
+/// Team defenses are a separate list there (<c>defenseRankings</c>), joined by team code.
 /// The panel's order is <c>consensus</c>: <c>rank</c> is one analyst's own, and is never read.
 /// Players carry no ids, so they join by name (docs/adr/0006 amendment). A page that cannot be read
 /// is <see cref="PositionOutcome.Unavailable"/>, and another week's is not published.
@@ -42,10 +43,9 @@ public sealed class FantasyFootballersFeed(
         SleeperSeasonWeek week
     )
     {
-        PositionOutcome rb;
         try
         {
-            rb = await ReadTimeout
+            return await ReadTimeout
                 .AsFailureAsync(
                     () => LoadAsync(week),
                     "the Fantasy Footballers page",
@@ -58,18 +58,15 @@ public sealed class FantasyFootballersFeed(
             logger.LogWarning(ex, "The Fantasy Footballers page could not be read.");
             return Every(new PositionOutcome.Unavailable());
         }
-        // Only RB is read so far; the other positions have no ranking to show.
-        return WaiverPositions.All.ToDictionary(
-            p => p,
-            p => p == "RB" ? rb : new PositionOutcome.NotPublished()
-        );
     }
 
     // One page answers every position alike when it cannot be read.
     private static Dictionary<string, PositionOutcome> Every(PositionOutcome outcome) =>
         WaiverPositions.All.ToDictionary(p => p, _ => outcome);
 
-    private async Task<PositionOutcome> LoadAsync(SleeperSeasonWeek week)
+    private async Task<IReadOnlyDictionary<string, PositionOutcome>> LoadAsync(
+        SleeperSeasonWeek week
+    )
     {
         using var client = http.CreateClient(ClientName);
         var html = await client
@@ -77,14 +74,23 @@ public sealed class FantasyFootballersFeed(
             .ConfigureAwait(false);
         var page = ReadData(html);
         if (page.Week != week.Week)
-            return new PositionOutcome.NotPublished(); // another week's list is no ranking for this one
-        PanelRow[] rbs =
+            return Every(new PositionOutcome.NotPublished()); // another week's list is no ranking for this one
+        return WaiverPositions.All.ToDictionary(p => p, p => Rank(p, page));
+    }
+
+    // The position's players in consensus order, each numbered among them: the page's overall list
+    // holds every position but defenses, which have their own list.
+    private static PositionOutcome Rank(string position, PanelData page)
+    {
+        var rows = position == "DST" ? page.DefenseRankings : page.Rankings;
+        PanelRow[] ranked =
         [
-            .. page.Rankings.Where(r => r.FantasyPosition == "RB").OrderBy(r => r.Consensus),
+            .. rows.Where(r => position == "DST" || r.FantasyPosition == position)
+                .OrderBy(r => r.Consensus),
         ];
         return new PositionOutcome.Ranked(
-            rbs.Length,
-            [.. rbs.Select((r, i) => ToRanked(r, $"RB{i + 1}"))]
+            ranked.Length,
+            [.. ranked.Select((r, i) => ToRanked(r, position, $"{position}{i + 1}"))]
         );
     }
 
@@ -100,14 +106,15 @@ public sealed class FantasyFootballersFeed(
             ?? throw new JsonException("The waiver rankings data is empty.");
     }
 
-    private static RankedPlayer ToRanked(PanelRow row, string posRank) =>
-        new(row.Name, row.Team, row.FantasyPosition, posRank, null, null, null);
+    private static RankedPlayer ToRanked(PanelRow row, string position, string posRank) =>
+        new(row.Name, row.Team, position, posRank, null, null, null);
 }
 
 /// <summary>Only the fields the Waiver ranks use; the page's others are never read.</summary>
 internal sealed record PanelData(
     [property: JsonPropertyName("week")] int Week,
-    [property: JsonPropertyName("rankings")] IReadOnlyList<PanelRow> Rankings
+    [property: JsonPropertyName("rankings")] IReadOnlyList<PanelRow> Rankings,
+    [property: JsonPropertyName("defenseRankings")] IReadOnlyList<PanelRow> DefenseRankings
 );
 
 internal sealed record PanelRow(

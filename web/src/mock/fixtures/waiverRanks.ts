@@ -98,8 +98,8 @@ export const waiverRanks: ReadyWaiverRanks = {
   ],
 };
 
-// The Fantasy Footballers rank RBs so far: no note and no player page, an unmatched player kept.
-// The other positions have no ranking to show.
+// The Fantasy Footballers answer: no note and no player page, an unmatched player kept. The mock
+// ranks RBs only; the other positions read as not published.
 export const ffbsWaiverRanks: ReadyWaiverRanks = {
   panel: "fantasyFootballers",
   state: "ready",

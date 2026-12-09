@@ -158,6 +158,9 @@ public sealed partial class WaiverRanksApiTests
     [InlineData(
         "<script>window.tool.waiverRankings.data = {\"week\":13,\"rankings\":[{\"name\":\"X\"}]};</script>"
     )] // a row lacks what it needs
+    [InlineData(
+        "<script>window.tool.waiverRankings.data = {\"week\":13,\"rankings\":[]};</script>"
+    )] // the defense list is missing, as after a format change
     public async Task An_unreadable_FFBs_page_is_unavailable_and_FPros_is_unaffected(string html)
     {
         await using var host = new Host();
@@ -195,15 +198,106 @@ public sealed partial class WaiverRanksApiTests
     }
 
     [Fact]
-    public async Task A_page_with_no_RBs_ranks_nobody_so_it_is_not_published()
+    public async Task A_page_listing_nobody_at_any_position_is_not_published()
     {
         await using var host = new Host(apiKey: null);
         host.Stubs.FantasyFootballers.Html = FantasyFootballersStub.Page(
-            rankings: FantasyFootballersStub.Row(1, "Player Two", "MIN", "WR", 1)
+            rankings: "",
+            defenses: ""
         );
 
         var body = await host.ReadAsync(Ffbs);
 
         Assert.Equal("notPublished", State(body));
+    }
+
+    [Fact]
+    public async Task FFBs_ranks_every_position_numbered_within_it_with_defenses_from_their_own_list()
+    {
+        await using var host = new Host(apiKey: null);
+
+        var body = await host.ReadAsync(Ffbs);
+
+        Assert.Equal(
+            ["QB", "RB", "WR", "TE", "DST"],
+            Strings(body.GetProperty("positions").EnumerateArray(), "position")
+        );
+        // Consensus 5, 1 and 8 overall; each is first of its position.
+        Assert.Equal(["QB1"], Strings(Entries(body, "QB"), "waiverRank"));
+        Assert.Equal(["WR1"], Strings(Entries(body, "WR"), "waiverRank"));
+        Assert.Equal(["TE1"], Strings(Entries(body, "TE"), "waiverRank"));
+        Assert.Equal(["p14"], Entries(body, "QB").Select(PlayerId));
+        Assert.Equal(["p2"], Entries(body, "WR").Select(PlayerId));
+        Assert.Equal(["p15"], Entries(body, "TE").Select(PlayerId));
+        // The defense list is in its own consensus order, joined by team code.
+        var defenses = Entries(body, "DST");
+        Assert.Equal(["DST1", "DST2", "DST3"], Strings(defenses, "waiverRank"));
+        Assert.Equal(["JAX", "WAS", "HOU"], defenses.Select(PlayerId));
+        Assert.Equal(3, Ranking(body, "DST").GetProperty("totalRanked").GetInt32());
+        Assert.Equal("""{"state":"freeAgent"}""", Availability(defenses[0], "L1"));
+        Assert.Single(host.Stubs.FantasyFootballers.Requests);
+    }
+
+    [Fact]
+    public async Task An_FFBs_defense_has_No_roster_slot_in_a_league_without_a_DEF_slot()
+    {
+        await using var host = new Host(apiKey: null, leagues: "L1,L2");
+        host.Stubs.SleeperProvider.LineupPositions["L1"] = new HashSet<string> { "QB", "RB" };
+        host.Stubs.SleeperProvider.LineupPositions["L2"] = new HashSet<string> { "RB", "DEF" };
+
+        var jax = Entries(await host.ReadAsync(Ffbs), "DST")[0];
+
+        Assert.Equal("""{"state":"noRosterSlot"}""", Availability(jax, "L1"));
+        Assert.Equal("""{"state":"freeAgent"}""", Availability(jax, "L2"));
+    }
+
+    [Fact]
+    public async Task An_FFBs_defense_the_catalog_lacks_stays_unmatched_and_Unknown_never_Free_agent()
+    {
+        await using var host = new Host(apiKey: null);
+        host.Stubs.FantasyFootballers.Html = FantasyFootballersStub.Page(
+            defenses: FantasyFootballersStub.Row(1, "Invented Defense", "XXX", "D", 21)
+        );
+
+        var defense = Entries(await host.ReadAsync(Ffbs), "DST").Single();
+
+        Assert.Null(PlayerId(defense));
+        Assert.Equal(UnmatchedLeague, Availability(defense, "L1"));
+        Assert.Equal("unknown", defense.GetProperty("ownershipHeadline").GetString());
+    }
+
+    // The positions share one page, so an empty list at one is no reason to hide the rest.
+    [Fact]
+    public async Task A_position_the_page_lists_nobody_for_is_not_published_while_the_others_rank()
+    {
+        await using var host = new Host(apiKey: null);
+        host.Stubs.FantasyFootballers.Html = FantasyFootballersStub.Page(
+            rankings: FantasyFootballersStub.Row(1, "Player Two", "MIN", "WR", 1),
+            defenses: ""
+        );
+
+        var body = await host.ReadAsync(Ffbs);
+
+        Assert.Equal("ready", State(body));
+        Assert.Equal(["WR1"], Strings(Entries(body, "WR"), "waiverRank"));
+        Assert.Equal("""{"position":"QB","state":"notPublished"}""", Raw(body, "QB"));
+        Assert.Equal("""{"position":"DST","state":"notPublished"}""", Raw(body, "DST"));
+        Assert.Single(host.Stubs.FantasyFootballers.Requests);
+    }
+
+    [Fact]
+    public async Task A_stale_FFBs_copy_keeps_every_position_of_the_last_good_page()
+    {
+        await using var host = new Host(apiKey: null);
+        await host.ReadAsync(Ffbs);
+        host.Clock.Now = Saturday.AddHours(6);
+        host.Stubs.FantasyFootballers.Status = HttpStatusCode.ServiceUnavailable;
+
+        var body = await host.ReadAsync(Ffbs);
+
+        Assert.Equal("ready", State(body));
+        Assert.True(body.GetProperty("isStale").GetBoolean());
+        Assert.Equal(["DST1", "DST2", "DST3"], Strings(Entries(body, "DST"), "waiverRank"));
+        Assert.Equal(["QB1"], Strings(Entries(body, "QB"), "waiverRank"));
     }
 }

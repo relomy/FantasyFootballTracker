@@ -47,7 +47,7 @@ public sealed class FantasyFootballersStub : HttpMessageHandler
     /// Week 13's page, rows deliberately out of consensus order and with <c>rank</c> (one
     /// analyst's own order) disagreeing with it: consensus 1 is a WR, then the RBs are
     /// Player Four, Nobody Atall, Zoé O'Fallback, Milt Thirdman III and Player One
-    /// (a QB sits between the RBs).
+    /// (a QB sits between the RBs, a TE last). The defenses are listed out of order too.
     /// </summary>
     public static string Page(int week = 13, string? rankings = null, string? defenses = null) =>
         Wrap(
@@ -61,9 +61,16 @@ public sealed class FantasyFootballersStub : HttpMessageHandler
                     Row(4, "Zoé O'Fallback", "JAC", "RB", 4, rank: 3),
                     Row(5, "Quinn Passer", "KC", "QB", 5, rank: 4),
                     Row(2, "Player Four", "SF", "RB", 2, rank: 5),
-                    Row(6, "Milt Thirdman III", "SF", "RB", 6, rank: 6)
+                    Row(6, "Milt Thirdman III", "SF", "RB", 6, rank: 6),
+                    Row(8, "Tad Tightend", "DET", "TE", 8, rank: 7)
                 ),
-            defenses ?? Row(1, "Jacksonville Jaguars", "JAC", "D", 1)
+            defenses
+                ?? string.Join(
+                    ",",
+                    Row(3, "Houston Texans", "HOU", "D", 13),
+                    Row(1, "Jacksonville Jaguars", "JAC", "D", 11),
+                    Row(2, "Washington Commanders", "WAS", "D", 12)
+                )
         );
 
     /// <summary>A page whose data names <paramref name="week"/> and carries these rows.</summary>

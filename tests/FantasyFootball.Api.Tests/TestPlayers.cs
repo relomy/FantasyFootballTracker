@@ -20,6 +20,8 @@ internal static class TestPlayers
           "p11": { "full_name": "Dup Name", "position": "RB", "team": "SF" },
           "p12": { "full_name": "Dup Name Jr.", "position": "RB", "team": "SF" },
           "p13": { "full_name": "Iva Junior", "position": "RB", "team": "SF" },
+          "p14": { "full_name": "Quinn Passer", "position": "QB", "team": "KC" },
+          "p15": { "full_name": "Tad Tightend", "position": "TE", "team": "DET" },
           "k3": { "full_name": "Kicker Three", "position": "K", "team": "KC" },
           "HOU": { "first_name": "Houston", "last_name": "Texans", "position": "DEF", "team": "HOU" },
           "JAX": { "first_name": "Jacksonville", "last_name": "Jaguars", "position": "DEF", "team": "JAX" },
