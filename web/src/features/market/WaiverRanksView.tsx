@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { AlertTriangle, ChevronDown, ExternalLink } from "lucide-react";
+import { ChevronDown, ExternalLink } from "lucide-react";
 import { LeagueDot } from "@/components/LeagueTag";
 import { WaiverTag } from "@/components/WaiverTag";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ErrorState, LoadingState } from "@/features/market/LoadStates";
 import { Notice } from "@/features/market/SignalNotices";
 import { RosteredToggle } from "./RosteredToggle";
 import { labelLeagues, type LabelledLeague } from "@/lib/leagueMeta";
@@ -10,6 +10,7 @@ import { LEAGUE_STATE, textOf, verdictState } from "@/lib/ownershipStates";
 import { useLeaguesQuery } from "@/queries/leagues";
 import { useWaiverRanks } from "@/queries/waiverRanks";
 import type {
+  ReadyWaiverRanking,
   ReadyWaiverRanks,
   WaiverRankEntry,
   WaiverRanking,
@@ -150,8 +151,43 @@ function Rows({
 
 const sectionId = (position: string) => `waiver-ranks-${position}`;
 
+function RankedPlayers({
+  ranking: { position, isStale, totalRanked, entries },
+  leagues,
+}: {
+  ranking: ReadyWaiverRanking;
+  leagues: LabelledLeague[];
+}) {
+  const rostered = entries.filter((e) => e.ownershipHeadline === "owned");
+  const listed = entries.filter((e) => e.ownershipHeadline !== "owned");
+  return (
+    <>
+      {isStale && (
+        <p className="text-xs text-attention">
+          Stale: the latest {position} refresh failed.
+        </p>
+      )}
+      {totalRanked > entries.length && (
+        <p className="text-xs text-muted-foreground">
+          Top {entries.length} of {totalRanked}
+        </p>
+      )}
+      {listed.length === 0 ? (
+        <p className="mt-2 text-sm text-muted-foreground">
+          Every {position} waiver rank shown is rostered in every league.
+        </p>
+      ) : (
+        <Rows entries={listed} leagues={leagues} />
+      )}
+      <RosteredToggle scope="every league" count={rostered.length}>
+        <Rows entries={rostered} leagues={leagues} dim />
+      </RosteredToggle>
+    </>
+  );
+}
+
 function Ranking({
-  ranking: { position, totalRanked, entries },
+  ranking,
   week,
   leagues,
 }: {
@@ -159,12 +195,7 @@ function Ranking({
   week: number;
   leagues: LabelledLeague[];
 }) {
-  const rostered = entries.filter((e) => e.ownershipHeadline === "owned");
-  const listed = entries.filter((e) => e.ownershipHeadline !== "owned");
-  const empty =
-    entries.length === 0
-      ? `No ${position} waiver ranks to show for week ${week}.`
-      : `Every ${position} waiver rank shown is rostered in every league.`;
+  const { position } = ranking;
   return (
     <section
       id={sectionId(position)}
@@ -172,19 +203,15 @@ function Ranking({
       className="mt-5 scroll-mt-16"
     >
       <h2 className="text-sm font-semibold">{position}</h2>
-      {entries.length > 0 && totalRanked > entries.length && (
-        <p className="text-xs text-muted-foreground">
-          Top {entries.length} of {totalRanked}
+      {ranking.state === "ready" ? (
+        <RankedPlayers ranking={ranking} leagues={leagues} />
+      ) : (
+        <p className="mt-2 text-sm text-muted-foreground">
+          {ranking.state === "notPublished"
+            ? `Week ${week} ${position} rankings aren't out yet`
+            : `${position} waiver ranks unavailable right now`}
         </p>
       )}
-      {listed.length === 0 ? (
-        <p className="mt-2 text-sm text-muted-foreground">{empty}</p>
-      ) : (
-        <Rows entries={listed} leagues={leagues} />
-      )}
-      <RosteredToggle scope="every league" count={rostered.length}>
-        <Rows entries={rostered} leagues={leagues} dim />
-      </RosteredToggle>
     </section>
   );
 }
@@ -248,28 +275,10 @@ const lastUpdated = (utc: string) =>
     minute: "2-digit",
   });
 
-function LoadError() {
-  return (
-    <p
-      role="alert"
-      className="mt-6 flex items-center gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive"
-    >
-      <AlertTriangle className="h-4 w-4" />
-      Could not load waiver ranks. Please try again.
-    </p>
-  );
-}
-
-function Loading() {
-  return (
-    <div role="status" aria-live="polite" className="mt-6 space-y-2">
-      <span className="sr-only">Loading waiver ranks…</span>
-      {[0, 1, 2, 3].map((i) => (
-        <Skeleton key={i} className="h-14 w-full rounded-lg" />
-      ))}
-    </div>
-  );
-}
+const LoadError = () => (
+  <ErrorState message="Could not load waiver ranks. Please try again." />
+);
+const Loading = () => <LoadingState label="Loading waiver ranks…" />;
 
 function ReadyView({ ranks }: { ranks: ReadyWaiverRanks }) {
   const leagues = useLeaguesQuery();

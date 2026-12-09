@@ -16,10 +16,13 @@ internal sealed class FantasyProsPlayerMatcher(
         IReadOnlyList<FantasyProsPlayer> ranked
     )
     {
-        var byId = ranked.Select(r => (Ranked: r, Player: BySportradarId(r) ?? ByDefenseTeam(r)));
-        var matches = byId.ToArray();
-        var claimed = matches.Select(m => m.Player?.PlayerId).ToHashSet(StringComparer.Ordinal);
-        return [.. matches.Select(m => (m.Ranked, m.Player ?? ByName(m.Ranked, claimed)))];
+        var byIdOrDefense = ranked
+            .Select(r => (Ranked: r, Player: BySportradarId(r) ?? ByDefenseTeam(r)))
+            .ToArray();
+        var claimed = byIdOrDefense
+            .Select(m => m.Player?.PlayerId)
+            .ToHashSet(StringComparer.Ordinal);
+        return [.. byIdOrDefense.Select(m => (m.Ranked, m.Player ?? ByName(m.Ranked, claimed)))];
     }
 
     // The fallback: exactly one player with this normalised name, team and position. It is a guess,

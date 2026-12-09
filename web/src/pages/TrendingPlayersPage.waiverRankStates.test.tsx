@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import TrendingPlayersPage from "./TrendingPlayersPage";
 import { makeData, makeSection } from "@/test/marketFixtures";
-import type { WaiverRanks } from "@/types/dtos";
+import type { WaiverRankEntry, WaiverRanking, WaiverRanks } from "@/types/dtos";
 
 const getWaiverRanks = vi.fn();
 const getLeagues = vi.fn();
@@ -18,12 +18,31 @@ vi.mock("@/lib/apiClient", () => ({
   getRosters: () => new Promise(() => {}),
 }));
 
-const ready = (isStale: boolean): WaiverRanks => ({
+const entry: WaiverRankEntry = {
+  unmatched: { fullName: "Ada Invented", position: "RB", nflTeam: "SF" },
+  waiverRank: "RB1",
+  playerPageUrl: "https://www.fantasypros.com/nfl/players/invented-1.php",
+  leagues: [],
+  ownershipHeadline: "unknown",
+};
+
+const ranking = (position: string, isStale: boolean): WaiverRanking => ({
+  position,
+  state: "ready",
+  isStale,
+  totalRanked: 1,
+  entries: [entry],
+});
+
+const ready = (
+  isStale: boolean,
+  positions = [ranking("RB", isStale)],
+): WaiverRanks => ({
   state: "ready",
   week: 13,
   lastUpdatedUtc: "2026-12-05T20:00:00Z",
   isStale,
-  positions: [{ position: "RB", totalRanked: 0, entries: [] }],
+  positions,
 });
 
 async function openWaiverRanks(ranks: WaiverRanks) {
@@ -45,6 +64,8 @@ const subtitle = (subject: string) =>
   screen.getByText(
     `${subject} ranks from FantasyPros experts, seen through your leagues.`,
   );
+
+const region = (name: string) => screen.getByRole("region", { name });
 
 beforeEach(() => {
   localStorage.clear();
@@ -100,12 +121,36 @@ describe("Market Waiver ranks states", () => {
     expect(screen.getByRole("region", { name: "RB" })).toBeInTheDocument();
   });
 
+  it("gives each position its own message, keeping the others' ranks", async () => {
+    await openWaiverRanks(
+      ready(true, [
+        { position: "QB", state: "notPublished" },
+        { position: "RB", state: "unavailable" },
+        ranking("WR", true),
+        ranking("TE", false),
+      ]),
+    );
+
+    expect(
+      await screen.findByText("Week 13 QB rankings aren't out yet"),
+    ).toBeInTheDocument();
+    expect(region("RB")).toHaveTextContent(
+      "RB waiver ranks unavailable right now",
+    );
+    expect(region("WR")).toHaveTextContent(
+      "Stale: the latest WR refresh failed.",
+    );
+    expect(region("WR")).toHaveTextContent("Ada Invented");
+    expect(region("TE")).toHaveTextContent("Ada Invented");
+    expect(region("TE")).not.toHaveTextContent("Stale");
+  });
+
   it("shows no stale marker on fresh ranks", async () => {
     await openWaiverRanks(ready(false));
 
     expect(
       await screen.findByRole("region", { name: "RB" }),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/refresh failed/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/refresh failed|Stale/)).not.toBeInTheDocument();
   });
 });

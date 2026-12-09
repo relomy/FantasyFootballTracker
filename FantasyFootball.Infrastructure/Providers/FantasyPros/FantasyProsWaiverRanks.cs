@@ -42,28 +42,23 @@ public sealed class FantasyProsWaiverRanks(
         return await AnswerAsync(current, reads, ct).ConfigureAwait(false);
     }
 
-    // One position with nothing to serve makes the whole answer unavailable.
+    // The answer is notPublished or unavailable only when every position is; a mix is ready.
     private async Task<WaiverRanksDto> AnswerAsync(
         int week,
         FantasyProsRead[] reads,
         CancellationToken ct
     )
     {
-        FantasyProsRanking[] fetched =
-        [
-            .. reads.Select(r => r.Ranking).OfType<FantasyProsRanking>(),
-        ];
-        if (fetched.Length < reads.Length)
+        if (reads.All(r => r.State == WaiverRankingState.NotPublished))
+            return WaiverRanksDto.NotPublished(week);
+        FantasyProsRead[] served = [.. reads.Where(r => r.State != WaiverRankingState.Unavailable)];
+        if (served.Length == 0)
             return WaiverRanksDto.Unavailable();
-        var isStale = reads.Any(r => r.IsStale);
-        // Old news that nothing was out says nothing about now.
-        if (fetched.All(r => r.Players.Count == 0))
-            return isStale ? WaiverRanksDto.Unavailable() : WaiverRanksDto.NotPublished(week);
         return WaiverRanksDto.Ready(
             week,
-            fetched.Min(r => r.FetchedAtUtc),
-            isStale,
-            await RankingsAsync(fetched, ct).ConfigureAwait(false)
+            served.Select(r => r.Ranking).OfType<FantasyProsRanking>().Min(r => r.FetchedAtUtc),
+            served.Any(r => r.IsStale),
+            await RankingsAsync(reads, ct).ConfigureAwait(false)
         );
     }
 
@@ -85,14 +80,14 @@ public sealed class FantasyProsWaiverRanks(
 
     /// <summary>One ranking per entry of <see cref="Positions"/>, from one roster snapshot.</summary>
     private async Task<IReadOnlyList<WaiverRankingDto>> RankingsAsync(
-        FantasyProsRanking[] fetched,
+        FantasyProsRead[] reads,
         CancellationToken ct
     )
     {
         // The Sportradar index is only filled once the catalog has loaded.
         var players = await catalog.GetSnapshotAsync(ct).ConfigureAwait(false);
         var matcher = new FantasyProsPlayerMatcher(catalog, players, names);
-        var matches = fetched.Select(r => matcher.Match(r.Players)).ToArray();
+        var matches = reads.Select(r => matcher.Match(r.Ranking?.Players ?? [])).ToArray();
         PlayerDetail[] matched =
         [
             .. matches
@@ -113,16 +108,33 @@ public sealed class FantasyProsWaiverRanks(
         [
             .. Positions.Select(
                 (position, i) =>
-                    new WaiverRankingDto(
+                    RankingOf(
                         position,
-                        fetched[i].Count,
-                        [.. matches[i].Select(m => EntryOf(m, rosters, summaries))]
+                        reads[i],
+                        [.. matches[i].Select(m => RankEntry(m, rosters, summaries))]
                     )
             ),
         ];
     }
 
-    private static WaiverRankEntryDto EntryOf(
+    private static WaiverRankingDto RankingOf(
+        string position,
+        FantasyProsRead read,
+        IReadOnlyList<WaiverRankEntryDto> entries
+    ) =>
+        read.State switch
+        {
+            WaiverRankingState.Ready when read.Ranking is { } ranking => WaiverRankingDto.Ready(
+                position,
+                read.IsStale,
+                ranking.Count,
+                entries
+            ),
+            WaiverRankingState.NotPublished => WaiverRankingDto.NotPublished(position),
+            _ => WaiverRankingDto.Unavailable(position),
+        };
+
+    private static WaiverRankEntryDto RankEntry(
         (FantasyProsPlayer Ranked, PlayerDetail? Player) match,
         LeagueRosterSnapshot rosters,
         IReadOnlyDictionary<string, OwnershipSummary> summaries
@@ -136,28 +148,31 @@ public sealed class FantasyProsWaiverRanks(
                 ranked.PosRank,
                 note,
                 ranked.PlayerPageUrl,
-                rosters.Leagues.Select(l => (l.Provider, l.LeagueId, l.LeagueName))
+                rosters.Leagues.Select(RefOf)
             );
         return WaiverRankEntryDto.Matched(
             player,
             ranked.PosRank,
             note,
             ranked.PlayerPageUrl,
-            LeaguesOf(rosters, player.PlayerId),
+            AvailabilityByLeague(rosters, player.PlayerId),
             summaries[player.PlayerId].Headline
         );
     }
 
-    private static IReadOnlyList<WaiverRankLeagueDto> LeaguesOf(
+    private static IReadOnlyList<WaiverRankLeagueDto> AvailabilityByLeague(
         LeagueRosterSnapshot rosters,
         string playerId
     ) =>
         [
-            .. rosters.Leagues.Select(league => new WaiverRankLeagueDto(
-                league.Provider,
-                league.LeagueId,
-                league.LeagueName,
-                LeagueAvailabilityDto.From(league.AvailabilityOf(playerId))
-            )),
+            .. rosters.Leagues.Select(league =>
+                WaiverRankLeagueDto.For(
+                    RefOf(league),
+                    LeagueAvailabilityDto.From(league.AvailabilityOf(playerId))
+                )
+            ),
         ];
+
+    private static LeagueRef RefOf(LeagueRosterSnapshotLeague league) =>
+        new(league.Provider, league.LeagueId, league.LeagueName);
 }

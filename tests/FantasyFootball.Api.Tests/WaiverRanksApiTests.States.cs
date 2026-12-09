@@ -63,17 +63,31 @@ public sealed partial class WaiverRanksApiTests
 
     private static string State(JsonElement body) => body.GetProperty("state").GetString()!;
 
+    private static void AnswerEvery(Host host, string payload)
+    {
+        host.Stubs.FantasyPros.Json = payload;
+        foreach (var position in OneRefresh)
+            host.Stubs.FantasyPros.Others[position] = payload;
+    }
+
     private static void Recover(Host host)
     {
         host.Stubs.FantasyPros.Status = null;
         host.Stubs.FantasyPros.TimesOut = false;
         host.Stubs.FantasyPros.Json = FantasyProsStub.Ranking();
+        host.Stubs.FantasyPros.Others.Clear();
     }
+
+    private static string RankingState(JsonElement body, string position) =>
+        State(Ranking(body, position));
+
+    private static bool IsStale(JsonElement answer) => answer.GetProperty("isStale").GetBoolean();
 
     [Theory]
     [InlineData(HttpStatusCode.TooManyRequests, null, false)]
     [InlineData(null, "{}", false)]
-    [InlineData(null, """{ "players":[] }""", false)] // no count
+    [InlineData(null, """{ "week":"13", "players":[] }""", false)] // no count
+    [InlineData(null, """{ "count": 0, "players":[] }""", false)] // names no week
     [InlineData(null, "null", false)]
     [InlineData(null, "not json", false)]
     [InlineData(null, null, true)]
@@ -86,7 +100,7 @@ public sealed partial class WaiverRanksApiTests
         await using var host = new Host();
         host.Stubs.FantasyPros.Status = status;
         host.Stubs.FantasyPros.TimesOut = timesOut;
-        host.Stubs.FantasyPros.Json = payload ?? FantasyProsStub.Ranking();
+        AnswerEvery(host, payload ?? FantasyProsStub.Ranking());
 
         var first = await host.ReadAsync();
         host.Clock.Now = Saturday.AddHours(5);
@@ -120,6 +134,32 @@ public sealed partial class WaiverRanksApiTests
 
         Assert.Equal("""{"state":"notPublished","week":13}""", body.GetRawText());
         AssertCalls(host, refreshes: 1);
+    }
+
+    private static string LastWeeks() =>
+        FantasyProsStub.Ranking().Replace("\"week\": \"13\"", "\"week\": \"12\"");
+
+    [Fact]
+    public async Task Another_weeks_list_is_not_published_at_that_position()
+    {
+        await using var host = new Host();
+        host.Stubs.FantasyPros.Json = LastWeeks();
+
+        var body = await host.ReadAsync();
+
+        Assert.Equal("""{"position":"RB","state":"notPublished"}""", Raw(body, "RB"));
+        Assert.Equal("ready", RankingState(body, "DST"));
+    }
+
+    [Fact]
+    public async Task Another_weeks_list_at_every_position_is_not_published()
+    {
+        await using var host = new Host();
+        AnswerEvery(host, LastWeeks());
+
+        var body = await host.ReadAsync();
+
+        Assert.Equal("""{"state":"notPublished","week":13}""", body.GetRawText());
     }
 
     [Fact]
@@ -181,19 +221,39 @@ public sealed partial class WaiverRanksApiTests
     }
 
     [Fact]
-    public async Task One_position_with_no_copy_makes_the_ranks_unavailable()
+    public async Task One_position_with_no_copy_is_unavailable_and_the_others_still_show()
     {
         await using var host = new Host();
         host.Stubs.FantasyPros.Others["TE"] = "not json";
 
         var body = await host.ReadAsync();
 
-        Assert.Equal("""{"state":"unavailable"}""", body.GetRawText());
+        Assert.Equal("ready", State(body));
+        Assert.Equal("""{"position":"TE","state":"unavailable"}""", Raw(body, "TE"));
+        Assert.Equal("""{"position":"QB","state":"notPublished"}""", Raw(body, "QB"));
+        Assert.Equal("ready", RankingState(body, "RB"));
+        Assert.Equal(["RB1", "RB2", "RB3"], Strings(Rbs(body), "waiverRank"));
+        Assert.False(IsStale(body));
         AssertCalls(host, refreshes: 1);
     }
 
     [Fact]
-    public async Task One_positions_failed_refresh_marks_the_ranks_stale_from_its_copy()
+    public async Task A_mix_of_unavailable_and_unpublished_positions_is_ready()
+    {
+        await using var host = new Host();
+        host.Stubs.FantasyPros.Json = "not json";
+        host.Stubs.FantasyPros.Others.Clear();
+
+        var body = await host.ReadAsync();
+
+        Assert.Equal("ready", State(body));
+        Assert.Equal("unavailable", RankingState(body, "RB"));
+        Assert.Equal("notPublished", RankingState(body, "DST"));
+        Assert.Equal(Saturday, body.GetProperty("lastUpdatedUtc").GetDateTimeOffset());
+    }
+
+    [Fact]
+    public async Task One_positions_failed_refresh_keeps_its_copy_flagged_stale()
     {
         await using var host = new Host();
         await host.ReadAsync();
@@ -202,9 +262,27 @@ public sealed partial class WaiverRanksApiTests
 
         var body = await host.ReadAsync();
 
-        Assert.True(body.GetProperty("isStale").GetBoolean());
+        Assert.True(IsStale(body));
+        Assert.True(IsStale(Ranking(body, "DST")));
+        Assert.False(IsStale(Ranking(body, "RB")));
         // The oldest copy served.
         Assert.Equal(Saturday, body.GetProperty("lastUpdatedUtc").GetDateTimeOffset());
         Assert.Equal(["DST1", "DST2", "DST3"], Strings(Entries(body, "DST"), "waiverRank"));
+    }
+
+    // Old news that nothing was out says nothing about now.
+    [Fact]
+    public async Task A_failed_refresh_of_one_unpublished_position_makes_it_unavailable()
+    {
+        await using var host = new Host();
+        await host.ReadAsync();
+        host.Stubs.FantasyPros.Others["QB"] = "not json";
+        host.Clock.Now = Saturday.AddHours(6);
+
+        var body = await host.ReadAsync();
+
+        Assert.Equal("unavailable", RankingState(body, "QB"));
+        Assert.Equal("notPublished", RankingState(body, "WR"));
+        Assert.False(IsStale(body));
     }
 }

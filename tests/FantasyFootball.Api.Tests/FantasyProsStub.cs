@@ -83,14 +83,15 @@ public sealed class FantasyProsStub : HttpMessageHandler
     private string AnswerFor(string position) =>
         position == "RB"
             ? Json
-            : Others.GetValueOrDefault(position, """{ "count": 0, "players": [] }""");
+            : Others.GetValueOrDefault(position, """{ "week": "13", "count": 0, "players": [] }""");
 
     /// <summary>
     /// Week 13's RB ranking: p4 (a note), a player no catalog entry matches, then p1 (no note).
     /// </summary>
     public static string Ranking() =>
-        List(
+        Capped(
             "RB",
+            12,
             Player(
                 1,
                 "Player Four",
@@ -117,11 +118,15 @@ public sealed class FantasyProsStub : HttpMessageHandler
 
     /// <summary>A ranking payload of <paramref name="players"/>, in order.</summary>
     public static string List(string position, params string[] players) =>
+        Capped(position, players.Length, players);
+
+    /// <summary>As <see cref="List"/>, of a ranking <paramref name="count"/> players long.</summary>
+    private static string Capped(string position, int count, params string[] players) =>
         $$"""
             {
-              "sport": "NFL", "type": "ww", "ranking_type_name": "Waiver Wire PPR", "year": "2026",
+              "sport": "NFL", "type": "Waiver Wire PPR", "ranking_type_name": "waiver", "year": "2026",
               "week": "13", "position_id": "{{position}}", "scoring": "PPR",
-              "count": {{players.Length}}, "limit": 10, "total_experts": 7,
+              "count": {{count}}, "limit": 10, "total_experts": 7,
               "last_updated_ts": 1796400000,
               "players": [ {{string.Join(",", players)}} ]
             }
@@ -141,7 +146,7 @@ public sealed class FantasyProsStub : HttpMessageHandler
               "sportsdata_id": {{Quoted(sportsdataId)}},
               "player_team_id": "{{team}}", "player_position_id": "{{position}}",
               "player_page_url": "https://www.fantasypros.com/nfl/players/invented-{{rank}}.php",
-              "player_owned_avg": 12, "rank_ecr": {{rank}}, "rank_min": "1", "rank_max": "4",
+              "player_owned_avg": 12.5, "rank_ecr": {{rank}}, "rank_min": "1", "rank_max": "4",
               "rank_std": "0.5", "tag": "$2", "pos_rank": "{{position}}{{rank}}",
               "note": {{Quoted(note)}}
             }

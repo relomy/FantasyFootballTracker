@@ -8,6 +8,7 @@ import { makeData, makeSection } from "@/test/marketFixtures";
 import type {
   LeagueAvailability,
   WaiverRankEntry,
+  WaiverRanking,
   ReadyWaiverRanks,
 } from "@/types/dtos";
 
@@ -57,12 +58,24 @@ const entry = (
   ownershipHeadline: "unowned",
 });
 
+const ranking = (
+  position: string,
+  entries: WaiverRankEntry[],
+  totalRanked = entries.length,
+): WaiverRanking => ({
+  position,
+  state: "ready",
+  isStale: false,
+  totalRanked,
+  entries,
+});
+
 const ranks = (entries: WaiverRankEntry[]): ReadyWaiverRanks => ({
   state: "ready",
   week: 13,
   lastUpdatedUtc: "2026-12-05T20:00:00Z",
   isStale: false,
-  positions: [{ position: "RB", totalRanked: entries.length, entries }],
+  positions: [ranking("RB", entries)],
 });
 
 const WEEK = ranks([
@@ -114,11 +127,9 @@ beforeEach(() => {
 
 const allPositions = (): ReadyWaiverRanks => ({
   ...WEEK,
-  positions: ["QB", "RB", "WR", "TE", "DST"].map((position) => ({
-    position,
-    totalRanked: 1,
-    entries: [entry(1, `${position} Invented`, [])],
-  })),
+  positions: ["QB", "RB", "WR", "TE", "DST"].map((position) =>
+    ranking(position, [entry(1, `${position} Invented`, [])]),
+  ),
 });
 
 const ranked = (
@@ -219,16 +230,6 @@ describe("Market Waiver ranks view", () => {
     ).toBeInTheDocument();
   });
 
-  it("says when there is no ranked player to show", async () => {
-    getWaiverRanks.mockResolvedValue(ranks([]));
-    await openWaiverRanks();
-
-    expect(
-      await screen.findByText("No RB waiver ranks to show for week 13."),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("list")).not.toBeInTheDocument();
-  });
-
   it("shows a loading state while the ranks are pending", async () => {
     getWaiverRanks.mockReturnValue(new Promise(() => {}));
     await openWaiverRanks();
@@ -305,25 +306,17 @@ describe("Market Waiver ranks view", () => {
     getWaiverRanks.mockResolvedValue({
       ...WEEK,
       positions: [
-        {
-          position: "QB",
-          totalRanked: 2,
-          entries: [
-            ranked(1, "Cy Fabricated", {}),
-            ranked(2, "Di Fabricated", owned),
-          ],
-        },
-        {
-          position: "RB",
-          totalRanked: 3,
-          entries: [
-            ranked(1, "Ada Invented", owned),
-            // Owned in every league that answered, one Unknown: stays listed.
-            ranked(2, "Bo Madeup", { ownershipHeadline: "ownedInSome" }),
-            ranked(3, "Em Invented", owned),
-          ],
-        },
-        { position: "WR", totalRanked: 1, entries: [ranked(1, "Fi", {})] },
+        ranking("QB", [
+          ranked(1, "Cy Fabricated", {}),
+          ranked(2, "Di Fabricated", owned),
+        ]),
+        ranking("RB", [
+          ranked(1, "Ada Invented", owned),
+          // Owned in every league that answered, one Unknown: stays listed.
+          ranked(2, "Bo Madeup", { ownershipHeadline: "ownedInSome" }),
+          ranked(3, "Em Invented", owned),
+        ]),
+        ranking("WR", [ranked(1, "Fi", {})]),
       ],
     });
     await openWaiverRanks();
@@ -385,27 +378,21 @@ describe("Market Waiver ranks view", () => {
     getWaiverRanks.mockResolvedValue({
       ...WEEK,
       positions: [
-        {
-          position: "RB",
-          totalRanked: 42,
-          // Players rostered in every league are still listed, so they count.
-          entries: [
+        // Players rostered in every league are still listed, so they count.
+        ranking(
+          "RB",
+          [
             ranked(1, "Ada Invented", { ownershipHeadline: "owned" }),
             ranked(2, "Bo Madeup", {}),
           ],
-        },
-        { position: "WR", totalRanked: 1, entries: [ranked(1, "Fi", {})] },
-        { position: "DST", totalRanked: 32, entries: [] },
+          42,
+        ),
+        ranking("WR", [ranked(1, "Fi", {})]),
       ],
     });
     await openWaiverRanks();
 
     expect(await region("RB")).toHaveTextContent("Top 2 of 42");
     expect(await region("WR")).not.toHaveTextContent(/Top \d/);
-    // Nothing listed is not a "Top 0".
-    expect(await region("DST")).not.toHaveTextContent(/Top \d/);
-    expect(await region("DST")).toHaveTextContent(
-      "No DST waiver ranks to show for week 13.",
-    );
   });
 });

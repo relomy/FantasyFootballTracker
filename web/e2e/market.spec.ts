@@ -123,6 +123,12 @@ test.describe("Market", () => {
       "TE",
       "DST",
     ]);
+    await expect(page.getByRole("region", { name: "TE" })).toContainText(
+      "TE waiver ranks unavailable right now",
+    );
+    await expect(page.getByRole("region", { name: "DST" })).toContainText(
+      "Week 9 DST rankings aren't out yet",
+    );
     const rb = page.getByRole("region", { name: "RB" });
     await expect(rb.getByText("Top 4 of 12")).toBeVisible();
     await rb.getByRole("button", { name: "Expert note" }).click();
@@ -161,7 +167,11 @@ test.describe("Market", () => {
     page,
     theme,
   }) => {
-    let answer: WaiverRanks = { ...waiverRanks, isStale: true };
+    const stale = structuredClone(waiverRanks);
+    stale.isStale = true;
+    for (const r of stale.positions)
+      if (r.state === "ready") r.isStale = r.position === "RB";
+    let answer: WaiverRanks = stale;
     await page.route("**/api/waiver-ranks", (route) =>
       route.fulfill({ json: answer }),
     );
@@ -169,6 +179,9 @@ test.describe("Market", () => {
     await page.getByRole("button", { name: "Waiver ranks" }).click();
 
     await expect(page.getByText(/^The latest refresh failed/)).toBeVisible();
+    await expect(
+      page.getByText("Stale: the latest RB refresh failed."),
+    ).toBeVisible();
     await expectLayout(page, theme);
 
     answer = { state: "notPublished", week: 9 };

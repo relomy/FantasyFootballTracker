@@ -200,7 +200,8 @@ with every league's **League availability** Unknown.
 
 ## Two verbs, kept distinct
 
-**Map** — ESPN player reference → canonical internal player id. The direction the crosswalk and the
+**Map** — an external provider's player id (an **ESPN player reference**'s, or a Sportradar id) →
+canonical internal player id. The direction the crosswalk, the Sportradar lookup and the
 `EspnPlayerMapper` work in.
 
 **Resolve** — canonical internal player id → player detail (name/position/team), read from the

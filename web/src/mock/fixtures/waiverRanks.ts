@@ -1,7 +1,11 @@
 // GET /api/waiver-ranks. Invented ranks covering every League availability; RB3 is unmatched, RB4
-// is rostered in every league, the RB list is cut short and DST has nothing to show. Verdicts
-// derive from the same rosters as the other fixtures.
-import type { ReadyWaiverRanks, WaiverRankEntry } from "@/types/dtos";
+// is rostered in every league and the RB list is cut short. TE could not be read and DST is not
+// out. Verdicts derive from the same rosters as the other fixtures.
+import type {
+  ReadyWaiverRanking,
+  ReadyWaiverRanks,
+  WaiverRankEntry,
+} from "@/types/dtos";
 import { ownershipFor, summaryFor } from "./ownership";
 import { MOCK_NFL_WEEK, MOCK_NOW, fixturePlayer } from "./players";
 
@@ -48,7 +52,13 @@ const ranking = (
   position: string,
   entries: WaiverRankEntry[],
   totalRanked = entries.length,
-) => ({ position, totalRanked, entries });
+): ReadyWaiverRanking => ({
+  position,
+  state: "ready",
+  isStale: false,
+  totalRanked,
+  entries,
+});
 
 export const waiverRanks: ReadyWaiverRanks = {
   state: "ready",
@@ -68,7 +78,7 @@ export const waiverRanks: ReadyWaiverRanks = {
       12,
     ),
     ranking("WR", [entry("m-306", "WR1"), entry("m-305", "WR2")]),
-    ranking("TE", [entry("m-402", "TE1")]),
-    ranking("DST", []),
+    { position: "TE", state: "unavailable" },
+    { position: "DST", state: "notPublished" },
   ],
 };

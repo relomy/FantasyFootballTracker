@@ -226,8 +226,15 @@ export type ReadyWaiverRanks = {
   positions: WaiverRanking[];
 };
 
-export type WaiverRanking = {
+export type WaiverRanking =
+  | ReadyWaiverRanking
+  // "unavailable": the read failed and there is no earlier good copy.
+  | { position: string; state: "notPublished" | "unavailable" };
+
+export type ReadyWaiverRanking = {
   position: string;
+  state: "ready";
+  isStale: boolean; // a later refresh failed
   totalRanked: number; // how many the publisher ranked; `entries` can be fewer
   entries: WaiverRankEntry[];
 };

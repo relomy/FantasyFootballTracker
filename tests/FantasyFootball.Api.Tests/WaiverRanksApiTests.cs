@@ -71,6 +71,9 @@ public sealed partial class WaiverRanksApiTests
             .EnumerateArray()
             .Single(r => r.GetProperty("position").GetString() == position);
 
+    private static string Raw(JsonElement body, string position) =>
+        Ranking(body, position).GetRawText();
+
     private static JsonElement[] Entries(JsonElement body, string position) =>
         [.. Ranking(body, position).GetProperty("entries").EnumerateArray()];
 
@@ -147,7 +150,7 @@ public sealed partial class WaiverRanksApiTests
         Assert.Equal(["QB1"], Strings(Entries(body, "QB"), "waiverRank"));
         Assert.Equal(["RB1", "RB2", "RB3"], Strings(Rbs(body), "waiverRank"));
         Assert.Equal(["DST1", "DST2", "DST3"], Strings(Entries(body, "DST"), "waiverRank"));
-        Assert.Empty(Entries(body, "WR"));
+        Assert.Equal("""{"position":"WR","state":"notPublished"}""", Raw(body, "WR"));
         AssertCalls(host, refreshes: 1);
     }
 
@@ -155,14 +158,13 @@ public sealed partial class WaiverRanksApiTests
     public async Task Each_position_carries_how_many_players_FantasyPros_ranked()
     {
         await using var host = new Host();
-        host.Stubs.FantasyPros.Json = FantasyProsStub
-            .Ranking()
-            .Replace("\"count\": 3", "\"count\": 42");
 
         var body = await host.ReadAsync();
 
-        Assert.Equal(42, Ranking(body, "RB").GetProperty("totalRanked").GetInt32());
-        Assert.Equal(0, Ranking(body, "QB").GetProperty("totalRanked").GetInt32());
+        // The default RB ranking is cut short, as the free tier cuts it; DST is whole.
+        Assert.Equal(12, Ranking(body, "RB").GetProperty("totalRanked").GetInt32());
+        Assert.Equal(3, Rbs(body).Length);
+        Assert.Equal(3, Ranking(body, "DST").GetProperty("totalRanked").GetInt32());
     }
 
     [Fact]

@@ -18,14 +18,21 @@ Rankings are an expert-opinion signal, kept separate from Sleeper trending and n
 Having no ranking to show is not an HTTP error. As trending does, the endpoint answers 200 and names
 the state:
 
-- `ready`: this week's rankings. `isStale` says a refresh failed for at least one position, whose
-  last good copy is served; `lastUpdatedUtc` is the oldest fetch time served.
+- `ready`: any other set of position states, including a mix of `notPublished` and `unavailable`.
+  `isStale` says some position serves a stale copy; `lastUpdatedUtc` is the oldest fetch time of the positions
+  that are not `unavailable`.
 - `notConfigured`: no API key. FantasyPros is not called.
 - `offseason`: Sleeper has no current regular-season week. FantasyPros is not called.
-- `notPublished`: every position's ranking is empty or answers 404. Last week's is never served
-  instead.
-- `unavailable`: Sleeper's NFL state, or any one position's ranking, could not be read and there is
-  no good copy; also a failed refresh when no position had anything published.
+- `notPublished`: every position is `notPublished`.
+- `unavailable`: Sleeper's NFL state could not be read, or every position is `unavailable`.
+
+Each position of a `ready` answer has its own state:
+
+- `ready`: its ranking. A failed refresh serves the last good copy, with the position's `isStale`.
+- `notPublished`: the ranking is empty, answers 404 or names another week. Last week's is never
+  served as this week's.
+- `unavailable`: the read failed (a payload naming no week included) and there is no good copy, or a
+  refresh failed and the earlier copy ranked nobody.
 
 A failed ranking read counts as that window's attempt: it is not retried for 6 hours.
 
@@ -44,3 +51,5 @@ A failed ranking read counts as that window's attempt: it is not retried for 6 h
 - The free tier's 10-per-position cap and the 50-call daily quota bound the design; the `tag` field
   is ignored until its meaning is confirmed.
 - A missing API key disables the view, not the app.
+- The rankings keep their own cache, not the shared TTL cache: that one drops an expired value, so
+  it cannot serve a stale copy, and lets concurrent misses each load, spending quota.

@@ -1,7 +1,6 @@
-import { AlertTriangle } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
 import { FallingPanel } from "@/features/market/FallingPanel";
 import { LeagueChips } from "@/features/market/LeagueChips";
+import { ErrorState, LoadingState } from "@/features/market/LoadStates";
 import { MarketFilters } from "@/features/market/MarketFilters";
 import { MarketList } from "@/features/market/MarketList";
 import { RisingView } from "@/features/market/RisingView";
@@ -35,29 +34,6 @@ const LOOKBACKS = [
   { value: 24, label: "24h" },
   { value: 168, label: "7d" },
 ];
-
-function LoadingState() {
-  return (
-    <div role="status" aria-live="polite" className="mt-6 space-y-2">
-      <span className="sr-only">Loading the market…</span>
-      {[0, 1, 2, 3].map((i) => (
-        <Skeleton key={i} className="h-14 w-full rounded-lg" />
-      ))}
-    </div>
-  );
-}
-
-function ErrorState() {
-  return (
-    <p
-      role="alert"
-      className="mt-6 flex items-center gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive"
-    >
-      <AlertTriangle className="h-4 w-4" />
-      Could not load the market. Please try again.
-    </p>
-  );
-}
 
 function MarketBody({
   data,
@@ -104,8 +80,11 @@ function MarketResults({
 }) {
   const { trending, filter, league, meta, leagues } = state;
   const { teams } = useViewingAsTeams(leagues);
-  if (trending.isPending) return <LoadingState />;
-  if (trending.isError) return <ErrorState />;
+  if (trending.isPending) return <LoadingState label="Loading the market…" />;
+  if (trending.isError)
+    return (
+      <ErrorState message="Could not load the market. Please try again." />
+    );
   return (
     <MarketBody
       data={trending.data}

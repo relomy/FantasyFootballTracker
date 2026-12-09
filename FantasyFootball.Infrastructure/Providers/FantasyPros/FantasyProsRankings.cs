@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using FantasyFootball.Application.WaiverRanks;
 using FantasyFootball.Infrastructure.Caching;
 using FantasyFootball.Infrastructure.Providers.Sleeper;
 using Microsoft.Extensions.Logging;
@@ -118,7 +120,7 @@ public sealed class FantasyProsRankings(
         using var response = await client.SendAsync(request).ConfigureAwait(false);
         // No ranking for the week: an answer, not a failure.
         if (response.StatusCode == HttpStatusCode.NotFound)
-            return new FantasyProsRanking(clock.GetUtcNow(), 0, []);
+            return NoRanking();
         response.EnsureSuccessStatusCode();
         await using var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
         var payload =
@@ -126,15 +128,30 @@ public sealed class FantasyProsRankings(
                 .DeserializeAsync<FantasyProsPayload>(stream, Json)
                 .ConfigureAwait(false)
             ?? throw new JsonException("The FantasyPros payload is empty.");
-        return new FantasyProsRanking(clock.GetUtcNow(), payload.Count, payload.Players);
+        // Another week's list is no ranking for this one.
+        return payload.Week == week.Week.ToString(CultureInfo.InvariantCulture)
+            ? new FantasyProsRanking(clock.GetUtcNow(), payload.Count, payload.Players)
+            : NoRanking();
     }
+
+    private FantasyProsRanking NoRanking() => new(clock.GetUtcNow(), 0, []);
 }
 
 /// <summary>
 /// The latest attempt's answer. <paramref name="Ranking"/> is null when it failed with no good
 /// copy; <paramref name="IsStale"/> when it failed and this is an earlier one.
 /// </summary>
-internal sealed record FantasyProsRead(FantasyProsRanking? Ranking, bool IsStale);
+internal sealed record FantasyProsRead(FantasyProsRanking? Ranking, bool IsStale)
+{
+    // An earlier copy that ranked nobody is old news: it says nothing about now.
+    public WaiverRankingState State =>
+        this switch
+        {
+            { Ranking.Players.Count: > 0 } => WaiverRankingState.Ready,
+            { Ranking: not null, IsStale: false } => WaiverRankingState.NotPublished,
+            _ => WaiverRankingState.Unavailable,
+        };
+}
 
 internal sealed record FantasyProsRanking(
     DateTimeOffset FetchedAtUtc,
@@ -144,6 +161,7 @@ internal sealed record FantasyProsRanking(
 
 /// <summary><c>count</c> is the whole ranking's size; the free tier sends only its first 10.</summary>
 internal sealed record FantasyProsPayload(
+    [property: JsonPropertyName("week")] string Week,
     [property: JsonPropertyName("count")] int Count,
     [property: JsonPropertyName("players")] IReadOnlyList<FantasyProsPlayer> Players
 );

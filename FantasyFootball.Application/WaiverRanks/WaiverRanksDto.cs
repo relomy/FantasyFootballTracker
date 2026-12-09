@@ -14,7 +14,7 @@ public sealed record WaiverRanksDto
     private WaiverRanksDto(WaiverRanksState state) => State = state;
 
     /// <summary>
-    /// This week's rankings, last fetched at <paramref name="lastUpdatedUtc"/>.
+    /// This week's rankings, each position in its own <see cref="WaiverRankingState"/>, last fetched at <paramref name="lastUpdatedUtc"/>.
     /// <paramref name="isStale"/> when a later refresh failed.
     /// </summary>
     public static WaiverRanksDto Ready(
@@ -34,14 +34,14 @@ public sealed record WaiverRanksDto
     /// <summary>No FantasyPros API key is set.</summary>
     public static WaiverRanksDto NotConfigured() => new(WaiverRanksState.NotConfigured);
 
-    /// <summary>FantasyPros has no ranking for <paramref name="week"/> yet.</summary>
+    /// <summary>FantasyPros has no ranking for <paramref name="week"/> yet, at any position.</summary>
     public static WaiverRanksDto NotPublished(int week) =>
         new(WaiverRanksState.NotPublished) { Week = week };
 
     /// <summary>Sleeper has no current regular-season week.</summary>
     public static WaiverRanksDto Offseason() => new(WaiverRanksState.Offseason);
 
-    /// <summary>A read failed and there is no earlier good copy to serve.</summary>
+    /// <summary>A read failed and there is no earlier good copy to serve, at any position.</summary>
     public static WaiverRanksDto Unavailable() => new(WaiverRanksState.Unavailable);
 
     public WaiverRanksState State { get; }
@@ -69,14 +69,62 @@ public enum WaiverRanksState
 }
 
 /// <summary>
-/// One position's Waiver ranking, in the publisher's order. <paramref name="TotalRanked"/> is how
-/// many players the publisher ranked, which can be more than the <paramref name="Entries"/> sent.
+/// One position's Waiver ranking, in the publisher's order. Built through one factory per
+/// <see cref="State"/>, so only valid combinations exist.
 /// </summary>
-public sealed record WaiverRankingDto(
-    string Position,
-    int TotalRanked,
-    IReadOnlyList<WaiverRankEntryDto> Entries
-);
+public sealed record WaiverRankingDto
+{
+    private WaiverRankingDto(string position, WaiverRankingState state)
+    {
+        Position = position;
+        State = state;
+    }
+
+    /// <summary>
+    /// <paramref name="totalRanked"/> is how many players the publisher ranked, which can be more
+    /// than the <paramref name="entries"/> sent. <paramref name="isStale"/> when a later refresh
+    /// failed.
+    /// </summary>
+    public static WaiverRankingDto Ready(
+        string position,
+        bool isStale,
+        int totalRanked,
+        IReadOnlyList<WaiverRankEntryDto> entries
+    ) =>
+        new(position, WaiverRankingState.Ready)
+        {
+            IsStale = isStale,
+            TotalRanked = totalRanked,
+            Entries = entries,
+        };
+
+    /// <summary>The publisher has no ranking for this week yet.</summary>
+    public static WaiverRankingDto NotPublished(string position) =>
+        new(position, WaiverRankingState.NotPublished);
+
+    /// <summary>The read failed and there is no earlier good copy to serve.</summary>
+    public static WaiverRankingDto Unavailable(string position) =>
+        new(position, WaiverRankingState.Unavailable);
+
+    public string Position { get; }
+    public WaiverRankingState State { get; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? IsStale { get; private init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? TotalRanked { get; private init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<WaiverRankEntryDto>? Entries { get; private init; }
+}
+
+public enum WaiverRankingState
+{
+    Ready,
+    NotPublished,
+    Unavailable,
+}
 
 /// <summary>
 /// A ranked player: the publisher's <see cref="WaiverRank"/> (e.g. "RB3") and Expert note, and the
@@ -119,7 +167,7 @@ public sealed record WaiverRankEntryDto
         string waiverRank,
         string? expertNote,
         string playerPageUrl,
-        IEnumerable<(string Provider, string LeagueId, string LeagueName)> leagues
+        IEnumerable<LeagueRef> leagues
     ) =>
         new(
             null,
@@ -128,12 +176,14 @@ public sealed record WaiverRankEntryDto
             expertNote,
             playerPageUrl,
             [
-                .. leagues.Select(l => new WaiverRankLeagueDto(
-                    l.Provider,
-                    l.LeagueId,
-                    l.LeagueName,
-                    LeagueAvailabilityDto.Unknown(LeagueAvailability.UnknownReason.UnmatchedPlayer)
-                )),
+                .. leagues.Select(l =>
+                    WaiverRankLeagueDto.For(
+                        l,
+                        LeagueAvailabilityDto.Unknown(
+                            LeagueAvailability.UnknownReason.UnmatchedPlayer
+                        )
+                    )
+                ),
             ],
             OwnershipHeadline.Unknown
         );
@@ -162,4 +212,11 @@ public sealed record WaiverRankLeagueDto(
     string LeagueId,
     string LeagueName,
     LeagueAvailabilityDto LeagueAvailability
-);
+)
+{
+    public static WaiverRankLeagueDto For(LeagueRef league, LeagueAvailabilityDto availability) =>
+        new(league.Provider, league.LeagueId, league.LeagueName, availability);
+}
+
+/// <summary>Which Configured league an answer is about.</summary>
+public sealed record LeagueRef(string Provider, string LeagueId, string LeagueName);
