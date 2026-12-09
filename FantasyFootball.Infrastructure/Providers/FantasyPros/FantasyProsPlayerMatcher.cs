@@ -22,10 +22,15 @@ internal sealed class FantasyProsPlayerMatcher(
         var claimed = byIdOrDefense
             .Select(m => m.Player?.PlayerId)
             .ToHashSet(StringComparer.Ordinal);
-        return
-        [
-            .. byIdOrDefense.Select(m => m with { Player = m.Player ?? ByName(m.Ranked, claimed) }),
-        ];
+        // Names are matched in ranking order, each claiming its player for the entries after it.
+        return [.. byIdOrDefense.Select(m => m.Player is null ? ClaimByName(m, claimed) : m)];
+    }
+
+    private MatchedRank ClaimByName(MatchedRank unmatched, HashSet<string?> claimed)
+    {
+        var player = ByName(unmatched.Ranked, claimed);
+        claimed.Add(player?.PlayerId);
+        return unmatched with { Player = player };
     }
 
     // The fallback: exactly one player with this normalised name, team and position. It is a guess,
@@ -37,21 +42,49 @@ internal sealed class FantasyProsPlayerMatcher(
         if (team.Length == 0)
             return null;
         var position = NflCodes.NormalizePositionClass(ranked.PositionId);
-        var name = names.Normalize(ranked.Name);
-        var hits = players
+        var candidates = players
             .All.Where(p =>
                 NflCodes.NormalizeTeam(p.NflTeam) == team
                 && NflCodes.NormalizePositionClass(p.Position) == position
-                && names.Normalize(p.FullName) == name
             )
-            .Take(2)
             .ToArray();
+        // An exact normalised name decides first, so a name that matched before still does; only
+        // when none answers are suffixes (Jr., III...) ignored too.
+        var name = names.Normalize(ranked.Name);
+        var hits = Named(candidates, name, ignoreSuffix: false);
+        if (hits.Length == 0)
+            hits = Named(candidates, StripSuffix(name), ignoreSuffix: true);
         return
             hits is [var only]
             && !claimed.Contains(only.PlayerId)
             && players.TryGetDetail(only.PlayerId, out var player)
             ? player
             : null;
+    }
+
+    private PlayerLite[] Named(PlayerLite[] candidates, string name, bool ignoreSuffix) =>
+        [
+            .. candidates
+                .Where(p =>
+                    (
+                        ignoreSuffix
+                            ? StripSuffix(names.Normalize(p.FullName))
+                            : names.Normalize(p.FullName)
+                    ) == name
+                )
+                .Take(2),
+        ];
+
+    private static readonly HashSet<string> Suffixes = ["jr", "sr", "ii", "iii", "iv"];
+
+    // A trailing generational suffix, in normalised (lower case, unpunctuated) text; a name that is
+    // only a suffix keeps it.
+    private static string StripSuffix(string name)
+    {
+        var words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return words.Length > 1 && Suffixes.Contains(words[^1])
+            ? string.Join(' ', words[..^1])
+            : name;
     }
 
     // Sleeper's team defense has no Sportradar id: its player id is the team code.
