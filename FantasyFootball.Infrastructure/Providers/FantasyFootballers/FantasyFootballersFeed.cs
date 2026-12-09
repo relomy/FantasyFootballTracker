@@ -109,23 +109,27 @@ public sealed class FantasyFootballersFeed(
     private static RankedPlayer ToRanked(PanelRow row, string position, string posRank) =>
         new(row.Name, row.Team, position, posRank, null, null, null, FaabOf(row));
 
-    // The page gives each bound as text ("0", "15") or null. A pair that is missing or cannot be read
-    // is no range, and never costs the player their place in the list.
+    // The page gives each bound as a number, as text ("0", "15") or null. A pair that is missing or
+    // cannot be read is no range, and never costs the player their place in the list.
     private static FaabRangeDto? FaabOf(PanelRow row) =>
         BoundOf(row.FaabLow) is { } low && BoundOf(row.FaabHigh) is { } high && low <= high
             ? new FaabRangeDto(low, high)
             : null;
 
     private static decimal? BoundOf(JsonElement? value) =>
-        value is { ValueKind: JsonValueKind.String } text
-        && decimal.TryParse(
-            text.GetString(),
-            NumberStyles.AllowDecimalPoint,
-            CultureInfo.InvariantCulture,
-            out var bound
-        )
-            ? bound
-            : null;
+        value switch
+        {
+            { ValueKind: JsonValueKind.Number } number when number.TryGetDecimal(out var bound) =>
+                bound,
+            { ValueKind: JsonValueKind.String } text
+                when decimal.TryParse(
+                    text.GetString(),
+                    NumberStyles.AllowDecimalPoint,
+                    CultureInfo.InvariantCulture,
+                    out var bound
+                ) => bound,
+            _ => null,
+        };
 }
 
 /// <summary>Only the fields the Waiver ranks use; the page's others are never read.</summary>

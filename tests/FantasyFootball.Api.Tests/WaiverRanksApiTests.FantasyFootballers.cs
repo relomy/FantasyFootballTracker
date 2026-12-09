@@ -115,7 +115,20 @@ public sealed partial class WaiverRanksApiTests
     }
 
     [Fact]
-    public async Task A_FFBs_page_whose_FAAB_values_are_not_text_still_ranks_every_player()
+    public async Task A_FFBs_page_may_give_the_FAAB_bounds_as_numbers()
+    {
+        await using var host = new Host(apiKey: null);
+        host.Stubs.FantasyFootballers.Html = FantasyFootballersStub
+            .Page(rankings: FantasyFootballersStub.Row(1, "Player Four", "SF", "RB", 1))
+            .Replace("\"faab_low\":\"0\",\"faab_high\":\"10\"", "\"faab_low\":3,\"faab_high\":7.5");
+
+        var rbs = Rbs(await host.ReadAsync(Ffbs));
+
+        Assert.Equal("""{"low":3,"high":7.5}""", FaabRange(rbs[0]));
+    }
+
+    [Fact]
+    public async Task A_FFBs_page_whose_FAAB_values_are_not_numbers_still_ranks_every_player()
     {
         await using var host = new Host(apiKey: null);
         host.Stubs.FantasyFootballers.Html = FantasyFootballersStub
