@@ -155,10 +155,31 @@ function Rows({
 
 const sectionId = (position: string) => `waiver-ranks-${position}`;
 
+// FantasyPros sends the top 10 of a longer list, so it states the cut; FFBs sends its whole list.
+const CAPPED_PANELS = new Set<ExpertPanel>(["fantasyPros"]);
+
+function CapNote({
+  panel,
+  shown,
+  total,
+}: {
+  panel: ExpertPanel;
+  shown: number;
+  total: number;
+}) {
+  return CAPPED_PANELS.has(panel) && total > shown ? (
+    <p className="text-xs text-muted-foreground">
+      Top {shown} of {total}
+    </p>
+  ) : null;
+}
+
 function RankedPlayers({
+  panel,
   ranking: { position, isStale, totalRanked, entries },
   leagues,
 }: {
+  panel: ExpertPanel;
   ranking: ReadyWaiverRanking;
   leagues: LabelledLeague[];
 }) {
@@ -171,11 +192,7 @@ function RankedPlayers({
           Stale: the latest {position} refresh failed.
         </p>
       )}
-      {totalRanked > entries.length && (
-        <p className="text-xs text-muted-foreground">
-          Top {entries.length} of {totalRanked}
-        </p>
-      )}
+      <CapNote panel={panel} shown={entries.length} total={totalRanked} />
       {listed.length === 0 ? (
         <p className="mt-2 text-sm text-muted-foreground">
           Every {position} waiver rank shown is rostered in every league.
@@ -194,6 +211,7 @@ type NoRanks = {
   state: Exclude<WaiverRanks["state"], "ready">;
   week?: number;
   position?: string;
+  panel?: ExpertPanel;
 };
 
 // Why there are no ranks: at one position, or in the whole view when none is named.
@@ -208,14 +226,22 @@ const NO_RANKS_MESSAGES: Record<NoRanks["state"], (about: NoRanks) => string> =
       `${position ? `${position} waiver` : "Waiver"} ranks unavailable right now`,
   };
 
+// Only FantasyPros has a key to configure; for any other panel it can't be told why, so it is
+// unavailable rather than a message blaming FantasyPros.
 const noRanksMessage = (about: NoRanks) =>
-  NO_RANKS_MESSAGES[about.state](about);
+  NO_RANKS_MESSAGES[
+    about.state === "notConfigured" && about.panel !== "fantasyPros"
+      ? "unavailable"
+      : about.state
+  ](about);
 
 function Ranking({
+  panel,
   ranking,
   week,
   leagues,
 }: {
+  panel: ExpertPanel;
   ranking: WaiverRanking;
   week: number;
   leagues: LabelledLeague[];
@@ -229,7 +255,7 @@ function Ranking({
     >
       <h2 className="text-sm font-semibold">{position}</h2>
       {ranking.state === "ready" ? (
-        <RankedPlayers ranking={ranking} leagues={leagues} />
+        <RankedPlayers panel={panel} ranking={ranking} leagues={leagues} />
       ) : (
         <p className="mt-2 text-sm text-muted-foreground">
           {noRanksMessage({ ...ranking, week })}
@@ -310,6 +336,7 @@ function ReadyView({ ranks }: { ranks: ReadyWaiverRanks }) {
       {ranks.positions.map((ranking) => (
         <Ranking
           key={ranking.position}
+          panel={ranks.panel}
           ranking={ranking}
           week={ranks.week}
           leagues={labelled}
