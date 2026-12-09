@@ -212,10 +212,17 @@ export type TrendingPlayers = {
 };
 
 // GET /api/waiver-ranks: this week's Waiver ranking per position, in the publisher's order.
-export type WaiverRanks = {
+export type WaiverRanks =
+  | ReadyWaiverRanks
+  | { state: "notPublished"; week: number }
+  // "unavailable": a read failed and there is no earlier good copy.
+  | { state: "notConfigured" | "offseason" | "unavailable" };
+
+export type ReadyWaiverRanks = {
   state: "ready";
   week: number;
   lastUpdatedUtc: string;
+  isStale: boolean; // a later refresh failed
   positions: WaiverRanking[];
 };
 

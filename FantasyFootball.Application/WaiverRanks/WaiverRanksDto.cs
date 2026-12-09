@@ -11,35 +11,61 @@ namespace FantasyFootball.Application.WaiverRanks;
 /// </summary>
 public sealed record WaiverRanksDto
 {
-    private WaiverRanksDto(
-        WaiverRanksState state,
-        int week,
-        DateTimeOffset lastUpdatedUtc,
-        IReadOnlyList<WaiverRankingDto> positions
-    )
-    {
-        State = state;
-        Week = week;
-        LastUpdatedUtc = lastUpdatedUtc;
-        Positions = positions;
-    }
+    private WaiverRanksDto(WaiverRanksState state) => State = state;
 
-    /// <summary>This week's rankings, last fetched at <paramref name="lastUpdatedUtc"/>.</summary>
+    /// <summary>
+    /// This week's rankings, last fetched at <paramref name="lastUpdatedUtc"/>.
+    /// <paramref name="isStale"/> when a later refresh failed.
+    /// </summary>
     public static WaiverRanksDto Ready(
         int week,
         DateTimeOffset lastUpdatedUtc,
+        bool isStale,
         IReadOnlyList<WaiverRankingDto> positions
-    ) => new(WaiverRanksState.Ready, week, lastUpdatedUtc, positions);
+    ) =>
+        new(WaiverRanksState.Ready)
+        {
+            Week = week,
+            LastUpdatedUtc = lastUpdatedUtc,
+            IsStale = isStale,
+            Positions = positions,
+        };
+
+    /// <summary>No FantasyPros API key is set.</summary>
+    public static WaiverRanksDto NotConfigured() => new(WaiverRanksState.NotConfigured);
+
+    /// <summary>FantasyPros has no ranking for <paramref name="week"/> yet.</summary>
+    public static WaiverRanksDto NotPublished(int week) =>
+        new(WaiverRanksState.NotPublished) { Week = week };
+
+    /// <summary>Sleeper has no current regular-season week.</summary>
+    public static WaiverRanksDto Offseason() => new(WaiverRanksState.Offseason);
+
+    /// <summary>A read failed and there is no earlier good copy to serve.</summary>
+    public static WaiverRanksDto Unavailable() => new(WaiverRanksState.Unavailable);
 
     public WaiverRanksState State { get; }
-    public int Week { get; }
-    public DateTimeOffset LastUpdatedUtc { get; }
-    public IReadOnlyList<WaiverRankingDto> Positions { get; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Week { get; private init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? LastUpdatedUtc { get; private init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? IsStale { get; private init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<WaiverRankingDto>? Positions { get; private init; }
 }
 
 public enum WaiverRanksState
 {
     Ready,
+    NotConfigured,
+    NotPublished,
+    Offseason,
+    Unavailable,
 }
 
 /// <summary>

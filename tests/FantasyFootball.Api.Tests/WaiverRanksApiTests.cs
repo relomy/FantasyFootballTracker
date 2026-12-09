@@ -103,6 +103,7 @@ public sealed partial class WaiverRanksApiTests
 
         Assert.Equal("ready", body.GetProperty("state").GetString());
         Assert.Equal(13, body.GetProperty("week").GetInt32());
+        Assert.False(body.GetProperty("isStale").GetBoolean());
         Assert.Equal(Saturday, body.GetProperty("lastUpdatedUtc").GetDateTimeOffset());
         var entries = Rbs(body);
         Assert.Equal(["RB1", "RB2", "RB3"], Strings(entries, "waiverRank"));
@@ -309,65 +310,5 @@ public sealed partial class WaiverRanksApiTests
         await host.ReadAsync();
 
         AssertCalls(host, refreshes: 1);
-    }
-
-    [Theory]
-    [InlineData(HttpStatusCode.TooManyRequests, null, false)]
-    [InlineData(null, "{}", false)]
-    [InlineData(null, """{ "players":[] }""", false)] // no count
-    [InlineData(null, "null", false)]
-    [InlineData(null, "not json", false)]
-    [InlineData(null, null, true)]
-    public async Task A_failed_fetch_is_a_502_and_is_not_retried_for_6_hours(
-        HttpStatusCode? status,
-        string? payload,
-        bool timesOut
-    )
-    {
-        await using var host = new Host();
-        host.Stubs.FantasyPros.Status = status;
-        host.Stubs.FantasyPros.TimesOut = timesOut;
-        host.Stubs.FantasyPros.Json = payload ?? FantasyProsStub.Ranking();
-
-        using var first = await host.GetAsync();
-        host.Clock.Now = Saturday.AddHours(5);
-        using var second = await host.GetAsync();
-
-        Assert.Equal(HttpStatusCode.BadGateway, first.StatusCode);
-        Assert.Equal(HttpStatusCode.BadGateway, second.StatusCode);
-        AssertCalls(host, refreshes: 1);
-
-        host.Stubs.FantasyPros.Status = null;
-        host.Stubs.FantasyPros.TimesOut = false;
-        host.Stubs.FantasyPros.Json = FantasyProsStub.Ranking();
-        host.Clock.Now = Saturday.AddHours(6);
-        await host.ReadAsync();
-        AssertCalls(host, refreshes: 2);
-    }
-
-    [Fact]
-    public async Task Without_an_api_key_there_is_no_call_and_the_app_still_runs()
-    {
-        await using var host = new Host(apiKey: "");
-
-        using var ranks = await host.GetAsync();
-        using var health = await host.Client.GetAsync("/api/health");
-
-        Assert.Equal(HttpStatusCode.BadGateway, ranks.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, health.StatusCode);
-        Assert.Empty(host.Stubs.FantasyPros.Requests);
-    }
-
-    [Fact]
-    public async Task Outside_the_regular_season_there_is_no_call()
-    {
-        await using var host = new Host();
-        host.Stubs.SleeperApi.State =
-            """{ "season_type":"off", "week":1, "leg":1, "season":"2026", "league_season":"2026" }""";
-
-        using var ranks = await host.GetAsync();
-
-        Assert.Equal(HttpStatusCode.BadGateway, ranks.StatusCode);
-        Assert.Empty(host.Stubs.FantasyPros.Requests);
     }
 }

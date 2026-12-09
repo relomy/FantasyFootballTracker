@@ -1,0 +1,111 @@
+// Market's Waiver ranks view in every state other than a fresh "ready".
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import TrendingPlayersPage from "./TrendingPlayersPage";
+import { makeData, makeSection } from "@/test/marketFixtures";
+import type { WaiverRanks } from "@/types/dtos";
+
+const getWaiverRanks = vi.fn();
+const getLeagues = vi.fn();
+vi.mock("@/lib/apiClient", () => ({
+  getWaiverRanks: (...a: unknown[]) => getWaiverRanks(...a),
+  getLeagues: (...a: unknown[]) => getLeagues(...a),
+  getTrendingPlayers: () =>
+    Promise.resolve(makeData(makeSection("add", []), makeSection("drop", []))),
+  getRosters: () => new Promise(() => {}),
+}));
+
+const ready = (isStale: boolean): WaiverRanks => ({
+  state: "ready",
+  week: 13,
+  lastUpdatedUtc: "2026-12-05T20:00:00Z",
+  isStale,
+  positions: [{ position: "RB", totalRanked: 0, entries: [] }],
+});
+
+async function openWaiverRanks(ranks: WaiverRanks) {
+  getWaiverRanks.mockResolvedValue(ranks);
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <TrendingPlayersPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Waiver ranks" }));
+}
+
+const subtitle = (subject: string) =>
+  screen.getByText(
+    `${subject} ranks from FantasyPros experts, seen through your leagues.`,
+  );
+
+beforeEach(() => {
+  localStorage.clear();
+  getWaiverRanks.mockReset();
+  getLeagues.mockReset().mockResolvedValue([]);
+});
+
+describe("Market Waiver ranks states", () => {
+  it.each<[string, WaiverRanks, string, string]>([
+    [
+      "not configured",
+      { state: "notConfigured" },
+      "Waiver ranks are not configured. Set FantasyPros:ApiKey to turn them on.",
+      "Waiver",
+    ],
+    [
+      "not published",
+      { state: "notPublished", week: 14 },
+      "Week 14 rankings aren't out yet",
+      "Week 14 waiver",
+    ],
+    [
+      "offseason",
+      { state: "offseason" },
+      "No waiver ranks until the season starts",
+      "Waiver",
+    ],
+    [
+      "unavailable",
+      { state: "unavailable" },
+      "Waiver ranks unavailable right now",
+      "Waiver",
+    ],
+  ])("says why there are no ranks when %s", async (_, ranks, said, subject) => {
+    // The message needs no configured league, so a failed league read leaves it.
+    getLeagues.mockRejectedValue(new Error("502"));
+    await openWaiverRanks(ranks);
+
+    expect(await screen.findByText(said)).toBeInTheDocument();
+    expect(subtitle(subject)).toBeInTheDocument();
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("marks stale ranks with the time they were last updated", async () => {
+    await openWaiverRanks(ready(true));
+
+    expect(
+      await screen.findByText(
+        /^The latest refresh failed\. Showing waiver ranks last updated .*Dec 5/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "RB" })).toBeInTheDocument();
+  });
+
+  it("shows no stale marker on fresh ranks", async () => {
+    await openWaiverRanks(ready(false));
+
+    expect(
+      await screen.findByRole("region", { name: "RB" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/refresh failed/)).not.toBeInTheDocument();
+  });
+});

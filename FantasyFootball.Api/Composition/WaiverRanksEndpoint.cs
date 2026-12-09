@@ -24,7 +24,7 @@ public static class WaiverRanksEndpoint
         return services;
     }
 
-    /// <summary>Maps GET /api/waiver-ranks; a ranking that cannot be read answers 502.</summary>
+    /// <summary>Maps GET /api/waiver-ranks; a missing ranking is a 200 naming its state.</summary>
     public static WebApplication MapWaiverRanksEndpoint(this WebApplication app)
     {
         app.MapGet(
@@ -36,8 +36,7 @@ public static class WaiverRanksEndpoint
             )
             .WithName("GetWaiverRanks")
             .WithSummary("Get this week's waiver ranks with each league's availability")
-            .Produces<WaiverRanksDto>(StatusCodes.Status200OK)
-            .ProducesProblem(StatusCodes.Status502BadGateway);
+            .Produces<WaiverRanksDto>(StatusCodes.Status200OK);
 
         return app;
     }

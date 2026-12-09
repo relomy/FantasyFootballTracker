@@ -1,11 +1,12 @@
 using System.Net;
 using FantasyFootball.Application.Dtos;
-using FantasyFootball.Application.Errors;
 using FantasyFootball.Application.Ownership;
 using FantasyFootball.Application.Players;
 using FantasyFootball.Application.WaiverRanks;
+using FantasyFootball.Infrastructure.Caching;
 using FantasyFootball.Infrastructure.Players;
 using FantasyFootball.Infrastructure.Providers.Sleeper;
+using Microsoft.Extensions.Logging;
 
 namespace FantasyFootball.Infrastructure.Providers.FantasyPros;
 
@@ -21,23 +22,65 @@ public sealed class FantasyProsWaiverRanks(
     SleeperPlayersCatalog catalog,
     ILeagueRosterSnapshots snapshots,
     IPlayerSearchRanker names,
-    TimeProvider clock
+    TimeProvider clock,
+    ILogger<FantasyProsWaiverRanks> logger
 ) : IWaiverRanks
 {
     private static readonly string[] Positions = ["QB", "RB", "WR", "TE", "DST"];
 
     public async Task<WaiverRanksDto> GetAsync(CancellationToken ct = default)
     {
-        var week =
-            await sleeper.GetRegularSeasonWeekAsync(ct).ConfigureAwait(false)
-            ?? throw new ProviderUnavailableException("There is no regular-season week.");
-        var fetched = await Task.WhenAll(Positions.Select(p => rankings.GetAsync(week, p, ct)))
+        if (!rankings.IsConfigured)
+            return WaiverRanksDto.NotConfigured();
+        if (await SeasonAsync(ct).ConfigureAwait(false) is not { } season)
+            return WaiverRanksDto.Unavailable();
+        if (season.RegularSeasonWeek is not int current)
+            return WaiverRanksDto.Offseason();
+        var week = new SleeperSeasonWeek(season.Season, current);
+        var reads = await Task.WhenAll(Positions.Select(p => rankings.GetAsync(week, p, ct)))
             .ConfigureAwait(false);
+        return await AnswerAsync(current, reads, ct).ConfigureAwait(false);
+    }
+
+    // One position with nothing to serve makes the whole answer unavailable.
+    private async Task<WaiverRanksDto> AnswerAsync(
+        int week,
+        FantasyProsRead[] reads,
+        CancellationToken ct
+    )
+    {
+        FantasyProsRanking[] fetched =
+        [
+            .. reads.Select(r => r.Ranking).OfType<FantasyProsRanking>(),
+        ];
+        if (fetched.Length < reads.Length)
+            return WaiverRanksDto.Unavailable();
+        var isStale = reads.Any(r => r.IsStale);
+        // Old news that nothing was out says nothing about now.
+        if (fetched.All(r => r.Players.Count == 0))
+            return isStale ? WaiverRanksDto.Unavailable() : WaiverRanksDto.NotPublished(week);
         return WaiverRanksDto.Ready(
-            week.Week,
+            week,
             fetched.Min(r => r.FetchedAtUtc),
+            isStale,
             await RankingsAsync(fetched, ct).ConfigureAwait(false)
         );
+    }
+
+    // Null when the season is unknown: the read failed, or the state names none.
+    private async Task<SleeperNflSeason?> SeasonAsync(CancellationToken ct)
+    {
+        try
+        {
+            return await ReadTimeout
+                .AsFailureAsync(() => sleeper.GetNflSeasonAsync(ct), "Sleeper's NFL state", ct)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Waiver ranks: Sleeper's NFL state could not be read.");
+            return null;
+        }
     }
 
     /// <summary>One ranking per entry of <see cref="Positions"/>, from one roster snapshot.</summary>

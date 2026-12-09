@@ -3,12 +3,18 @@ import { AlertTriangle, ChevronDown, ExternalLink } from "lucide-react";
 import { LeagueDot } from "@/components/LeagueTag";
 import { WaiverTag } from "@/components/WaiverTag";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Notice } from "@/features/market/SignalNotices";
 import { RosteredToggle } from "./RosteredToggle";
 import { labelLeagues, type LabelledLeague } from "@/lib/leagueMeta";
 import { LEAGUE_STATE, textOf, verdictState } from "@/lib/ownershipStates";
 import { useLeaguesQuery } from "@/queries/leagues";
 import { useWaiverRanks } from "@/queries/waiverRanks";
-import type { WaiverRankEntry, WaiverRanking } from "@/types/dtos";
+import type {
+  ReadyWaiverRanks,
+  WaiverRankEntry,
+  WaiverRanking,
+  WaiverRanks,
+} from "@/types/dtos";
 
 const MUTED_CHIP = "border-border bg-muted/50 text-muted-foreground";
 // Only a league where the player can be got is tinted; every other state is muted.
@@ -210,7 +216,8 @@ function JumpBar({ positions }: { positions: string[] }) {
 
 /** The line under Market's title; names the week once the ranks are in. */
 export function WaiverRanksSubtitle() {
-  const week = useWaiverRanks().data?.week;
+  const { data } = useWaiverRanks();
+  const week = data && "week" in data ? data.week : undefined;
   const subject = week === undefined ? "Waiver" : `Week ${week} waiver`;
   return (
     <p className="mt-1 text-sm text-muted-foreground">
@@ -219,41 +226,87 @@ export function WaiverRanksSubtitle() {
   );
 }
 
-/** This week's Waiver rankings, position by position, with each configured league's League availability. */
-export function WaiverRanksView() {
-  const ranks = useWaiverRanks();
+function noRanksMessage(ranks: Exclude<WaiverRanks, ReadyWaiverRanks>) {
+  switch (ranks.state) {
+    case "notConfigured":
+      return "Waiver ranks are not configured. Set FantasyPros:ApiKey to turn them on.";
+    case "notPublished":
+      return `Week ${ranks.week} rankings aren't out yet`;
+    case "offseason":
+      return "No waiver ranks until the season starts";
+    case "unavailable":
+      return "Waiver ranks unavailable right now";
+  }
+}
+
+const lastUpdated = (utc: string) =>
+  new Date(utc).toLocaleString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+function LoadError() {
+  return (
+    <p
+      role="alert"
+      className="mt-6 flex items-center gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive"
+    >
+      <AlertTriangle className="h-4 w-4" />
+      Could not load waiver ranks. Please try again.
+    </p>
+  );
+}
+
+function Loading() {
+  return (
+    <div role="status" aria-live="polite" className="mt-6 space-y-2">
+      <span className="sr-only">Loading waiver ranks…</span>
+      {[0, 1, 2, 3].map((i) => (
+        <Skeleton key={i} className="h-14 w-full rounded-lg" />
+      ))}
+    </div>
+  );
+}
+
+function ReadyView({ ranks }: { ranks: ReadyWaiverRanks }) {
   const leagues = useLeaguesQuery();
-  if (ranks.isError || leagues.isError)
-    return (
-      <p
-        role="alert"
-        className="mt-6 flex items-center gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive"
-      >
-        <AlertTriangle className="h-4 w-4" />
-        Could not load waiver ranks. Please try again.
-      </p>
-    );
-  if (ranks.isPending || leagues.isPending)
-    return (
-      <div role="status" aria-live="polite" className="mt-6 space-y-2">
-        <span className="sr-only">Loading waiver ranks…</span>
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-14 w-full rounded-lg" />
-        ))}
-      </div>
-    );
+  if (leagues.isError) return <LoadError />;
+  if (leagues.isPending) return <Loading />;
   const labelled = labelLeagues(leagues.data);
   return (
     <>
-      <JumpBar positions={ranks.data.positions.map((r) => r.position)} />
-      {ranks.data.positions.map((ranking) => (
+      {ranks.isStale && (
+        <Notice
+          message={`The latest refresh failed. Showing waiver ranks last updated ${lastUpdated(ranks.lastUpdatedUtc)}.`}
+          warn
+        />
+      )}
+      <JumpBar positions={ranks.positions.map((r) => r.position)} />
+      {ranks.positions.map((ranking) => (
         <Ranking
           key={ranking.position}
           ranking={ranking}
-          week={ranks.data.week}
+          week={ranks.week}
           leagues={labelled}
         />
       ))}
     </>
   );
+}
+
+/** This week's Waiver rankings, position by position, with each configured league's League availability. */
+export function WaiverRanksView() {
+  const ranks = useWaiverRanks();
+  if (ranks.isError) return <LoadError />;
+  if (ranks.isPending) return <Loading />;
+  if (ranks.data.state !== "ready")
+    return (
+      <p className="mt-6 rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
+        {noRanksMessage(ranks.data)}
+      </p>
+    );
+  return <ReadyView ranks={ranks.data} />;
 }

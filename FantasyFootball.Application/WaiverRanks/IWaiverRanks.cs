@@ -4,9 +4,8 @@ namespace FantasyFootball.Application.WaiverRanks;
 public interface IWaiverRanks
 {
     /// <summary>
-    /// Each position's Waiver ranking for Sleeper's current NFL week. Throws
-    /// <see cref="Errors.ProviderUnavailableException"/> when there is none to read: no API key, no
-    /// regular-season week, or a failed fetch.
+    /// Each position's Waiver ranking for Sleeper's current NFL week. Having none to show is a
+    /// state of the answer, not an exception.
     /// </summary>
     Task<WaiverRanksDto> GetAsync(CancellationToken ct = default);
 }

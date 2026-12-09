@@ -8,7 +8,7 @@ import { makeData, makeSection } from "@/test/marketFixtures";
 import type {
   LeagueAvailability,
   WaiverRankEntry,
-  WaiverRanks,
+  ReadyWaiverRanks,
 } from "@/types/dtos";
 
 const getWaiverRanks = vi.fn();
@@ -57,10 +57,11 @@ const entry = (
   ownershipHeadline: "unowned",
 });
 
-const ranks = (entries: WaiverRankEntry[]): WaiverRanks => ({
+const ranks = (entries: WaiverRankEntry[]): ReadyWaiverRanks => ({
   state: "ready",
   week: 13,
   lastUpdatedUtc: "2026-12-05T20:00:00Z",
+  isStale: false,
   positions: [{ position: "RB", totalRanked: entries.length, entries }],
 });
 
@@ -111,7 +112,7 @@ beforeEach(() => {
   getLeagues.mockReset().mockResolvedValue(LEAGUES);
 });
 
-const allPositions = (): WaiverRanks => ({
+const allPositions = (): ReadyWaiverRanks => ({
   ...WEEK,
   positions: ["QB", "RB", "WR", "TE", "DST"].map((position) => ({
     position,

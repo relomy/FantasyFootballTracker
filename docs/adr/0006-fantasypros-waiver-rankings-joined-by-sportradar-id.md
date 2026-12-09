@@ -15,6 +15,20 @@ does for trending). Ranked players are joined to the **Canonical internal player
 `sportsdata_id`, which equals the Sleeper catalog's `sportradar_id`; team defenses join by team code.
 Rankings are an expert-opinion signal, kept separate from Sleeper trending and never merged with it.
 
+Having no ranking to show is not an HTTP error. As trending does, the endpoint answers 200 and names
+the state:
+
+- `ready`: this week's rankings. `isStale` says a refresh failed for at least one position, whose
+  last good copy is served; `lastUpdatedUtc` is the oldest fetch time served.
+- `notConfigured`: no API key. FantasyPros is not called.
+- `offseason`: Sleeper has no current regular-season week. FantasyPros is not called.
+- `notPublished`: every position's ranking is empty or answers 404. Last week's is never served
+  instead.
+- `unavailable`: Sleeper's NFL state, or any one position's ranking, could not be read and there is
+  no good copy; also a failed refresh when no position had anything published.
+
+A failed ranking read counts as that window's attempt: it is not retried for 6 hours.
+
 ## Considered Options
 
 - **Parse publisher articles for FAAB bids** — rejected: no publisher offers FAAB as data, terms are

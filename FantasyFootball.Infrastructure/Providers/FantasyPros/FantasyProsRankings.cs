@@ -1,8 +1,9 @@
+using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using FantasyFootball.Application.Errors;
 using FantasyFootball.Infrastructure.Caching;
 using FantasyFootball.Infrastructure.Providers.Sleeper;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace FantasyFootball.Infrastructure.Providers.FantasyPros;
@@ -12,13 +13,15 @@ namespace FantasyFootball.Infrastructure.Providers.FantasyPros;
 /// <see cref="ClientName"/> HTTP client. The daily quota is small, so each (season, week,
 /// position) is attempted at most once per <see cref="RefreshAfter"/>: the attempt itself is
 /// kept, so concurrent callers share it, a failure is replayed rather than retried, and a caller
-/// who cancels does not abandon it. Calls start <see cref="CallSpacing"/> apart, because
-/// FantasyPros allows one a second and a refused call would be replayed all the same.
+/// who cancels does not abandon it. A failed attempt answers with the last good copy, marked
+/// stale (docs/adr/0006). Calls start <see cref="CallSpacing"/> apart, because FantasyPros allows
+/// one a second and a refused call would be replayed all the same.
 /// </summary>
 public sealed class FantasyProsRankings(
     IHttpClientFactory http,
     IOptions<FantasyProsOptions> options,
-    TimeProvider clock
+    TimeProvider clock,
+    ILogger<FantasyProsRankings> logger
 )
 {
     public const string ClientName = "fantasypros";
@@ -33,28 +36,34 @@ public sealed class FantasyProsRankings(
         RespectRequiredConstructorParameters = true,
     };
 
-    private readonly TtlCache<Task<FantasyProsRanking>> _attempts = new(clock);
+    private readonly Dictionary<
+        string,
+        (Task<FantasyProsRead> Read, DateTimeOffset Until)
+    > _attempts = new(StringComparer.Ordinal);
     private readonly Lock _gate = new();
     private DateTimeOffset _nextCallAt; // guarded by _gate
 
-    internal Task<FantasyProsRanking> GetAsync(
+    /// <summary>False without an API key; then nothing may call FantasyPros.</summary>
+    public bool IsConfigured => !string.IsNullOrWhiteSpace(options.Value.ApiKey);
+
+    internal Task<FantasyProsRead> GetAsync(
         SleeperSeasonWeek week,
         string position,
         CancellationToken ct
     )
     {
-        if (options.Value.ApiKey is not { Length: > 0 } apiKey)
-            throw new ProviderUnavailableException("No FantasyPros API key is configured.");
-
         var key = $"{week.Season}:{week.Week}:{position}";
         lock (_gate)
         {
-            if (!_attempts.TryGet(key, out var attempt))
+            var known = _attempts.TryGetValue(key, out var attempt);
+            if (!known || clock.GetUtcNow() >= attempt.Until)
             {
-                attempt = FetchAsync(week, position, apiKey, TakeCallSlot());
-                _attempts.Set(key, attempt, RefreshAfter);
+                var previous = known ? attempt.Read : null;
+                var read = AttemptAsync(previous, week, position, TakeCallSlot());
+                attempt = (read, clock.GetUtcNow() + RefreshAfter);
+                _attempts[key] = attempt;
             }
-            return attempt.WaitAsync(ct);
+            return attempt.Read.WaitAsync(ct);
         }
     }
 
@@ -67,46 +76,49 @@ public sealed class FantasyProsRankings(
         return at - now;
     }
 
-    private async Task<FantasyProsRanking> FetchAsync(
+    private async Task<FantasyProsRead> AttemptAsync(
+        Task<FantasyProsRead>? previous,
         SleeperSeasonWeek week,
         string position,
-        string apiKey,
         TimeSpan wait
     )
     {
+        var lastGood = previous is null ? null : (await previous.ConfigureAwait(false)).Ranking;
         await Task.Delay(wait, clock).ConfigureAwait(false);
         try
         {
-            return await ReadTimeout
+            var ranking = await ReadTimeout
                 .AsFailureAsync(
-                    () => LoadAsync(week, position, apiKey),
+                    () => LoadAsync(week, position),
                     $"the FantasyPros {position} ranking",
                     CancellationToken.None
                 )
                 .ConfigureAwait(false);
+            return new FantasyProsRead(ranking, IsStale: false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            throw new ProviderUnavailableException(
-                $"The FantasyPros {position} ranking could not be read.",
-                ex
+            logger.LogWarning(
+                ex,
+                "The FantasyPros {Position} ranking could not be read.",
+                position
             );
+            return new FantasyProsRead(lastGood, IsStale: lastGood is not null);
         }
     }
 
-    private async Task<FantasyProsRanking> LoadAsync(
-        SleeperSeasonWeek week,
-        string position,
-        string apiKey
-    )
+    private async Task<FantasyProsRanking> LoadAsync(SleeperSeasonWeek week, string position)
     {
         var url =
             $"https://api.fantasypros.com/public/v2/json/nfl/{week.Season}/consensus-rankings"
             + $"?type=WW&week={week.Week}&position={position}&scoring=PPR";
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.Add("x-api-key", apiKey);
+        request.Headers.Add("x-api-key", options.Value.ApiKey);
         using var client = http.CreateClient(ClientName);
         using var response = await client.SendAsync(request).ConfigureAwait(false);
+        // No ranking for the week: an answer, not a failure.
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            return new FantasyProsRanking(clock.GetUtcNow(), 0, []);
         response.EnsureSuccessStatusCode();
         await using var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
         var payload =
@@ -117,6 +129,12 @@ public sealed class FantasyProsRankings(
         return new FantasyProsRanking(clock.GetUtcNow(), payload.Count, payload.Players);
     }
 }
+
+/// <summary>
+/// The latest attempt's answer. <paramref name="Ranking"/> is null when it failed with no good
+/// copy; <paramref name="IsStale"/> when it failed and this is an earlier one.
+/// </summary>
+internal sealed record FantasyProsRead(FantasyProsRanking? Ranking, bool IsStale);
 
 internal sealed record FantasyProsRanking(
     DateTimeOffset FetchedAtUtc,

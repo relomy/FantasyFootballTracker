@@ -6,6 +6,8 @@ import {
   isPhone,
   test,
 } from "./support";
+import { waiverRanks } from "../src/mock/fixtures/waiverRanks";
+import type { WaiverRanks } from "../src/types/dtos";
 
 test.describe("Market", () => {
   test("splits trending adds into worth a look, on the move and rostered", async ({
@@ -152,5 +154,29 @@ test.describe("Market", () => {
     await expect(
       page.getByRole("region", { name: "Worth a look" }),
     ).toBeVisible();
+  });
+
+  // The mock answers "ready"; these two answers are swapped in at the network.
+  test("Waiver ranks marks stale ranks and says when none are out", async ({
+    page,
+    theme,
+  }) => {
+    let answer: WaiverRanks = { ...waiverRanks, isStale: true };
+    await page.route("**/api/waiver-ranks", (route) =>
+      route.fulfill({ json: answer }),
+    );
+    await page.goto("/trending");
+    await page.getByRole("button", { name: "Waiver ranks" }).click();
+
+    await expect(page.getByText(/^The latest refresh failed/)).toBeVisible();
+    await expectLayout(page, theme);
+
+    answer = { state: "notPublished", week: 9 };
+    await page.reload();
+    await page.getByRole("button", { name: "Waiver ranks" }).click();
+    await expect(
+      page.getByText("Week 9 rankings aren't out yet"),
+    ).toBeVisible();
+    await expectLayout(page, theme);
   });
 });
