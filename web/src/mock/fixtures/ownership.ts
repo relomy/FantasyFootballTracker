@@ -25,7 +25,10 @@ const verdicts: Partial<
   "m-301": {
     "mock-sl-1": { state: "onWaivers", waiverClearsAt: WAIVERS_CLEAR_AT },
   },
-  "m-203": { "mock-espn-1": { state: "onWaivers" } },
+  "m-203": {
+    "mock-sl-2": { state: "onWaivers", waiverClearsAt: WAIVERS_CLEAR_AT },
+    "mock-espn-1": { state: "onWaivers" },
+  },
   "m-202": {
     "mock-sl-2": { state: "unknown", reason: "incompleteRoster" },
     "mock-espn-1": { state: "noRosterSlot" },

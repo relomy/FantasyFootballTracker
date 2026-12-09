@@ -11,6 +11,7 @@ import type {
   Roster,
   TrendingPlayers,
   WaiverEntry,
+  WaiverRanks,
 } from "@/types/dtos";
 import { activityFor } from "./fixtures/activity";
 import { configuredLeagues, leagueDetail } from "./fixtures/leagues";
@@ -18,6 +19,7 @@ import { ownershipFor } from "./fixtures/ownership";
 import { playerById, suggest } from "./fixtures/players";
 import { rosterFor, waiversFor } from "./fixtures/rosters";
 import { trendingFor } from "./fixtures/trending";
+import { waiverRanks } from "./fixtures/waiverRanks";
 
 /** The DTO each endpoint answers with: what apiClient.ts reads it as. */
 type Wire = {
@@ -30,6 +32,7 @@ type Wire = {
   ownership: PlayerOwnership;
   player: PlayerDetail;
   trending: TrendingPlayers;
+  waiverRanks: WaiverRanks;
 };
 
 export type MockResponse = {
@@ -135,6 +138,12 @@ const ROUTES: Route[] = [
     () => "trending",
     (_, q) =>
       trendingFor(intParam(q, "lookbackHours", 24), intParam(q, "limit", 25)),
+  ),
+  endpoint(
+    "waiverRanks",
+    /^\/api\/waiver-ranks$/,
+    () => "waiver ranks",
+    () => waiverRanks,
   ),
 ];
 

@@ -96,4 +96,35 @@ test.describe("Market", () => {
       page.getByRole("region", { name: "Being dropped" }).getByRole("listitem"),
     ).toHaveText([/Owen Fischer/, /Dante Morrow/]);
   });
+
+  test("Waiver ranks shows each RB with its league chips", async ({
+    page,
+    theme,
+  }) => {
+    await page.goto("/trending");
+    await page.getByRole("button", { name: "Waiver ranks" }).click();
+
+    await expect(
+      page.getByText(
+        "Week 9 waiver ranks from FantasyPros experts, seen through your leagues.",
+      ),
+    ).toBeVisible();
+    const pike = page.getByRole("list", { name: "Jonah Pike by league" });
+    await expectWaiverTag(pike, "W · Thu");
+    await expect(
+      page.getByRole("list", { name: "Theo Vance by league" }),
+    ).toContainText("Unknown");
+    await expect(
+      page.getByRole("list", { name: "Marcus Reed by league" }),
+    ).toHaveText(/Rostered.*Rostered.*Rostered/);
+    await expect(
+      page.getByRole("link", { name: "FantasyPros" }).first(),
+    ).toHaveAttribute("href", /fantasypros\.com/);
+    await expectLayout(page, theme);
+
+    await page.getByRole("button", { name: "Rising" }).click();
+    await expect(
+      page.getByRole("region", { name: "Worth a look" }),
+    ).toBeVisible();
+  });
 });

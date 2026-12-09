@@ -207,3 +207,26 @@ export type TrendingPlayers = {
   adds: TrendingSection;
   drops: TrendingSection;
 };
+
+// GET /api/waiver-ranks: this week's Waiver ranking per position, in the publisher's order.
+export type WaiverRanks = {
+  state: "ready";
+  week: number;
+  lastUpdatedUtc: string;
+  positions: WaiverRanking[];
+};
+
+export type WaiverRanking = { position: string; entries: WaiverRankEntry[] };
+
+export type WaiverRankEntry = {
+  player: PlayerDetail;
+  waiverRank: string; // the publisher's positional rank, e.g. "RB3"
+  expertNote?: string;
+  playerPageUrl: string;
+  leagues: WaiverRankLeague[];
+  ownershipHeadline: OwnershipHeadline;
+};
+
+export type WaiverRankLeague = LeagueRef & {
+  leagueAvailability: LeagueAvailability;
+};

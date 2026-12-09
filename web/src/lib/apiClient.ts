@@ -10,6 +10,7 @@ import type {
   PlayerOwnership,
   PlayerDetail,
   TrendingPlayers,
+  WaiverRanks,
 } from "@/types/dtos";
 
 /** List configured leagues (picker source), enriched with name/season. */
@@ -168,6 +169,13 @@ export async function getOwnership(
     `/api/players/${encodeURIComponent(playerId)}/ownership`,
     signal,
   );
+}
+
+/** this week's waiver ranks with each configured league's availability */
+export async function getWaiverRanks(
+  signal?: AbortSignal,
+): Promise<WaiverRanks> {
+  return getJson<WaiverRanks>("/api/waiver-ranks", signal);
 }
 
 export async function getTrendingPlayers(
