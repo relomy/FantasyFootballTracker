@@ -180,6 +180,19 @@ not use (e.g. a kicker in a league without a kicker slot). That league is left o
 **Sleeper trending signal** — a market-activity signal sourced from Sleeper and enriched with
 ownership information from the tracker's configured leagues, which may include other providers.
 
+## Waiver rankings
+
+**Waiver ranking** — a publisher's consensus list of recommended pickups for one NFL week and one
+position, in the publisher's order. An expert opinion about who to claim, distinct from a
+**Trending player**, which is market activity.
+_Avoid_: Waiver wire rankings, WW, FAAB recommendation
+
+**Waiver rank** — a player's place in a **Waiver ranking**, e.g. RB3. It is the publisher's number
+and stays the same when the app hides some of the players ranked above.
+
+**Expert note** — the analyst's write-up for one player in a **Waiver ranking**. Not every ranked
+player has one.
+
 ## Two verbs, kept distinct
 
 **Map** — ESPN player reference → canonical internal player id. The direction the crosswalk and the
