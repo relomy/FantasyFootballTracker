@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -71,6 +71,7 @@ const ranking = (
 });
 
 const ranks = (entries: WaiverRankEntry[]): ReadyWaiverRanks => ({
+  panel: "fantasyPros",
   state: "ready",
   week: 13,
   lastUpdatedUtc: "2026-12-05T20:00:00Z",
@@ -120,9 +121,15 @@ const chips = (name: string) =>
     .map((chip) => chip.textContent);
 
 beforeEach(() => {
+  // The waiver tag says "Wed" or "Dec 9" by how far off the clear time is from now.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-05T20:00:00Z") });
   localStorage.clear();
   getWaiverRanks.mockReset().mockResolvedValue(WEEK);
   getLeagues.mockReset().mockResolvedValue(LEAGUES);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 const allPositions = (): ReadyWaiverRanks => ({
@@ -147,7 +154,7 @@ describe("Market Waiver ranks view", () => {
 
     expect(
       await screen.findByText(
-        "Week 13 waiver ranks from FantasyPros experts, seen through your leagues.",
+        "Week 13 waiver ranks from FantasyPros, seen through your leagues.",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/sleeper crowd/i)).not.toBeInTheDocument();
@@ -237,7 +244,7 @@ describe("Market Waiver ranks view", () => {
     expect(screen.getByText(/loading waiver ranks/i)).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Waiver ranks from FantasyPros experts, seen through your leagues.",
+        "Waiver ranks from FantasyPros, seen through your leagues.",
       ),
     ).toBeInTheDocument();
   });

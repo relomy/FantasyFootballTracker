@@ -6,12 +6,16 @@ using FantasyFootball.Application.Players;
 namespace FantasyFootball.Application.WaiverRanks;
 
 /// <summary>
-/// The Waiver ranks answer. Built through one factory per <see cref="State"/>, so only valid
-/// combinations exist.
+/// The Waiver ranks answer of one <see cref="Panel"/>. Built through one factory per
+/// <see cref="State"/>, so only valid combinations exist.
 /// </summary>
 public sealed record WaiverRanksDto
 {
-    private WaiverRanksDto(WaiverRanksState state) => State = state;
+    private WaiverRanksDto(WaiverRanksState state, ExpertPanel panel)
+    {
+        State = state;
+        Panel = panel;
+    }
 
     /// <summary>
     /// This week's rankings, each position in its own <see cref="WaiverRankingState"/>.
@@ -19,12 +23,13 @@ public sealed record WaiverRanksDto
     /// when none has. <paramref name="isStale"/> when a later refresh failed.
     /// </summary>
     public static WaiverRanksDto Ready(
+        ExpertPanel panel,
         int week,
         DateTimeOffset? lastUpdatedUtc,
         bool isStale,
         IReadOnlyList<WaiverRankingDto> positions
     ) =>
-        new(WaiverRanksState.Ready)
+        new(WaiverRanksState.Ready, panel)
         {
             Week = week,
             LastUpdatedUtc = lastUpdatedUtc,
@@ -32,20 +37,26 @@ public sealed record WaiverRanksDto
             Positions = positions,
         };
 
-    /// <summary>No FantasyPros API key is set.</summary>
-    public static WaiverRanksDto NotConfigured() => new(WaiverRanksState.NotConfigured);
+    /// <summary>The panel's feed is not set up (FantasyPros: no API key).</summary>
+    public static WaiverRanksDto NotConfigured(ExpertPanel panel) =>
+        new(WaiverRanksState.NotConfigured, panel);
 
-    /// <summary>FantasyPros has no ranking for <paramref name="week"/> yet, at any position.</summary>
-    public static WaiverRanksDto NotPublished(int week) =>
-        new(WaiverRanksState.NotPublished) { Week = week };
+    /// <summary>The panel has no ranking for <paramref name="week"/> yet, at any position.</summary>
+    public static WaiverRanksDto NotPublished(ExpertPanel panel, int week) =>
+        new(WaiverRanksState.NotPublished, panel) { Week = week };
 
     /// <summary>Sleeper has no current regular-season week.</summary>
-    public static WaiverRanksDto Offseason() => new(WaiverRanksState.Offseason);
+    public static WaiverRanksDto Offseason(ExpertPanel panel) =>
+        new(WaiverRanksState.Offseason, panel);
 
     /// <summary>A read failed and there is no earlier good copy to serve, at any position.</summary>
-    public static WaiverRanksDto Unavailable() => new(WaiverRanksState.Unavailable);
+    public static WaiverRanksDto Unavailable(ExpertPanel panel) =>
+        new(WaiverRanksState.Unavailable, panel);
 
     public WaiverRanksState State { get; }
+
+    /// <summary>Whose ranking this is.</summary>
+    public ExpertPanel Panel { get; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? Week { get; private init; }
@@ -70,7 +81,7 @@ public enum WaiverRanksState
 }
 
 /// <summary>
-/// One position's Waiver ranking, in the publisher's order. Built through one factory per
+/// One position's Waiver ranking, in the panel's order. Built through one factory per
 /// <see cref="State"/>, so only valid combinations exist.
 /// </summary>
 public sealed record WaiverRankingDto
@@ -82,7 +93,7 @@ public sealed record WaiverRankingDto
     }
 
     /// <summary>
-    /// <paramref name="totalRanked"/> is how many players the publisher ranked, which can be more
+    /// <paramref name="totalRanked"/> is how many players the panel ranked, which can be more
     /// than the <paramref name="entries"/> sent. <paramref name="isStale"/> when a later refresh
     /// failed.
     /// </summary>
@@ -99,7 +110,7 @@ public sealed record WaiverRankingDto
             Entries = entries,
         };
 
-    /// <summary>The publisher has no ranking for this week yet.</summary>
+    /// <summary>The panel has no ranking for this week yet.</summary>
     public static WaiverRankingDto NotPublished(string position) =>
         new(position, WaiverRankingState.NotPublished);
 
@@ -128,9 +139,10 @@ public enum WaiverRankingState
 }
 
 /// <summary>
-/// A ranked player: the publisher's <see cref="WaiverRank"/> (e.g. "RB3") and Expert note, and the
+/// A ranked player: the panel's <see cref="WaiverRank"/> (e.g. "RB3"), Expert note, player page and
+/// <see cref="FaabRange"/> (each only when the panel gives one), and the
 /// player's League availability in each configured league. It carries either the canonical
-/// <see cref="Player"/> or, for an Unmatched player, what the publisher called them.
+/// <see cref="Player"/> or, for an Unmatched player, what the panel called them.
 /// </summary>
 public sealed record WaiverRankEntryDto
 {
@@ -139,7 +151,8 @@ public sealed record WaiverRankEntryDto
         UnmatchedPlayerDto? unmatched,
         string waiverRank,
         string? expertNote,
-        string playerPageUrl,
+        string? playerPageUrl,
+        FaabRangeDto? faabRange,
         IReadOnlyList<WaiverRankLeagueDto> leagues,
         OwnershipHeadline ownershipHeadline
     )
@@ -149,6 +162,7 @@ public sealed record WaiverRankEntryDto
         WaiverRank = waiverRank;
         ExpertNote = expertNote;
         PlayerPageUrl = playerPageUrl;
+        FaabRange = faabRange;
         Leagues = leagues;
         OwnershipHeadline = ownershipHeadline;
     }
@@ -157,17 +171,29 @@ public sealed record WaiverRankEntryDto
         PlayerDetail player,
         string waiverRank,
         string? expertNote,
-        string playerPageUrl,
+        string? playerPageUrl,
+        FaabRangeDto? faabRange,
         IReadOnlyList<WaiverRankLeagueDto> leagues,
         OwnershipHeadline ownershipHeadline
-    ) => new(player, null, waiverRank, expertNote, playerPageUrl, leagues, ownershipHeadline);
+    ) =>
+        new(
+            player,
+            null,
+            waiverRank,
+            expertNote,
+            playerPageUrl,
+            faabRange,
+            leagues,
+            ownershipHeadline
+        );
 
     /// <summary>No canonical player to look up, so every league in <paramref name="leagues"/> is Unknown.</summary>
     public static WaiverRankEntryDto UnmatchedPlayer(
         UnmatchedPlayerDto player,
         string waiverRank,
         string? expertNote,
-        string playerPageUrl,
+        string? playerPageUrl,
+        FaabRangeDto? faabRange,
         IEnumerable<LeagueRef> leagues
     ) =>
         new(
@@ -176,6 +202,7 @@ public sealed record WaiverRankEntryDto
             waiverRank,
             expertNote,
             playerPageUrl,
+            faabRange,
             [
                 .. leagues.Select(l =>
                     WaiverRankLeagueDto.For(
@@ -200,12 +227,23 @@ public sealed record WaiverRankEntryDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ExpertNote { get; }
 
-    public string PlayerPageUrl { get; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PlayerPageUrl { get; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FaabRangeDto? FaabRange { get; }
+
     public IReadOnlyList<WaiverRankLeagueDto> Leagues { get; }
     public OwnershipHeadline OwnershipHeadline { get; }
 }
 
-/// <summary>The publisher's name, position and NFL team for an Unmatched player.</summary>
+/// <summary>
+/// An Expert panel's suggested FAAB bid for a player, in the panel's own numbers (no unit is
+/// stated). <c>Low</c> = <c>High</c> = 0 is a real range: bid nothing.
+/// </summary>
+public sealed record FaabRangeDto(decimal Low, decimal High);
+
+/// <summary>The panel's name, position and NFL team for an Unmatched player.</summary>
 public sealed record UnmatchedPlayerDto(string FullName, string Position, string NflTeam);
 
 public sealed record WaiverRankLeagueDto(

@@ -38,6 +38,7 @@ const ready = (
   isStale: boolean,
   positions = [ranking("RB", isStale)],
 ): WaiverRanks => ({
+  panel: "fantasyPros",
   state: "ready",
   week: 13,
   lastUpdatedUtc: "2026-12-05T20:00:00Z",
@@ -62,7 +63,7 @@ async function openWaiverRanks(ranks: WaiverRanks) {
 
 const subtitle = (subject: string) =>
   screen.getByText(
-    `${subject} ranks from FantasyPros experts, seen through your leagues.`,
+    `${subject} ranks from FantasyPros, seen through your leagues.`,
   );
 
 const region = (name: string) => screen.getByRole("region", { name });
@@ -77,25 +78,25 @@ describe("Market Waiver ranks states", () => {
   it.each<[string, WaiverRanks, string, string]>([
     [
       "not configured",
-      { state: "notConfigured" },
+      { panel: "fantasyPros", state: "notConfigured" },
       "Waiver ranks are not configured. Set FantasyPros:ApiKey to turn them on.",
       "Waiver",
     ],
     [
       "not published",
-      { state: "notPublished", week: 14 },
+      { panel: "fantasyPros", state: "notPublished", week: 14 },
       "Week 14 rankings aren't out yet",
       "Week 14 waiver",
     ],
     [
       "offseason",
-      { state: "offseason" },
+      { panel: "fantasyPros", state: "offseason" },
       "No waiver ranks until the season starts",
       "Waiver",
     ],
     [
       "unavailable",
-      { state: "unavailable" },
+      { panel: "fantasyPros", state: "unavailable" },
       "Waiver ranks unavailable right now",
       "Waiver",
     ],

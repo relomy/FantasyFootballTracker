@@ -84,6 +84,52 @@ public sealed partial class WaiverRanksApiTests
         Assert.Equal("p5", PlayerId(ranked[0]));
     }
 
+    [Theory]
+    [InlineData("Milt Thirdman III", "p9")] // the catalog has no suffix
+    [InlineData("Milt Thirdman, III", "p9")]
+    [InlineData("Rex Suffixton", "p10")] // the catalog has the suffix
+    [InlineData("REX SUFFIXTON SR.", "p10")] // a different suffix is still only a suffix
+    [InlineData("Dup Name", "p11")] // an exact name still beats its suffixed namesake
+    [InlineData("Dup Name Jr.", "p12")]
+    [InlineData("Iva Junior", "p13")] // a name that is a suffix word is not stripped to nothing
+    public async Task A_name_differing_only_by_a_suffix_matches(string name, string playerId)
+    {
+        var ranked = await RankedAsync(FantasyProsStub.Player(1, name, NoSuchId));
+
+        Assert.Equal(playerId, PlayerId(ranked[0]));
+    }
+
+    [Fact]
+    public async Task A_suffix_that_leaves_two_players_answering_is_not_guessed()
+    {
+        // Dup Name and Dup Name Jr. both answer to it once suffixes are ignored.
+        var ranked = await RankedAsync(FantasyProsStub.Player(1, "Dup Name II", NoSuchId));
+
+        Assert.Null(PlayerId(ranked[0]));
+        Assert.Equal(UnmatchedLeague, Availability(ranked[0], "L1"));
+    }
+
+    [Fact]
+    public async Task A_suffixed_name_never_claims_a_player_an_earlier_entry_matched()
+    {
+        var ranked = await RankedAsync(
+            FantasyProsStub.Player(1, "Milt Thirdman", NoSuchId),
+            FantasyProsStub.Player(2, "Milt Thirdman III", NoSuchId)
+        );
+
+        Assert.Equal(["p9", null], ranked.Select(PlayerId));
+    }
+
+    [Fact]
+    public async Task A_suffixed_name_without_a_team_is_not_matched()
+    {
+        var ranked = await RankedAsync(
+            FantasyProsStub.Player(1, "Milt Thirdman III", NoSuchId, "FA")
+        );
+
+        Assert.Null(PlayerId(ranked[0]));
+    }
+
     [Fact]
     public async Task A_Sportradar_match_wins_over_the_name()
     {

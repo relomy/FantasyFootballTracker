@@ -183,23 +183,36 @@ ownership information from the tracker's configured leagues, which may include o
 
 ## Waiver rankings
 
+**Expert panel** — a group of analysts whose consensus the app shows as **Waiver rankings**, e.g.
+FantasyPros or The Fantasy Footballers. Each Expert panel's rankings are shown on their own, never
+merged with another's.
+_Avoid_: publisher, source, provider ("provider" already means a league platform)
+
 **Waiver ranks** — the Market view of the current NFL week's recommended pickups, and the answer
-behind it: one **Waiver ranking** per position.
+behind it: one **Waiver ranking** per position, for one **Expert panel**.
 
-**Waiver ranking** — a publisher's consensus list of recommended pickups for one NFL week and one
-position, in the publisher's order. An expert opinion about who to claim, distinct from a
+**Waiver ranking** — an **Expert panel**'s consensus list of recommended pickups for one NFL week and
+one position, in the panel's order. An expert opinion about who to claim, distinct from a
 **Trending player**, which is market activity.
-_Avoid_: Waiver wire rankings, WW, FAAB recommendation
+_Avoid_: Waiver wire rankings, WW, FAAB recommendation (use **FAAB range**)
 
-**Waiver rank** — a player's place in a **Waiver ranking**, e.g. RB3. It is the publisher's number
-and stays the same when the app hides some of the players ranked above.
+**Waiver rank** — a player's place in a **Waiver ranking**, e.g. RB3. It is the **Expert panel**'s number
+and stays the same when the app hides some of the players ranked above. An Expert panel that ranks all
+positions in one list has its position number derived from its overall order.
 
 **Expert note** — the analyst's write-up for one player in a **Waiver ranking**. Not every ranked
 player has one.
 
 **Unmatched player** — a player in a **Waiver ranking** who could not be joined to a canonical
-internal player. Unlike an **Unmapped player**, they stay in the list, under the publisher's name,
+internal player. Unlike an **Unmapped player**, they stay in the list, under the panel's name for them,
 with every league's **League availability** Unknown.
+
+**FAAB** — Free Agent Acquisition Budget: a league's season-long budget that managers bid from in
+blind waiver claims; the highest bid wins the player.
+
+**FAAB range** — an **Expert panel**'s suggested low–high **FAAB** bid for a player in a **Waiver
+ranking**, in the panel's own numbers. Not every panel or player has one; a 0–0 range means "bid
+nothing", and is distinct from having none.
 
 ## Two verbs, kept distinct
 

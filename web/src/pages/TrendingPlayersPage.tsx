@@ -1,3 +1,4 @@
+import { EXPERT_PANELS } from "@/features/market/expertPanels";
 import { FallingPanel } from "@/features/market/FallingPanel";
 import { LeagueChips } from "@/features/market/LeagueChips";
 import { ErrorState, LoadingState } from "@/features/market/LoadStates";
@@ -118,14 +119,24 @@ function MarketControls({
           label="View"
           options={TABS}
           value={state.tab}
-          onChange={state.setTab}
+          onChange={state.setTabForgettingPanel}
         />
-        {trending && (
+        {trending ? (
           <SegmentedControl
             label="Lookback"
             options={LOOKBACKS}
             value={state.hours}
             onChange={state.setHours}
+          />
+        ) : (
+          <SegmentedControl
+            label="Expert panel"
+            options={EXPERT_PANELS}
+            value={state.panel}
+            onChange={(panel) => {
+              state.setPanel(panel);
+              window.scrollTo(0, 0);
+            }}
           />
         )}
       </div>
@@ -164,13 +175,13 @@ export default function TrendingPlayersPage() {
         Market
       </h1>
       {tab === "waiverRanks" ? (
-        <WaiverRanksSubtitle />
+        <WaiverRanksSubtitle panel={state.panel} />
       ) : (
         <TrendingSubtitle hours={state.hours} />
       )}
       <MarketControls state={state} />
       {tab === "waiverRanks" ? (
-        <WaiverRanksView />
+        <WaiverRanksView key={state.panel} panel={state.panel} />
       ) : (
         <MarketResults state={state} tab={tab} />
       )}

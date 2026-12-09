@@ -17,7 +17,7 @@ public sealed partial class WaiverRanksApiTests
         var body = await host.ReadAsync();
         using var health = await host.Client.GetAsync("/api/health");
 
-        Assert.Equal("""{"state":"notConfigured"}""", body.GetRawText());
+        Assert.Equal("""{"state":"notConfigured","panel":"fantasyPros"}""", body.GetRawText());
         Assert.Equal(HttpStatusCode.OK, health.StatusCode);
         Assert.Empty(host.Stubs.FantasyPros.Requests);
     }
@@ -36,7 +36,7 @@ public sealed partial class WaiverRanksApiTests
 
         var body = await host.ReadAsync();
 
-        Assert.Equal("""{"state":"offseason"}""", body.GetRawText());
+        Assert.Equal("""{"state":"offseason","panel":"fantasyPros"}""", body.GetRawText());
         Assert.Empty(host.Stubs.FantasyPros.Requests);
     }
 
@@ -55,7 +55,7 @@ public sealed partial class WaiverRanksApiTests
 
         var body = await host.ReadAsync();
 
-        Assert.Equal("""{"state":"unavailable"}""", body.GetRawText());
+        Assert.Equal("""{"state":"unavailable","panel":"fantasyPros"}""", body.GetRawText());
         Assert.Empty(host.Stubs.FantasyPros.Requests);
     }
 
@@ -106,8 +106,8 @@ public sealed partial class WaiverRanksApiTests
         host.Clock.Now = Saturday.AddHours(5);
         var second = await host.ReadAsync();
 
-        Assert.Equal("""{"state":"unavailable"}""", first.GetRawText());
-        Assert.Equal("""{"state":"unavailable"}""", second.GetRawText());
+        Assert.Equal("""{"state":"unavailable","panel":"fantasyPros"}""", first.GetRawText());
+        Assert.Equal("""{"state":"unavailable","panel":"fantasyPros"}""", second.GetRawText());
         AssertCalls(host, refreshes: 1);
 
         Recover(host);
@@ -132,7 +132,10 @@ public sealed partial class WaiverRanksApiTests
         var body = await host.ReadAsync();
         await host.ReadAsync();
 
-        Assert.Equal("""{"state":"notPublished","week":13}""", body.GetRawText());
+        Assert.Equal(
+            """{"state":"notPublished","panel":"fantasyPros","week":13}""",
+            body.GetRawText()
+        );
         AssertCalls(host, refreshes: 1);
     }
 
@@ -159,7 +162,10 @@ public sealed partial class WaiverRanksApiTests
 
         var body = await host.ReadAsync();
 
-        Assert.Equal("""{"state":"notPublished","week":13}""", body.GetRawText());
+        Assert.Equal(
+            """{"state":"notPublished","panel":"fantasyPros","week":13}""",
+            body.GetRawText()
+        );
     }
 
     [Fact]
@@ -201,7 +207,7 @@ public sealed partial class WaiverRanksApiTests
 
         var body = await host.ReadAsync();
 
-        Assert.Equal("""{"state":"unavailable"}""", body.GetRawText());
+        Assert.Equal("""{"state":"unavailable","panel":"fantasyPros"}""", body.GetRawText());
         AssertCalls(host, refreshes: 2);
     }
 
@@ -217,7 +223,7 @@ public sealed partial class WaiverRanksApiTests
 
         var body = await host.ReadAsync();
 
-        Assert.Equal("""{"state":"unavailable"}""", body.GetRawText());
+        Assert.Equal("""{"state":"unavailable","panel":"fantasyPros"}""", body.GetRawText());
     }
 
     [Fact]

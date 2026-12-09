@@ -108,7 +108,7 @@ test.describe("Market", () => {
 
     await expect(
       page.getByText(
-        "Week 9 waiver ranks from FantasyPros experts, seen through your leagues.",
+        "Week 9 waiver ranks from FantasyPros, seen through your leagues.",
       ),
     ).toBeVisible();
     const pike = page.getByRole("list", { name: "Jonah Pike by league" });
@@ -162,6 +162,42 @@ test.describe("Market", () => {
     ).toBeVisible();
   });
 
+  test("Waiver ranks switches to the FFBs panel and back", async ({
+    page,
+    theme,
+  }) => {
+    await page.goto("/trending");
+    await page.getByRole("button", { name: "Waiver ranks" }).click();
+    const panel = page.getByRole("group", { name: "Expert panel" });
+    await expect(panel.getByRole("button", { name: "FPros" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    await panel.getByRole("button", { name: "FFBs" }).click();
+
+    await expect(
+      page.getByText(
+        "Week 9 waiver ranks from The Fantasy Footballers, seen through your leagues.",
+      ),
+    ).toBeVisible();
+    const rb = page.getByRole("region", { name: "RB" });
+    await expect(rb.getByRole("listitem").first()).toContainText(
+      /RB1.*Theo Vance/,
+    );
+    await expect(rb.getByText("Remy Offbook")).toBeVisible();
+    await expect(page.getByRole("link", { name: "FantasyPros" })).toHaveCount(
+      0,
+    );
+    await expect(page.getByRole("button", { name: "Expert note" })).toHaveCount(
+      0,
+    );
+    await expectLayout(page, theme);
+
+    await panel.getByRole("button", { name: "FPros" }).click();
+    await expect(page.getByText("Jonah Pike").first()).toBeVisible();
+  });
+
   // The mock answers "ready"; these two answers are swapped in at the network.
   test("Waiver ranks marks stale ranks and says when none are out", async ({
     page,
@@ -172,7 +208,7 @@ test.describe("Market", () => {
     for (const r of stale.positions)
       if (r.state === "ready") r.isStale = r.position === "RB";
     let answer: WaiverRanks = stale;
-    await page.route("**/api/waiver-ranks", (route) =>
+    await page.route("**/api/waiver-ranks?*", (route) =>
       route.fulfill({ json: answer }),
     );
     await page.goto("/trending");
@@ -186,7 +222,7 @@ test.describe("Market", () => {
     ).toBeVisible();
     await expectLayout(page, theme);
 
-    answer = { state: "notPublished", week: 9 };
+    answer = { panel: "fantasyPros", state: "notPublished", week: 9 };
     await page.reload();
     await page.getByRole("button", { name: "Waiver ranks" }).click();
     await expect(

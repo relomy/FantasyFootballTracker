@@ -2,7 +2,9 @@ import { useMemo, useState } from "react";
 import { buildLeagueMeta, leagueKey } from "@/lib/leagueMeta";
 import { useLeaguesQuery } from "@/queries/leagues";
 import { useTrendingPlayers } from "@/queries/trending";
+import { DEFAULT_PANEL } from "./expertPanels";
 import { NO_POSITION, positionsOf, type MarketFilter } from "./filters";
+import type { ExpertPanel } from "@/types/dtos";
 import type { MarketKind } from "./MarketRow";
 
 /** Rising, Falling (trending adds and drops) or Waiver ranks. */
@@ -11,7 +13,8 @@ export type MarketView = MarketKind | "waiverRanks";
 /** Controls, configured leagues and trending data behind the Market page. */
 export function useMarketState() {
   const [hours, setHours] = useState(24);
-  const [tab, setTab] = useState<MarketView>("add");
+  const [tab, setTabKeepingPanel] = useState<MarketView>("add");
+  const [panel, setPanel] = useState<ExpertPanel>(DEFAULT_PANEL);
   const [selected, setSelected] = useState<string | null>(null);
   const [filter, setFilter] = useState<MarketFilter>({
     query: "",
@@ -27,11 +30,18 @@ export function useMarketState() {
     ...(trending.data?.adds.items ?? []),
     ...(trending.data?.drops.items ?? []),
   ]);
+  // Unlike setTabKeepingPanel, this also forgets the Expert panel: it is not remembered once Waiver ranks is left.
+  const setTabForgettingPanel = (view: MarketView) => {
+    setTabKeepingPanel(view);
+    setPanel(DEFAULT_PANEL);
+  };
   return {
+    panel,
+    setPanel,
     hours,
     setHours,
     tab,
-    setTab,
+    setTabForgettingPanel,
     selected,
     setSelected,
     filter,

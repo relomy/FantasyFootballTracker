@@ -19,7 +19,7 @@ import { ownershipFor } from "./fixtures/ownership";
 import { playerById, suggest } from "./fixtures/players";
 import { rosterFor, waiversFor } from "./fixtures/rosters";
 import { trendingFor } from "./fixtures/trending";
-import { waiverRanks } from "./fixtures/waiverRanks";
+import { ffbsWaiverRanks, waiverRanks } from "./fixtures/waiverRanks";
 
 /** The DTO each endpoint answers with: what apiClient.ts reads it as. */
 type Wire = {
@@ -142,8 +142,11 @@ const ROUTES: Route[] = [
   endpoint(
     "waiverRanks",
     /^\/api\/waiver-ranks$/,
-    () => "waiver ranks",
-    () => waiverRanks,
+    () => "waiver ranks for this panel",
+    (_, q) =>
+      ({ fantasyPros: waiverRanks, fantasyFootballers: ffbsWaiverRanks })[
+        q.get("panel") ?? "fantasyPros"
+      ] ?? null,
   ),
 ];
 

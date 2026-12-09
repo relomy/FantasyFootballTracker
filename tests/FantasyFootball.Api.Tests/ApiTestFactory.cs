@@ -12,6 +12,7 @@ using FantasyFootball.Application.Trending;
 using FantasyFootball.Infrastructure.Configuration;
 using FantasyFootball.Infrastructure.Players;
 using FantasyFootball.Infrastructure.Providers.Espn;
+using FantasyFootball.Infrastructure.Providers.FantasyFootballers;
 using FantasyFootball.Infrastructure.Providers.FantasyPros;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -35,6 +36,9 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
 
     /// <summary>The stubbed FantasyPros API the real Waiver ranks module reads.</summary>
     public FantasyProsStub FantasyPros { get; } = new();
+
+    /// <summary>The stubbed Fantasy Footballers page the real Waiver ranks module reads.</summary>
+    public FantasyFootballersStub FantasyFootballers { get; } = new();
 
     /// <summary>
     /// ESPN team rosters served through the real <see cref="EspnProvider"/> and player mapper, so
@@ -151,8 +155,13 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
                 .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
 
             services
-                .AddHttpClient(FantasyProsRankings.ClientName)
+                .AddHttpClient(FantasyProsFeed.ClientName)
                 .ConfigurePrimaryHttpMessageHandler(() => FantasyPros)
+                .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+
+            services
+                .AddHttpClient(FantasyFootballersFeed.ClientName)
+                .ConfigurePrimaryHttpMessageHandler(() => FantasyFootballers)
                 .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
 
             // 2) Optional: seed on-disk files to avoid any I/O surprises (catalog will happily load from disk).

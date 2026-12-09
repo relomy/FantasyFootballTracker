@@ -47,11 +47,12 @@ public sealed partial class WaiverRanksApiTests
         public ApiTestFactory Stubs { get; }
         public HttpClient Client { get; }
 
-        public Task<HttpResponseMessage> GetAsync() => Client.GetAsync("/api/waiver-ranks");
+        public Task<HttpResponseMessage> GetAsync(string query = "") =>
+            Client.GetAsync($"/api/waiver-ranks{query}");
 
-        public async Task<JsonElement> ReadAsync()
+        public async Task<JsonElement> ReadAsync(string query = "")
         {
-            using var response = await GetAsync();
+            using var response = await GetAsync(query);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             return await response.Content.ReadFromJsonAsync<JsonElement>();
         }
