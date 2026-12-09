@@ -97,7 +97,7 @@ test.describe("Market", () => {
     ).toHaveText([/Owen Fischer/, /Dante Morrow/]);
   });
 
-  test("Waiver ranks shows each RB with its league chips", async ({
+  test("Waiver ranks lists every position with its league chips", async ({
     page,
     theme,
   }) => {
@@ -114,6 +114,22 @@ test.describe("Market", () => {
     await expect(
       page.getByRole("list", { name: "Theo Vance by league" }),
     ).toContainText("Unknown");
+    await expect(page.getByRole("heading", { level: 2 })).toHaveText([
+      "QB",
+      "RB",
+      "WR",
+      "TE",
+      "DST",
+    ]);
+    const rb = page.getByRole("region", { name: "RB" });
+    await expect(rb.getByText("Top 4 of 12")).toBeVisible();
+    await rb.getByRole("button", { name: "Expert note" }).click();
+    await expect(
+      rb.getByText("Invented note: a mock back with a bigger role."),
+    ).toBeVisible();
+    await rb
+      .getByRole("button", { name: "Rostered in every league (1)" })
+      .click();
     await expect(
       page.getByRole("list", { name: "Marcus Reed by league" }),
     ).toHaveText(/Rostered.*Rostered.*Rostered/);
@@ -125,6 +141,12 @@ test.describe("Market", () => {
       page.getByRole("link", { name: "FantasyPros" }).first(),
     ).toHaveAttribute("href", /fantasypros\.com/);
     await expectLayout(page, theme);
+
+    // The jump bar brings a position into view and stays on screen.
+    const bar = page.getByRole("navigation", { name: "Position" });
+    await bar.getByRole("button", { name: "DST" }).click();
+    await expect(page.getByRole("region", { name: "DST" })).toBeInViewport();
+    await expect(bar).toBeInViewport();
 
     await page.getByRole("button", { name: "Rising" }).click();
     await expect(

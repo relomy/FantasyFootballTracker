@@ -1,7 +1,9 @@
-import { AlertTriangle, ExternalLink } from "lucide-react";
+import { useState } from "react";
+import { AlertTriangle, ChevronDown, ExternalLink } from "lucide-react";
 import { LeagueDot } from "@/components/LeagueTag";
 import { WaiverTag } from "@/components/WaiverTag";
 import { Skeleton } from "@/components/ui/skeleton";
+import { RosteredToggle } from "./RosteredToggle";
 import { labelLeagues, type LabelledLeague } from "@/lib/leagueMeta";
 import { LEAGUE_STATE, textOf, verdictState } from "@/lib/ownershipStates";
 import { useLeaguesQuery } from "@/queries/leagues";
@@ -44,18 +46,45 @@ function LeagueChip({
   );
 }
 
+function ExpertNote({ note }: { note: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="pl-12">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="mt-2 flex items-center gap-1 text-xs text-muted-foreground pointer-coarse:mt-4"
+      >
+        <ChevronDown
+          size={14}
+          className={`transition-transform ${open ? "" : "-rotate-90"}`}
+        />
+        Expert note
+      </button>
+      {open && (
+        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+          {note}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Row({
   entry,
   leagues,
+  dim,
 }: {
   entry: WaiverRankEntry;
   leagues: LabelledLeague[];
+  dim?: boolean;
 }) {
   const { fullName, nflTeam } = entry.player ?? entry.unmatched;
   return (
-    <li className="px-4 py-3">
+    <li className={`px-4 py-3 ${dim ? "opacity-60" : ""}`}>
       <div className="flex items-center gap-2">
-        <span className="w-9 shrink-0 text-xs font-semibold tabular-nums text-muted-foreground">
+        <span className="w-10 shrink-0 text-xs font-semibold tabular-nums text-muted-foreground">
           {entry.waiverRank}
         </span>
         <span className="min-w-0 flex-1 truncate text-sm font-medium">
@@ -79,18 +108,44 @@ function Row({
       </div>
       <ul
         aria-label={`${fullName} by league`}
-        className="mt-2 flex flex-wrap gap-1.5 pl-11"
+        className="mt-2 flex flex-wrap gap-1.5 pl-12"
       >
         {leagues.map((l) => (
           <LeagueChip key={l.key} entry={entry} labelled={l} />
         ))}
       </ul>
+      {entry.expertNote && <ExpertNote note={entry.expertNote} />}
     </li>
   );
 }
 
+function Rows({
+  entries,
+  leagues,
+  dim,
+}: {
+  entries: WaiverRankEntry[];
+  leagues: LabelledLeague[];
+  dim?: boolean;
+}) {
+  return (
+    <ol className="mt-2 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+      {entries.map((e) => (
+        <Row
+          key={e.player?.playerId ?? e.playerPageUrl}
+          entry={e}
+          leagues={leagues}
+          dim={dim}
+        />
+      ))}
+    </ol>
+  );
+}
+
+const sectionId = (position: string) => `waiver-ranks-${position}`;
+
 function Ranking({
-  ranking: { position, entries },
+  ranking: { position, totalRanked, entries },
   week,
   leagues,
 }: {
@@ -98,25 +153,58 @@ function Ranking({
   week: number;
   leagues: LabelledLeague[];
 }) {
+  const rostered = entries.filter((e) => e.ownershipHeadline === "owned");
+  const listed = entries.filter((e) => e.ownershipHeadline !== "owned");
+  const empty =
+    entries.length === 0
+      ? `No ${position} waiver ranks to show for week ${week}.`
+      : `Every ${position} waiver rank shown is rostered in every league.`;
   return (
-    <section aria-label={position} className="mt-5">
+    <section
+      id={sectionId(position)}
+      aria-label={position}
+      className="mt-5 scroll-mt-16"
+    >
       <h2 className="text-sm font-semibold">{position}</h2>
-      {entries.length === 0 ? (
-        <p className="mt-2 text-sm text-muted-foreground">
-          No {position} waiver ranks to show for week {week}.
+      {entries.length > 0 && totalRanked > entries.length && (
+        <p className="text-xs text-muted-foreground">
+          Top {entries.length} of {totalRanked}
         </p>
-      ) : (
-        <ol className="mt-2 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-          {entries.map((e) => (
-            <Row
-              key={e.player?.playerId ?? e.playerPageUrl}
-              entry={e}
-              leagues={leagues}
-            />
-          ))}
-        </ol>
       )}
+      {listed.length === 0 ? (
+        <p className="mt-2 text-sm text-muted-foreground">{empty}</p>
+      ) : (
+        <Rows entries={listed} leagues={leagues} />
+      )}
+      <RosteredToggle scope="every league" count={rostered.length}>
+        <Rows entries={rostered} leagues={leagues} dim />
+      </RosteredToggle>
     </section>
+  );
+}
+
+/** Stays at the top of the screen while the one long list scrolls under it. */
+function JumpBar({ positions }: { positions: string[] }) {
+  return (
+    <nav
+      aria-label="Position"
+      className="sticky top-0 z-10 -mx-4 mt-4 flex gap-1 border-b border-border bg-background/95 px-4 py-2 backdrop-blur pointer-coarse:py-3"
+    >
+      {positions.map((position) => (
+        <button
+          key={position}
+          type="button"
+          onClick={() =>
+            document
+              .getElementById(sectionId(position))
+              ?.scrollIntoView({ block: "start" })
+          }
+          className="min-w-11 rounded-full px-3 py-1 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+        >
+          {position}
+        </button>
+      ))}
+    </nav>
   );
 }
 
@@ -131,7 +219,7 @@ export function WaiverRanksSubtitle() {
   );
 }
 
-/** This week's Waiver ranking with each configured league's League availability. */
+/** This week's Waiver rankings, position by position, with each configured league's League availability. */
 export function WaiverRanksView() {
   const ranks = useWaiverRanks();
   const leagues = useLeaguesQuery();
@@ -155,12 +243,17 @@ export function WaiverRanksView() {
       </div>
     );
   const labelled = labelLeagues(leagues.data);
-  return ranks.data.positions.map((ranking) => (
-    <Ranking
-      key={ranking.position}
-      ranking={ranking}
-      week={ranks.data.week}
-      leagues={labelled}
-    />
-  ));
+  return (
+    <>
+      <JumpBar positions={ranks.data.positions.map((r) => r.position)} />
+      {ranks.data.positions.map((ranking) => (
+        <Ranking
+          key={ranking.position}
+          ranking={ranking}
+          week={ranks.data.week}
+          leagues={labelled}
+        />
+      ))}
+    </>
+  );
 }

@@ -99,6 +99,9 @@ cd FantasyFootball.Api
 dotnet user-secrets set "FantasyPros:ApiKey" "<your key>"
 ```
 
+A refresh is one call per position (QB, RB, WR, TE, DST), a second apart, at most once every 6
+hours, so the first load after that takes a few seconds.
+
 Without a key the view cannot load; the rest of the app works normally. See
 [`docs/adr/0006`](docs/adr/0006-fantasypros-waiver-rankings-joined-by-sportradar-id.md).
 

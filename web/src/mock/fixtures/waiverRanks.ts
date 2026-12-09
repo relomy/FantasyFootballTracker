@@ -1,16 +1,25 @@
-// GET /api/waiver-ranks. Invented ranks covering every League availability; RB4 is rostered in
-// every league. Verdicts derive from the same rosters as the other fixtures.
+// GET /api/waiver-ranks. Invented ranks covering every League availability; RB3 is unmatched, RB4
+// is rostered in every league, the RB list is cut short and DST has nothing to show. Verdicts
+// derive from the same rosters as the other fixtures.
 import type { WaiverRankEntry, WaiverRanks } from "@/types/dtos";
 import { ownershipFor, summaryFor } from "./ownership";
 import { MOCK_NFL_WEEK, MOCK_NOW, fixturePlayer } from "./players";
 
+// GLOSSARY "Ownership headline": never Owned while a league is Unknown, which summaryFor misses.
+function headlineOf(playerId: string) {
+  const { headline, unavailableLeagues } = summaryFor(playerId);
+  return headline === "owned" && unavailableLeagues > 0
+    ? "ownedInSome"
+    : headline;
+}
+
 const entry = (
   playerId: string,
-  rank: number,
+  waiverRank: string,
   expertNote?: string,
 ): WaiverRankEntry => ({
   player: fixturePlayer(playerId),
-  waiverRank: `RB${rank}`,
+  waiverRank,
   expertNote,
   playerPageUrl: `https://www.fantasypros.com/nfl/players/mock-${playerId}.php`,
   leagues: (ownershipFor(playerId)?.ownerships ?? []).map((o) => ({
@@ -19,7 +28,7 @@ const entry = (
     leagueName: o.leagueName ?? o.leagueId,
     leagueAvailability: o.leagueAvailability,
   })),
-  ownershipHeadline: summaryFor(playerId).headline,
+  ownershipHeadline: headlineOf(playerId),
 });
 
 const unmatched = (fullName: string, rank: number): WaiverRankEntry => ({
@@ -35,19 +44,30 @@ const unmatched = (fullName: string, rank: number): WaiverRankEntry => ({
   ownershipHeadline: "unknown",
 });
 
+const ranking = (
+  position: string,
+  entries: WaiverRankEntry[],
+  totalRanked = entries.length,
+) => ({ position, totalRanked, entries });
+
 export const waiverRanks: WaiverRanks = {
   state: "ready",
   week: MOCK_NFL_WEEK,
   lastUpdatedUtc: MOCK_NOW,
   positions: [
-    {
-      position: "RB",
-      entries: [
-        entry("m-203", 1, "Invented note: a mock back with a bigger role."),
-        entry("m-202", 2),
+    ranking("QB", [entry("m-103", "QB1")]),
+    ranking(
+      "RB",
+      [
+        entry("m-203", "RB1", "Invented note: a mock back with a bigger role."),
+        entry("m-202", "RB2"),
         unmatched("Remy Offbook", 3),
-        entry("m-201", 4),
+        entry("m-201", "RB4"),
       ],
-    },
+      12,
+    ),
+    ranking("WR", [entry("m-306", "WR1"), entry("m-305", "WR2")]),
+    ranking("TE", [entry("m-402", "TE1")]),
+    ranking("DST", []),
   ],
 };

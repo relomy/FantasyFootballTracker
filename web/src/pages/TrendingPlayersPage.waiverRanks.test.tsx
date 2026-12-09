@@ -61,7 +61,7 @@ const ranks = (entries: WaiverRankEntry[]): WaiverRanks => ({
   state: "ready",
   week: 13,
   lastUpdatedUtc: "2026-12-05T20:00:00Z",
-  positions: [{ position: "RB", entries }],
+  positions: [{ position: "RB", totalRanked: entries.length, entries }],
 });
 
 const WEEK = ranks([
@@ -110,6 +110,24 @@ beforeEach(() => {
   getWaiverRanks.mockReset().mockResolvedValue(WEEK);
   getLeagues.mockReset().mockResolvedValue(LEAGUES);
 });
+
+const allPositions = (): WaiverRanks => ({
+  ...WEEK,
+  positions: ["QB", "RB", "WR", "TE", "DST"].map((position) => ({
+    position,
+    totalRanked: 1,
+    entries: [entry(1, `${position} Invented`, [])],
+  })),
+});
+
+const ranked = (
+  rank: number,
+  fullName: string,
+  extra: Partial<Pick<WaiverRankEntry, "expertNote" | "ownershipHeadline">>,
+) => ({ ...entry(rank, fullName, []), ...extra });
+
+const region = (position: string) =>
+  screen.findByRole("region", { name: position });
 
 describe("Market Waiver ranks view", () => {
   it("names the week in the subtitle and drops the trending controls", async () => {
@@ -231,6 +249,162 @@ describe("Market Waiver ranks view", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Could not load waiver ranks. Please try again.",
+    );
+  });
+
+  it("groups all positions in one list, in order, with a jump bar", async () => {
+    const scrolled: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    getWaiverRanks.mockResolvedValue(allPositions());
+    await openWaiverRanks();
+
+    const bar = await screen.findByRole("navigation", { name: "Position" });
+    expect(
+      within(bar)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["QB", "RB", "WR", "TE", "DST"]);
+    expect(
+      screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
+    ).toEqual(["QB", "RB", "WR", "TE", "DST"]);
+
+    await userEvent.click(within(bar).getByRole("button", { name: "TE" }));
+    expect(scrolled).toEqual([await region("TE")]);
+  });
+
+  it("expands an Expert note in place, with no control when there is none", async () => {
+    getWaiverRanks.mockResolvedValue(
+      ranks([
+        ranked(1, "Ada Invented", { expertNote: "An invented reason." }),
+        ranked(2, "Bo Madeup", {}),
+      ]),
+    );
+    await openWaiverRanks();
+
+    const [ada, bo] = await rows();
+    expect(screen.getAllByRole("button", { name: "Expert note" })).toHaveLength(
+      1,
+    );
+    expect(bo).not.toHaveTextContent("Expert note");
+    const toggle = within(ada ?? document.body).getByRole("button", {
+      name: "Expert note",
+    });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("An invented reason.")).not.toBeInTheDocument();
+
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(ada).toHaveTextContent("An invented reason.");
+  });
+
+  it("collapses each position's rostered-everywhere players, keeping Waiver ranks", async () => {
+    const owned = { ownershipHeadline: "owned" } as const;
+    getWaiverRanks.mockResolvedValue({
+      ...WEEK,
+      positions: [
+        {
+          position: "QB",
+          totalRanked: 2,
+          entries: [
+            ranked(1, "Cy Fabricated", {}),
+            ranked(2, "Di Fabricated", owned),
+          ],
+        },
+        {
+          position: "RB",
+          totalRanked: 3,
+          entries: [
+            ranked(1, "Ada Invented", owned),
+            // Owned in every league that answered, one Unknown: stays listed.
+            ranked(2, "Bo Madeup", { ownershipHeadline: "ownedInSome" }),
+            ranked(3, "Em Invented", owned),
+          ],
+        },
+        { position: "WR", totalRanked: 1, entries: [ranked(1, "Fi", {})] },
+      ],
+    });
+    await openWaiverRanks();
+
+    const rb = within(await region("RB"));
+    const toggle = rb.getByRole("button", {
+      name: "Rostered in every league (2)",
+    });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(rb.queryByText("Ada Invented")).not.toBeInTheDocument();
+    expect((await rows()).map((r) => r.textContent)).toEqual([
+      expect.stringContaining("RB2Bo Madeup"),
+    ]);
+    expect(
+      within(await region("QB")).getByRole("button", {
+        name: "Rostered in every league (1)",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(await region("WR")).queryByRole("button", {
+        name: /Rostered in every league/,
+      }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(toggle);
+    expect((await rows()).map((r) => r.textContent)).toEqual([
+      expect.stringContaining("RB2Bo Madeup"),
+      expect.stringContaining("RB1Ada Invented"),
+      expect.stringContaining("RB3Em Invented"),
+    ]);
+
+    // Not remembered between visits.
+    await userEvent.click(screen.getByRole("button", { name: "Rising" }));
+    await userEvent.click(screen.getByRole("button", { name: "Waiver ranks" }));
+    expect(
+      within(await region("RB")).queryByText("Ada Invented"),
+    ).not.toBeInTheDocument();
+    expect(
+      within(await region("RB")).getByRole("button", {
+        name: "Rostered in every league (2)",
+      }),
+    ).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("says so when every ranked player at a position is rostered everywhere", async () => {
+    getWaiverRanks.mockResolvedValue(
+      ranks([ranked(1, "Ada Invented", { ownershipHeadline: "owned" })]),
+    );
+    await openWaiverRanks();
+
+    expect(
+      await screen.findByText(
+        "Every RB waiver rank shown is rostered in every league.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("states the cut when FantasyPros ranked more players than are listed", async () => {
+    getWaiverRanks.mockResolvedValue({
+      ...WEEK,
+      positions: [
+        {
+          position: "RB",
+          totalRanked: 42,
+          // Players rostered in every league are still listed, so they count.
+          entries: [
+            ranked(1, "Ada Invented", { ownershipHeadline: "owned" }),
+            ranked(2, "Bo Madeup", {}),
+          ],
+        },
+        { position: "WR", totalRanked: 1, entries: [ranked(1, "Fi", {})] },
+        { position: "DST", totalRanked: 32, entries: [] },
+      ],
+    });
+    await openWaiverRanks();
+
+    expect(await region("RB")).toHaveTextContent("Top 2 of 42");
+    expect(await region("WR")).not.toHaveTextContent(/Top \d/);
+    // Nothing listed is not a "Top 0".
+    expect(await region("DST")).not.toHaveTextContent(/Top \d/);
+    expect(await region("DST")).toHaveTextContent(
+      "No DST waiver ranks to show for week 13.",
     );
   });
 });

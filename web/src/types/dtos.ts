@@ -219,7 +219,11 @@ export type WaiverRanks = {
   positions: WaiverRanking[];
 };
 
-export type WaiverRanking = { position: string; entries: WaiverRankEntry[] };
+export type WaiverRanking = {
+  position: string;
+  totalRanked: number; // how many the publisher ranked; `entries` can be fewer
+  entries: WaiverRankEntry[];
+};
 
 // The canonical player, or what the publisher called an Unmatched player (GLOSSARY.md).
 export type WaiverRankEntry = (
