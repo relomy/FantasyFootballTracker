@@ -20,7 +20,7 @@ the state:
 
 - `ready`: any other set of position states, including a mix of `notPublished` and `unavailable`.
   `isStale` says some position serves a stale copy; `lastUpdatedUtc` is the oldest fetch time of the positions
-  that are not `unavailable`.
+  that have ranks, and is left out when none has.
 - `notConfigured`: no API key. FantasyPros is not called.
 - `offseason`: Sleeper has no current regular-season week. FantasyPros is not called.
 - `notPublished`: every position is `notPublished`.
@@ -53,3 +53,5 @@ A failed ranking read counts as that window's attempt: it is not retried for 6 h
 - A missing API key disables the view, not the app.
 - The rankings keep their own cache, not the shared TTL cache: that one drops an expired value, so
   it cannot serve a stale copy, and lets concurrent misses each load, spending quota.
+- The record of attempts is in memory, so each restart or deploy can cost up to 5 calls, within the
+  quota.

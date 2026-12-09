@@ -14,12 +14,13 @@ public sealed record WaiverRanksDto
     private WaiverRanksDto(WaiverRanksState state) => State = state;
 
     /// <summary>
-    /// This week's rankings, each position in its own <see cref="WaiverRankingState"/>, last fetched at <paramref name="lastUpdatedUtc"/>.
-    /// <paramref name="isStale"/> when a later refresh failed.
+    /// This week's rankings, each position in its own <see cref="WaiverRankingState"/>.
+    /// <paramref name="lastUpdatedUtc"/> is the oldest fetch of the positions that have ranks, null
+    /// when none has. <paramref name="isStale"/> when a later refresh failed.
     /// </summary>
     public static WaiverRanksDto Ready(
         int week,
-        DateTimeOffset lastUpdatedUtc,
+        DateTimeOffset? lastUpdatedUtc,
         bool isStale,
         IReadOnlyList<WaiverRankingDto> positions
     ) =>

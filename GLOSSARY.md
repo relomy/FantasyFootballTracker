@@ -183,6 +183,9 @@ ownership information from the tracker's configured leagues, which may include o
 
 ## Waiver rankings
 
+**Waiver ranks** — the Market view of the current NFL week's recommended pickups, and the answer
+behind it: one **Waiver ranking** per position.
+
 **Waiver ranking** — a publisher's consensus list of recommended pickups for one NFL week and one
 position, in the publisher's order. An expert opinion about who to claim, distinct from a
 **Trending player**, which is market activity.

@@ -178,7 +178,9 @@ test.describe("Market", () => {
     await page.goto("/trending");
     await page.getByRole("button", { name: "Waiver ranks" }).click();
 
-    await expect(page.getByText(/^The latest refresh failed/)).toBeVisible();
+    await expect(
+      page.getByText(/^The latest refresh failed for RB\./),
+    ).toBeVisible();
     await expect(
       page.getByText("Stale: the latest RB refresh failed."),
     ).toBeVisible();

@@ -28,6 +28,9 @@ public sealed class FantasyProsStub : HttpMessageHandler
     /// <summary>When set, every read ends as an <see cref="HttpClient"/> timeout does.</summary>
     public bool TimesOut { get; set; }
 
+    /// <summary>Told each request's position before it is answered.</summary>
+    public Action<string>? Requested { get; set; }
+
     public IReadOnlyList<(Uri Url, string? ApiKey)> Requests
     {
         get
@@ -67,6 +70,7 @@ public sealed class FantasyProsStub : HttpMessageHandler
             _requests.Add((request.RequestUri!, key));
             _receivedAt.Add(Stopwatch.GetTimestamp());
         }
+        Requested?.Invoke(PositionOf(request.RequestUri!));
         await Answer.WaitAsync(cancellationToken);
         if (TimesOut)
             throw new TaskCanceledException("Invented timeout.");

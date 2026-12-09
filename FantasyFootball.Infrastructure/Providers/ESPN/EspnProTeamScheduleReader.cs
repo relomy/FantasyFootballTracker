@@ -1,5 +1,6 @@
 using System.Text.Json;
 using FantasyFootball.Infrastructure.Caching;
+using FantasyFootball.Infrastructure.Players;
 
 namespace FantasyFootball.Infrastructure.Providers.Espn;
 
@@ -64,7 +65,7 @@ internal sealed record EspnKickoff(DateTimeOffset At, bool TimeToBeDecided);
 /// <summary>
 /// Each NFL team's kickoff by week and its bye week, found by team code. ESPN and Sleeper spell some teams
 /// differently (ESPN writes Washington "Wsh", Sleeper "WAS"), so both sides are compared by
-/// <see cref="EspnCrosswalkDrift.NormalizeTeam"/>.
+/// <see cref="NflCodes.NormalizeTeam"/>.
 /// </summary>
 internal sealed class EspnProTeamSchedule
 {
@@ -81,21 +82,21 @@ internal sealed class EspnProTeamSchedule
 
     /// <summary>
     /// Each team's bye week by team code, compared ignoring case. A team is listed under ESPN's
-    /// spelling and under <see cref="EspnCrosswalkDrift.NormalizeTeam"/>'s (Washington as both "WSH"
+    /// spelling and under <see cref="NflCodes.NormalizeTeam"/>'s (Washington as both "WSH"
     /// and "WAS"); a team ESPN gives no bye week is absent.
     /// </summary>
     public IReadOnlyDictionary<string, int> ByeWeeks { get; }
 
     /// <summary>The team's kickoff in <paramref name="week"/>; null for a bye or a team ESPN does not list.</summary>
     public EspnKickoff? KickoffOf(string team, int week) =>
-        _kickoffs.GetValueOrDefault((EspnCrosswalkDrift.NormalizeTeam(team), week));
+        _kickoffs.GetValueOrDefault((NflCodes.NormalizeTeam(team), week));
 
     internal static EspnProTeamSchedule From(IEnumerable<EspnProTeamDto> proTeams)
     {
         var teams = proTeams.ToList();
         var abbrevById = teams
             .Where(t => t.Abbrev is not null)
-            .ToDictionary(t => t.Id, t => EspnCrosswalkDrift.NormalizeTeam(t.Abbrev));
+            .ToDictionary(t => t.Id, t => NflCodes.NormalizeTeam(t.Abbrev));
         var kickoffs = new Dictionary<(string, int), EspnKickoff>();
         foreach (var team in teams)
         {
@@ -123,7 +124,7 @@ internal sealed class EspnProTeamSchedule
             if (team.Abbrev is not { } abbrev || team.ByeWeek <= 0)
                 continue;
             byes[abbrev] = team.ByeWeek;
-            byes[EspnCrosswalkDrift.NormalizeTeam(abbrev)] = team.ByeWeek;
+            byes[NflCodes.NormalizeTeam(abbrev)] = team.ByeWeek;
         }
         return byes;
     }

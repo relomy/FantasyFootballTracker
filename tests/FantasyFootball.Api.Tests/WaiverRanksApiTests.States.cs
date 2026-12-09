@@ -249,7 +249,25 @@ public sealed partial class WaiverRanksApiTests
         Assert.Equal("ready", State(body));
         Assert.Equal("unavailable", RankingState(body, "RB"));
         Assert.Equal("notPublished", RankingState(body, "DST"));
-        Assert.Equal(Saturday, body.GetProperty("lastUpdatedUtc").GetDateTimeOffset());
+        // No position has ranks, so there is no time to give.
+        Assert.False(body.TryGetProperty("lastUpdatedUtc", out _));
+    }
+
+    [Fact]
+    public async Task The_last_update_is_the_oldest_ranks_not_an_older_unpublished_read()
+    {
+        await using var host = new Host();
+        // QB, which ranks nobody, is read first; every other position a minute later.
+        host.Stubs.FantasyPros.Requested = position =>
+            host.Clock.Now = position == "QB" ? Saturday : Saturday.AddMinutes(1);
+
+        var body = await host.ReadAsync();
+
+        Assert.Equal("notPublished", RankingState(body, "QB"));
+        Assert.Equal(
+            Saturday.AddMinutes(1),
+            body.GetProperty("lastUpdatedUtc").GetDateTimeOffset()
+        );
     }
 
     [Fact]

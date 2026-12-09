@@ -155,7 +155,7 @@ internal sealed record FantasyProsRead(FantasyProsRanking? Ranking, bool IsStale
 
 internal sealed record FantasyProsRanking(
     DateTimeOffset FetchedAtUtc,
-    int Count,
+    int TotalRanked,
     IReadOnlyList<FantasyProsPlayer> Players
 );
 

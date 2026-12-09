@@ -110,15 +110,21 @@ describe("Market Waiver ranks states", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("marks stale ranks with the time they were last updated", async () => {
-    await openWaiverRanks(ready(true));
+  it("names the stale positions with the oldest update time shown", async () => {
+    await openWaiverRanks(
+      ready(true, [
+        ranking("RB", true),
+        ranking("WR", false),
+        ranking("TE", true),
+      ]),
+    );
 
     expect(
       await screen.findByText(
-        /^The latest refresh failed\. Showing waiver ranks last updated .*Dec 5/,
+        /^The latest refresh failed for RB, TE\. The oldest waiver ranks shown were last updated .*Dec 5/,
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "RB" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "WR" })).toBeInTheDocument();
   });
 
   it("gives each position its own message, keeping the others' ranks", async () => {

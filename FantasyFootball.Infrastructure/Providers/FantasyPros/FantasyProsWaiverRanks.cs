@@ -51,13 +51,14 @@ public sealed class FantasyProsWaiverRanks(
     {
         if (reads.All(r => r.State == WaiverRankingState.NotPublished))
             return WaiverRanksDto.NotPublished(week);
-        FantasyProsRead[] served = [.. reads.Where(r => r.State != WaiverRankingState.Unavailable)];
-        if (served.Length == 0)
+        if (reads.All(r => r.State == WaiverRankingState.Unavailable))
             return WaiverRanksDto.Unavailable();
+        // The update time and staleness speak only for the positions that have ranks.
+        FantasyProsRead[] withRanks = [.. reads.Where(r => r.State == WaiverRankingState.Ready)];
         return WaiverRanksDto.Ready(
             week,
-            served.Select(r => r.Ranking).OfType<FantasyProsRanking>().Min(r => r.FetchedAtUtc),
-            served.Any(r => r.IsStale),
+            withRanks.Min(r => r.Ranking?.FetchedAtUtc),
+            withRanks.Any(r => r.IsStale),
             await RankingsAsync(reads, ct).ConfigureAwait(false)
         );
     }
@@ -108,16 +109,16 @@ public sealed class FantasyProsWaiverRanks(
         [
             .. Positions.Select(
                 (position, i) =>
-                    RankingOf(
+                    ToRankingDto(
                         position,
                         reads[i],
-                        [.. matches[i].Select(m => RankEntry(m, rosters, summaries))]
+                        [.. matches[i].Select(m => ToEntryDto(m, rosters, summaries))]
                     )
             ),
         ];
     }
 
-    private static WaiverRankingDto RankingOf(
+    private static WaiverRankingDto ToRankingDto(
         string position,
         FantasyProsRead read,
         IReadOnlyList<WaiverRankEntryDto> entries
@@ -127,15 +128,15 @@ public sealed class FantasyProsWaiverRanks(
             WaiverRankingState.Ready when read.Ranking is { } ranking => WaiverRankingDto.Ready(
                 position,
                 read.IsStale,
-                ranking.Count,
+                ranking.TotalRanked,
                 entries
             ),
             WaiverRankingState.NotPublished => WaiverRankingDto.NotPublished(position),
             _ => WaiverRankingDto.Unavailable(position),
         };
 
-    private static WaiverRankEntryDto RankEntry(
-        (FantasyProsPlayer Ranked, PlayerDetail? Player) match,
+    private static WaiverRankEntryDto ToEntryDto(
+        MatchedRank match,
         LeagueRosterSnapshot rosters,
         IReadOnlyDictionary<string, OwnershipSummary> summaries
     )

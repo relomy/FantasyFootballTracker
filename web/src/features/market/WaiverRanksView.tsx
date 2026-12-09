@@ -31,10 +31,10 @@ function LeagueChip({
   entry: WaiverRankEntry;
   labelled: LabelledLeague;
 }) {
-  const sent = entry.leagues.find(
+  const entryLeague = entry.leagues.find(
     (l) => l.provider === league.provider && l.leagueId === league.leagueId,
   );
-  const state = verdictState(league, sent?.leagueAvailability);
+  const state = verdictState(league, entryLeague?.leagueAvailability);
   return (
     <li
       title={`${league.name}: ${textOf(state).row}`}
@@ -186,6 +186,27 @@ function RankedPlayers({
   );
 }
 
+type NoRanks = {
+  state: Exclude<WaiverRanks["state"], "ready">;
+  week?: number;
+  position?: string;
+};
+
+// Why there are no ranks: at one position, or in the whole view when none is named.
+const NO_RANKS_MESSAGES: Record<NoRanks["state"], (about: NoRanks) => string> =
+  {
+    notConfigured: () =>
+      "Waiver ranks are not configured. Set FantasyPros:ApiKey to turn them on.",
+    notPublished: ({ week, position }) =>
+      `Week ${week} ${position ? `${position} ` : ""}rankings aren't out yet`,
+    offseason: () => "No waiver ranks until the season starts",
+    unavailable: ({ position }) =>
+      `${position ? `${position} waiver` : "Waiver"} ranks unavailable right now`,
+  };
+
+const noRanksMessage = (about: NoRanks) =>
+  NO_RANKS_MESSAGES[about.state](about);
+
 function Ranking({
   ranking,
   week,
@@ -207,9 +228,7 @@ function Ranking({
         <RankedPlayers ranking={ranking} leagues={leagues} />
       ) : (
         <p className="mt-2 text-sm text-muted-foreground">
-          {ranking.state === "notPublished"
-            ? `Week ${week} ${position} rankings aren't out yet`
-            : `${position} waiver ranks unavailable right now`}
+          {noRanksMessage({ ...ranking, week })}
         </p>
       )}
     </section>
@@ -253,19 +272,6 @@ export function WaiverRanksSubtitle() {
   );
 }
 
-function noRanksMessage(ranks: Exclude<WaiverRanks, ReadyWaiverRanks>) {
-  switch (ranks.state) {
-    case "notConfigured":
-      return "Waiver ranks are not configured. Set FantasyPros:ApiKey to turn them on.";
-    case "notPublished":
-      return `Week ${ranks.week} rankings aren't out yet`;
-    case "offseason":
-      return "No waiver ranks until the season starts";
-    case "unavailable":
-      return "Waiver ranks unavailable right now";
-  }
-}
-
 const lastUpdated = (utc: string) =>
   new Date(utc).toLocaleString("en-US", {
     weekday: "short",
@@ -285,11 +291,14 @@ function ReadyView({ ranks }: { ranks: ReadyWaiverRanks }) {
   if (leagues.isError) return <LoadError />;
   if (leagues.isPending) return <Loading />;
   const labelled = labelLeagues(leagues.data);
+  const stale = ranks.positions
+    .filter((r) => r.state === "ready" && r.isStale)
+    .map((r) => r.position);
   return (
     <>
-      {ranks.isStale && (
+      {ranks.isStale && ranks.lastUpdatedUtc && (
         <Notice
-          message={`The latest refresh failed. Showing waiver ranks last updated ${lastUpdated(ranks.lastUpdatedUtc)}.`}
+          message={`The latest refresh failed for ${stale.join(", ")}. The oldest waiver ranks shown were last updated ${lastUpdated(ranks.lastUpdatedUtc)}.`}
           warn
         />
       )}

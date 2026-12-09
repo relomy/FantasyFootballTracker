@@ -221,7 +221,7 @@ export type WaiverRanks =
 export type ReadyWaiverRanks = {
   state: "ready";
   week: number;
-  lastUpdatedUtc: string;
+  lastUpdatedUtc?: string; // oldest fetch of the ranks shown; absent with none
   isStale: boolean; // a later refresh failed
   positions: WaiverRanking[];
 };
