@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -63,26 +64,24 @@ public sealed partial class WaiverRanksApiTests
         }
     }
 
-    private static JsonElement[] Entries(JsonElement body, string position) =>
-        [
-            .. body.GetProperty("positions")
-                .EnumerateArray()
-                .Single(p => p.GetProperty("position").GetString() == position)
-                .GetProperty("entries")
-                .EnumerateArray(),
-        ];
-
     private static JsonElement[] Rbs(JsonElement body) => Entries(body, "RB");
 
-    // The positions asked of FantasyPros, one per call; sorted, as the calls run together.
-    private static string[] Fetched(Host host) =>
-        [
-            .. host
-                .Stubs.FantasyPros.Requests.Select(r =>
-                    r.Url.Query.Split("position=")[1].Split('&')[0]
-                )
-                .Order(),
-        ];
+    private static JsonElement Ranking(JsonElement body, string position) =>
+        body.GetProperty("positions")
+            .EnumerateArray()
+            .Single(r => r.GetProperty("position").GetString() == position);
+
+    private static JsonElement[] Entries(JsonElement body, string position) =>
+        [.. Ranking(body, position).GetProperty("entries").EnumerateArray()];
+
+    // One FantasyPros call per position: no kickers, no overall list.
+    private static readonly string[] OneRefresh = ["QB", "RB", "WR", "TE", "DST"];
+
+    private static void AssertCalls(Host host, int refreshes) =>
+        Assert.Equal(
+            Enumerable.Repeat(OneRefresh, refreshes).SelectMany(p => p).Order(),
+            host.Stubs.FantasyPros.RequestedPositions.Order()
+        );
 
     private static string[] Strings(IEnumerable<JsonElement> entries, string property) =>
         [.. entries.Select(e => e.GetProperty(property).GetString()!)];
@@ -112,13 +111,57 @@ public sealed partial class WaiverRanksApiTests
         Assert.Equal("Player Four", player.GetProperty("fullName").GetString());
         Assert.Equal("SF", player.GetProperty("nflTeam").GetString());
 
-        Assert.Equal(["DST", "RB"], Fetched(host));
-        var request = host.Stubs.FantasyPros.Requests.Single(r => r.Url.Query.Contains("RB"));
         Assert.Equal(
-            "https://api.fantasypros.com/public/v2/json/nfl/2026/consensus-rankings?type=WW&week=13&position=RB&scoring=PPR",
-            request.Url.AbsoluteUri
+            OneRefresh
+                .Select(position =>
+                    $"https://api.fantasypros.com/public/v2/json/nfl/2026/consensus-rankings?type=WW&week=13&position={position}&scoring=PPR"
+                )
+                .Order(),
+            host.Stubs.FantasyPros.Requests.Select(r => r.Url.AbsoluteUri).Order()
         );
         Assert.All(host.Stubs.FantasyPros.Requests, r => Assert.Equal("test-key", r.ApiKey));
+    }
+
+    [Fact]
+    public async Task All_five_positions_come_back_in_order_each_from_its_own_ranking()
+    {
+        await using var host = new Host();
+        // p1 is also in the RB ranking: one player in two rankings is one roster question.
+        host.Stubs.FantasyPros.Others["QB"] = FantasyProsStub.List(
+            "QB",
+            FantasyProsStub.Player(
+                1,
+                "Player One",
+                "00000000-0000-4000-8000-00000000000a",
+                position: "QB"
+            )
+        );
+
+        var body = await host.ReadAsync();
+
+        Assert.Equal(
+            OneRefresh,
+            Strings(body.GetProperty("positions").EnumerateArray(), "position")
+        );
+        Assert.Equal(["QB1"], Strings(Entries(body, "QB"), "waiverRank"));
+        Assert.Equal(["RB1", "RB2", "RB3"], Strings(Rbs(body), "waiverRank"));
+        Assert.Equal(["DST1", "DST2", "DST3"], Strings(Entries(body, "DST"), "waiverRank"));
+        Assert.Empty(Entries(body, "WR"));
+        AssertCalls(host, refreshes: 1);
+    }
+
+    [Fact]
+    public async Task Each_position_carries_how_many_players_FantasyPros_ranked()
+    {
+        await using var host = new Host();
+        host.Stubs.FantasyPros.Json = FantasyProsStub
+            .Ranking()
+            .Replace("\"count\": 3", "\"count\": 42");
+
+        var body = await host.ReadAsync();
+
+        Assert.Equal(42, Ranking(body, "RB").GetProperty("totalRanked").GetInt32());
+        Assert.Equal(0, Ranking(body, "QB").GetProperty("totalRanked").GetInt32());
     }
 
     [Fact]
@@ -142,6 +185,39 @@ public sealed partial class WaiverRanksApiTests
             entries[0].EnumerateObject().Select(p => p.Name)
         );
         Assert.False(entries[2].TryGetProperty("expertNote", out _));
+    }
+
+    [Fact]
+    public async Task An_expert_note_arrives_as_text_not_HTML_entities()
+    {
+        await using var host = new Host();
+        host.Stubs.FantasyPros.Json = FantasyProsStub
+            .Ranking()
+            .Replace("about Player Four.", "&mdash; Four&#39;s role &amp; snaps.");
+
+        var entries = Rbs(await host.ReadAsync());
+
+        Assert.Equal(
+            "Invented note — Four's role & snaps.",
+            entries[0].GetProperty("expertNote").GetString()
+        );
+    }
+
+    // FantasyPros' terms allow one call a second; a refused call would stick for 6 hours.
+    [Fact]
+    public async Task A_refresh_calls_FantasyPros_at_most_once_a_second()
+    {
+        await using var host = new Host();
+        host.Clock.RealWaits = true;
+
+        await host.ReadAsync();
+
+        var received = host.Stubs.FantasyPros.ReceivedAt;
+        Assert.Equal(5, received.Count);
+        Assert.All(
+            received.Zip(received.Skip(1), Stopwatch.GetElapsedTime),
+            gap => Assert.True(gap >= TimeSpan.FromSeconds(1), $"Only {gap} apart.")
+        );
     }
 
     [Fact]
@@ -192,12 +268,12 @@ public sealed partial class WaiverRanksApiTests
 
         host.Clock.Now = Saturday.AddHours(6).AddSeconds(-1);
         var cached = await host.ReadAsync();
-        Assert.Equal(["DST", "RB"], Fetched(host));
+        AssertCalls(host, refreshes: 1);
         Assert.Equal(Saturday, cached.GetProperty("lastUpdatedUtc").GetDateTimeOffset());
 
         host.Clock.Now = Saturday.AddHours(6);
         var refreshed = await host.ReadAsync();
-        Assert.Equal(["DST", "DST", "RB", "RB"], Fetched(host));
+        AssertCalls(host, refreshes: 2);
         Assert.Equal(host.Clock.Now, refreshed.GetProperty("lastUpdatedUtc").GetDateTimeOffset());
     }
 
@@ -213,7 +289,7 @@ public sealed partial class WaiverRanksApiTests
         answer.SetResult();
         await Task.WhenAll(reads);
 
-        Assert.Equal(["DST", "RB"], Fetched(host));
+        AssertCalls(host, refreshes: 1);
     }
 
     [Fact]
@@ -232,12 +308,13 @@ public sealed partial class WaiverRanksApiTests
         answer.SetResult();
         await host.ReadAsync();
 
-        Assert.Equal(["DST", "RB"], Fetched(host));
+        AssertCalls(host, refreshes: 1);
     }
 
     [Theory]
     [InlineData(HttpStatusCode.TooManyRequests, null, false)]
     [InlineData(null, "{}", false)]
+    [InlineData(null, """{ "players":[] }""", false)] // no count
     [InlineData(null, "null", false)]
     [InlineData(null, "not json", false)]
     [InlineData(null, null, true)]
@@ -258,14 +335,14 @@ public sealed partial class WaiverRanksApiTests
 
         Assert.Equal(HttpStatusCode.BadGateway, first.StatusCode);
         Assert.Equal(HttpStatusCode.BadGateway, second.StatusCode);
-        Assert.Equal(["DST", "RB"], Fetched(host));
+        AssertCalls(host, refreshes: 1);
 
         host.Stubs.FantasyPros.Status = null;
         host.Stubs.FantasyPros.TimesOut = false;
         host.Stubs.FantasyPros.Json = FantasyProsStub.Ranking();
         host.Clock.Now = Saturday.AddHours(6);
         await host.ReadAsync();
-        Assert.Equal(["DST", "DST", "RB", "RB"], Fetched(host));
+        AssertCalls(host, refreshes: 2);
     }
 
     [Fact]

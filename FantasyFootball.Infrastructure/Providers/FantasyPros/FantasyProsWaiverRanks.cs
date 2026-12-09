@@ -1,3 +1,4 @@
+using System.Net;
 using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Errors;
 using FantasyFootball.Application.Ownership;
@@ -9,10 +10,10 @@ using FantasyFootball.Infrastructure.Providers.Sleeper;
 namespace FantasyFootball.Infrastructure.Providers.FantasyPros;
 
 /// <summary>
-/// The Waiver ranks module: FantasyPros' ranking for Sleeper's current week, joined to canonical
-/// players (<see cref="FantasyProsPlayerMatcher"/>; an Unmatched player stays, Unknown in every
-/// league), with each configured league's League availability. Only the ranking is cached;
-/// matching and availability are done on every call.
+/// The Waiver ranks module: FantasyPros' ranking of each position for Sleeper's current week,
+/// joined to canonical players (<see cref="FantasyProsPlayerMatcher"/>; an Unmatched player stays,
+/// Unknown in every league), with each configured league's League availability. Only the rankings
+/// are cached; matching and availability are done on every call.
 /// </summary>
 public sealed class FantasyProsWaiverRanks(
     SleeperLeagueReader sleeper,
@@ -23,7 +24,7 @@ public sealed class FantasyProsWaiverRanks(
     TimeProvider clock
 ) : IWaiverRanks
 {
-    private static readonly string[] Positions = ["RB", "DST"];
+    private static readonly string[] Positions = ["QB", "RB", "WR", "TE", "DST"];
 
     public async Task<WaiverRanksDto> GetAsync(CancellationToken ct = default)
     {
@@ -39,9 +40,9 @@ public sealed class FantasyProsWaiverRanks(
         );
     }
 
-    // One roster capture covers every position's matched players.
+    /// <summary>One ranking per entry of <see cref="Positions"/>, from one roster snapshot.</summary>
     private async Task<IReadOnlyList<WaiverRankingDto>> RankingsAsync(
-        IReadOnlyList<FantasyProsRanking> fetched,
+        FantasyProsRanking[] fetched,
         CancellationToken ct
     )
     {
@@ -51,7 +52,11 @@ public sealed class FantasyProsWaiverRanks(
         var matches = fetched.Select(r => matcher.Match(r.Players)).ToArray();
         PlayerDetail[] matched =
         [
-            .. matches.SelectMany(m => m).Select(m => m.Player).OfType<PlayerDetail>(),
+            .. matches
+                .SelectMany(m => m)
+                .Select(m => m.Player)
+                .OfType<PlayerDetail>()
+                .DistinctBy(p => p.PlayerId),
         ];
         var rosters = await snapshots
             .CaptureAsync([.. matched.Select(p => new PlayerPosition(p.PlayerId, p.Position))], ct)
@@ -63,12 +68,12 @@ public sealed class FantasyProsWaiverRanks(
         );
         return
         [
-            .. Positions.Zip(
-                matches,
-                (position, ranked) =>
+            .. Positions.Select(
+                (position, i) =>
                     new WaiverRankingDto(
                         position,
-                        [.. ranked.Select(m => EntryOf(m, rosters, summaries))]
+                        fetched[i].Count,
+                        [.. matches[i].Select(m => EntryOf(m, rosters, summaries))]
                     )
             ),
         ];
@@ -81,18 +86,19 @@ public sealed class FantasyProsWaiverRanks(
     )
     {
         var (ranked, player) = match;
+        var note = WebUtility.HtmlDecode(ranked.Note); // the feed sends entities
         if (player is null)
             return WaiverRankEntryDto.UnmatchedPlayer(
                 new UnmatchedPlayerDto(ranked.Name, ranked.PositionId, ranked.TeamId),
                 ranked.PosRank,
-                ranked.Note,
+                note,
                 ranked.PlayerPageUrl,
                 rosters.Leagues.Select(l => (l.Provider, l.LeagueId, l.LeagueName))
             );
         return WaiverRankEntryDto.Matched(
             player,
             ranked.PosRank,
-            ranked.Note,
+            note,
             ranked.PlayerPageUrl,
             LeaguesOf(rosters, player.PlayerId),
             summaries[player.PlayerId].Headline

@@ -12,7 +12,8 @@ namespace FantasyFootball.Infrastructure.Providers.FantasyPros;
 /// <see cref="ClientName"/> HTTP client. The daily quota is small, so each (season, week,
 /// position) is attempted at most once per <see cref="RefreshAfter"/>: the attempt itself is
 /// kept, so concurrent callers share it, a failure is replayed rather than retried, and a caller
-/// who cancels does not abandon it.
+/// who cancels does not abandon it. Calls start <see cref="CallSpacing"/> apart, because
+/// FantasyPros allows one a second and a refused call would be replayed all the same.
 /// </summary>
 public sealed class FantasyProsRankings(
     IHttpClientFactory http,
@@ -24,6 +25,8 @@ public sealed class FantasyProsRankings(
 
     public static readonly TimeSpan RefreshAfter = TimeSpan.FromHours(6);
 
+    private static readonly TimeSpan CallSpacing = TimeSpan.FromSeconds(1.1);
+
     private static readonly JsonSerializerOptions Json = new()
     {
         RespectNullableAnnotations = true,
@@ -32,6 +35,7 @@ public sealed class FantasyProsRankings(
 
     private readonly TtlCache<Task<FantasyProsRanking>> _attempts = new(clock);
     private readonly Lock _gate = new();
+    private DateTimeOffset _nextCallAt; // guarded by _gate
 
     internal Task<FantasyProsRanking> GetAsync(
         SleeperSeasonWeek week,
@@ -47,19 +51,30 @@ public sealed class FantasyProsRankings(
         {
             if (!_attempts.TryGet(key, out var attempt))
             {
-                attempt = FetchAsync(week, position, apiKey);
+                attempt = FetchAsync(week, position, apiKey, TakeCallSlot());
                 _attempts.Set(key, attempt, RefreshAfter);
             }
             return attempt.WaitAsync(ct);
         }
     }
 
+    /// <summary>How long the next call must wait for its turn. Call only under the gate.</summary>
+    private TimeSpan TakeCallSlot()
+    {
+        var now = clock.GetUtcNow();
+        var at = _nextCallAt > now ? _nextCallAt : now;
+        _nextCallAt = at + CallSpacing;
+        return at - now;
+    }
+
     private async Task<FantasyProsRanking> FetchAsync(
         SleeperSeasonWeek week,
         string position,
-        string apiKey
+        string apiKey,
+        TimeSpan wait
     )
     {
+        await Task.Delay(wait, clock).ConfigureAwait(false);
         try
         {
             return await ReadTimeout
@@ -99,16 +114,19 @@ public sealed class FantasyProsRankings(
                 .DeserializeAsync<FantasyProsPayload>(stream, Json)
                 .ConfigureAwait(false)
             ?? throw new JsonException("The FantasyPros payload is empty.");
-        return new FantasyProsRanking(clock.GetUtcNow(), payload.Players);
+        return new FantasyProsRanking(clock.GetUtcNow(), payload.Count, payload.Players);
     }
 }
 
 internal sealed record FantasyProsRanking(
     DateTimeOffset FetchedAtUtc,
+    int Count,
     IReadOnlyList<FantasyProsPlayer> Players
 );
 
+/// <summary><c>count</c> is the whole ranking's size; the free tier sends only its first 10.</summary>
 internal sealed record FantasyProsPayload(
+    [property: JsonPropertyName("count")] int Count,
     [property: JsonPropertyName("players")] IReadOnlyList<FantasyProsPlayer> Players
 );
 

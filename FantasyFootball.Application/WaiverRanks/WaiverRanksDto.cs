@@ -42,8 +42,15 @@ public enum WaiverRanksState
     Ready,
 }
 
-/// <summary>One position's Waiver ranking, in the publisher's order.</summary>
-public sealed record WaiverRankingDto(string Position, IReadOnlyList<WaiverRankEntryDto> Entries);
+/// <summary>
+/// One position's Waiver ranking, in the publisher's order. <paramref name="TotalRanked"/> is how
+/// many players the publisher ranked, which can be more than the <paramref name="Entries"/> sent.
+/// </summary>
+public sealed record WaiverRankingDto(
+    string Position,
+    int TotalRanked,
+    IReadOnlyList<WaiverRankEntryDto> Entries
+);
 
 /// <summary>
 /// A ranked player: the publisher's <see cref="WaiverRank"/> (e.g. "RB3") and Expert note, and the

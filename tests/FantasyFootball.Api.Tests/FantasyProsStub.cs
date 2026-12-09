@@ -1,12 +1,14 @@
+using System.Diagnostics;
 using System.Net;
 using System.Text;
 
 namespace FantasyFootball.Api.Tests;
 
 /// <summary>
-/// The "fantasypros" HTTP client of the API test host. It answers the DST consensus-rankings read
-/// with <see cref="DstJson"/> and any other with <see cref="Json"/>, invented players and notes in
-/// the real response shape, and records each request, so tests can hold the call budget.
+/// The "fantasypros" HTTP client of the API test host. It answers the RB ranking with
+/// <see cref="Json"/> and every other position from <see cref="Others"/> (DST by default),
+/// invented players and notes in the real response shape, and records each request, so tests can
+/// hold the call budget.
 /// </summary>
 public sealed class FantasyProsStub : HttpMessageHandler
 {
@@ -14,7 +16,8 @@ public sealed class FantasyProsStub : HttpMessageHandler
 
     public string Json { get; set; } = Ranking();
 
-    public string DstJson { get; set; } = DstRanking();
+    /// <summary>The answers for the other positions; one with none here ranks nobody.</summary>
+    public Dictionary<string, string> Others { get; } = new() { ["DST"] = DstRanking() };
 
     /// <summary>When set, every read answers this status, as an outage or a spent quota does.</summary>
     public HttpStatusCode? Status { get; set; }
@@ -34,6 +37,23 @@ public sealed class FantasyProsStub : HttpMessageHandler
         }
     }
 
+    /// <summary>The position each request asked for, in the order they arrived.</summary>
+    public IReadOnlyList<string> RequestedPositions => [.. Requests.Select(r => PositionOf(r.Url))];
+
+    private static string PositionOf(Uri url) => url.Query.Split("&position=")[1].Split('&')[0];
+
+    private readonly List<long> _receivedAt = [];
+
+    /// <summary><see cref="Stopwatch"/> timestamps of the requests, in real time.</summary>
+    public IReadOnlyList<long> ReceivedAt
+    {
+        get
+        {
+            lock (_requests)
+                return [.. _receivedAt];
+        }
+    }
+
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request,
         CancellationToken cancellationToken
@@ -43,19 +63,27 @@ public sealed class FantasyProsStub : HttpMessageHandler
             ? string.Join(",", values)
             : null;
         lock (_requests)
+        {
             _requests.Add((request.RequestUri!, key));
+            _receivedAt.Add(Stopwatch.GetTimestamp());
+        }
         await Answer.WaitAsync(cancellationToken);
         if (TimesOut)
             throw new TaskCanceledException("Invented timeout.");
         return new HttpResponseMessage(Status ?? HttpStatusCode.OK)
         {
             Content = new StringContent(
-                request.RequestUri!.Query.Contains("position=DST") ? DstJson : Json,
+                AnswerFor(PositionOf(request.RequestUri!)),
                 Encoding.UTF8,
                 "application/json"
             ),
         };
     }
+
+    private string AnswerFor(string position) =>
+        position == "RB"
+            ? Json
+            : Others.GetValueOrDefault(position, """{ "count": 0, "players": [] }""");
 
     /// <summary>
     /// Week 13's RB ranking: p4 (a note), a player no catalog entry matches, then p1 (no note).
