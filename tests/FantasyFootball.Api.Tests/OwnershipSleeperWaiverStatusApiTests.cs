@@ -2,10 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace FantasyFootball.Api.Tests;
 
@@ -41,6 +38,7 @@ public sealed class OwnershipSleeperWaiverStatusApiTests
         await using var baseFactory = new ApiTestFactory
         {
             EspnSchedule = espnSchedule ?? new EspnScheduleStub(),
+            Clock = new FixedClock(Saturday),
         };
         arrange(baseFactory.SleeperApi);
         await using var factory = baseFactory.WithWebHostBuilder(b =>
@@ -51,11 +49,6 @@ public sealed class OwnershipSleeperWaiverStatusApiTests
                         new Dictionary<string, string?> { ["Leagues:sleeper:0"] = "L1" }
                     )
             );
-            b.ConfigureTestServices(s =>
-            {
-                s.RemoveAll<TimeProvider>();
-                s.AddSingleton<TimeProvider>(new FixedClock(Saturday));
-            });
         });
 
         var response = await factory.CreateClient().GetAsync("/api/players/p2/ownership");

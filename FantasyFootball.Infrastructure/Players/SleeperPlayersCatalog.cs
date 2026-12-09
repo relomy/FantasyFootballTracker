@@ -24,6 +24,10 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog, IDisposable
     private volatile IReadOnlyDictionary<string, string> _espnToInternal =
         new Dictionary<string, string>();
 
+    // Sportradar → internal id, swapped in the same way
+    private volatile IReadOnlyDictionary<string, string> _sportradarToInternal =
+        new Dictionary<string, string>();
+
     // store handles disk/network mechanics
     private readonly SleeperPlayersStore _store;
 
@@ -150,6 +154,21 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog, IDisposable
         return false;
     }
 
+    /// <summary>
+    /// Try to map a Sportradar player id to our canonical internal id. Reads the loaded catalog only,
+    /// so await <see cref="GetSnapshotAsync"/> first.
+    /// </summary>
+    public bool TryMapSportradarToInternal(string sportradarId, out string internalId)
+    {
+        if (_sportradarToInternal.TryGetValue(sportradarId, out var id))
+        {
+            internalId = id;
+            return true;
+        }
+        internalId = string.Empty;
+        return false;
+    }
+
     // ------------ internal mechanics ------------
     // *UnderGateAsync methods require the caller to hold _gate; they never take it, because
     // SemaphoreSlim is not reentrant (#110).
@@ -226,11 +245,16 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog, IDisposable
         var raw = await SleeperPlayersStore.ReadPlayersAsync(fs, _opts.Compressed, ct);
 
         // Build new snapshot + index into locals, then swap atomically
-        var (snapshot, index, espnMap) = SleeperPlayersSnapshotBuilder.Build(raw, _ranker, _log);
+        var (snapshot, index, espnMap, sportradarMap) = SleeperPlayersSnapshotBuilder.Build(
+            raw,
+            _ranker,
+            _log
+        );
 
         _snapshot = snapshot;
         _index = index;
 
         _espnToInternal = new Dictionary<string, string>(espnMap, StringComparer.OrdinalIgnoreCase);
+        _sportradarToInternal = sportradarMap;
     }
 }

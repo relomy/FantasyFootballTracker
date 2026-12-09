@@ -7,7 +7,8 @@ namespace FantasyFootball.Infrastructure.Players;
 internal sealed record SleeperPlayersCatalogBuildResult(
     PlayersSnapshot Snapshot,
     SleeperPlayersIndex Index,
-    Dictionary<string, string> EspnMap
+    Dictionary<string, string> EspnMap,
+    Dictionary<string, string> SportradarMap
 );
 
 internal static class SleeperPlayersSnapshotBuilder
@@ -25,15 +26,31 @@ internal static class SleeperPlayersSnapshotBuilder
         // espn crosswalk
         var espnMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
+        var sportradarMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
         foreach (var (id, p) in raw)
         {
             AddPlayer(id, p, ranker, details, rows, espnMap);
+            AddSportradarMapping(id, p, sportradarMap);
         }
 
         var snapshot = new PlayersSnapshot(details);
         var index = new SleeperPlayersIndex(rows, logger);
 
-        return new SleeperPlayersCatalogBuildResult(snapshot, index, espnMap);
+        return new SleeperPlayersCatalogBuildResult(snapshot, index, espnMap, sportradarMap);
+    }
+
+    // Sportradar id -> internal id. A DEF row has none. The first in the payload keeps a shared id.
+    private static void AddSportradarMapping(
+        string id,
+        SleeperPlayer player,
+        Dictionary<string, string> sportradarMap
+    )
+    {
+        if (!string.IsNullOrEmpty(player.sportradar_id))
+        {
+            sportradarMap.TryAdd(player.sportradar_id, id);
+        }
     }
 
     private static void AddPlayer(

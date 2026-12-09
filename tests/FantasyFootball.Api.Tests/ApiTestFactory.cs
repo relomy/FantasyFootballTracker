@@ -65,6 +65,9 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
 
     private int _espnPoolReads;
 
+    /// <summary>The app's clock: the system clock unless a test supplies its own.</summary>
+    public TimeProvider Clock { get; init; } = TimeProvider.System;
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
@@ -121,6 +124,9 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
             var sleeperOpts = sp.GetRequiredService<IOptions<SleeperStoreOptions>>().Value;
             Directory.CreateDirectory(sleeperOpts.Directory);
 
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton(Clock);
+
             // Replace the provider resolver so "sleeper" resolves to a fake provider
             services.RemoveAll<IProviderResolver>();
             services.AddSingleton<IProviderResolver>(sp => new FakeResolver(
@@ -174,8 +180,8 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
         // Include a couple so search/ownership code doesn’t choke.
         return """
             {
-              "p1": { "full_name": "Player One", "position": "RB", "team": "SF",  "espn_id": "111", "injury_status": "Questionable", "age": 27, "years_exp": 5 },
-              "p2": { "full_name": "Player Two", "position": "WR", "team": "MIN", "espn_id": "222" },
+              "p1": { "full_name": "Player One", "position": "RB", "team": "SF",  "espn_id": "111", "sportradar_id": "00000000-0000-4000-8000-00000000000a", "injury_status": "Questionable", "age": 27, "years_exp": 5 },
+              "p2": { "full_name": "Player Two", "position": "WR", "team": "MIN", "espn_id": "222", "sportradar_id": "" },
               "k3": { "full_name": "Kicker Three", "position": "K", "team": "KC" },
               "HOU": { "first_name": "Houston", "last_name": "Texans", "position": "DEF", "team": "HOU" }
             }
@@ -191,7 +197,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
                 sp.GetRequiredService<IPlayerResolver>(),
                 NullLogger<EspnPlayerMapper>.Instance
             ),
-            new EspnActivityCache(TimeProvider.System),
+            new EspnActivityCache(factory.Clock),
             NullLogger<EspnProvider>.Instance
         );
 
