@@ -1,0 +1,23 @@
+name: PR title
+
+# PRs are squash-merged, so the title becomes the commit subject on main.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  pr-title:
+    name: PR title
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Check the title against the commit-subject format
+        # The title is untrusted text: pass it through the environment, never into the script.
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: sh scripts/check-commit-subject.sh "$PR_TITLE"
