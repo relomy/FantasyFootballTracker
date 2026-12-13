@@ -28,6 +28,8 @@ var builder = WebApplication.CreateBuilder(args);
 // add /data path provider
 builder.Services.AddSingleton<IAppDataPathProvider, WebHostDataPathProvider>();
 
+builder.Services.AddRuntimeRemovalWatcher();
+
 // ---------- logging
 builder.Services.AddLogging(logging =>
 {
