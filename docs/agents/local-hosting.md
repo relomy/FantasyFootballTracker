@@ -16,7 +16,7 @@ tailnet only) on a dedicated port; check it with `tailscale serve status`.
 
 A .NET upgrade removes the runtime a running API was started on. The API checks for it every
 5 minutes and, once it is gone, logs a `Critical` line naming the folder and stops; `KeepAlive`
-starts it on the new runtime. If the API does not come back, run `scripts/deploy-local.sh`.
+starts it on the new runtime. A shutdown still unfinished after a minute ends in `FailFast`. If the API does not come back, run `scripts/deploy-local.sh`.
 
 Deploy writes both job files (`~/Library/LaunchAgents/<label>.plist`) on every run from the
 templates `scripts/launchd/api.plist.in` and `web.plist.in`. Change a job there, not in

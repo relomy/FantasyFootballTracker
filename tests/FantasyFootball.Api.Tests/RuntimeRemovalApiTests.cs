@@ -61,8 +61,10 @@ public sealed class RuntimeRemovalApiTests : IDisposable
 
         Directory.Delete(_runtimeDirectory);
         _clock.Advance(CheckInterval);
+        // Longer than the host's own 30 second shutdown timeout.
+        _clock.Advance(TimeSpan.FromSeconds(30));
         Assert.False(_terminated.Task.IsCompleted, "a graceful shutdown gets time to finish");
-        _clock.Advance(TimeSpan.FromMinutes(1));
+        _clock.Advance(TimeSpan.FromSeconds(30));
 
         Assert.True(await _terminated.Task.WaitAsync(TimeSpan.FromSeconds(10)));
     }

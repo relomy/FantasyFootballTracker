@@ -43,14 +43,14 @@ public sealed class RuntimeRemovalWatcher(
             return;
 
         Dispose();
-        log.LogCritical(
-            "The .NET runtime folder {RuntimeDirectory} has been removed; stopping so the API can be restarted.",
-            runtime.Directory
-        );
         // A shutdown that needs a removed assembly may hang. This wait is deliberately never
         // cancelled: a shutdown that finishes ends the process first.
         _ = Task.Delay(ShutdownGrace, clock)
             .ContinueWith(_ => runtime.Terminate(), TaskScheduler.Default);
+        log.LogCritical(
+            "The .NET runtime folder {RuntimeDirectory} has been removed; stopping so the API can be restarted.",
+            runtime.Directory
+        );
         lifetime.StopApplication();
     }
 }
