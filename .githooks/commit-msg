@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+
+subject=$(sed -n '1p' "$1")
+exec sh "$(git rev-parse --show-toplevel)/scripts/check-commit-subject.sh" "$subject"

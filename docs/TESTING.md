@@ -210,6 +210,14 @@ fifteen zeros, then three digits (the fixtures already in the tests). Use those 
 config examples. Spell the prefix in pieces if you must write it into a script. The rule cannot catch 6-digit ESPN league IDs or names; review diffs for
 those. CI runs it in the token-budget job; `python3 -m unittest tests.long_id_checker_tests` tests it.
 
+## Commit subjects
+
+Commit subjects and PR titles read `type(scope): lowercase imperative summary`, with an optional
+scope and ` (#N)` suffix. PRs are squash-merged, so the title lands on `main`.
+`scripts/check-commit-subject.sh` owns the allowed types. The `.githooks/commit-msg` hook runs it on
+each commit and the PR title workflow on each title. `python3 -m unittest
+tests.commit_subject_checker_tests` tests it.
+
 ## Token budget
 
 Every maintained text file has a maximum of **5,000 estimated tokens**. The estimate is the
@@ -223,7 +231,7 @@ Git `linguist-generated` attribute (for example, `generated/* linguist-generated
 excluded by filename. Binary files are identified by Git's binary diff detection. There are no
 per-file limits, overrides, or grandfathered files.
 
-Install the versioned pre-commit hook once per clone or worktree:
+Install the versioned hooks once per clone or worktree:
 
 ```sh
 git config core.hooksPath .githooks

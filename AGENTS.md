@@ -1,5 +1,8 @@
 Before committing web changes, run `npm run verify` in `web/`; CI's Frontend job runs the same command.
 
+Write commit subjects and PR titles as `type(scope): lowercase imperative summary`; see
+`docs/TESTING.md#commit-subjects`.
+
 ## Agent skills
 
 ### Issue tracker
