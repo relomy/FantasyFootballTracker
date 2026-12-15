@@ -1,6 +1,6 @@
 {
   "setup": [
-    "dotnet restore FantasyFootballTracker.sln",
+    "dotnet restore FantasyFootballTracker.sln -m:1",
     "dotnet tool restore",
     "npm ci --prefix web"
   ],
