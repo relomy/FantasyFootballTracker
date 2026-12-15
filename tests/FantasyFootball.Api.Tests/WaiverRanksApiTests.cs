@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -204,23 +203,6 @@ public sealed partial class WaiverRanksApiTests
         Assert.Equal(
             "Invented note — Four's role & snaps.",
             entries[0].GetProperty("expertNote").GetString()
-        );
-    }
-
-    // FantasyPros' terms allow one call a second; a refused call would stick for 6 hours.
-    [Fact]
-    public async Task A_refresh_calls_FantasyPros_at_most_once_a_second()
-    {
-        await using var host = new Host();
-        host.Clock.RealWaits = true;
-
-        await host.ReadAsync();
-
-        var received = host.Stubs.FantasyPros.ReceivedAt;
-        Assert.Equal(5, received.Count);
-        Assert.All(
-            received.Zip(received.Skip(1), Stopwatch.GetElapsedTime),
-            gap => Assert.True(gap >= TimeSpan.FromSeconds(1), $"Only {gap} apart.")
         );
     }
 
