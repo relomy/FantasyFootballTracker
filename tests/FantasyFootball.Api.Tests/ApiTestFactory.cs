@@ -79,6 +79,9 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
+        // Tests never need config reload, and its file watchers hang a host boot under a macOS
+        // sandbox that denies FSEvents.
+        builder.UseSetting("hostBuilder:reloadConfigOnChange", "false");
         // A host setting, so Program.cs sees it when it decides whether to register ESPN.
         builder.UseSetting("Providers:Espn:Enabled", EspnEnabled ? "true" : "false");
 
