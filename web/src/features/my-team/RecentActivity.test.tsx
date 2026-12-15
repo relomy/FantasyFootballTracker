@@ -74,7 +74,7 @@ describe("RecentActivity", () => {
       }),
     ]);
     const row = within(panel()).getByRole("listitem");
-    expect(within(row).getByText("3:42 PM")).toBeInTheDocument();
+    expect(within(row).getByText("15:42")).toBeInTheDocument();
     expect(within(row).getByText("Waiver")).toBeInTheDocument();
     expect(within(row).getByText("Team One")).toBeInTheDocument();
     expect(within(row).getByText("Sam Added")).toBeInTheDocument();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupActivityByDay } from "@/lib/activity";
+import { formatActivityTime, groupActivityByDay } from "@/lib/activity";
 import type { ActivityEntry } from "@/types/dtos";
 
 const NY = "America/New_York";
@@ -52,5 +52,16 @@ describe("groupActivityByDay", () => {
       ["Today", ["early"]],
       ["Yesterday", ["late"]],
     ]);
+  });
+});
+
+describe("formatActivityTime", () => {
+  it("renders a zero-padded 24-hour clock", () => {
+    expect(formatActivityTime("2026-12-05T12:19:00Z", NY)).toBe("07:19");
+    expect(formatActivityTime("2026-12-05T20:42:00Z", NY)).toBe("15:42");
+  });
+
+  it("renders midnight as 00:00, not 24:00", () => {
+    expect(formatActivityTime("2026-12-05T05:00:00Z", NY)).toBe("00:00");
   });
 });

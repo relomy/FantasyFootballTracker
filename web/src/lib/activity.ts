@@ -8,10 +8,11 @@ export const ACTIVITY_TYPE_LABEL: Record<ActivityType, string> = {
   commissioner: "Commissioner",
 };
 
-/** "3:42 PM" in the viewer's time zone (or `timeZone`, for tests). */
+/** "15:42" in the viewer's time zone (or `timeZone`, for tests). */
 export function formatActivityTime(at: string, timeZone?: string): string {
   return new Intl.DateTimeFormat("en-US", {
-    hour: "numeric",
+    hour: "2-digit",
+    hourCycle: "h23",
     minute: "2-digit",
     timeZone,
   }).format(new Date(at));

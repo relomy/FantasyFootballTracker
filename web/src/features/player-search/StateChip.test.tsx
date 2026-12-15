@@ -32,7 +32,7 @@ describe("StateChip", () => {
     chip({ state: "waivers", clearsAt: "2026-12-07T08:00:00Z" });
     expect(screen.getByText("W · Mon")).toBeVisible();
     expect(
-      screen.getByText("On waivers until Mon, Dec 7, 12:00 AM"),
+      screen.getByText("On waivers until Mon, Dec 7, 00:00"),
     ).toHaveClass("sr-only");
   });
 

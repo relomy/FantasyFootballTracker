@@ -230,7 +230,7 @@ describe("LeaguePage (My team)", () => {
       assert.isDefined(freeRow, "Worth a look needs a free agent row");
       expect(within(waiverRow).getByText("W · Mon")).toBeVisible();
       expect(
-        within(waiverRow).getByText("On waivers until Mon, Dec 7, 12:00 AM"),
+        within(waiverRow).getByText("On waivers until Mon, Dec 7, 00:00"),
       ).toHaveClass("sr-only");
       expect(within(freeRow).queryByText(/On waivers/)).not.toBeInTheDocument();
     } finally {

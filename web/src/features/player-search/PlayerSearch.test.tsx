@@ -138,7 +138,7 @@ describe("Players: empty state", () => {
       const waiverRow = closestOrThrow(waiverName, "li");
       expect(within(waiverRow).getByText("W · Mon")).toBeVisible();
       expect(
-        within(waiverRow).getByText("On waivers until Mon, Dec 7, 12:00 AM"),
+        within(waiverRow).getByText("On waivers until Mon, Dec 7, 00:00"),
       ).toHaveClass("sr-only");
       expect(
         within(closestOrThrow(freeName, "li")).getByText("Free agent"),

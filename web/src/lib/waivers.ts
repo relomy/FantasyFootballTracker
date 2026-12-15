@@ -24,7 +24,8 @@ export function waiverLabel(
     weekday: "short",
     month: "short",
     day: "numeric",
-    hour: "numeric",
+    hour: "2-digit",
+    hourCycle: "h23",
     minute: "2-digit",
   });
   return { short: `W · ${day}`, full: `On waivers until ${full}` };
