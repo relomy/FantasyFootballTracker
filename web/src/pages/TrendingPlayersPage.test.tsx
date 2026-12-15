@@ -198,7 +198,7 @@ describe("TrendingPlayersPage rising", () => {
       expect(within(row).queryByText("Free in")).not.toBeInTheDocument();
       expect(within(row).getByText("W · Mon")).toBeVisible();
       expect(
-        within(row).getByText("On waivers until Mon, Dec 7, 12:00 AM"),
+        within(row).getByText("On waivers until Mon, Dec 7, 00:00"),
       ).toHaveClass("sr-only");
     } finally {
       vi.useRealTimers();

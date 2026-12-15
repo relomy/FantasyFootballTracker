@@ -12,7 +12,7 @@ describe("waiverLabel", () => {
     // 08:00 UTC Monday is 12:00 AM Monday Pacific.
     const l = waiverLabel("2026-12-07T08:00:00+00:00", NOW);
     expect(l.short).toBe("W · Mon");
-    expect(l.full).toBe("On waivers until Mon, Dec 7, 12:00 AM");
+    expect(l.full).toBe("On waivers until Mon, Dec 7, 00:00");
   });
 
   it("uses the local day, not the UTC day", () => {
@@ -23,7 +23,7 @@ describe("waiverLabel", () => {
   it("uses the date when the clear time is 7 or more days away", () => {
     const l = waiverLabel("2026-12-14T20:00:00Z", NOW);
     expect(l.short).toBe("W · Dec 14");
-    expect(l.full).toBe("On waivers until Mon, Dec 14, 12:00 PM");
+    expect(l.full).toBe("On waivers until Mon, Dec 14, 12:00");
   });
 
   it("says the clear time is unknown when the server sends none", () => {

@@ -36,11 +36,11 @@ describe("LeagueTag on waivers", () => {
       />,
     );
     expect(screen.getByText("W · Mon")).toBeVisible();
-    const spoken = screen.getByText("On waivers until Mon, Dec 7, 12:00 AM");
+    const spoken = screen.getByText("On waivers until Mon, Dec 7, 00:00");
     expect(spoken).toHaveClass("sr-only");
     expect(spoken.parentElement).toHaveAttribute(
       "title",
-      "On waivers until Mon, Dec 7, 12:00 AM",
+      "On waivers until Mon, Dec 7, 00:00",
     );
   });
 

@@ -31,9 +31,9 @@ describe("StateChip", () => {
   it("labels a waiver league W · day, with the full local clear time for hover and screen readers", () => {
     chip({ state: "waivers", clearsAt: "2026-12-07T08:00:00Z" });
     expect(screen.getByText("W · Mon")).toBeVisible();
-    expect(
-      screen.getByText("On waivers until Mon, Dec 7, 12:00 AM"),
-    ).toHaveClass("sr-only");
+    expect(screen.getByText("On waivers until Mon, Dec 7, 00:00")).toHaveClass(
+      "sr-only",
+    );
   });
 
   it("labels a league with no roster slot for the player", () => {

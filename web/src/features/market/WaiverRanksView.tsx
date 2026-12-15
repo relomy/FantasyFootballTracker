@@ -350,7 +350,8 @@ const lastUpdated = (utc: string) =>
     weekday: "short",
     month: "short",
     day: "numeric",
-    hour: "numeric",
+    hour: "2-digit",
+    hourCycle: "h23",
     minute: "2-digit",
   });
 
