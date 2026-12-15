@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using System.Text;
 
@@ -45,18 +44,6 @@ public sealed class FantasyProsStub : HttpMessageHandler
 
     private static string PositionOf(Uri url) => url.Query.Split("&position=")[1].Split('&')[0];
 
-    private readonly List<long> _receivedAt = [];
-
-    /// <summary><see cref="Stopwatch"/> timestamps of the requests, in real time.</summary>
-    public IReadOnlyList<long> ReceivedAt
-    {
-        get
-        {
-            lock (_requests)
-                return [.. _receivedAt];
-        }
-    }
-
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request,
         CancellationToken cancellationToken
@@ -68,7 +55,6 @@ public sealed class FantasyProsStub : HttpMessageHandler
         lock (_requests)
         {
             _requests.Add((request.RequestUri!, key));
-            _receivedAt.Add(Stopwatch.GetTimestamp());
         }
         Requested?.Invoke(PositionOf(request.RequestUri!));
         await Answer.WaitAsync(cancellationToken);

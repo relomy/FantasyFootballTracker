@@ -15,8 +15,9 @@ namespace FantasyFootball.Infrastructure.Providers.FantasyPros;
 /// FantasyPros' weekly consensus Waiver rankings (v2, type WW, PPR), read through the
 /// <see cref="ClientName"/> HTTP client: the Expert panel feed of <see cref="ExpertPanel.FantasyPros"/>.
 /// The free tier answers one position per call, 10 players at most, and the daily quota is small
-/// (docs/adr/0006). Calls start <see cref="CallSpacing"/> apart, because FantasyPros allows one a
-/// second and a refused call would be replayed all the same.
+/// (docs/adr/0006). Calls go out one at a time, <see cref="CallSpacing"/> after the one before it
+/// ended or its turn came, whichever is later, because FantasyPros allows one a second and a
+/// refused call would be replayed all the same.
 /// </summary>
 public sealed class FantasyProsFeed(
     IHttpClientFactory http,
@@ -47,31 +48,55 @@ public sealed class FantasyProsFeed(
         SleeperSeasonWeek week
     )
     {
-        // Every call takes its turn before any starts, so the positions go out in order.
-        (string Position, TimeSpan Wait)[] turns;
+        // One call at a time, each timed from where the one before it really got to, so a late call
+        // pushes the rest back instead of closing the gap to them.
+        var outcomes = new Dictionary<string, PositionOutcome>();
+        foreach (var position in WaiverPositions.All)
+        {
+            await WaitForTurnAsync().ConfigureAwait(false);
+            try
+            {
+                outcomes[position] = await ReadAsync(week, position).ConfigureAwait(false);
+            }
+            finally
+            {
+                CallDone();
+            }
+        }
+        return outcomes;
+    }
+
+    /// <summary>
+    /// Returns once the call's turn has come. The turn is booked first, so concurrent readers
+    /// queue in order, and <see cref="CallDone"/> pushes the next one back, so the spacing runs
+    /// from where the last call really got to, not from the time it was due.
+    /// </summary>
+    private async Task WaitForTurnAsync()
+    {
+        TimeSpan wait;
         lock (_gate)
-            turns = [.. WaiverPositions.All.Select(p => (p, TakeCallSlot()))];
-        var outcomes = await Task.WhenAll(turns.Select(t => ReadAsync(week, t.Position, t.Wait)))
-            .ConfigureAwait(false);
-        return WaiverPositions.All.Zip(outcomes).ToDictionary(x => x.First, x => x.Second);
-    }
-
-    /// <summary>How long the next call must wait for its turn. Call only under the gate.</summary>
-    private TimeSpan TakeCallSlot()
-    {
-        var now = clock.GetUtcNow();
-        var at = _nextCallAt > now ? _nextCallAt : now;
-        _nextCallAt = at + CallSpacing;
-        return at - now;
-    }
-
-    private async Task<PositionOutcome> ReadAsync(
-        SleeperSeasonWeek week,
-        string position,
-        TimeSpan wait
-    )
-    {
+        {
+            var now = clock.GetUtcNow();
+            var at = _nextCallAt > now ? _nextCallAt : now;
+            _nextCallAt = at + CallSpacing;
+            wait = at - now;
+        }
         await Task.Delay(wait, clock).ConfigureAwait(false);
+    }
+
+    /// <summary>A call has ended, however late it was sent: the next may start a spacing later.</summary>
+    private void CallDone()
+    {
+        lock (_gate)
+        {
+            var earliest = clock.GetUtcNow() + CallSpacing;
+            if (_nextCallAt < earliest)
+                _nextCallAt = earliest;
+        }
+    }
+
+    private async Task<PositionOutcome> ReadAsync(SleeperSeasonWeek week, string position)
+    {
         try
         {
             return await ReadTimeout
