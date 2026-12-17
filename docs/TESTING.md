@@ -6,8 +6,8 @@ Run `npm run verify` in `web/`. `web/scripts/verify.mjs` is the step list, and C
 calls the same command, so change steps there only. It stops first if `web/node_modules` is
 missing (run `npm ci`), then at the first failure. The touched-code ratchet needs a base:
 `VERIFY_BASE_REF`, else `FACTORY_DIFF_BASE`, else `origin/main`. With none, verify fails before any
-step; set `VERIFY_BASE_REF=<base commit>` or run `git fetch origin`. It has no `dotnet` steps; backend checks live in CI's
-Backend job (see `docs/agents/dotnet-sandbox.md`).
+step; set `VERIFY_BASE_REF=<base commit>` or run `git fetch origin`. It has no `dotnet` steps;
+backend checks live in CI's Backend job (see `docs/agents/dotnet-sandbox.md`).
 
 ## Browser checks
 

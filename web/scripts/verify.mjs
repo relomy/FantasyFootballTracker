@@ -1,7 +1,8 @@
 // Single source of truth for frontend verification. CI's Frontend job and local runs both call
 // `npm run verify`. Steps run in CI order and stop at the first failure. No gate is ever
-// skipped: without a ratchet base it fails before the first step. Without `web/node_modules` it stops before the first step and names
-// `npm ci` as the fix, rather than failing later on a missing tool.
+// skipped: without a ratchet base it fails before the first step. Without `web/node_modules` it
+// stops before the first step and names `npm ci` as the fix, rather than failing later on a
+// missing tool.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
