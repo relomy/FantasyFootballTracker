@@ -17,7 +17,7 @@ fi
 
 # Stopgap until software_factory #1033 is fixed, then remove: in the factory's model sandbox,
 # parallel MSBuild nodes need /tmp and hang with no output. VERIFY_SINGLE_NODE=1 adds single-node
-# flags to the restore, build, test and dotnet run steps. Unset, the commands are unchanged (CI).
+# flags to the restore, build, test and dotnet run steps, and the ratchet's own build. Unset, the commands are unchanged (CI).
 NODE_FLAGS=
 if [ "${VERIFY_SINGLE_NODE:-}" = 1 ]; then
     NODE_FLAGS='-m:1 -nodeReuse:false -p:UseSharedCompilation=false'
