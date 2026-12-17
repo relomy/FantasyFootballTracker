@@ -8,8 +8,9 @@ import { useRostersQuery } from "@/queries/roster";
 import type { ConfiguredLeague, TrendingPlayer } from "@/types/dtos";
 
 /**
- * Falling players on the roster of the explicitly chosen "Viewing as" team in one
- * league. Nothing is chosen until the user picks (never the first team, #46).
+ * Falling players in one league: those on the explicitly chosen "Viewing as" team
+ * first (nothing is chosen until the user picks, never the first team, #46), then
+ * the full market-wide list.
  */
 export function FallingPanel({
   league,
@@ -58,6 +59,14 @@ export function FallingPanel({
           roster.
         </p>
       )}
+      <MarketList
+        title="Being dropped"
+        hint="Trending drops across Sleeper."
+        items={drops}
+        kind="drop"
+        lens={here}
+        empty="No trending drops match."
+      />
     </>
   );
 }
