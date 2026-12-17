@@ -58,3 +58,6 @@ __pycache__/
 
 # Vitest cache (written at the repo root and under web/)
 .vitest/
+
+# CSharpier formatting cache (dotnet csharpier format writes CSharpier/.formattingCache)
+CSharpier/
