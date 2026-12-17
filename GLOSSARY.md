@@ -33,7 +33,9 @@ backend from Sleeper's raw `injury_status`. Healthy, blank or unrecognised value
 no injury status (null). Each code has a severity, *warn* (may still play) or *serious* (won't
 play), and a label that spells it out. Roster players get it by catalog lookup on their
 **canonical internal player id**, so ESPN players get it through the **Crosswalk**; a player not
-in the catalog has none.
+in the catalog has none. On the roster it is unknown, with a reason, when the injury catalog
+cannot be read; that is distinct from no reported status. Player detail's request fails when the
+catalog cannot be read, so its injury status is never unknown.
 
 | Sleeper | Code | Severity | Label |
 | --- | --- | --- | --- |

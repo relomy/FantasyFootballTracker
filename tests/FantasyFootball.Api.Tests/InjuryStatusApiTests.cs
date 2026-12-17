@@ -1,12 +1,16 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using FantasyFootball.Api.Tests.TestLogging;
 using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Players;
 using FantasyFootball.Application.Trending;
 using FantasyFootball.Infrastructure.Providers.Espn;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 
 namespace FantasyFootball.Api.Tests;
 
@@ -20,6 +24,15 @@ public sealed class InjuryStatusApiTests
     private static string? InjuryOf(JsonElement player) =>
         player.TryGetProperty("injuryStatus", out var status) ? status.GetString() : null;
 
+    // The wire form of the roster's Checked injury status: state, then the code or the reason.
+    private static (string State, string? Detail) RosterInjuryOf(JsonElement player)
+    {
+        var status = player.GetProperty("injuryStatus");
+        return status.GetProperty("state").GetString() == "known"
+            ? ("known", status.GetProperty("value").GetString())
+            : ("unknown", status.GetProperty("reason").GetString());
+    }
+
     [Fact]
     public async Task Sleeper_roster_carries_the_normalized_injury_status()
     {
@@ -31,16 +44,80 @@ public sealed class InjuryStatusApiTests
         var roster = await client.GetFromJsonAsync<JsonElement>("/api/leagues/sleeper/123/roster");
         var players = ById(roster.GetProperty("teams")[0].GetProperty("players"));
 
-        Assert.Equal("Q", InjuryOf(players["p1"]));
-        Assert.Null(InjuryOf(players["p2"])); // healthy
-        Assert.Null(InjuryOf(players["p-gone"])); // missing from the catalog
+        Assert.Equal(("known", "Q"), RosterInjuryOf(players["p1"]));
+        Assert.Equal(("known", null), RosterInjuryOf(players["p2"])); // healthy
+        Assert.Equal(("known", null), RosterInjuryOf(players["p-gone"])); // missing from the catalog
     }
 
     [Fact]
-    public async Task Roster_still_loads_without_injury_status_when_the_catalog_is_unavailable()
+    public async Task Roster_answers_200_with_every_injury_unknown_and_a_warning_when_the_catalog_cannot_be_read()
     {
         // Injury status decorates the roster; only the roster fetch decides whether it fails
         // (docs/adr/0004).
+        using var logs = new InMemoryLoggerProvider();
+        await using var baseFactory = new ApiTestFactory
+        {
+            EspnSchedule = new EspnScheduleStub
+            {
+                Json =
+                    """{ "settings": { "proTeams": [{ "id": 1, "abbrev": "SF", "byeWeek": 9, "proGamesByScoringPeriod": {} }] } }""",
+            },
+        };
+        baseFactory.SleeperApi.State =
+            """{ "season_type":"regular", "week":9, "leg":9, "season":"2026", "league_season":"2026" }""";
+        await using var factory = baseFactory.WithWebHostBuilder(b =>
+        {
+            b.ConfigureLogging(logging => logging.AddProvider(logs));
+            b.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IPlayersCatalog>();
+                services.AddSingleton<IPlayersCatalog>(new FailingCatalog());
+            });
+        });
+        baseFactory.SleeperProvider.RosterPlayers.Add(
+            new PlayerDto("p2", "Player Two", "WR", "MIN")
+        );
+        var client = factory.CreateClient();
+
+        var res = await client.GetAsync("/api/leagues/sleeper/123/roster");
+
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var roster = await res.Content.ReadFromJsonAsync<JsonElement>();
+        var players = ById(roster.GetProperty("teams")[0].GetProperty("players"));
+        Assert.Equal(("unknown", "readFailed"), RosterInjuryOf(players["p1"]));
+        Assert.Equal(("unknown", "readFailed"), RosterInjuryOf(players["p2"]));
+        var bye = players["p1"].GetProperty("byeThisWeek");
+        Assert.Equal("known", bye.GetProperty("state").GetString()); // SF is on its bye
+        Assert.True(bye.GetProperty("value").GetBoolean());
+        Assert.Contains(
+            logs.Entries,
+            e => e.Level == LogLevel.Warning && e.Message.Contains("Injury catalog unavailable")
+        );
+    }
+
+    [Fact]
+    public async Task Roster_does_not_report_a_cancelled_catalog_read_as_unknown()
+    {
+        await using var baseFactory = new ApiTestFactory();
+        await using var factory = baseFactory.WithWebHostBuilder(b =>
+            b.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IPlayersCatalog>();
+                services.AddSingleton<IPlayersCatalog>(
+                    new FailingCatalog(new OperationCanceledException())
+                );
+            })
+        );
+        var client = factory.CreateClient();
+
+        var res = await client.GetAsync("/api/leagues/sleeper/123/roster");
+
+        Assert.NotEqual(HttpStatusCode.OK, res.StatusCode);
+    }
+
+    [Fact]
+    public async Task Player_detail_fails_when_the_catalog_cannot_be_read()
+    {
         await using var baseFactory = new ApiTestFactory();
         await using var factory = baseFactory.WithWebHostBuilder(b =>
             b.ConfigureTestServices(services =>
@@ -51,12 +128,9 @@ public sealed class InjuryStatusApiTests
         );
         var client = factory.CreateClient();
 
-        var res = await client.GetAsync("/api/leagues/sleeper/123/roster");
+        var res = await client.GetAsync("/api/players/p1");
 
-        res.EnsureSuccessStatusCode();
-        var roster = await res.Content.ReadFromJsonAsync<JsonElement>();
-        var players = ById(roster.GetProperty("teams")[0].GetProperty("players"));
-        Assert.Null(InjuryOf(players["p1"]));
+        Assert.False(res.IsSuccessStatusCode);
     }
 
     [Fact]
@@ -83,8 +157,8 @@ public sealed class InjuryStatusApiTests
         var roster = await client.GetFromJsonAsync<JsonElement>("/api/leagues/espn/456/roster");
         var players = ById(roster.GetProperty("teams")[0].GetProperty("players"));
 
-        Assert.Equal("Q", InjuryOf(players["p1"]));
-        Assert.Null(InjuryOf(players["p2"]));
+        Assert.Equal(("known", "Q"), RosterInjuryOf(players["p1"]));
+        Assert.Equal(("known", null), RosterInjuryOf(players["p2"]));
     }
 
     [Fact]
@@ -146,9 +220,9 @@ public sealed class InjuryStatusApiTests
             ]);
     }
 
-    private sealed class FailingCatalog : IPlayersCatalog
+    private sealed class FailingCatalog(Exception? error = null) : IPlayersCatalog
     {
-        private static Exception Down() => new HttpRequestException("catalog unavailable");
+        private Exception Down() => error ?? new HttpRequestException("catalog unavailable");
 
         public Task WarmAsync(CancellationToken ct = default) => throw Down();
 

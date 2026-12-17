@@ -385,13 +385,11 @@ app.MapGet(
             var fantasyProvider = providerResolver.Resolve(provider);
             var me = await matcher.ForAsync(provider, ct);
             var roster = me.WithOwnedByMe(await fantasyProvider.GetRostersAsync(leagueId, ct));
-            roster = await RosterInjuries.AttachAsync(roster, catalog, ct);
+            roster = await RosterInjuries.AttachAsync(roster, catalog, log, ct);
             roster = await RosterByeWeeks.AttachAsync(roster, byeWeeks, ct);
 
             if (roster.Teams.Count == 0)
-            {
                 log.LogWarning("League {LeagueId} has no teams/rosters.", leagueId);
-            }
 
             log.LogInformation(
                 "Roster retrieved for league {LeagueId} with {TeamCount} teams",

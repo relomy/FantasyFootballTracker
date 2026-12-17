@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { ByeReason, Checked } from "@/types/dtos";
+import type { ByeReason, Checked, InjuryInput } from "@/types/dtos";
 import { ByeBadge } from "./ByeBadge";
 import { InjuryBadge } from "./InjuryBadge";
 
@@ -14,7 +14,7 @@ export function NameWithBadges({
   inline = false,
   children,
 }: {
-  injuryStatus?: string | null;
+  injuryStatus?: InjuryInput;
   byeThisWeek?: Checked<boolean, ByeReason> | null;
   inline?: boolean;
   children: ReactNode;

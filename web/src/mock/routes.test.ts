@@ -81,6 +81,18 @@ describe("mock API routes", () => {
     });
   });
 
+  it("sends roster injury status checked: known codes, known none, and one unknown", () => {
+    const mine = rosterOf("mock-sl-1").teams[0]?.players ?? [];
+    const injuryOf = (name: string) =>
+      mine.find((p) => p.fullName === name)?.injuryStatus;
+    expect(injuryOf("Theo Vance")).toEqual({ state: "known", value: "Q" });
+    expect(injuryOf("Avery Stone")).toEqual({ state: "known", value: null });
+    expect(injuryOf("Felix Romero")).toEqual({
+      state: "unknown",
+      reason: "readFailed",
+    });
+  });
+
   it("derives a player's league states from the rosters", () => {
     const states = ownershipOf("m-301").ownerships.map((o) => [
       o.leagueId,

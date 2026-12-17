@@ -2,7 +2,7 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { RosterList } from "./RosterList";
-import type { Player, RosterSlot } from "@/types/dtos";
+import type { Player, RosterPlayer, RosterSlot } from "@/types/dtos";
 
 const player = (id: string, name: string, slot?: RosterSlot): Player => ({
   playerId: id,
@@ -39,5 +39,42 @@ describe("RosterList slot label", () => {
       const text = row(name).textContent ?? "";
       expect(text).not.toMatch(/Starter|Bench|IR/);
     }
+  });
+});
+
+const withInjury = (
+  id: string,
+  name: string,
+  injuryStatus: RosterPlayer["injuryStatus"],
+): RosterPlayer => ({ ...player(id, name), injuryStatus });
+
+describe("RosterList injury status", () => {
+  it("shows ? with the reason as tooltip for an unknown status, the badge for a known one, and nothing for known empty", () => {
+    render(
+      <MemoryRouter>
+        <RosterList
+          players={[
+            withInjury("a", "Ann Unknown", {
+              state: "unknown",
+              reason: "readFailed",
+            }),
+            withInjury("b", "Ben Injured", { state: "known", value: "IR" }),
+            withInjury("c", "Cy Healthy", { state: "known", value: null }),
+          ]}
+          statusOf={() => ({ label: "Active", tone: "muted", derived: true })}
+        />
+      </MemoryRouter>,
+    );
+
+    const unknown = within(row("Ann Unknown")).getByText("?").parentElement;
+    expect(unknown).toHaveAttribute(
+      "title",
+      "Injury status couldn't be checked: Injury catalog couldn't be read",
+    );
+    const injured = within(row("Ben Injured")).getByText("IR").parentElement;
+    expect(injured).toHaveAttribute("title", "Injured reserve");
+    const healthy = row("Cy Healthy");
+    expect(within(healthy).queryByText("?")).toBeNull();
+    expect(within(healthy).queryByText(/Injury/)).toBeNull();
   });
 });

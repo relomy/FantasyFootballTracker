@@ -6,7 +6,12 @@ import type {
   WaiverEntry,
 } from "@/types/dtos";
 import type { MockLeagueId } from "./leagues.ts";
-import { byeThisWeekOf, fixturePlayer, lite } from "./players.ts";
+import {
+  byeThisWeekOf,
+  fixturePlayer,
+  injuryOnRoster,
+  lite,
+} from "./players.ts";
 
 /** The teams a configured identity matches: one in Maple Street, one in Office Gridiron. */
 const MINE_TEAM_IDS: ReadonlySet<string> = new Set(["t1", "e1"]);
@@ -24,11 +29,12 @@ const team = (
   slots: Record<string, RosterSlot> = {},
 ): TeamWithPlayers => ({
   team: { teamId, name, owner, ownedByMe: isMineTeam(teamId) },
-  // Roster rows also say whether the player's team is on its bye this week.
+  // Roster rows also carry checked injury status and say whether the player's team is on its bye this week.
   players: playerIds.map((id) => {
     const player = fixturePlayer(id);
     return {
       ...lite(player),
+      injuryStatus: injuryOnRoster(player),
       byeThisWeek: byeThisWeekOf(player),
       slot: slots[id] ?? "starter",
     };
