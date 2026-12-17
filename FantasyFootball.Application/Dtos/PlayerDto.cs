@@ -14,11 +14,11 @@ public sealed record PlayerDto(
     public string? InjuryStatus { get; init; }
 
     /// <summary>
-    /// True when the player's NFL team is on its bye week this week (GLOSSARY.md "Bye week"), in the
-    /// regular season only; false when not, or when the bye weeks are unknown. Set by
-    /// <see cref="Players.RosterByeWeeks"/> on the roster path, never by a provider.
+    /// Whether the player's NFL team is on its bye week this week (GLOSSARY.md "Bye week"): known, or
+    /// unknown with a reason. Set by <see cref="Players.RosterByeWeeks"/> on the roster path, never by
+    /// a provider; null on every path that does not check (not checked here).
     /// </summary>
-    public bool ByeThisWeek { get; init; }
+    public Checked<bool, Players.ByeReason>? ByeThisWeek { get; init; }
 
     /// <summary>
     /// The player's lineup slot on a roster (GLOSSARY.md "Roster slot"). Set by the provider on the

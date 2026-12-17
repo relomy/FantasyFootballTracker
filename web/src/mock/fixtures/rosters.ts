@@ -6,7 +6,7 @@ import type {
   WaiverEntry,
 } from "@/types/dtos";
 import type { MockLeagueId } from "./leagues.ts";
-import { MOCK_NFL_WEEK, fixturePlayer, lite } from "./players.ts";
+import { byeThisWeekOf, fixturePlayer, lite } from "./players.ts";
 
 /** The teams a configured identity matches: one in Maple Street, one in Office Gridiron. */
 const MINE_TEAM_IDS: ReadonlySet<string> = new Set(["t1", "e1"]);
@@ -29,7 +29,7 @@ const team = (
     const player = fixturePlayer(id);
     return {
       ...lite(player),
-      byeThisWeek: player.byeWeek === MOCK_NFL_WEEK,
+      byeThisWeek: byeThisWeekOf(player),
       slot: slots[id] ?? "starter",
     };
   }),

@@ -4,8 +4,8 @@ namespace FantasyFootball.Application.Players;
 
 /// <summary>
 /// The enrichment step that flags the roster players whose NFL team is on its bye week this week
-/// (GLOSSARY.md "Bye week"). A player's team is the one the roster names. When the bye weeks are
-/// unknown nobody is flagged; the source never throws for a failed read (docs/adr/0004).
+/// (GLOSSARY.md "Bye week"). A player's team is the one the roster names. When the bye weeks
+/// cannot be read every player is unknown (read failed); the source never throws (docs/adr/0004).
 /// </summary>
 public static class RosterByeWeeks
 {

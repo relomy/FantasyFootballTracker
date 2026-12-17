@@ -79,7 +79,7 @@ Option 2 was rejected for three reasons:
   > not `DataIncomplete`._
 
 - **Roster endpoint (user-visible):** during an ESPN outage, or when Sleeper returns no roster
-  payload, `GET /api/leagues/{provider}/{leagueId}/rosters` returns a 502 ProblemDetails instead of
+  payload, `GET /api/leagues/{provider}/{leagueId}/roster` returns a 502 ProblemDetails instead of
   `200` with no teams. **My team** then shows its existing load-error message instead of an empty
   team list. Sleeper HTTP failures previously surfaced as 500 and still do; only the self-detected
   null payload maps to 502. A Sleeper 404 on rosters is such a null payload, so it changes from an
@@ -171,3 +171,7 @@ Preserved:
 - **Throw on failure** and the 502 mapping are unchanged.
 - `LeagueRosterSnapshots` is still the single place a per-league failure becomes "unavailable".
 - Undeterminable ownership is never "not owned".
+
+## Update (2026-12-16)
+
+Update (2026-12-16): Decorations (injury status, bye week) never fail the roster request. When one cannot be determined, each affected player's value reports unknown with a reason, never a read negative. The route is `/roster`.

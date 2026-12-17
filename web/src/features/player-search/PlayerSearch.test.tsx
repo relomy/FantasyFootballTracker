@@ -359,7 +359,7 @@ describe("Players: detail", () => {
     mocked.getPlayer.mockResolvedValue(
       player("p1", {
         injuryStatus: "Q", // the API sends the code; the page spells it out
-        byeWeek: 9,
+        byeWeek: { state: "known", value: 9 },
         age: 24,
         yearsExperience: 0,
       }),
@@ -377,13 +377,6 @@ describe("Players: detail", () => {
     expect(await screen.findByText("On your roster")).toBeInTheDocument();
     expect(screen.getByText("Gridiron Gang")).toBeInTheDocument();
   });
-});
-
-it("detail omits an unknown bye week", async () => {
-  mocked.getPlayer.mockResolvedValue(player("p1", { byeWeek: null }));
-  renderPlayers("/player?playerId=p1");
-  await screen.findByText("Age");
-  expect(screen.queryByText(/^Bye/)).toBeNull();
 });
 
 describe("Players: detail per-league status", () => {
