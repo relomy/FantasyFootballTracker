@@ -33,9 +33,6 @@ const verdicts: Partial<
     "mock-sl-2": { state: "unknown", reason: "incompleteRoster" },
     "mock-espn-1": { state: "noRosterSlot" },
   },
-  "m-204": {
-    "mock-espn-1": { state: "unknown", reason: "waiverStatusUnavailable" },
-  },
 };
 
 const slotIn = (team: TeamWithPlayers, playerId: string) =>
@@ -95,13 +92,17 @@ const ownedLeagueRefOf = (e: PlayerOwnershipEntry) => ({
   teamId: e.teamId ?? null,
 });
 
+const ownedEverywhere = (owned: number, checked: number, unavailable: number) =>
+  owned === checked && unavailable === 0;
+
 function headline(
   owned: number,
   checked: number,
+  unavailable: number,
 ): OwnershipSummary["headline"] {
   if (checked === 0) return "unknown";
   if (owned === 0) return "unowned";
-  return owned === checked ? "owned" : "ownedInSome";
+  return ownedEverywhere(owned, checked, unavailable) ? "owned" : "ownedInSome";
 }
 
 /** The trending ownership summary for a player, built from the same entries (GLOSSARY.md). */
@@ -121,7 +122,7 @@ export function summaryFor(playerId: string): OwnershipSummary {
   ).length;
   const checkedLeagues = ownedIn.length + availableIn.length;
   return {
-    headline: headline(ownedIn.length, checkedLeagues),
+    headline: headline(ownedIn.length, checkedLeagues, unavailableLeagues),
     ownedLeagues: ownedIn.length,
     checkedLeagues,
     unavailableLeagues,
