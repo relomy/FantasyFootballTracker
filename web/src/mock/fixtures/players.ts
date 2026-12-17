@@ -1,5 +1,11 @@
 // GET /api/players/{id} and GET /api/players/suggest. Synthetic names; NFL team codes are public.
-import type { ByeReason, Checked, Player, PlayerDetail } from "@/types/dtos";
+import type {
+  ByeReason,
+  Checked,
+  InjuryReason,
+  Player,
+  PlayerDetail,
+} from "@/types/dtos";
 
 /** The instant the fixtures describe; browser checks pin the page clock to it (a Wednesday). */
 export const MOCK_NOW = "2026-11-04T15:00:00Z";
@@ -73,6 +79,17 @@ export function byeThisWeekOf(d: PlayerDetail): Checked<boolean, ByeReason> {
   if (bye?.state === "unknown") return bye;
   return { state: "known", value: bye?.value === MOCK_NFL_WEEK };
 }
+
+/** Roster players whose injury status the mock catalog could not be read for: the unknown case. */
+const INJURY_UNREADABLE: ReadonlySet<string> = new Set(["m-501"]);
+
+/** A roster row's injury status: the catalog's code (null when none), or unknown (read failed). */
+export const injuryOnRoster = (
+  d: PlayerDetail,
+): Checked<string | null, InjuryReason> =>
+  INJURY_UNREADABLE.has(d.playerId)
+    ? { state: "unknown", reason: "readFailed" }
+    : { state: "known", value: d.injuryStatus ?? null };
 
 /** The search-result shape of a player (GET /api/players/suggest). */
 export const lite = (d: PlayerDetail): Player => ({

@@ -40,18 +40,34 @@ export type Checked<T, R extends string> = Known<T> | Unknown<R>;
 /** Why a bye week could not be determined (GLOSSARY.md "Bye week"). */
 export type ByeReason = "readFailed" | "teamUnmatched";
 
+/** A plain code, or a roster row's known-or-unknown injury status. */
+export type InjuryInput =
+  string | Checked<string | null, InjuryReason> | null | undefined;
+
+/** Why a roster player's injury status could not be determined (GLOSSARY.md "Injury status"). */
+export type InjuryReason = "readFailed";
+
 export type Player = {
   playerId: string;
   fullName: string;
   position: string;
   nflTeam: string;
-  // Injury status code (GLOSSARY.md "Injury status"); null or absent when healthy.
+  // Injury status code (GLOSSARY.md "Injury status"); null or absent when healthy or not checked
+  // here. Roster rows carry it checked instead, see RosterPlayer.
   injuryStatus?: string | null;
   // Whether the player's NFL team is on its bye week this week (GLOSSARY.md "Bye week"): known, or
   // unknown with a reason. Sent on roster rows only; absent or null is "not checked here".
   byeThisWeek?: Checked<boolean, ByeReason> | null;
   // Lineup slot on a roster row; "unknown" or absent when the provider can't tell.
   slot?: RosterSlot;
+};
+
+/**
+ * A player on a roster row. The API sends injury status checked: a known code (null: none
+ * reported) or unknown with a reason. A plain code is "not checked here" and reads as known.
+ */
+export type RosterPlayer = Omit<Player, "injuryStatus"> & {
+  injuryStatus?: InjuryInput;
 };
 
 export type Team = {
@@ -64,7 +80,7 @@ export type Team = {
 
 export type TeamWithPlayers = {
   team: Team;
-  players: Player[];
+  players: RosterPlayer[];
 };
 
 export type Roster = {

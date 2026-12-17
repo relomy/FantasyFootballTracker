@@ -146,7 +146,9 @@ public sealed class ByeWeekApiTests
         Assert.Equal(("unknown", "readFailed"), ByeOf(roster, "p1"));
         Assert.Equal(("unknown", "readFailed"), ByeOf(roster, "p2"));
         var p1 = roster.GetProperty("teams")[0].GetProperty("players")[0];
-        Assert.Equal("Q", p1.GetProperty("injuryStatus").GetString()); // injuries are untouched
+        var injury = p1.GetProperty("injuryStatus");
+        Assert.Equal("known", injury.GetProperty("state").GetString()); // injuries are untouched
+        Assert.Equal("Q", injury.GetProperty("value").GetString());
     }
 
     [Fact]

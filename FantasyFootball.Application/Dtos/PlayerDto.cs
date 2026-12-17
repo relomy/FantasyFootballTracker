@@ -8,10 +8,11 @@ public sealed record PlayerDto(
 )
 {
     /// <summary>
-    /// Injury status code (GLOSSARY.md "Injury status"), or null when healthy or not in the
-    /// catalog. Set by <see cref="Players.RosterInjuries"/> on the roster path, never by a provider.
+    /// Injury status (GLOSSARY.md "Injury status"): known (a code, or null when healthy or not in the
+    /// catalog) or unknown with a reason. Set by <see cref="Players.RosterInjuries"/> on the roster
+    /// path, never by a provider; null on every path that does not check (not checked here).
     /// </summary>
-    public string? InjuryStatus { get; init; }
+    public Checked<string?, Players.InjuryReason>? InjuryStatus { get; init; }
 
     /// <summary>
     /// Whether the player's NFL team is on its bye week this week (GLOSSARY.md "Bye week"): known, or

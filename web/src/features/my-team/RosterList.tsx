@@ -6,7 +6,7 @@ import { StatusPill } from "@/components/StatusPill";
 import { sectionLabel } from "@/components/sectionLabel";
 import { DERIVED_NOTE, type PlayerStatus } from "@/lib/crossReference";
 import { groupByPos, playerLink } from "@/lib/format";
-import type { Player } from "@/types/dtos";
+import type { RosterPlayer } from "@/types/dtos";
 
 const POS_LABEL: Record<string, string> = {
   QB: "Quarterbacks",
@@ -17,7 +17,7 @@ const POS_LABEL: Record<string, string> = {
   DEF: "Defenses",
 };
 
-function PlayerRow({ p, status }: { p: Player; status: PlayerStatus }) {
+function PlayerRow({ p, status }: { p: RosterPlayer; status: PlayerStatus }) {
   return (
     <li className="flex items-center gap-3 border-t border-border py-2 text-sm first:border-t-0 pointer-coarse:py-3">
       <NameWithBadges injuryStatus={p.injuryStatus} byeThisWeek={p.byeThisWeek}>
@@ -44,7 +44,7 @@ export function RosterList({
   players,
   statusOf,
 }: {
-  players: Player[];
+  players: RosterPlayer[];
   statusOf: (playerId: string) => PlayerStatus;
 }) {
   return (
