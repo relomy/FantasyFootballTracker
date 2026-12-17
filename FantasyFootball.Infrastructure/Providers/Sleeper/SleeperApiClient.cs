@@ -92,6 +92,42 @@ public sealed class SleeperApiClient
         }
     }
 
+    /// <summary>A week's roster pairings (<c>GET /v1/league/{id}/matchups/{week}</c>); null on 404.</summary>
+    internal async Task<List<SleeperMatchupEntry>?> GetMatchupsAsync(
+        string leagueId,
+        int week,
+        CancellationToken ct
+    )
+    {
+        try
+        {
+            var resp = await _http.GetAsync($"v1/league/{leagueId}/matchups/{week}", ct);
+            if (resp.StatusCode == HttpStatusCode.NotFound)
+            {
+                _logger.LogInformation(
+                    "Sleeper matchups not found (404) for league {LeagueId}, week {Week}.",
+                    leagueId,
+                    week
+                );
+                return null;
+            }
+            resp.EnsureSuccessStatusCode();
+            await using var stream = await resp.Content.ReadAsStreamAsync(ct);
+            return await JsonSerializer.DeserializeAsync<List<SleeperMatchupEntry>>(
+                stream,
+                _jsonOptions,
+                ct
+            );
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new HttpRequestException(
+                $"Error fetching Sleeper matchups for league {leagueId}, week {week}.",
+                ex
+            );
+        }
+    }
+
     /// <summary>
     /// The numeric <c>user_id</c> for a username (<c>GET /v1/user/{handle}</c>); null when Sleeper
     /// has no such user (404, or a 200 with a null body) or returns no user_id.

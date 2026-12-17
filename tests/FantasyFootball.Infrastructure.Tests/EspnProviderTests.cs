@@ -450,7 +450,7 @@ public sealed partial class EspnProviderTests
         ) => Map(reference, ct);
     }
 
-    private sealed class FakeEspnClient : IEspnClient
+    private sealed partial class FakeEspnClient : IEspnClient
     {
         private readonly string _leagueName;
         private readonly IReadOnlyList<EspnTeamRoster> _rosters;

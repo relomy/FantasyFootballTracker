@@ -21,6 +21,9 @@ test.describe("My team", () => {
       page.getByRole("heading", { level: 2, name: "Pigskin Prophets" }),
     ).toBeVisible();
     await expect(page.getByLabel("Viewing as")).toHaveValue("t1");
+    const opponent = page.getByRole("region", { name: "This week's opponent" });
+    await expect(opponent).toContainText("Fourth and Long");
+    await expect(opponent).toContainText("Week 9");
 
     const roster = page.getByRole("region", { name: "Your roster" });
     const vance = roster

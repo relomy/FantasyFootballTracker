@@ -48,6 +48,14 @@ internal sealed record SleeperRoster(
     List<string>? reserve = null
 );
 
+// One side of GET /v1/league/{id}/matchups/{week}: the two entries of a pairing share a matchup_id,
+// which is null while the week has no pairing. starters hold player ids, "0" for an empty slot.
+internal sealed record SleeperMatchupEntry(
+    int roster_id,
+    int? matchup_id = null,
+    List<string>? starters = null
+);
+
 /// <summary>The NFL state. Its leg is the transactions round, the NFL week, which turns over on Wednesday at midnight Pacific.</summary>
 internal sealed record SleeperState(
     string season_type,

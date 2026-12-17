@@ -145,6 +145,12 @@ public class OwnershipIdentityApiTests
             int weeks = 2,
             CancellationToken ct = default
         ) => Task.FromResult<IReadOnlyList<ActivityEntryDto>>(Array.Empty<ActivityEntryDto>());
+
+        public Task<MatchupDto> GetMatchupAsync(
+            string leagueId,
+            string teamId,
+            CancellationToken ct = default
+        ) => Task.FromResult(MatchupDto.None());
     }
 
     private sealed class FakeCatalog : IPlayersCatalog

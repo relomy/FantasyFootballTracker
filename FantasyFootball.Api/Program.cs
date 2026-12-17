@@ -443,7 +443,7 @@ app.MapGet(
     .ProducesProblem(StatusCodes.Status400BadRequest)
     .ProducesProblem(StatusCodes.Status404NotFound);
 
-app.MapActivityEndpoint();
+app.MapActivityEndpoint().MapMatchupEndpoint();
 app.MapWaiverRanksEndpoint();
 
 app.MapGet(
