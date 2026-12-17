@@ -1,8 +1,8 @@
 // Single source of truth for frontend verification. CI's Frontend job and local runs both call
-// `npm run verify`. Steps run in CI order and stop at the first failure. A step that cannot run
-// is reported by name as SKIPPED locally. In CI (when `CI` is set) it fails instead, so a gate
-// is never dropped silently. Without `web/node_modules` it stops before the first step and names
-// `npm ci` as the fix, rather than failing later on a missing tool.
+// `npm run verify`. Steps run in CI order and stop at the first failure. No gate is ever
+// skipped: without a ratchet base it fails before the first step. Without `web/node_modules` it
+// stops before the first step and names `npm ci` as the fix, rather than failing later on a
+// missing tool.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -30,13 +30,27 @@ if (!existsSync(path.join(webDir, "node_modules", ".bin"))) {
   process.exit(1);
 }
 
-// VERIFY_BASE_REF names the ratchet's base commit where no origin/main exists (a remote-less
-// clone, such as an agent sandbox). Unset, the ratchet uses its merge-base with origin/main.
-const baseRef = process.env.VERIFY_BASE_REF || null;
+// The ratchet needs a base. VERIFY_BASE_REF wins, then FACTORY_DIFF_BASE; with neither, the ratchet
+// uses its own merge-base with origin/main, so that ref must exist. With no base at all, fail now
+// rather than after a long build, and never report a pass that skipped the ratchet.
+const baseRef =
+  process.env.VERIFY_BASE_REF || process.env.FACTORY_DIFF_BASE || null;
 const hasOriginMain =
   spawnSync("git", ["rev-parse", "--verify", "--quiet", "origin/main"], {
     cwd: repoRoot,
   }).status === 0;
+
+if (!baseRef && !hasOriginMain) {
+  const reason =
+    "no base for the complexity ratchet: VERIFY_BASE_REF and FACTORY_DIFF_BASE are unset and there is no origin/main ref";
+  console.error(
+    `\nFAILED: ${reason}. Set VERIFY_BASE_REF=<base commit> or run \`git fetch origin\`, then run verify again.`,
+  );
+  if (inActions) {
+    console.log(`::error title=Verify: no ratchet base::${reason}`);
+  }
+  process.exit(1);
+}
 
 const steps = [
   { name: "Lint", cmd: ["npm", "run", "lint"] },
@@ -62,29 +76,10 @@ const steps = [
       ...(baseRef ? ["--base", baseRef] : []),
     ],
     cwd: repoRoot,
-    skipIf:
-      !baseRef &&
-      !hasOriginMain &&
-      "no origin/main ref; run `git fetch origin` or set VERIFY_BASE_REF to enable",
   },
 ];
 
-const skipped = [];
 for (const step of steps) {
-  if (step.skipIf) {
-    if (process.env.CI) {
-      console.error(`\nFAILED: ${step.name} cannot run in CI (${step.skipIf})`);
-      if (inActions) {
-        console.log(
-          `::error title=Verify: ${step.name} cannot run in CI::${step.skipIf}`,
-        );
-      }
-      process.exit(1);
-    }
-    console.log(`\n== SKIPPED: ${step.name} (${step.skipIf})`);
-    skipped.push(step.name);
-    continue;
-  }
   if (inActions) console.log(`::group::${step.name}`);
   console.log(`\n== ${step.name}: ${step.cmd.join(" ")}`);
   const [bin, ...args] = step.cmd;
@@ -105,8 +100,4 @@ for (const step of steps) {
   }
 }
 
-if (skipped.length > 0) {
-  console.error(`\nverify passed with SKIPPED steps: ${skipped.join(", ")}`);
-} else {
-  console.log("\nverify passed: all steps ran");
-}
+console.log("\nverify passed: all steps ran");
