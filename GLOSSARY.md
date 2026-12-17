@@ -20,6 +20,26 @@ Sleeper payload; **Bye week** comes from a separate source (below).
 
 **Bye week** — the one NFL week a team does not play. ESPN's public pro-team schedule gives each
 team its bye week; the chain is player → NFL team (catalog) → that team's bye week, with team
+codes joined as the **Crosswalk** joins them. It is unknown, with a reason, when it cannot be
+determined: the schedule read failed or the team is unmatched. A player with no team has no bye
+week, and neither does any player in the offseason. Unknown is never shown as "no bye", and never
+fails the request. Player detail shows it as "Bye N". A roster player is *on a bye this week* only
+in the regular season, when their team's bye week is Sleeper's current NFL week; My Team marks
+them with a BYE badge, shown as a warning (a bye is not an injury severity), or with a neutral "?"
+when that cannot be determined.
+
+**Injury status**. Deliberately
+lightweight so suggest payloads stay small; injury status is its only enrichment field.
+
+**Player detail** — the fuller per-id projection returned by
+`/api/players/{id}`. Carries every **Player search hit** field, injury status included, plus the
+rest of the Tier-1 enrichment: bye week and age/experience. Both are projections of the same catalog snapshot — search
+projects to `PlayerLite`, detail-by-id projects to `PlayerDetail` — so the two never disagree on
+the shared fields. Age, experience and injury status are parsed from the already-downloaded bulk
+Sleeper payload; **Bye week** comes from a separate source (below).
+
+**Bye week** — the one NFL week a team does not play. ESPN's public pro-team schedule gives each
+team its bye week; the chain is player → NFL team (catalog) → that team's bye week, with team
 codes joined as the **Crosswalk** joins them. It is unknown (null) when the read fails, the team
 is unmatched or the player has no team, and never an error. Player detail shows it as "Bye N". A
 roster player is *on a bye this week* only in the regular season, when their team's bye week is

@@ -1,3 +1,5 @@
+using FantasyFootball.Application.Dtos;
+
 namespace FantasyFootball.Application.Players;
 
 /// <summary>
@@ -15,7 +17,8 @@ public sealed record PlayerDetail(
     int? SearchRank = null,
     // Injury status code (see InjuryVocabulary), normalized once when the catalog is built.
     string? InjuryStatus = null,
-    int? ByeWeek = null,
+    // Known week (null: no team) or unknown with a reason; null when not checked here.
+    Checked<int?, ByeReason>? ByeWeek = null,
     int? Age = null,
     int? YearsExperience = null
 )

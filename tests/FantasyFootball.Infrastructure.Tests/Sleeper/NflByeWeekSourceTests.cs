@@ -1,5 +1,7 @@
 using System.Net;
 using System.Text.Json;
+using FantasyFootball.Application.Dtos;
+using FantasyFootball.Application.Players;
 using FantasyFootball.Infrastructure.Providers.Espn;
 using FantasyFootball.Infrastructure.Providers.Sleeper;
 using FantasyFootball.Infrastructure.Tests.Http;
@@ -38,12 +40,19 @@ public sealed class NflByeWeekSourceTests : IDisposable
             NullLogger<NflByeWeekSource>.Instance
         );
 
+    private static Checked<int?, ByeReason> Week(int? week) => Checked<int?, ByeReason>.Of(week);
+
+    private static Checked<bool, ByeReason> On(bool on) => Checked<bool, ByeReason>.Of(on);
+
+    private static Checked<T, ByeReason> ReadFailed<T>() =>
+        Checked<T, ByeReason>.Unknown(ByeReason.ReadFailed);
+
     [Fact]
     public async Task A_team_ESPN_lists_has_its_bye_week()
     {
         var byes = await Source().GetAsync();
 
-        Assert.Equal(9, byes.ByeWeekOf("NE"));
+        Assert.Equal(Week(9), byes.ByeWeekOf("NE"));
     }
 
     [Theory]
@@ -54,24 +63,35 @@ public sealed class NflByeWeekSourceTests : IDisposable
     {
         var byes = await Source().GetAsync();
 
-        Assert.Equal(11, byes.ByeWeekOf(team));
+        Assert.Equal(Week(11), byes.ByeWeekOf(team));
     }
 
     [Theory]
-    [InlineData("ZZZ")]
     [InlineData("")]
     [InlineData(null)]
-    public async Task An_unmatched_team_or_no_team_has_no_bye_week(string? team)
+    [InlineData("FA")]
+    public async Task No_team_has_a_known_no_bye_week(string? team)
     {
         var byes = await Source().GetAsync();
 
-        Assert.Null(byes.ByeWeekOf(team));
+        Assert.Equal(Week(null), byes.ByeWeekOf(team));
+    }
+
+    [Fact]
+    public async Task An_unmatched_team_has_an_unknown_bye_week()
+    {
+        var byes = await Source().GetAsync();
+
+        Assert.Equal(
+            Checked<int?, ByeReason>.Unknown(ByeReason.TeamUnmatched),
+            byes.ByeWeekOf("ZZZ")
+        );
     }
 
     [Theory]
     [InlineData(HttpStatusCode.InternalServerError)]
     [InlineData(HttpStatusCode.NotFound)]
-    public async Task A_failed_ESPN_read_leaves_every_bye_week_unknown_and_never_throws(
+    public async Task A_failed_ESPN_read_reports_every_bye_week_as_read_failed_and_never_throws(
         HttpStatusCode status
     )
     {
@@ -79,8 +99,8 @@ public sealed class NflByeWeekSourceTests : IDisposable
 
         var byes = await Source().GetAsync();
 
-        Assert.Null(byes.ByeWeekOf("KC"));
-        Assert.False(byes.IsOnByeThisWeek("KC"));
+        Assert.Equal(ReadFailed<int?>(), byes.ByeWeekOf("KC"));
+        Assert.Equal(ReadFailed<bool>(), byes.IsOnByeThisWeek("KC"));
     }
 
     [Fact]
@@ -90,7 +110,7 @@ public sealed class NflByeWeekSourceTests : IDisposable
 
         var byes = await Source().GetAsync();
 
-        Assert.Null(byes.ByeWeekOf("KC"));
+        Assert.Equal(ReadFailed<int?>(), byes.ByeWeekOf("KC"));
     }
 
     [Fact]
@@ -100,7 +120,7 @@ public sealed class NflByeWeekSourceTests : IDisposable
 
         var byes = await Source().GetAsync();
 
-        Assert.Null(byes.ByeWeekOf("KC"));
+        Assert.Equal(ReadFailed<int?>(), byes.ByeWeekOf("KC"));
     }
 
     [Fact]
@@ -108,10 +128,13 @@ public sealed class NflByeWeekSourceTests : IDisposable
     {
         var byes = await Source().GetAsync();
 
-        Assert.True(byes.IsOnByeThisWeek("KC"));
-        Assert.False(byes.IsOnByeThisWeek("NE"));
-        Assert.False(byes.IsOnByeThisWeek("ZZZ"));
-        Assert.False(byes.IsOnByeThisWeek(null));
+        Assert.Equal(On(true), byes.IsOnByeThisWeek("KC"));
+        Assert.Equal(On(false), byes.IsOnByeThisWeek("NE"));
+        Assert.Equal(On(false), byes.IsOnByeThisWeek(null));
+        Assert.Equal(
+            Checked<bool, ByeReason>.Unknown(ByeReason.TeamUnmatched),
+            byes.IsOnByeThisWeek("ZZZ")
+        );
     }
 
     [Theory]
@@ -124,8 +147,9 @@ public sealed class NflByeWeekSourceTests : IDisposable
 
         var byes = await Source().GetAsync();
 
-        Assert.False(byes.IsOnByeThisWeek("KC"));
-        Assert.Equal(13, byes.ByeWeekOf("KC")); // the bye week itself is still known
+        Assert.Equal(On(false), byes.IsOnByeThisWeek("KC"));
+        Assert.Equal(On(false), byes.IsOnByeThisWeek("ZZZ"));
+        Assert.Equal(Week(13), byes.ByeWeekOf("KC")); // the bye week itself is still known
     }
 
     [Fact]

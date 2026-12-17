@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Players;
 
 namespace FantasyFootball.Api.Tests;
@@ -28,7 +29,7 @@ public class PlayerDetailApiTests : IClassFixture<ApiTestFactory>
         Assert.Equal(27, detail.Age);
         Assert.Equal(5, detail.YearsExperience);
         // The default test host has no ESPN schedule to read (ByeWeekApiTests covers the rest).
-        Assert.Null(detail.ByeWeek);
+        Assert.Equal(Checked<int?, ByeReason>.Unknown(ByeReason.ReadFailed), detail.ByeWeek);
     }
 
     [Fact]

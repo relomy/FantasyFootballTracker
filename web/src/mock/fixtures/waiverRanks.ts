@@ -7,7 +7,7 @@ import type {
   WaiverRankEntry,
 } from "@/types/dtos";
 import { ownershipFor, summaryFor } from "./ownership";
-import { MOCK_NFL_WEEK, MOCK_NOW, fixturePlayer } from "./players";
+import { MOCK_NFL_WEEK, MOCK_NOW, fixturePlayer, lite } from "./players";
 
 // GLOSSARY "Ownership headline": never Owned while a league is Unknown, which summaryFor misses.
 function headlineOf(playerId: string) {
@@ -22,7 +22,7 @@ const entry = (
   waiverRank: string,
   expertNote?: string,
 ): WaiverRankEntry => ({
-  player: fixturePlayer(playerId),
+  player: lite(fixturePlayer(playerId)),
   waiverRank,
   expertNote,
   leagues: (ownershipFor(playerId)?.ownerships ?? []).map((o) => ({

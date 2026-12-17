@@ -1,5 +1,6 @@
 import { ArrowLeft } from "lucide-react";
 import { PositionPill } from "@/components/PositionPill";
+import { BYE_REASON_LABEL } from "@/lib/byeReasons";
 import { injuryOf } from "@/lib/injury";
 import type { LeagueMetaMap } from "@/lib/leagueMeta";
 import {
@@ -8,7 +9,12 @@ import {
   leagueState,
 } from "@/lib/ownershipStates";
 import { useGetOwnership, useGetPlayer } from "@/queries/playerSearch";
-import type { ConfiguredLeague, PlayerDetail as Detail } from "@/types/dtos";
+import type {
+  ByeReason,
+  Checked,
+  ConfiguredLeague,
+  PlayerDetail as Detail,
+} from "@/types/dtos";
 import { DeltaTag, type Delta } from "./StateChip";
 import { LeagueRows } from "./LeagueRows";
 import { RecentMoves } from "./RecentMoves";
@@ -36,13 +42,23 @@ function Field({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** "Bye N" beside the team; nothing when the bye week is unknown. */
+/** "Bye N" beside the team; "Couldn't check: <reason>" when unknown; nothing for no bye week. */
 function ByeWeek({ p }: { p?: Detail }) {
-  if (p?.byeWeek == null) return null;
-  return (
+  if (!p?.byeWeek) return null;
+  return <ByeText bye={p.byeWeek} />;
+}
+
+function ByeText({ bye }: { bye: Checked<number | null, ByeReason> }) {
+  if (bye.state === "unknown")
+    return (
+      <span className="text-sm text-muted-foreground">
+        Couldn't check: {BYE_REASON_LABEL[bye.reason]}
+      </span>
+    );
+  return bye.value == null ? null : (
     <span className="text-sm text-muted-foreground">
-      <span aria-hidden="true">Bye {p.byeWeek}</span>
-      <span className="sr-only">Bye week {p.byeWeek}</span>
+      <span aria-hidden="true">Bye {bye.value}</span>
+      <span className="sr-only">Bye week {bye.value}</span>
     </span>
   );
 }

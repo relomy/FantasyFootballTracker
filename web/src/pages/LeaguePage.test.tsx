@@ -377,7 +377,11 @@ describe("LeaguePage injury badges", () => {
   });
 });
 
-const onBye = (id: string, name: string, byeThisWeek?: boolean): Player => ({
+const onBye = (
+  id: string,
+  name: string,
+  byeThisWeek?: Player["byeThisWeek"],
+): Player => ({
   ...player(id, name, "WR"),
   byeThisWeek,
 });
@@ -390,9 +394,9 @@ describe("LeaguePage bye badges", () => {
   it("badges only the roster players whose team is on a bye this week", async () => {
     setup([
       team("t1", "Team One", [
-        onBye("b1", "Resting Rex", true),
-        onBye("b2", "Playing Pat", false),
-        onBye("b3", "Unknown Uma"), // the API sent no flag
+        onBye("b1", "Resting Rex", { state: "known", value: true }),
+        onBye("b2", "Playing Pat", { state: "known", value: false }),
+        onBye("b3", "Unknown Uma", { state: "unknown", reason: "readFailed" }),
       ]),
     ]);
     await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
@@ -404,13 +408,18 @@ describe("LeaguePage bye badges", () => {
     expect(within(rex).getByText("BYE")).toBeVisible();
     expect(byeBadges(pat)).toEqual([]);
     expect(byeBadges(uma)).toEqual([]);
+    expect(within(uma).getByText("?")).toBeVisible();
+    expect(within(uma).getByTitle(/couldn't be checked/)).toBeVisible();
     expect(within(pat).queryByText("BYE")).not.toBeInTheDocument();
   });
 
   it("shows the bye badge beside an injury badge", async () => {
     setup([
       team("t1", "Team One", [
-        { ...onBye("b1", "Hurt Rex", true), injuryStatus: "Q" },
+        {
+          ...onBye("b1", "Hurt Rex", { state: "known", value: true }),
+          injuryStatus: "Q",
+        },
       ]),
     ]);
     await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");

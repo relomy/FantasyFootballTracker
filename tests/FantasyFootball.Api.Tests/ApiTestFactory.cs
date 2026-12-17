@@ -310,7 +310,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
         public Task<RosterDto> GetRostersAsync(string leagueId, CancellationToken ct = default)
         {
             if (FailingLeagues.Contains(leagueId))
-                throw new HttpRequestException($"roster fetch failed for {leagueId}");
+                throw new ProviderUnavailableException($"roster fetch failed for {leagueId}");
 
             return Task.FromResult(
                 new RosterDto(

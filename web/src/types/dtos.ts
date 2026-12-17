@@ -33,6 +33,13 @@ export type League = {
 /** Where a rostered player sits in the lineup (GLOSSARY.md "Roster slot"). */
 export type RosterSlot = "starter" | "bench" | "reserve" | "unknown";
 
+export type Known<T> = { state: "known"; value: T };
+export type Unknown<R extends string> = { state: "unknown"; reason: R };
+/** A decoration value that is known or unknown with a reason, never a read negative (ADR 0004). */
+export type Checked<T, R extends string> = Known<T> | Unknown<R>;
+/** Why a bye week could not be determined (GLOSSARY.md "Bye week"). */
+export type ByeReason = "readFailed" | "teamUnmatched";
+
 export type Player = {
   playerId: string;
   fullName: string;
@@ -40,9 +47,9 @@ export type Player = {
   nflTeam: string;
   // Injury status code (GLOSSARY.md "Injury status"); null or absent when healthy.
   injuryStatus?: string | null;
-  // True when the player's NFL team is on its bye week this week (GLOSSARY.md "Bye week");
-  // sent on roster rows only, false or absent otherwise.
-  byeThisWeek?: boolean;
+  // Whether the player's NFL team is on its bye week this week (GLOSSARY.md "Bye week"): known, or
+  // unknown with a reason. Sent on roster rows only; absent or null is "not checked here".
+  byeThisWeek?: Checked<boolean, ByeReason> | null;
   // Lineup slot on a roster row; "unknown" or absent when the provider can't tell.
   slot?: RosterSlot;
 };
@@ -148,7 +155,8 @@ export type PlayerDetail = {
   nflTeam: string;
   searchRank?: number | null;
   injuryStatus?: string | null; // code, e.g. "Q"; see lib/injury.ts
-  byeWeek?: number | null;
+  // Known week (null: no team) or unknown with a reason; absent or null when not checked here.
+  byeWeek?: Checked<number | null, ByeReason> | null;
   age?: number | null;
   yearsExperience?: number | null;
 };

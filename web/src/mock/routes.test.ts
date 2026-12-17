@@ -64,12 +64,21 @@ describe("mock API routes", () => {
 
   it("flags my roster's players whose team is on a bye this week, and only them", () => {
     const mine = rosterOf("mock-sl-1").teams[0]?.players ?? [];
-    expect(mine.filter((p) => p.byeThisWeek).map((p) => p.fullName)).toEqual([
-      "Jonah Pike",
-      "Darius Cole",
-    ]);
-    expect(mine.every((p) => typeof p.byeThisWeek === "boolean")).toBe(true);
-    expect(get("/api/players/m-203").body).toMatchObject({ byeWeek: 9 });
+    const onBye = mine.filter(
+      (p) => p.byeThisWeek?.state === "known" && p.byeThisWeek.value,
+    );
+    expect(onBye.map((p) => p.fullName)).toEqual(["Jonah Pike", "Darius Cole"]);
+    expect(
+      mine
+        .filter((p) => p.byeThisWeek?.state === "unknown")
+        .map((p) => p.fullName),
+    ).toEqual(["Grant Holloway"]);
+    expect(get("/api/players/m-203").body).toMatchObject({
+      byeWeek: { state: "known", value: 9 },
+    });
+    expect(get("/api/players/m-401").body).toMatchObject({
+      byeWeek: { state: "unknown", reason: "teamUnmatched" },
+    });
   });
 
   it("derives a player's league states from the rosters", () => {
