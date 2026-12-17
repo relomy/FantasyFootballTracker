@@ -41,6 +41,37 @@ public class MeasurementCheckTests
     }
 
     [Fact]
+    public void FailedBuildWithoutErrorLines_ShowsTheLastLinesOfOutput()
+    {
+        var output = string.Join('\n', Enumerable.Range(1, 60).Select(i => $"line {i}"));
+
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            MeasurementCheck.EnsureBuildSucceeded(exitCode: 1, output, label: "base")
+        );
+
+        Assert.Contains("line 60", error.Message, StringComparison.Ordinal);
+        Assert.Contains("line 21", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("line 20\n", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FailedBuild_NamesAnErrorThatCameFromStandardError()
+    {
+        const string stdout = "Build started";
+        const string stderr = "Bar.cs(1,1): error MSB4018: task failed";
+
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            MeasurementCheck.EnsureBuildSucceeded(
+                exitCode: 1,
+                stdout + "\n" + stderr,
+                label: "base"
+            )
+        );
+
+        Assert.Contains("MSB4018", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void SucceededBuild_Passes()
     {
         MeasurementCheck.EnsureBuildSucceeded(exitCode: 0, output: string.Empty, label: "head");
