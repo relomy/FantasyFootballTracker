@@ -6,9 +6,9 @@ const LABEL = "no game this week";
 
 /**
  * "BYE" for a roster player whose NFL team is on its bye week this week (GLOSSARY.md "Bye week");
- * a neutral "?" with the reason as tooltip when that could not be determined; nothing otherwise. Attention tone, like the warn injury badges: the player
- * is not available to score, but may play next week. The spelled-out label is the hover title and
- * screen-reader text, never colour alone.
+ * a neutral "?" with the reason as tooltip when that could not be determined; nothing otherwise.
+ * Attention tone, like the warn injury badges: the player is not available to score, but may play
+ * next week. The spelled-out label is the hover title and screen-reader text, never colour alone.
  */
 export function ByeBadge({
   byeThisWeek,
