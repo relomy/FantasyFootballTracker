@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type {
   ActivityEntry,
   PlayerOwnership,
+  Matchup,
   Player,
   ProblemDetails,
   Roster,
@@ -186,5 +187,18 @@ describe("mock API routes", () => {
     expect(missing.status).toBe(404);
     expect(bodyOf<ProblemDetails>(missing).detail).toContain("/api/standings");
     expect(mockResponse("POST", "/api/leagues").status).toBe(405);
+  });
+
+  it("pairs a league's first two teams, leaves the third unpaired, and 404s an unknown league", () => {
+    const of = (team: string) =>
+      bodyOf<Matchup>(
+        get(`/api/leagues/sleeper/mock-sl-1/matchup?teamId=${team}`),
+      );
+
+    expect(of("t1").opponent?.teamId).toBe("t2");
+    expect(of("t2").opponent?.teamId).toBe("t1");
+    expect(of("t3")).toMatchObject({ opponent: null, starters: [] });
+    expect(of("t1").starters.length).toBeGreaterThan(0);
+    expect(get("/api/leagues/sleeper/nope/matchup?teamId=t1").status).toBe(404);
   });
 });

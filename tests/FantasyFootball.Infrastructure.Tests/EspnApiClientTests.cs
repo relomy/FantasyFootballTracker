@@ -70,6 +70,53 @@ public sealed class EspnApiClientTests : IDisposable
         Assert.Equal([20, null], teams[0].Players.Select(p => p.LineupSlotId));
     }
 
+    // Fixtures/espn-mmatchup.json: the shape of ?view=mMatchup (status plus schedule).
+    [Fact]
+    public async Task GetScheduleAsync_Reads_The_Period_And_Each_Pairing_Including_A_Bye()
+    {
+        _stub.AddJson(
+            $"{League}?view=mMatchup",
+            await File.ReadAllTextAsync(
+                Path.Combine(AppContext.BaseDirectory, "Fixtures", "espn-mmatchup.json")
+            )
+        );
+
+        var schedule = await _client.GetScheduleAsync(2025, "123", CancellationToken.None);
+
+        Assert.Equal(15, schedule.CurrentMatchupPeriod);
+        Assert.Equal(
+            [(14, 1, 2), (15, 1, 3), (15, 2, 4), (15, 5, (int?)null)],
+            schedule.Entries.Select(e => (e.MatchupPeriodId, e.HomeTeamId!.Value, e.AwayTeamId))
+        );
+    }
+
+    [Fact]
+    public async Task GetScheduleAsync_Leaves_The_Period_Null_When_Status_Names_None()
+    {
+        _stub.AddJson($"{League}?view=mMatchup", """{ "schedule": [] }""");
+
+        var schedule = await _client.GetScheduleAsync(2025, "123", CancellationToken.None);
+
+        Assert.Null(schedule.CurrentMatchupPeriod);
+        Assert.Empty(schedule.Entries);
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{ "schedule": null }""")]
+    [InlineData("""{ "schedule": {} }""")]
+    public async Task GetScheduleAsync_Throws_When_The_Schedule_Array_Is_Missing_Or_Malformed(
+        string json
+    )
+    {
+        // A payload without a schedule is not a season with no pairings (docs/adr/0004).
+        _stub.AddJson($"{League}?view=mMatchup", json);
+
+        await Assert.ThrowsAsync<JsonException>(() =>
+            _client.GetScheduleAsync(2025, "123", CancellationToken.None)
+        );
+    }
+
     [Fact]
     public async Task GetRostersAsync_Returns_Empty_For_A_League_With_No_Teams()
     {

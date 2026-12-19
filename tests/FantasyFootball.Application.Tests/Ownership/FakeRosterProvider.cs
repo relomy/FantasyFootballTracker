@@ -110,6 +110,12 @@ internal sealed class FakeRosterProvider(
         CancellationToken ct = default
     ) => Task.FromResult<IReadOnlyList<ActivityEntryDto>>(Array.Empty<ActivityEntryDto>());
 
+    public Task<MatchupDto> GetMatchupAsync(
+        string leagueId,
+        string teamId,
+        CancellationToken ct = default
+    ) => Task.FromResult(MatchupDto.None());
+
     private sealed class Resolver(IFantasyProvider sleeper) : IProviderResolver
     {
         public IFantasyProvider Resolve(string provider) =>

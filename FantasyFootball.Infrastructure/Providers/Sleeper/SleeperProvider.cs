@@ -249,6 +249,53 @@ public sealed class SleeperProvider : IFantasyProvider
             .ToList();
     }
 
+    public async Task<MatchupDto> GetMatchupAsync(
+        string leagueId,
+        string teamId,
+        CancellationToken ct = default
+    )
+    {
+        // The state's week is the matchup week; its leg turns over on Wednesday, so it is not.
+        var season = await _leagues.GetNflSeasonAsync(ct);
+        if (season?.RegularSeasonWeek is not int week)
+            return MatchupDto.None();
+        if (!TeamIds.TryRosterId(teamId, out var rosterId))
+            return MatchupDto.None(week);
+
+        leagueId = await _leagues.ResolveCurrentLeagueIdAsync(leagueId, ct);
+        var (entries, users, rosters, snapshot) = await TaskHelpers.WhenAll(
+            _api.GetMatchupsAsync(leagueId, week, ct),
+            _api.GetUsersAsync(leagueId, ct),
+            _api.GetRostersAsync(leagueId, ct),
+            _catalog.GetSnapshotAsync(ct)
+        );
+
+        // A missing matchups payload is an unreadable schedule, not a week with no pairing.
+        if (entries is null || rosters is null)
+        {
+            throw new ProviderUnavailableException(
+                $"Sleeper matchups for league {leagueId} could not be loaded."
+            );
+        }
+
+        if (SleeperMatchups.OpponentOf(entries, rosterId) is not { } opponent)
+            return MatchupDto.None(week);
+
+        var info = BuildTeamInfoByRosterId(users, rosters);
+        if (!info.TryGetValue(opponent.roster_id, out var team))
+            return MatchupDto.None(week);
+
+        var starters = SleeperMatchups
+            .StarterIds(opponent)
+            .Select(id => MapPlayer(id, snapshot) with { Slot = RosterSlot.Starter })
+            .ToList();
+        return new MatchupDto(
+            week,
+            new TeamDto(TeamIds.ForRoster(opponent.roster_id), team.teamName, team.ownerName),
+            starters
+        );
+    }
+
     // A failed or cancelled claim never happened, so it is neither claimed nor pending.
     private static bool IsLiveWaiverClaim(SleeperTransaction t) =>
         string.Equals(t.type, "waiver", StringComparison.OrdinalIgnoreCase)

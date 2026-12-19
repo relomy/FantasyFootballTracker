@@ -98,6 +98,12 @@ one before, newest first, shown on My Team. The Player page reads the same entri
 across the configured leagues, filtered to that player's moves. A provider read that fails leaves it
 unavailable, never empty. ESPN counts its weeks as scoring periods back from the league's latest.
 
+**Matchup** — the pairing of the viewed team with its opponent for the provider's current matchup
+week, shown as a card on My Team with the opponent's team name, owner and starters. Sleeper's week
+is the NFL state's week; ESPN's is the league's current matchup period. When the provider has no
+pairing (no schedule yet, a bye, outside the season) the card says so; that is neutral, not an
+error. A failed read leaves the card unavailable, never empty.
+
 ## Trending and ownership
 
 **League roster snapshot** — the per-request, identity-agnostic indexed view of every configured

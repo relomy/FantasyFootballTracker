@@ -21,6 +21,12 @@ public interface IEspnClient
     );
 
     /// <summary>
+    /// The league's schedule and current matchup period (mMatchup). Throws on a non-2xx response or
+    /// a payload without a schedule array.
+    /// </summary>
+    Task<EspnSchedule> GetScheduleAsync(int season, string leagueId, CancellationToken ct);
+
+    /// <summary>
     /// Every free agent and player on waivers in the league (kona_player_info filtered by status),
     /// read a page at a time. Throws on a non-2xx response or a malformed payload.
     /// </summary>

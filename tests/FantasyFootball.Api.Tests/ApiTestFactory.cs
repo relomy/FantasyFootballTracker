@@ -26,7 +26,7 @@ using Microsoft.Extensions.Options;
 
 namespace FantasyFootball.Api.Tests;
 
-public sealed class ApiTestFactory : WebApplicationFactory<Program>
+public sealed partial class ApiTestFactory : WebApplicationFactory<Program>
 {
     public FakeSleeperProvider SleeperProvider { get; } = new();
     public FakeTrendingPlayersService TrendingService { get; } = new();
@@ -259,6 +259,12 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
             CancellationToken ct
         ) => throw new NotSupportedException();
 
+        public Task<EspnSchedule> GetScheduleAsync(
+            int season,
+            string leagueId,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
         public Task<EspnLeagueWebsite?> GetLeagueWebsiteAsync(
             int season,
             string leagueId,
@@ -273,7 +279,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
         ) => throw new NotSupportedException();
     }
 
-    public sealed class FakeSleeperProvider : IFantasyProvider
+    public sealed partial class FakeSleeperProvider : IFantasyProvider
     {
         public int? LastWeekRequested { get; private set; }
 

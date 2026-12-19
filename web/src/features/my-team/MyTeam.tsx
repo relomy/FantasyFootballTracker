@@ -8,7 +8,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ActivityFeed } from "./ActivityFeed";
 import { OtherTeams } from "./OtherTeams";
 import { RosterList } from "./RosterList";
-import { StatCards } from "./StatCards";
+import { TeamSummary } from "./TeamSummary";
 import { TeamPicker } from "./TeamPicker";
 import { WorthALook } from "./WorthALook";
 
@@ -91,7 +91,13 @@ export function MyTeam({ provider, leagueId }: Props) {
         />
       </div>
       {mine && (
-        <StatCards entry={mine} drops={drops} targets={targets.length} />
+        <TeamSummary
+          provider={provider}
+          leagueId={leagueId}
+          entry={mine}
+          drops={drops}
+          targets={targets.length}
+        />
       )}
       {mine ? (
         <div className="grid items-start gap-6 lg:grid-cols-5">

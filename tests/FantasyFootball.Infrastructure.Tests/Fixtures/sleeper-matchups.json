@@ -1,0 +1,32 @@
+[
+  {
+    "roster_id": 1,
+    "matchup_id": 1,
+    "starters": ["p-101", "p-102", "0"],
+    "players": ["p-101", "p-102", "p-201"],
+    "points": 112.34,
+    "players_points": { "p-101": 20.1, "p-102": 15.2, "p-201": 0 },
+    "custom_points": null,
+    "starters_points": [20.1, 15.2, 0]
+  },
+  {
+    "roster_id": 2,
+    "matchup_id": 1,
+    "starters": ["p-201", "w-303"],
+    "players": ["p-201", "w-303", "p-102"],
+    "points": 98.7,
+    "players_points": { "p-201": 11.5, "w-303": 6.4, "p-102": 0 },
+    "custom_points": null,
+    "starters_points": [11.5, 6.4]
+  },
+  {
+    "roster_id": 3,
+    "matchup_id": null,
+    "starters": ["0", "0"],
+    "players": [],
+    "points": 0,
+    "players_points": {},
+    "custom_points": null,
+    "starters_points": [0, 0]
+  }
+]

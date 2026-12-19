@@ -1,0 +1,41 @@
+{
+  "gameId": 1,
+  "id": 123,
+  "seasonId": 2025,
+  "scoringPeriodId": 15,
+  "segmentId": 0,
+  "status": {
+    "currentMatchupPeriod": 15,
+    "isActive": true,
+    "latestScoringPeriod": 15
+  },
+  "schedule": [
+    {
+      "id": 100,
+      "matchupPeriodId": 14,
+      "winner": "HOME",
+      "home": { "teamId": 1, "totalPoints": 101.5 },
+      "away": { "teamId": 2, "totalPoints": 99.0 }
+    },
+    {
+      "id": 101,
+      "matchupPeriodId": 15,
+      "winner": "UNDECIDED",
+      "home": { "teamId": 1, "totalPoints": 0.0 },
+      "away": { "teamId": 3, "totalPoints": 0.0 }
+    },
+    {
+      "id": 102,
+      "matchupPeriodId": 15,
+      "winner": "UNDECIDED",
+      "home": { "teamId": 2, "totalPoints": 0.0 },
+      "away": { "teamId": 4, "totalPoints": 0.0 }
+    },
+    {
+      "id": 103,
+      "matchupPeriodId": 15,
+      "winner": "UNDECIDED",
+      "home": { "teamId": 5, "totalPoints": 0.0 }
+    }
+  ]
+}
