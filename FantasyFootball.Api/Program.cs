@@ -84,7 +84,7 @@ builder.Services.AddCors(o =>
         DevCors,
         p =>
         {
-            p.WithOrigins(origins ?? Array.Empty<string>()).AllowAnyHeader().AllowAnyMethod(); // add .AllowCredentials() for browser cookies/auth headers
+            p.WithOrigins(origins ?? Array.Empty<string>()).AllowAnyHeader().AllowAnyMethod();
         }
     );
 });

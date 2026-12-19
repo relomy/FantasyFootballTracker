@@ -26,7 +26,6 @@ public static class EspnServiceCollectionExtensions
             .AddHttpClient("espn")
             .ConfigureHttpClient(http => ConfigureEspnHttpClient(http, espnReads))
             .ConfigurePrimaryHttpMessageHandler(sp => CreateEspnPrimaryHandler(sp, espnReads))
-            // Resilience: choose 10s per request via Polly (not HttpClient.Timeout)
             .AddPolicyHandler(Policy.TimeoutAsync<HttpResponseMessage>(TimeSpan.FromSeconds(10)))
             .AddPolicyHandler(
                 HttpPolicyExtensions
@@ -58,15 +57,15 @@ public static class EspnServiceCollectionExtensions
             .AddPolicyHandler(Policy.TimeoutAsync<HttpResponseMessage>(TimeSpan.FromSeconds(10)));
         services.AddSingleton<IEspnPlayerIndex, EspnPlayerIndex>(); // every player's name, a day
 
-        services.AddTransient<IEspnClient, EspnApiClient>(); // your HTTP client
-        services.AddTransient<IEspnPlayerMapper, EspnPlayerMapper>(); // ESPN ref -> internal
-        services.AddTransient<IFantasyProvider, EspnProvider>(); // the provider
+        services.AddTransient<IEspnClient, EspnApiClient>();
+        services.AddTransient<IEspnPlayerMapper, EspnPlayerMapper>();
+        services.AddTransient<IFantasyProvider, EspnProvider>();
         services.AddTransient<EspnProvider>();
         services.AddSingleton<EspnPlayerPoolCache>(); // each league's free agents and waivers, 5 min
         services.AddSingleton<EspnActivityCache>(); // each league's Recent activity, 2 min
         services.AddTransient<EspnPlayerPool>();
         services.AddTransient<IProviderWaiverStatusLookup, EspnWaiverStatusLookup>();
-        services.AddTransient<EspnGameStartedSignal>(); // the game-started signal's first source
+        services.AddTransient<EspnGameStartedSignal>();
 
         return services;
     }
@@ -74,11 +73,9 @@ public static class EspnServiceCollectionExtensions
     private static void ConfigureEspnHttpClient(HttpClient http, Uri baseAddress)
     {
         http.BaseAddress = baseAddress;
-        // Prefer HTTP/2 where available
         http.DefaultRequestVersion = HttpVersion.Version20;
         http.DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrHigher;
 
-        // Default headers
         http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
         if (!http.DefaultRequestHeaders.Contains("Accept-Encoding"))
             http.DefaultRequestHeaders.TryAddWithoutValidation(
@@ -132,7 +129,6 @@ public static class EspnServiceCollectionExtensions
         );
     }
 
-    // ---- VERIFY: log what will be sent to the ACTUAL host (masked) ----
     private static void LogEspnCookieConfiguration(
         IServiceProvider sp,
         EspnOptions opts,
