@@ -4,6 +4,7 @@ import type {
   ActivityEntry,
   ConfiguredLeague,
   League,
+  Matchup,
   Player,
   PlayerDetail,
   PlayerOwnership,
@@ -15,6 +16,7 @@ import type {
 } from "@/types/dtos";
 import { activityFor } from "./fixtures/activity";
 import { configuredLeagues, leagueDetail } from "./fixtures/leagues";
+import { matchupFor } from "./fixtures/matchups";
 import { ownershipFor } from "./fixtures/ownership";
 import { playerById, suggest } from "./fixtures/players";
 import { rosterFor, waiversFor } from "./fixtures/rosters";
@@ -28,6 +30,7 @@ type Wire = {
   roster: Roster;
   waivers: WaiverEntry[];
   activity: ActivityEntry[];
+  matchup: Matchup;
   suggest: Player[];
   ownership: PlayerOwnership;
   player: PlayerDetail;
@@ -113,6 +116,12 @@ const ROUTES: Route[] = [
     /^\/api\/leagues\/([^/]+)\/([^/]+)\/activity$/,
     ([, id = ""]) => `activity ${id}`,
     ([, id = ""]) => activityFor(id),
+  ),
+  endpoint(
+    "matchup",
+    /^\/api\/leagues\/([^/]+)\/([^/]+)\/matchup$/,
+    ([, id = ""]) => `matchup ${id}`,
+    ([, id = ""], q) => matchupFor(id, q.get("teamId") ?? ""),
   ),
   endpoint(
     "suggest",

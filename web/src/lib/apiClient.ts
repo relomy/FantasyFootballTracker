@@ -5,6 +5,7 @@ import type {
   ConfiguredLeague,
   WaiverEntry,
   ActivityEntry,
+  Matchup,
   ProblemDetails,
   Player,
   PlayerOwnership,
@@ -60,6 +61,21 @@ export async function getActivity(
     `/api/leagues/${encodeURIComponent(provider)}/${encodeURIComponent(
       leagueId,
     )}/activity?weeks=${encodeURIComponent(weeks)}`,
+    signal,
+  );
+}
+
+/** The team's opponent for the current matchup week. */
+export async function getMatchup(
+  provider: string,
+  leagueId: string,
+  teamId: string,
+  signal?: AbortSignal,
+): Promise<Matchup> {
+  return getJson<Matchup>(
+    `/api/leagues/${encodeURIComponent(provider)}/${encodeURIComponent(
+      leagueId,
+    )}/matchup?teamId=${encodeURIComponent(teamId)}`,
     signal,
   );
 }

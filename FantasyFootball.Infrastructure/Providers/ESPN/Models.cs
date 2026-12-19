@@ -67,6 +67,27 @@ public sealed class EspnStatus
     public int FinalScoringPeriod { get; set; }
 }
 
+/// <summary>
+/// The league's schedule (mMatchup <c>schedule</c>) and the matchup period it is on (<c>status</c>).
+/// </summary>
+public sealed class EspnSchedule
+{
+    /// <summary>The league's current matchup period; null when the payload names none.</summary>
+    public int? CurrentMatchupPeriod { get; init; }
+
+    public IReadOnlyList<EspnScheduleEntry> Entries { get; init; } = [];
+}
+
+/// <summary>
+/// One pairing of a matchup period. A bye has a home side only, so the away team id is null.
+/// </summary>
+public sealed class EspnScheduleEntry
+{
+    public int MatchupPeriodId { get; init; }
+    public int? HomeTeamId { get; init; }
+    public int? AwayTeamId { get; init; }
+}
+
 public sealed class EspnTeamSummary
 {
     [JsonPropertyName("id")]

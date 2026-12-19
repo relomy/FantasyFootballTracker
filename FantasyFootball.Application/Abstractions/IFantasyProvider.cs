@@ -42,4 +42,17 @@ public interface IFantasyProvider
         int weeks = 2,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// The pairing of <paramref name="teamId"/> (a <c>TeamDto.TeamId</c> of this league) for the
+    /// provider's current matchup week, with the opponent's starters. Returns
+    /// <see cref="MatchupDto.None"/> when there is no pairing (no schedule yet, a bye, an unknown
+    /// team). Throws when the schedule could not be read; never returns None to signal failure
+    /// (docs/adr/0004).
+    /// </summary>
+    Task<MatchupDto> GetMatchupAsync(
+        string leagueId,
+        string teamId,
+        CancellationToken ct = default
+    );
 }

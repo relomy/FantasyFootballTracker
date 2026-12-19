@@ -135,7 +135,7 @@ every ownership reader works from that verdict instead of the snapshot's flags (
 - The Sleeper waiver list (`GetWaiversAsync`) starts its rounds from the state's `leg`, else its
   `week`, never below 1 (formerly `week`, else 1), so it follows the round Sleeper files
   transactions under.
-- The activity feed (`GetActivityAsync`, `GET .../activity`) follows the same rule: a failed read
+- The activity feed (`GetActivityAsync`, `GET .../activity`) and the matchup (`GetMatchupAsync`, `GET .../matchup`) follow the same rule: a failed read
   throws and the route answers 502, never an empty feed (#206). A round Sleeper has no payload for
   (404) is a round with no transactions. ESPN's feed reads `mTransactions2` for the league's latest
   scoring period and the ones before it (`weeks` of them, never below the first), through

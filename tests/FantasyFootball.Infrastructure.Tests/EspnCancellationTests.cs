@@ -314,6 +314,12 @@ public sealed class EspnCancellationTests : IDisposable
             CancellationToken ct
         ) => throw new NotSupportedException();
 
+        public Task<EspnSchedule> GetScheduleAsync(
+            int season,
+            string leagueId,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
         public Task<EspnLeague> GetLeagueAsync(int season, string leagueId, CancellationToken ct) =>
             League is null
                 ? Task.FromResult(
