@@ -254,7 +254,8 @@ app.MapGet("/api/health", () => Results.Ok(new { status = "ok", time = DateTimeO
 
 app.MapPlayersEndpoint();
 app.MapLeaguesEndpoint();
-app.MapActivityEndpoint().MapMatchupEndpoint();
+app.MapActivityEndpoint();
+app.MapMatchupEndpoint();
 app.MapWaiverRanksEndpoint();
 
 await app.RunAsync();
