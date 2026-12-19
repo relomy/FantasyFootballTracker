@@ -20,10 +20,12 @@ public static class EspnServiceCollectionExtensions
         IConfiguration configuration
     )
     {
+        // Read here, not inside the handler factory, so a missing key fails the host start.
+        var verifyUri = ExternalApiUrls.Require(configuration, ExternalApiUrls.EspnReads);
         services
             .AddHttpClient("espn")
             .ConfigureHttpClient(ConfigureEspnHttpClient)
-            .ConfigurePrimaryHttpMessageHandler(CreateEspnPrimaryHandler)
+            .ConfigurePrimaryHttpMessageHandler(sp => CreateEspnPrimaryHandler(sp, verifyUri))
             // Resilience: choose 10s per request via Polly (not HttpClient.Timeout)
             .AddPolicyHandler(Policy.TimeoutAsync<HttpResponseMessage>(TimeSpan.FromSeconds(10)))
             .AddPolicyHandler(
@@ -83,7 +85,7 @@ public static class EspnServiceCollectionExtensions
         http.Timeout = Timeout.InfiniteTimeSpan;
     }
 
-    private static HttpMessageHandler CreateEspnPrimaryHandler(IServiceProvider sp)
+    private static HttpMessageHandler CreateEspnPrimaryHandler(IServiceProvider sp, Uri verifyUri)
     {
         var opts = sp.GetRequiredService<IOptions<EspnOptions>>().Value;
         var handler = new HttpClientHandler
@@ -97,7 +99,7 @@ public static class EspnServiceCollectionExtensions
         AddEspnCookie(handler.CookieContainer, cookieDomain, "espn_s2", opts.EspnS2);
         AddEspnCookie(handler.CookieContainer, cookieDomain, "SWID", opts.Swid);
 
-        LogEspnCookieConfiguration(sp, opts, handler.CookieContainer);
+        LogEspnCookieConfiguration(sp, opts, handler.CookieContainer, verifyUri);
 
         return handler;
     }
@@ -129,16 +131,13 @@ public static class EspnServiceCollectionExtensions
     private static void LogEspnCookieConfiguration(
         IServiceProvider sp,
         EspnOptions opts,
-        CookieContainer cookies
+        CookieContainer cookies,
+        Uri verifyUri
     )
     {
         try
         {
             var logger = sp.GetRequiredService<ILogger<Program>>();
-            var verifyUri = ExternalApiUrls.Require(
-                sp.GetRequiredService<IConfiguration>(),
-                ExternalApiUrls.EspnReads
-            );
             var header = cookies.GetCookieHeader(verifyUri);
             var maskedS2 = MaskCookieValue(opts.EspnS2);
             var maskedSwid = string.IsNullOrWhiteSpace(opts.Swid) ? "(null)" : "{…}";
