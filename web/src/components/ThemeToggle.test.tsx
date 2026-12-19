@@ -252,3 +252,31 @@ describe("ThemeToggle", () => {
     });
   });
 });
+
+describe("ThemeToggle settings button (phone)", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    mockMatchMedia(false);
+  });
+
+  it("collapses the controls behind one settings button until opened", async () => {
+    const user = userEvent.setup();
+    render(<ThemeToggle />);
+    const button = screen.getByRole("button", { name: "Theme settings" });
+    const panel = document.getElementById(
+      button.getAttribute("aria-controls") ?? "",
+    );
+
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(panel).toHaveClass("hidden");
+
+    await user.click(button);
+
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(panel).not.toHaveClass("hidden");
+
+    await user.keyboard("{Escape}");
+
+    expect(button).toHaveAttribute("aria-expanded", "false");
+  });
+});
