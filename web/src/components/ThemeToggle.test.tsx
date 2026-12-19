@@ -281,4 +281,36 @@ describe("ThemeToggle settings button (phone)", () => {
 
     expect(button).toHaveAttribute("aria-expanded", "false");
   });
+
+  it("closes when a pointer lands outside the panel, but not inside it", async () => {
+    const user = userEvent.setup();
+    render(
+      <div>
+        <ThemeToggle />
+        <p>elsewhere</p>
+      </div>,
+    );
+    const button = screen.getByRole("button", { name: "Theme settings" });
+
+    await user.click(button);
+    await user.click(screen.getByRole("radiogroup", { name: "Theme" }));
+    expect(button).toHaveAttribute("aria-expanded", "true");
+
+    await user.click(screen.getByText("elsewhere"));
+    expect(button).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("closes after a theme or palette is picked", async () => {
+    const user = userEvent.setup();
+    render(<ThemeToggle />);
+    const button = screen.getByRole("button", { name: "Theme settings" });
+
+    await user.click(button);
+    await user.click(screen.getByRole("radio", { name: "Dark" }));
+    expect(button).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(button);
+    await user.click(screen.getByRole("radio", { name: "Mocha" }));
+    expect(button).toHaveAttribute("aria-expanded", "false");
+  });
 });

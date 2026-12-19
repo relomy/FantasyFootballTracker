@@ -92,6 +92,7 @@ export default function ThemeToggle() {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const modeRef = useRef(mode);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     modeRef.current = mode;
@@ -105,15 +106,25 @@ export default function ThemeToggle() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.target instanceof Node && !rootRef.current?.contains(e.target)) {
+        setOpen(false);
+      }
+    };
     document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointerDown);
     return () => {
       document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointerDown);
     };
   }, [open]);
 
   // On phones the controls sit behind one settings button; from md they are always shown.
   return (
-    <div className="relative flex justify-end md:static md:block">
+    <div
+      ref={rootRef}
+      className="relative flex justify-end md:static md:block"
+    >
       <button
         type="button"
         aria-label="Theme settings"
@@ -142,6 +153,7 @@ export default function ThemeToggle() {
           onPick={(next) => {
             writeMode(next);
             setMode(next);
+            setOpen(false);
           }}
         />
         <p className="hidden px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground md:block">
@@ -155,6 +167,7 @@ export default function ThemeToggle() {
           onPick={(next) => {
             writePalette(next);
             setPalette(next);
+            setOpen(false);
           }}
         />
       </div>
