@@ -29,6 +29,10 @@ public class ExternalApiUrlsTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("not a url")]
+    [InlineData("localhost:8080")]
+    [InlineData("/etc/passwd")]
+    [InlineData("ftp://example.test/")]
+    [InlineData("https://example.test/base")]
     public void Require_names_the_key_when_the_url_is_missing_or_invalid(string? value)
     {
         var ex = Assert.Throws<InvalidOperationException>(() =>

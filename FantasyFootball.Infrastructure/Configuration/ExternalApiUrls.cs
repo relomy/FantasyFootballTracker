@@ -13,15 +13,22 @@ public static class ExternalApiUrls
     public const string EspnReads = "EspnReadsBaseUrl";
     public const string FantasyFootballersWaivers = "FantasyFootballersWaiversUrl";
 
-    /// <summary>The absolute URL under <paramref name="key"/>; throws naming the key if absent or invalid.</summary>
+    /// <summary>
+    /// The http(s) URL under <paramref name="key"/>, its path ending in "/" so relative requests
+    /// keep the whole base path; throws naming the key if absent or invalid.
+    /// </summary>
     public static Uri Require(IConfiguration configuration, string key)
     {
         var path = $"{Section}:{key}";
         var value = configuration[path];
-        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri))
+        if (
+            !Uri.TryCreate(value, UriKind.Absolute, out var uri)
+            || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp)
+            || !uri.AbsolutePath.EndsWith('/')
+        )
         {
             throw new InvalidOperationException(
-                $"Configuration '{path}' must be an absolute URL (set it in appsettings.json)."
+                $"Configuration '{path}' must be an absolute http(s) URL ending in '/' (set it in appsettings.json)."
             );
         }
 
