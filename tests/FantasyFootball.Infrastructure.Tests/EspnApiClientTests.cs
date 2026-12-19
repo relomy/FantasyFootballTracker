@@ -70,7 +70,9 @@ public sealed class EspnApiClientTests : IDisposable
         Assert.Equal([20, null], teams[0].Players.Select(p => p.LineupSlotId));
     }
 
-    // Fixtures/espn-mmatchup.json: the shape of ?view=mMatchup (status plus schedule).
+    // Fixtures/espn-mmatchup.json: a real ?view=mMatchup capture (periods 14 and 15), keeping the
+    // status and schedule; per-team roster blobs and stat maps were dropped, the mapper never reads
+    // them. Period 15 has two byes (teams 9 and 8: a home side with no away key).
     [Fact]
     public async Task GetScheduleAsync_Reads_The_Period_And_Each_Pairing_Including_A_Bye()
     {
@@ -85,7 +87,19 @@ public sealed class EspnApiClientTests : IDisposable
 
         Assert.Equal(15, schedule.CurrentMatchupPeriod);
         Assert.Equal(
-            [(14, 1, 2), (15, 1, 3), (15, 2, 4), (15, 5, (int?)null)],
+            [
+                (14, 1, 6),
+                (14, 10, 4),
+                (14, 7, 5),
+                (14, 8, 9),
+                (14, 3, 2),
+                (15, 9, (int?)null),
+                (15, 10, 7),
+                (15, 6, 2),
+                (15, 8, null),
+                (15, 5, 4),
+                (15, 3, 1),
+            ],
             schedule.Entries.Select(e => (e.MatchupPeriodId, e.HomeTeamId!.Value, e.AwayTeamId))
         );
     }

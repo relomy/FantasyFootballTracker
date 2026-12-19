@@ -289,7 +289,7 @@ public sealed class SleeperProvider : IFantasyProvider
             .StarterIds(opponent)
             .Select(id => MapPlayer(id, snapshot) with { Slot = RosterSlot.Starter })
             .ToList();
-        return new MatchupDto(
+        return MatchupDto.Paired(
             week,
             new TeamDto(TeamIds.ForRoster(opponent.roster_id), team.teamName, team.ownerName),
             starters

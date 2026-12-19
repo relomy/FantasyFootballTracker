@@ -30,7 +30,7 @@ public sealed partial class EspnProvider
         if (opponent is null)
             return MatchupDto.None(period);
 
-        return new MatchupDto(
+        return MatchupDto.Paired(
             period,
             new TeamDto(opponent.Team.TeamId, opponent.Team.Name, opponent.Team.Owner),
             opponent.Players.Where(p => p.Slot == RosterSlot.Starter).ToList()

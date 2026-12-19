@@ -9,7 +9,7 @@ type Props = {
   error: string | null;
 };
 
-function Body({ matchup, error }: Props) {
+function MatchupBody({ matchup, error }: Props) {
   if (error) {
     return (
       <p className="text-sm text-muted-foreground">
@@ -75,7 +75,7 @@ export function MatchupCard({ matchup, error }: Props) {
       <h2 id="matchup-h" className={`mb-2 ${sectionLabel}`}>
         This week&apos;s opponent
       </h2>
-      <Body matchup={matchup} error={error} />
+      <MatchupBody matchup={matchup} error={error} />
     </section>
   );
 }

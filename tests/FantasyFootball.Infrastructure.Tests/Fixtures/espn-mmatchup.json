@@ -1,7 +1,7 @@
 {
   "gameId": 1,
-  "id": 123,
-  "seasonId": 2025,
+  "id": 100001,
+  "seasonId": 2026,
   "scoringPeriodId": 15,
   "segmentId": 0,
   "status": {
@@ -11,31 +11,319 @@
   },
   "schedule": [
     {
-      "id": 100,
+      "away": {
+        "cumulativeScore": {
+          "losses": 0,
+          "ties": 0,
+          "wins": 0
+        },
+        "gamesPlayed": 0,
+        "pointsByScoringPeriod": {
+          "14": 173.46
+        },
+        "teamId": 6,
+        "totalPoints": 173.46
+      },
+      "home": {
+        "cumulativeScore": {
+          "losses": 0,
+          "ties": 0,
+          "wins": 0
+        },
+        "gamesPlayed": 0,
+        "pointsByScoringPeriod": {
+          "14": 156.54
+        },
+        "teamId": 1,
+        "totalPoints": 156.54
+      },
+      "id": 66,
       "matchupPeriodId": 14,
-      "winner": "HOME",
-      "home": { "teamId": 1, "totalPoints": 101.5 },
-      "away": { "teamId": 2, "totalPoints": 99.0 }
+      "winner": "AWAY"
     },
     {
-      "id": 101,
-      "matchupPeriodId": 15,
-      "winner": "UNDECIDED",
-      "home": { "teamId": 1, "totalPoints": 0.0 },
-      "away": { "teamId": 3, "totalPoints": 0.0 }
+      "away": {
+        "cumulativeScore": {
+          "losses": 0,
+          "ties": 0,
+          "wins": 0
+        },
+        "gamesPlayed": 0,
+        "pointsByScoringPeriod": {
+          "14": 148.22
+        },
+        "teamId": 4,
+        "totalPoints": 148.22
+      },
+      "home": {
+        "cumulativeScore": {
+          "losses": 0,
+          "ties": 0,
+          "wins": 0
+        },
+        "gamesPlayed": 0,
+        "pointsByScoringPeriod": {
+          "14": 136.38
+        },
+        "teamId": 10,
+        "totalPoints": 136.38
+      },
+      "id": 67,
+      "matchupPeriodId": 14,
+      "winner": "AWAY"
     },
     {
-      "id": 102,
-      "matchupPeriodId": 15,
-      "winner": "UNDECIDED",
-      "home": { "teamId": 2, "totalPoints": 0.0 },
-      "away": { "teamId": 4, "totalPoints": 0.0 }
+      "away": {
+        "cumulativeScore": {
+          "losses": 0,
+          "ties": 0,
+          "wins": 0
+        },
+        "gamesPlayed": 0,
+        "pointsByScoringPeriod": {
+          "14": 184.84
+        },
+        "teamId": 5,
+        "totalPoints": 184.84
+      },
+      "home": {
+        "cumulativeScore": {
+          "losses": 0,
+          "ties": 0,
+          "wins": 0
+        },
+        "gamesPlayed": 0,
+        "pointsByScoringPeriod": {
+          "14": 141.34
+        },
+        "teamId": 7,
+        "totalPoints": 141.34
+      },
+      "id": 68,
+      "matchupPeriodId": 14,
+      "winner": "AWAY"
     },
     {
-      "id": 103,
+      "away": {
+        "cumulativeScore": {
+          "losses": 0,
+          "ties": 0,
+          "wins": 0
+        },
+        "gamesPlayed": 0,
+        "pointsByScoringPeriod": {
+          "14": 111.5
+        },
+        "teamId": 9,
+        "totalPoints": 111.5
+      },
+      "home": {
+        "cumulativeScore": {
+          "losses": 0,
+          "ties": 0,
+          "wins": 0
+        },
+        "gamesPlayed": 0,
+        "pointsByScoringPeriod": {
+          "14": 149.54
+        },
+        "teamId": 8,
+        "totalPoints": 149.54
+      },
+      "id": 69,
+      "matchupPeriodId": 14,
+      "winner": "HOME"
+    },
+    {
+      "away": {
+        "cumulativeScore": {
+          "losses": 0,
+          "ties": 0,
+          "wins": 0
+        },
+        "gamesPlayed": 0,
+        "pointsByScoringPeriod": {
+          "14": 104.66
+        },
+        "teamId": 2,
+        "totalPoints": 104.66
+      },
+      "home": {
+        "cumulativeScore": {
+          "losses": 0,
+          "ties": 0,
+          "wins": 0
+        },
+        "gamesPlayed": 0,
+        "pointsByScoringPeriod": {
+          "14": 155.78
+        },
+        "teamId": 3,
+        "totalPoints": 155.78
+      },
+      "id": 70,
+      "matchupPeriodId": 14,
+      "winner": "HOME"
+    },
+    {
+      "home": {
+        "cumulativeScore": {
+          "losses": 0,
+          "ties": 0,
+          "wins": 0
+        },
+        "gamesPlayed": 0,
+        "rosterForMatchupPeriodDelayed": {
+          "entries": []
+        },
+        "teamId": 9,
+        "totalPoints": 0.0
+      },
+      "id": 71,
       "matchupPeriodId": 15,
-      "winner": "UNDECIDED",
-      "home": { "teamId": 5, "totalPoints": 0.0 }
+      "winner": "UNDECIDED"
+    },
+    {
+      "away": {
+        "cumulativeScore": {
+          "losses": 0,
+          "ties": 0,
+          "wins": 0
+        },
+        "gamesPlayed": 0,
+        "rosterForMatchupPeriodDelayed": {
+          "entries": []
+        },
+        "teamId": 7,
+        "totalPoints": 0.0
+      },
+      "home": {
+        "cumulativeScore": {
+          "losses": 0,
+          "ties": 0,
+          "wins": 0
+        },
+        "gamesPlayed": 0,
+        "rosterForMatchupPeriodDelayed": {
+          "entries": []
+        },
+        "teamId": 10,
+        "totalPoints": 0.0
+      },
+      "id": 72,
+      "matchupPeriodId": 15,
+      "winner": "UNDECIDED"
+    },
+    {
+      "away": {
+        "cumulativeScore": {
+          "losses": 0,
+          "ties": 0,
+          "wins": 0
+        },
+        "gamesPlayed": 0,
+        "rosterForMatchupPeriodDelayed": {
+          "entries": []
+        },
+        "teamId": 2,
+        "totalPoints": 0.0
+      },
+      "home": {
+        "cumulativeScore": {
+          "losses": 0,
+          "ties": 0,
+          "wins": 0
+        },
+        "gamesPlayed": 0,
+        "rosterForMatchupPeriodDelayed": {
+          "entries": []
+        },
+        "teamId": 6,
+        "totalPoints": 0.0
+      },
+      "id": 73,
+      "matchupPeriodId": 15,
+      "winner": "UNDECIDED"
+    },
+    {
+      "home": {
+        "cumulativeScore": {
+          "losses": 0,
+          "ties": 0,
+          "wins": 0
+        },
+        "gamesPlayed": 0,
+        "rosterForMatchupPeriodDelayed": {
+          "entries": []
+        },
+        "teamId": 8,
+        "totalPoints": 0.0
+      },
+      "id": 74,
+      "matchupPeriodId": 15,
+      "winner": "UNDECIDED"
+    },
+    {
+      "away": {
+        "cumulativeScore": {
+          "losses": 0,
+          "ties": 0,
+          "wins": 0
+        },
+        "gamesPlayed": 0,
+        "rosterForMatchupPeriodDelayed": {
+          "entries": []
+        },
+        "teamId": 4,
+        "totalPoints": 0.0
+      },
+      "home": {
+        "cumulativeScore": {
+          "losses": 0,
+          "ties": 0,
+          "wins": 0
+        },
+        "gamesPlayed": 0,
+        "rosterForMatchupPeriodDelayed": {
+          "entries": []
+        },
+        "teamId": 5,
+        "totalPoints": 0.0
+      },
+      "id": 75,
+      "matchupPeriodId": 15,
+      "winner": "UNDECIDED"
+    },
+    {
+      "away": {
+        "cumulativeScore": {
+          "losses": 0,
+          "ties": 0,
+          "wins": 0
+        },
+        "gamesPlayed": 0,
+        "rosterForMatchupPeriodDelayed": {
+          "entries": []
+        },
+        "teamId": 1,
+        "totalPoints": 0.0
+      },
+      "home": {
+        "cumulativeScore": {
+          "losses": 0,
+          "ties": 0,
+          "wins": 0
+        },
+        "gamesPlayed": 0,
+        "rosterForMatchupPeriodDelayed": {
+          "entries": []
+        },
+        "teamId": 3,
+        "totalPoints": 0.0
+      },
+      "id": 76,
+      "matchupPeriodId": 15,
+      "winner": "UNDECIDED"
     }
   ]
 }

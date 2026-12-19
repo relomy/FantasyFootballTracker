@@ -17,7 +17,7 @@ public class MatchupApiTests
     public async Task GetMatchup_Returns_The_Providers_Pairing_For_The_Requested_Team()
     {
         using var factory = new ApiTestFactory();
-        factory.SleeperProvider.Matchup = new MatchupDto(
+        factory.SleeperProvider.Matchup = MatchupDto.Paired(
             9,
             new TeamDto("r2", "Bravo", "Bob"),
             [new PlayerDto("p1", "Player One", "RB", "SF") { Slot = RosterSlot.Starter }]
