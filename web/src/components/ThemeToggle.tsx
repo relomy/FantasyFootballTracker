@@ -130,7 +130,7 @@ export default function ThemeToggle() {
       <div
         id={panelId}
         className={cn(
-          "absolute right-0 top-full z-20 mt-2 flex-col items-end gap-1.5 rounded-lg border border-border bg-card p-2 shadow-md md:static md:mt-0 md:flex md:items-stretch md:border-0 md:bg-transparent md:p-0 md:shadow-none",
+          "absolute right-0 top-full z-20 mt-2 flex-col items-end gap-1.5 rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-md md:static md:mt-0 md:flex md:items-stretch md:border-0 md:bg-transparent md:p-0 md:shadow-none",
           open ? "flex" : "hidden",
         )}
       >

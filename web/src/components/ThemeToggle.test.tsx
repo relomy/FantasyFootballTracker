@@ -269,6 +269,8 @@ describe("ThemeToggle settings button (phone)", () => {
 
     expect(button).toHaveAttribute("aria-expanded", "false");
     expect(panel).toHaveClass("hidden");
+    // The floating panel uses the popover token role (docs/design-system.md).
+    expect(panel).toHaveClass("bg-popover");
 
     await user.click(button);
 
