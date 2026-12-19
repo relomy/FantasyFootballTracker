@@ -213,12 +213,9 @@ those. CI runs it in the token-budget job; `python3 -m unittest tests.long_id_ch
 
 ## Partial classes
 
-A production class lives in one file. When a file nears the token budget, extract a *collaborator*:
-its own class, constructor and seam. A partial split keeps one oversized class and hides which
-files read its private state. `sh scripts/check-partial-classes.sh` enforces this on
-`FantasyFootball.*` (not `tests/`); its header lists the allowed cases (source generators,
-`Program.cs`) and the baseline of older ESPN partials, which only shrinks. CI runs it in the
-token-budget job; `python3 -m unittest tests.partial_class_checker_tests` tests it.
+`sh scripts/check-partial-classes.sh` fails on a partial type in production C#; its header lists the
+exceptions and the shrinking baseline. CI runs it in the token-budget job;
+`python3 -m unittest tests.partial_class_checker_tests` tests it.
 
 ## Commit subjects
 

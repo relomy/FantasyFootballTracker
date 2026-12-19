@@ -37,7 +37,7 @@ for file in $(git ls-files -- 'FantasyFootball.*/*.cs' | grep -v '/obj/'); do
   case "$file" in */Program.cs) continue ;; esac
   grep -qE '\[(GeneratedRegex|LoggerMessage|LibraryImport|JsonSerializable)' "$file" && continue
   line=$(grep -nE "^[[:space:]]*[^/[:space:]].*$pattern" "$file" | head -1 | cut -d: -f1)
-  echo "$file:$line: partial type; extract a collaborator instead (docs/TESTING.md#partial-classes)." >&2
+  echo "$file:$line: partial type hides which files read private state; extract a collaborator (own class, constructor, seam)." >&2
   status=1
 done
 exit "$status"
