@@ -61,7 +61,7 @@ function MarketBody({
       ) : (
         <MarketList
           title="Being dropped"
-          hint="Trending drops across Sleeper. Choose a league to see your own."
+          hint="Trending drops across Sleeper. Choose a league to see which are on your roster."
           items={items}
           kind="drop"
           lens={lens}

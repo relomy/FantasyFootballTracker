@@ -334,15 +334,29 @@ describe("TrendingPlayersPage falling", () => {
     await openFalling(/alpha league/i);
     expect(screen.getByLabelText(/viewing as/i)).toHaveValue("");
     expect(screen.getByText(/pick your team in alpha/i)).toBeInTheDocument();
-    expect(screen.queryByText("Other Guy")).not.toBeInTheDocument();
-    expect(screen.queryByText("Mine Guy")).not.toBeInTheDocument();
+    expect(screen.queryByText("On your roster")).not.toBeInTheDocument();
+  });
+
+  it("shows the market-wide list under the roster section in a league", async () => {
+    await openFalling(/alpha league/i);
+    expect(screen.getByText("Being dropped")).toBeInTheDocument();
+    expect(screen.getByText("Other Guy")).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText(/viewing as/i), "t2");
+    const mineHeading = screen.getByText("On your roster");
+    const market = screen.getByText("Being dropped");
+    expect(
+      mineHeading.compareDocumentPosition(market) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getAllByText("Mine Guy")).toHaveLength(2);
+    expect(screen.getAllByText("Other Guy")).toHaveLength(1);
   });
 
   it("filters drops to the explicitly selected team's roster", async () => {
     await openFalling(/alpha league/i);
     await userEvent.selectOptions(screen.getByLabelText(/viewing as/i), "t2");
-    expect(screen.getByText("Mine Guy")).toBeInTheDocument();
-    expect(screen.queryByText("Other Guy")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Mine Guy")).toHaveLength(2);
+    expect(screen.getAllByText("Other Guy")).toHaveLength(1);
   });
 
   it("uses the team flagged ownedByMe without asking", async () => {
@@ -358,8 +372,8 @@ describe("TrendingPlayersPage falling", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: /falling/i }));
     expect(screen.getByLabelText(/viewing as/i)).toHaveValue("t2");
-    expect(screen.getByText("Mine Guy")).toBeInTheDocument();
-    expect(screen.queryByText("Other Guy")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Mine Guy")).toHaveLength(2);
+    expect(screen.getAllByText("Other Guy")).toHaveLength(1);
   });
 
   it("does not guess when two teams are flagged ownedByMe", async () => {
