@@ -24,7 +24,10 @@ public sealed class EspnApiClientTests : IDisposable
 
     public EspnApiClientTests()
     {
-        _http = new HttpClient(_stub, disposeHandler: false);
+        _http = new HttpClient(_stub, disposeHandler: false)
+        {
+            BaseAddress = new Uri("https://lm-api-reads.fantasy.espn.com/"),
+        };
         _stub.AddJson($"{League}?view=mSettings&view=mTeam&view=mTeamOwners", "{}");
         _client = new EspnApiClient(new FakeFactory(_http), _cache, new FakePaths(_dataDir));
     }

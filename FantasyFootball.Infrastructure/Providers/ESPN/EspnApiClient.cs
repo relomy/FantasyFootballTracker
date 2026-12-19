@@ -37,8 +37,7 @@ public sealed partial class EspnApiClient : IEspnClient
 
     public async Task<EspnLeague> GetLeagueAsync(int season, string leagueId, CancellationToken ct)
     {
-        var url =
-            $"https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/{season}/segments/0/leagues/{leagueId}";
+        var url = $"apis/v3/games/ffl/seasons/{season}/segments/0/leagues/{leagueId}";
 
         var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
 
@@ -64,7 +63,7 @@ public sealed partial class EspnApiClient : IEspnClient
         // ESPN's "mTransactions2" view scopes to recent/current activity unless scoringPeriodId
         // is supplied, in which case it filters server-side to that scoring period.
         var url =
-            $"https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/{season}/segments/0/leagues/{leagueId}?view=mTransactions2";
+            $"apis/v3/games/ffl/seasons/{season}/segments/0/leagues/{leagueId}?view=mTransactions2";
         if (scoringPeriodId is int sp)
         {
             url += $"&scoringPeriodId={sp}";
@@ -94,8 +93,7 @@ public sealed partial class EspnApiClient : IEspnClient
         var espnMemberBySwid = BuildMemberLookup(site);
         var teamMeta = BuildTeamMetaLookup(site);
 
-        var url =
-            $"https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/{season}/segments/0/leagues/{leagueId}?view=mRoster";
+        var url = $"apis/v3/games/ffl/seasons/{season}/segments/0/leagues/{leagueId}?view=mRoster";
         using var res = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
         res.EnsureSuccessStatusCode();
 
@@ -363,7 +361,7 @@ public sealed partial class EspnApiClient : IEspnClient
 
         // 3) fetch fresh
         var url =
-            $"https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/{season}/segments/0/leagues/{leagueId}?view=mSettings&view=mTeam&view=mTeamOwners";
+            $"apis/v3/games/ffl/seasons/{season}/segments/0/leagues/{leagueId}?view=mSettings&view=mTeam&view=mTeamOwners";
         var res = await _http.GetAsync(url, ct);
         res.EnsureSuccessStatusCode();
 

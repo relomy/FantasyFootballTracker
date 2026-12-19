@@ -20,11 +20,12 @@ public static class EspnServiceCollectionExtensions
         IConfiguration configuration
     )
     {
+        // Read here, not inside the handler factory, so a missing key fails the host start.
+        var espnReads = ExternalApiUrls.Require(configuration, ExternalApiUrls.EspnReads);
         services
             .AddHttpClient("espn")
-            .ConfigureHttpClient(ConfigureEspnHttpClient)
-            .ConfigurePrimaryHttpMessageHandler(CreateEspnPrimaryHandler)
-            // Resilience: choose 10s per request via Polly (not HttpClient.Timeout)
+            .ConfigureHttpClient(http => ConfigureEspnHttpClient(http, espnReads))
+            .ConfigurePrimaryHttpMessageHandler(sp => CreateEspnPrimaryHandler(sp, espnReads))
             .AddPolicyHandler(Policy.TimeoutAsync<HttpResponseMessage>(TimeSpan.FromSeconds(10)))
             .AddPolicyHandler(
                 HttpPolicyExtensions
@@ -41,7 +42,11 @@ public static class EspnServiceCollectionExtensions
         // no circuit breaker, so a failing read never touches the league reads' "espn" client.
         services
             .AddHttpClient(EspnPlayerIndex.ClientName)
-            .ConfigureHttpClient(http => http.Timeout = Timeout.InfiniteTimeSpan)
+            .ConfigureHttpClient(http =>
+            {
+                http.BaseAddress = espnReads;
+                http.Timeout = Timeout.InfiniteTimeSpan;
+            })
             .ConfigurePrimaryHttpMessageHandler(() =>
                 new HttpClientHandler
                 {
@@ -52,26 +57,25 @@ public static class EspnServiceCollectionExtensions
             .AddPolicyHandler(Policy.TimeoutAsync<HttpResponseMessage>(TimeSpan.FromSeconds(10)));
         services.AddSingleton<IEspnPlayerIndex, EspnPlayerIndex>(); // every player's name, a day
 
-        services.AddTransient<IEspnClient, EspnApiClient>(); // your HTTP client
-        services.AddTransient<IEspnPlayerMapper, EspnPlayerMapper>(); // ESPN ref -> internal
-        services.AddTransient<IFantasyProvider, EspnProvider>(); // the provider
+        services.AddTransient<IEspnClient, EspnApiClient>();
+        services.AddTransient<IEspnPlayerMapper, EspnPlayerMapper>();
+        services.AddTransient<IFantasyProvider, EspnProvider>();
         services.AddTransient<EspnProvider>();
         services.AddSingleton<EspnPlayerPoolCache>(); // each league's free agents and waivers, 5 min
         services.AddSingleton<EspnActivityCache>(); // each league's Recent activity, 2 min
         services.AddTransient<EspnPlayerPool>();
         services.AddTransient<IProviderWaiverStatusLookup, EspnWaiverStatusLookup>();
-        services.AddTransient<EspnGameStartedSignal>(); // the game-started signal's first source
+        services.AddTransient<EspnGameStartedSignal>();
 
         return services;
     }
 
-    private static void ConfigureEspnHttpClient(HttpClient http)
+    private static void ConfigureEspnHttpClient(HttpClient http, Uri baseAddress)
     {
-        // Prefer HTTP/2 where available
+        http.BaseAddress = baseAddress;
         http.DefaultRequestVersion = HttpVersion.Version20;
         http.DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrHigher;
 
-        // Default headers
         http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
         if (!http.DefaultRequestHeaders.Contains("Accept-Encoding"))
             http.DefaultRequestHeaders.TryAddWithoutValidation(
@@ -83,7 +87,7 @@ public static class EspnServiceCollectionExtensions
         http.Timeout = Timeout.InfiniteTimeSpan;
     }
 
-    private static HttpMessageHandler CreateEspnPrimaryHandler(IServiceProvider sp)
+    private static HttpMessageHandler CreateEspnPrimaryHandler(IServiceProvider sp, Uri verifyUri)
     {
         var opts = sp.GetRequiredService<IOptions<EspnOptions>>().Value;
         var handler = new HttpClientHandler
@@ -97,7 +101,7 @@ public static class EspnServiceCollectionExtensions
         AddEspnCookie(handler.CookieContainer, cookieDomain, "espn_s2", opts.EspnS2);
         AddEspnCookie(handler.CookieContainer, cookieDomain, "SWID", opts.Swid);
 
-        LogEspnCookieConfiguration(sp, opts, handler.CookieContainer);
+        LogEspnCookieConfiguration(sp, opts, handler.CookieContainer, verifyUri);
 
         return handler;
     }
@@ -125,17 +129,16 @@ public static class EspnServiceCollectionExtensions
         );
     }
 
-    // ---- VERIFY: log what will be sent to the ACTUAL host (masked) ----
     private static void LogEspnCookieConfiguration(
         IServiceProvider sp,
         EspnOptions opts,
-        CookieContainer cookies
+        CookieContainer cookies,
+        Uri verifyUri
     )
     {
         try
         {
             var logger = sp.GetRequiredService<ILogger<Program>>();
-            var verifyUri = new UriBuilder(Uri.UriSchemeHttps, "lm-api-reads.fantasy.espn.com").Uri;
             var header = cookies.GetCookieHeader(verifyUri);
             var maskedS2 = MaskCookieValue(opts.EspnS2);
             var maskedSwid = string.IsNullOrWhiteSpace(opts.Swid) ? "(null)" : "{…}";

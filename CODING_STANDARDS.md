@@ -74,6 +74,11 @@ belongs in a check, not here. Each rule cites its source: a PR, an ADR or a repo
 - **Pass gates honestly.** Meet a gate by changing the code. A rename, baseline edit or suppression
   that only makes a gate pass is a violation; fix resource lifetimes rather than suppress. [#83;
   #99]
+- **No URL literals in code (S1075).** External base addresses live in appsettings.json under
+  `ExternalApis` and are read with `ExternalApiUrls.Require`. Do not split a literal
+  (`UriBuilder`, `$""` without placeholders) or suppress S1075. Set the base on the named
+  `HttpClient` and send relative paths; a host inside a placeholder string is still a literal.
+  [#243]
 - **Fail loudly.** A script or check fails, or names what it skips, on input it cannot handle;
   silently passing hides defects. [#74; #90]
 - **Every gate has a canary.** A new or changed gate ships with a test that feeds the real tool a

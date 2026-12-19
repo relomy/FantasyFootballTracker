@@ -3,6 +3,7 @@ using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Ownership;
 using FantasyFootball.Application.Players;
 using FantasyFootball.Application.Trending;
+using FantasyFootball.Infrastructure.Configuration;
 using FantasyFootball.Infrastructure.Providers.Espn;
 using FantasyFootball.Infrastructure.Providers.Sleeper;
 using Polly;
@@ -34,11 +35,19 @@ public static class SleeperServiceCollectionExtensions
     /// credentials, a 5 second timeout, no retries and no circuit breaker, so a failing schedule read
     /// never touches the league reads' "espn" client.
     /// </summary>
-    public static IServiceCollection AddGameStartedSignal(this IServiceCollection services)
+    public static IServiceCollection AddGameStartedSignal(
+        this IServiceCollection services,
+        IConfiguration configuration
+    )
     {
+        var espnReads = ExternalApiUrls.Require(configuration, ExternalApiUrls.EspnReads);
         services
             .AddHttpClient(EspnProTeamScheduleReader.ClientName)
-            .ConfigureHttpClient(http => http.Timeout = Timeout.InfiniteTimeSpan)
+            .ConfigureHttpClient(http =>
+            {
+                http.BaseAddress = espnReads;
+                http.Timeout = Timeout.InfiniteTimeSpan;
+            })
             .ConfigurePrimaryHttpMessageHandler(() =>
                 new HttpClientHandler
                 {

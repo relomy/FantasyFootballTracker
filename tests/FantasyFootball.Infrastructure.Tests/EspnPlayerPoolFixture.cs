@@ -44,7 +44,10 @@ internal sealed class EspnPlayerPoolFixture : IDisposable
 
     public EspnPlayerPoolFixture()
     {
-        _http = new HttpClient(Stub, disposeHandler: false);
+        _http = new HttpClient(Stub, disposeHandler: false)
+        {
+            BaseAddress = new Uri("https://lm-api-reads.fantasy.espn.com/"),
+        };
         _cache = new MemoryCache(new MemoryCacheOptions());
         PoolCache = new EspnPlayerPoolCache(Clock);
     }
