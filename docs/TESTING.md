@@ -211,6 +211,17 @@ fifteen zeros, then three digits (the fixtures already in the tests). Use those 
 config examples. Spell the prefix in pieces if you must write it into a script. The rule cannot catch 6-digit ESPN league IDs or names; review diffs for
 those. CI runs it in the token-budget job; `python3 -m unittest tests.long_id_checker_tests` tests it.
 
+## Partial classes
+
+Production C# (`FantasyFootball.*`, not `tests/`) does not split a hand-written class across files
+with `partial`: a split keeps one oversized class and hides which files read its private state.
+When a file nears the token budget, extract a collaborator with its own constructor and one seam.
+`sh scripts/check-partial-classes.sh` fails on a partial type outside the allowed cases: a file
+using a source generator (`[GeneratedRegex]`, `[LoggerMessage]`, `[LibraryImport]`,
+`[JsonSerializable]`) and `Program.cs`. A baseline in the script lists the older ESPN partials; it
+only shrinks, and the check fails when a baselined file no longer holds a partial. CI runs it in
+the token-budget job; `python3 -m unittest tests.partial_class_checker_tests` tests it.
+
 ## Commit subjects
 
 Commit subjects and PR titles read `type(scope): lowercase imperative summary`, with an optional

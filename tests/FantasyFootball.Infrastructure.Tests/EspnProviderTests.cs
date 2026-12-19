@@ -15,7 +15,8 @@ public sealed partial class EspnProviderTests
         IEspnPlayerMapper? mapper = null,
         ILogger<EspnProvider>? logger = null,
         int season = 2025,
-        EspnActivityCache? activityCache = null
+        EspnActivityCache? activityCache = null,
+        IEspnScheduleReader? schedule = null
     )
     {
         var opts = Options.Create(
@@ -33,6 +34,11 @@ public sealed partial class EspnProviderTests
             opts,
             mapper ?? new FakeMapper(),
             activityCache ?? new EspnActivityCache(TimeProvider.System),
+            new EspnMatchupReader(
+                schedule ?? new FakeSchedule(),
+                opts,
+                NullLogger<EspnMatchupReader>.Instance
+            ),
             logger ?? NullLogger<EspnProvider>.Instance
         );
     }

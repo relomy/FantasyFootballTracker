@@ -52,6 +52,18 @@ public sealed class EspnCancellationTests : IDisposable
             ),
             new NoOpMapper(),
             new EspnActivityCache(TimeProvider.System),
+            new EspnMatchupReader(
+                new FakeSchedule(),
+                Options.Create(
+                    new EspnOptions
+                    {
+                        Season = 2025,
+                        EspnS2 = "s2",
+                        Swid = "{SWID}",
+                    }
+                ),
+                NullLogger<EspnMatchupReader>.Instance
+            ),
             NullLogger<EspnProvider>.Instance
         );
 
@@ -309,12 +321,6 @@ public sealed class EspnCancellationTests : IDisposable
         public Exception? LeagueWebsite { get; init; }
 
         public Task<IReadOnlyList<EspnPoolPlayer>> GetFreeAgentsAndWaiversAsync(
-            int season,
-            string leagueId,
-            CancellationToken ct
-        ) => throw new NotSupportedException();
-
-        public Task<EspnSchedule> GetScheduleAsync(
             int season,
             string leagueId,
             CancellationToken ct
