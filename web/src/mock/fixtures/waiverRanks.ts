@@ -9,14 +9,6 @@ import type {
 import { ownershipFor, summaryFor } from "./ownership";
 import { MOCK_NFL_WEEK, MOCK_NOW, fixturePlayer, lite } from "./players";
 
-// GLOSSARY "Ownership headline": never Owned while a league is Unknown, which summaryFor misses.
-function headlineOf(playerId: string) {
-  const { headline, unavailableLeagues } = summaryFor(playerId);
-  return headline === "owned" && unavailableLeagues > 0
-    ? "ownedInSome"
-    : headline;
-}
-
 const entry = (
   playerId: string,
   waiverRank: string,
@@ -31,7 +23,7 @@ const entry = (
     leagueName: o.leagueName ?? o.leagueId,
     leagueAvailability: o.leagueAvailability,
   })),
-  ownershipHeadline: headlineOf(playerId),
+  ownershipHeadline: summaryFor(playerId).headline,
 });
 
 const unmatched = (fullName: string, rank: number): WaiverRankEntry => ({

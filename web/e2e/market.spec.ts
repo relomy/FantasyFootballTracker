@@ -33,11 +33,11 @@ test.describe("Market", () => {
     await expect(brooks.getByText("Yours: on your team")).toHaveCount(0);
     await expect(
       page.getByRole("region", { name: "On the move" }).getByRole("listitem"),
-    ).toHaveText([/Kai Mercer/]);
+    ).toHaveText([/Theo Vance/, /Kai Mercer/]);
     await expectLayout(page, theme);
 
     const rostered = page.getByRole("button", {
-      name: "Rostered in every league (2)",
+      name: "Rostered in every league (1)",
     });
     await rostered.click();
     await expect(rostered).toHaveAttribute("aria-expanded", "true");

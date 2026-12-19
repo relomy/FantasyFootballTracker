@@ -131,6 +131,10 @@ describe("mock API routes", () => {
     expect(ownership("m-306")?.headline).toBe("unowned");
     expect(ownership("m-204")).toMatchObject({
       headline: "owned",
+      unavailableLeagues: 0,
+    });
+    expect(ownership("m-202")).toMatchObject({
+      headline: "ownedInSome",
       unavailableLeagues: 1,
     });
     expect(ownership("m-307")).toBeNull();

@@ -85,7 +85,12 @@ export const rosters: Record<MockLeagueId, TeamWithPlayers[]> = {
     team("e2", "Break Room Ballers", "pat_d", ["m-101", "m-305", "m-401"], {
       "m-305": "reserve",
     }),
-    team("e3", "Spreadsheet Squad", "lee_c", ["m-102", "m-303", "m-501"]),
+    team("e3", "Spreadsheet Squad", "lee_c", [
+      "m-102",
+      "m-204",
+      "m-303",
+      "m-501",
+    ]),
   ],
 };
 
