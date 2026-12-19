@@ -26,10 +26,14 @@ jobs:
       - name: Check for real-looking long IDs
         run: sh scripts/check-long-ids.sh
 
+      - name: Check for hand-written partial types
+        run: sh scripts/check-partial-classes.sh
+
       - name: Test checker behavior
         run: >-
           python3 -m unittest tests.token_budget_checker_tests tests.doc_checker_tests
           tests.long_id_checker_tests tests.commit_subject_checker_tests
+          tests.partial_class_checker_tests
 
   deploy-script:
     name: Deploy script

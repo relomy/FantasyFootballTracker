@@ -207,6 +207,11 @@ public sealed partial class ApiTestFactory : WebApplicationFactory<Program>
                 NullLogger<EspnPlayerMapper>.Instance
             ),
             new EspnActivityCache(factory.Clock),
+            new EspnMatchupReader(
+                new NoEspnSchedule(),
+                Options.Create(new EspnOptions { EspnS2 = "", Swid = "" }),
+                NullLogger<EspnMatchupReader>.Instance
+            ),
             NullLogger<EspnProvider>.Instance
         );
 
@@ -256,12 +261,6 @@ public sealed partial class ApiTestFactory : WebApplicationFactory<Program>
             int season,
             string leagueId,
             int? scoringPeriodId,
-            CancellationToken ct
-        ) => throw new NotSupportedException();
-
-        public Task<EspnSchedule> GetScheduleAsync(
-            int season,
-            string leagueId,
             CancellationToken ct
         ) => throw new NotSupportedException();
 

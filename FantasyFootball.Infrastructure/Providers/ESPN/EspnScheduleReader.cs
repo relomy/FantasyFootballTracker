@@ -2,14 +2,20 @@ using System.Text.Json;
 
 namespace FantasyFootball.Infrastructure.Providers.Espn;
 
-// The league schedule (mMatchup), read for the viewer's Matchup.
-public sealed partial class EspnApiClient
+/// <summary>
+/// The league schedule and current matchup period (mMatchup). Throws on a non-2xx response or a
+/// payload without a schedule array.
+/// </summary>
+public interface IEspnScheduleReader
 {
-    public async Task<EspnSchedule> GetScheduleAsync(
-        int season,
-        string leagueId,
-        CancellationToken ct
-    )
+    Task<EspnSchedule> ReadAsync(int season, string leagueId, CancellationToken ct);
+}
+
+public sealed class EspnScheduleReader(IHttpClientFactory httpFactory) : IEspnScheduleReader
+{
+    private readonly HttpClient _http = httpFactory.CreateClient("espn");
+
+    public async Task<EspnSchedule> ReadAsync(int season, string leagueId, CancellationToken ct)
     {
         var url =
             $"https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/{season}/segments/0/leagues/{leagueId}?view=mMatchup";
@@ -18,12 +24,12 @@ public sealed partial class EspnApiClient
 
         await using var stream = await res.Content.ReadAsStreamAsync(ct);
         using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
-        return ParseSchedule(doc.RootElement, leagueId);
+        return Parse(doc.RootElement, leagueId);
     }
 
     // A missing or malformed schedule is a failed load, never a season with no pairings
     // (docs/adr/0004). The league's matchup period sits in the payload's status.
-    private static EspnSchedule ParseSchedule(JsonElement root, string leagueId)
+    private static EspnSchedule Parse(JsonElement root, string leagueId)
     {
         if (
             !root.TryGetProperty("schedule", out var scheduleNode)

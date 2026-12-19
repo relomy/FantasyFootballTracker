@@ -58,6 +58,8 @@ public static class EspnServiceCollectionExtensions
         services.AddSingleton<IEspnPlayerIndex, EspnPlayerIndex>(); // every player's name, a day
 
         services.AddTransient<IEspnClient, EspnApiClient>();
+        services.AddTransient<IEspnScheduleReader, EspnScheduleReader>();
+        services.AddTransient<EspnMatchupReader>();
         services.AddTransient<IEspnPlayerMapper, EspnPlayerMapper>();
         services.AddTransient<IFantasyProvider, EspnProvider>();
         services.AddTransient<EspnProvider>();

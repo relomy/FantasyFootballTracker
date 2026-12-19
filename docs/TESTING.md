@@ -211,6 +211,12 @@ fifteen zeros, then three digits (the fixtures already in the tests). Use those 
 config examples. Spell the prefix in pieces if you must write it into a script. The rule cannot catch 6-digit ESPN league IDs or names; review diffs for
 those. CI runs it in the token-budget job; `python3 -m unittest tests.long_id_checker_tests` tests it.
 
+## Partial classes
+
+`sh scripts/check-partial-classes.sh` fails on a partial type in production C#; its header lists the
+exceptions and the shrinking baseline. CI runs it in the token-budget job;
+`python3 -m unittest tests.partial_class_checker_tests` tests it.
+
 ## Commit subjects
 
 Commit subjects and PR titles read `type(scope): lowercase imperative summary`, with an optional

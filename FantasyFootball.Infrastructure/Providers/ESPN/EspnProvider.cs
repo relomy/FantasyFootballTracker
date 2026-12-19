@@ -17,6 +17,7 @@ public sealed partial class EspnProvider(
     IOptions<EspnOptions> options,
     IEspnPlayerMapper mapper, // owns the ESPN reference -> internal player protocol
     EspnActivityCache activityCache, // the process-wide Recent activity memory
+    EspnMatchupReader matchups, // finds the viewer's opponent in the current matchup period
     ILogger<EspnProvider> logger
 ) : IFantasyProvider
 {
@@ -29,6 +30,29 @@ public sealed partial class EspnProvider(
     private static readonly Counter<long> DuplicatesSuppressed = Meter.CreateCounter<long>(
         "mapping.duplicates.suppressed"
     );
+
+    public async Task<MatchupDto> GetMatchupAsync(
+        string leagueId,
+        string teamId,
+        CancellationToken ct = default
+    )
+    {
+        var pairing = await matchups.ReadPairingAsync(leagueId, teamId, ct).ConfigureAwait(false);
+        if (pairing.OpponentTeamId is not { } opponentId)
+            return MatchupDto.None(pairing.Period);
+
+        var rosters = await GetRostersAsync(leagueId, ct).ConfigureAwait(false);
+        var opponent = rosters.Teams.FirstOrDefault(t =>
+            t.Team.TeamId == opponentId.ToString(CultureInfo.InvariantCulture)
+        );
+        return opponent is null
+            ? MatchupDto.None(pairing.Period)
+            : MatchupDto.Paired(
+                pairing.Period,
+                new TeamDto(opponent.Team.TeamId, opponent.Team.Name, opponent.Team.Owner),
+                opponent.Players.Where(p => p.Slot == RosterSlot.Starter).ToList()
+            );
+    }
 
     public async Task<LeagueDto?> GetLeagueAsync(string leagueId, CancellationToken ct = default)
     {

@@ -7,23 +7,6 @@ namespace FantasyFootball.Infrastructure.Tests;
 // GetMatchupAsync: the viewer's pairing in the league's current matchup period.
 public sealed partial class EspnProviderTests
 {
-    private sealed partial class FakeEspnClient
-    {
-        public EspnSchedule? Served { get; init; }
-        public Exception? ScheduleFailure { get; init; }
-
-        public Task<EspnSchedule> GetScheduleAsync(
-            int season,
-            string leagueId,
-            CancellationToken ct
-        )
-        {
-            if (ScheduleFailure is not null)
-                return Task.FromException<EspnSchedule>(ScheduleFailure);
-            return Served is not null ? Task.FromResult(Served) : throw new NotSupportedException();
-        }
-    }
-
     private static EspnSchedule Schedule(
         int? period,
         params (int Period, int Home, int? Away)[] e
@@ -56,9 +39,7 @@ public sealed partial class EspnProviderTests
                 new EspnTeamRoster { TeamId = "1", TeamName = "Alpha" },
             ]
         )
-        {
-            Served = schedule,
-        };
+        { };
         var mapper = new FakeMapper(
             new()
             {
@@ -67,7 +48,7 @@ public sealed partial class EspnProviderTests
                 ["333"] = Hit("pC", "Cy Catcher"),
             }
         );
-        return CreateProvider(client: client, mapper: mapper);
+        return CreateProvider(client: client, mapper: mapper, schedule: new FakeSchedule(schedule));
     }
 
     [Theory]
@@ -132,7 +113,7 @@ public sealed partial class EspnProviderTests
     public async Task GetMatchup_Throws_ProviderUnavailable_When_The_Schedule_Fails()
     {
         var cause = new HttpRequestException("ESPN down");
-        var p = CreateProvider(client: new FakeEspnClient { ScheduleFailure = cause });
+        var p = CreateProvider(schedule: new FakeSchedule(failure: cause));
 
         var ex = await Assert.ThrowsAsync<ProviderUnavailableException>(() =>
             p.GetMatchupAsync("12345", "1")
