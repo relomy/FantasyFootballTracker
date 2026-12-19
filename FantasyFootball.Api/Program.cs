@@ -84,12 +84,7 @@ builder.Services.AddCors(o =>
         DevCors,
         p =>
         {
-            p.WithOrigins(origins ?? Array.Empty<string>())
-                .AllowAnyHeader()
-                .AllowAnyMethod()
-                // enable this when you need cookies/auth headers from the browser:
-                //.AllowCredentials()
-            ;
+            p.WithOrigins(origins ?? Array.Empty<string>()).AllowAnyHeader().AllowAnyMethod();
         }
     );
 });
@@ -113,7 +108,10 @@ builder
         "Sleeper",
         client =>
         {
-            client.BaseAddress = new UriBuilder(Uri.UriSchemeHttps, "api.sleeper.app").Uri;
+            client.BaseAddress = ExternalApiUrls.Require(
+                builder.Configuration,
+                ExternalApiUrls.Sleeper
+            );
             client.Timeout = TimeSpan.FromSeconds(10); // hard cap per request
             client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
         }
