@@ -11,6 +11,7 @@ public static class ExternalApiUrls
     public const string Section = "ExternalApis";
     public const string Sleeper = "SleeperBaseUrl";
     public const string EspnReads = "EspnReadsBaseUrl";
+    public const string FantasyPros = "FantasyProsBaseUrl";
     public const string FantasyFootballersWaivers = "FantasyFootballersWaiversUrl";
 
     /// <summary>

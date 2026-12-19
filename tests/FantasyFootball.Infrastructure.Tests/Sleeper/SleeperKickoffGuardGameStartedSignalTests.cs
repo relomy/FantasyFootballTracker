@@ -25,7 +25,10 @@ public sealed class SleeperKickoffGuardGameStartedSignalTests : IDisposable
 
     public SleeperKickoffGuardGameStartedSignalTests()
     {
-        _espnHttp = new HttpClient(_espn, disposeHandler: false);
+        _espnHttp = new HttpClient(_espn, disposeHandler: false)
+        {
+            BaseAddress = new Uri("https://lm-api-reads.fantasy.espn.com/"),
+        };
         _espn.AddJson(EspnPath, EspnSchedule(Game(13, "KC", "LAR", Sunday1pmEastern)));
         _sleeper.Games.Answers["p"] = GameStart.NotStarted;
         _sleeper.Clock.Now = Sunday1pmEastern + TimeSpan.FromMinutes(5);

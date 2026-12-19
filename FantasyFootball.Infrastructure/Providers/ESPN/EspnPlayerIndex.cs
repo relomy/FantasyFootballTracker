@@ -98,8 +98,7 @@ public sealed class EspnPlayerIndex(
         CancellationToken ct
     )
     {
-        var url =
-            $"https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/{season}/players?view=players_wl";
+        var url = $"apis/v3/games/ffl/seasons/{season}/players?view=players_wl";
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.TryAddWithoutValidation("X-Fantasy-Filter", Filter);
         using var res = await http.CreateClient(ClientName)

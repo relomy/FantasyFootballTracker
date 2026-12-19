@@ -22,7 +22,10 @@ public sealed class NflByeWeekSourceTests : IDisposable
 
     public NflByeWeekSourceTests()
     {
-        _espnHttp = new HttpClient(_espn, disposeHandler: false);
+        _espnHttp = new HttpClient(_espn, disposeHandler: false)
+        {
+            BaseAddress = new Uri("https://lm-api-reads.fantasy.espn.com/"),
+        };
         _espn.AddJson(EspnPath, Schedule(("KC", 13), ("NE", 9), ("Wsh", 11)));
     }
 

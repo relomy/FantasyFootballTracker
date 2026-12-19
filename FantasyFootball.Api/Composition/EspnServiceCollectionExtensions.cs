@@ -21,11 +21,11 @@ public static class EspnServiceCollectionExtensions
     )
     {
         // Read here, not inside the handler factory, so a missing key fails the host start.
-        var verifyUri = ExternalApiUrls.Require(configuration, ExternalApiUrls.EspnReads);
+        var espnReads = ExternalApiUrls.Require(configuration, ExternalApiUrls.EspnReads);
         services
             .AddHttpClient("espn")
-            .ConfigureHttpClient(ConfigureEspnHttpClient)
-            .ConfigurePrimaryHttpMessageHandler(sp => CreateEspnPrimaryHandler(sp, verifyUri))
+            .ConfigureHttpClient(http => ConfigureEspnHttpClient(http, espnReads))
+            .ConfigurePrimaryHttpMessageHandler(sp => CreateEspnPrimaryHandler(sp, espnReads))
             // Resilience: choose 10s per request via Polly (not HttpClient.Timeout)
             .AddPolicyHandler(Policy.TimeoutAsync<HttpResponseMessage>(TimeSpan.FromSeconds(10)))
             .AddPolicyHandler(
@@ -43,7 +43,11 @@ public static class EspnServiceCollectionExtensions
         // no circuit breaker, so a failing read never touches the league reads' "espn" client.
         services
             .AddHttpClient(EspnPlayerIndex.ClientName)
-            .ConfigureHttpClient(http => http.Timeout = Timeout.InfiniteTimeSpan)
+            .ConfigureHttpClient(http =>
+            {
+                http.BaseAddress = espnReads;
+                http.Timeout = Timeout.InfiniteTimeSpan;
+            })
             .ConfigurePrimaryHttpMessageHandler(() =>
                 new HttpClientHandler
                 {
@@ -67,8 +71,9 @@ public static class EspnServiceCollectionExtensions
         return services;
     }
 
-    private static void ConfigureEspnHttpClient(HttpClient http)
+    private static void ConfigureEspnHttpClient(HttpClient http, Uri baseAddress)
     {
+        http.BaseAddress = baseAddress;
         // Prefer HTTP/2 where available
         http.DefaultRequestVersion = HttpVersion.Version20;
         http.DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrHigher;

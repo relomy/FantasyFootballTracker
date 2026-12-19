@@ -28,7 +28,10 @@ public sealed class EspnPlayerIndexTests : IDisposable
 
     public EspnPlayerIndexTests()
     {
-        _http = new HttpClient(_stub, disposeHandler: false);
+        _http = new HttpClient(_stub, disposeHandler: false)
+        {
+            BaseAddress = new Uri("https://lm-api-reads.fantasy.espn.com/"),
+        };
         _stub.AddJson(Path, Players);
         _index = new(
             new FakeFactory(_http),

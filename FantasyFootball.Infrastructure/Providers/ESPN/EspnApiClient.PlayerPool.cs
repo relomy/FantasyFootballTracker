@@ -39,7 +39,7 @@ public sealed partial class EspnApiClient
     )
     {
         var url =
-            $"https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/{season}/segments/0/leagues/{leagueId}?view=kona_player_info";
+            $"apis/v3/games/ffl/seasons/{season}/segments/0/leagues/{leagueId}?view=kona_player_info";
         // Sorted, so offset paging walks one stable order.
         var filter = JsonSerializer.Serialize(
             new

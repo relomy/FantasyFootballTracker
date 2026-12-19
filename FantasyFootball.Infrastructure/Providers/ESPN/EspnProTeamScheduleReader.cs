@@ -40,8 +40,7 @@ public sealed class EspnProTeamScheduleReader(IHttpClientFactory http, TimeProvi
 
     private async Task<EspnProTeamSchedule> LoadAsync(int season, CancellationToken ct)
     {
-        var url =
-            $"https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/{season}?view=proTeamSchedules_wl";
+        var url = $"apis/v3/games/ffl/seasons/{season}?view=proTeamSchedules_wl";
         using var res = await http.CreateClient(ClientName)
             .GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct)
             .ConfigureAwait(false);

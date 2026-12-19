@@ -121,7 +121,7 @@ public sealed class FantasyProsFeed(
     private async Task<PositionOutcome> LoadAsync(SleeperSeasonWeek week, string position)
     {
         var url =
-            $"https://api.fantasypros.com/public/v2/json/nfl/{week.Season}/consensus-rankings"
+            $"public/v2/json/nfl/{week.Season}/consensus-rankings"
             + $"?type=WW&week={week.Week}&position={position}&scoring=PPR";
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.Add("x-api-key", options.Value.ApiKey);

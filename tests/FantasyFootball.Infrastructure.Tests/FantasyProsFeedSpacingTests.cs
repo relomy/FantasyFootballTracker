@@ -59,7 +59,11 @@ public sealed class FantasyProsFeedSpacingTests
     /// <summary>A client per call, as the real factory hands out, so the feed may dispose each.</summary>
     private sealed class HandlerFactory(HttpMessageHandler handler) : IHttpClientFactory
     {
-        public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
+        public HttpClient CreateClient(string name) =>
+            new(handler, disposeHandler: false)
+            {
+                BaseAddress = new Uri("https://api.fantasypros.com/"),
+            };
     }
 
     /// <summary>

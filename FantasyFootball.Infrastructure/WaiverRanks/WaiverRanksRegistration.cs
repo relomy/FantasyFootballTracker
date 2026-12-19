@@ -19,9 +19,14 @@ public static class WaiverRanksRegistration
     )
     {
         services.Configure<FantasyProsOptions>(configuration.GetSection("FantasyPros"));
+        var fantasyPros = ExternalApiUrls.Require(configuration, ExternalApiUrls.FantasyPros);
         services
             .AddHttpClient(FantasyProsFeed.ClientName)
-            .ConfigureHttpClient(http => http.Timeout = TimeSpan.FromSeconds(10));
+            .ConfigureHttpClient(http =>
+            {
+                http.BaseAddress = fantasyPros;
+                http.Timeout = TimeSpan.FromSeconds(10);
+            });
         services.AddSingleton<FantasyProsFeed>();
         services.AddSingleton<IExpertPanelFeed>(sp => sp.GetRequiredService<FantasyProsFeed>());
         var waiversPage = ExternalApiUrls.Require(

@@ -249,7 +249,10 @@ public sealed class EspnCancellationTests : IDisposable
                 ? memory
                 : new CancellingCache(memory, cancelOnCacheWrite);
             Stub = new StubHttpMessageHandler();
-            _http = new HttpClient(Stub, disposeHandler: false);
+            _http = new HttpClient(Stub, disposeHandler: false)
+            {
+                BaseAddress = new Uri("https://lm-api-reads.fantasy.espn.com/"),
+            };
             Client = new EspnApiClient(new FakeFactory(_http), _cache, new FixedPaths(dataDir));
             WebsiteCachePath = Path.Combine(dataDir, "espn", "leagues", "2025-123-website.json");
         }

@@ -159,7 +159,7 @@ builder.Services.AddTransient<ILeagueRosterSnapshots, LeagueRosterSnapshots>();
 
 // Each provider's waiver status lookup (Sleeper's, and ESPN's when enabled).
 builder.Services.AddTransient<IWaiverStatusLookup, WaiverStatusLookupByProvider>();
-builder.Services.AddGameStartedSignal();
+builder.Services.AddGameStartedSignal(builder.Configuration);
 builder.Services.AddSingleton<ITrendingPlayersService>(
     sp => new OwnershipEnrichingTrendingPlayersService(
         sp.GetRequiredService<TrendingPlayersService>(),
