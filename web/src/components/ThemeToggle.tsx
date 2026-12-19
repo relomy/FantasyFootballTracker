@@ -126,10 +126,7 @@ export default function ThemeToggle() {
 
   // On phones the controls sit behind one settings button; from md they are always shown.
   return (
-    <div
-      ref={rootRef}
-      className="relative flex justify-end md:static md:block"
-    >
+    <div ref={rootRef} className="relative flex justify-end md:static md:block">
       <button
         ref={buttonRef}
         type="button"
