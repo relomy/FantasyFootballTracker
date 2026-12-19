@@ -313,4 +313,17 @@ describe("ThemeToggle settings button (phone)", () => {
     await user.click(screen.getByRole("radio", { name: "Mocha" }));
     expect(button).toHaveAttribute("aria-expanded", "false");
   });
+
+  it("returns focus to the settings button when Escape closes the panel", async () => {
+    const user = userEvent.setup();
+    render(<ThemeToggle />);
+    const button = screen.getByRole("button", { name: "Theme settings" });
+
+    await user.click(button);
+    screen.getByRole("radio", { name: "Dark" }).focus();
+    await user.keyboard("{Escape}");
+
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(button).toHaveFocus();
+  });
 });

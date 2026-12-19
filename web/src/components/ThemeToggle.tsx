@@ -93,6 +93,7 @@ export default function ThemeToggle() {
   const panelId = useId();
   const modeRef = useRef(mode);
   const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     modeRef.current = mode;
@@ -104,7 +105,11 @@ export default function ThemeToggle() {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        setOpen(false);
+        // The panel is about to be hidden; keep focus from falling back to <body>.
+        buttonRef.current?.focus();
+      }
     };
     const onPointerDown = (e: PointerEvent) => {
       if (e.target instanceof Node && !rootRef.current?.contains(e.target)) {
@@ -126,6 +131,7 @@ export default function ThemeToggle() {
       className="relative flex justify-end md:static md:block"
     >
       <button
+        ref={buttonRef}
         type="button"
         aria-label="Theme settings"
         aria-expanded={open}
