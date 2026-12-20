@@ -92,9 +92,7 @@ describe("RosterList column alignment", () => {
               }),
               slot: "reserve",
             },
-            {
-              ...player("b", "Ben Long Name Of Considerable Length", "starter"),
-            },
+            player("b", "Ben Long Name Of Considerable Length", "starter"),
             player("c", "Cy Unknown", "unknown"),
           ]}
           statusOf={() => ({ label: "Active", tone: "muted", derived: true })}
