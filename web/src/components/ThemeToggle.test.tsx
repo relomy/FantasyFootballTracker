@@ -343,4 +343,22 @@ describe("ThemeToggle settings button (phone)", () => {
     await user.keyboard("{Enter}");
     expect(button).toHaveFocus();
   });
+
+  it("closes when keyboard focus moves out of the panel", async () => {
+    const user = userEvent.setup();
+    render(
+      <div>
+        <ThemeToggle />
+        <a href="#next">next</a>
+      </div>,
+    );
+    const button = screen.getByRole("button", { name: "Theme settings" });
+
+    await user.click(button);
+    screen.getByRole("radio", { name: "Mocha" }).focus();
+    await user.tab();
+
+    expect(screen.getByRole("link", { name: "next" })).toHaveFocus();
+    expect(button).toHaveAttribute("aria-expanded", "false");
+  });
 });

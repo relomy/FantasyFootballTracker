@@ -132,7 +132,19 @@ export default function ThemeToggle() {
 
   // On phones the controls sit behind one settings button; from md they are always shown.
   return (
-    <div ref={rootRef} className="relative flex justify-end md:static md:block">
+    <div
+      ref={rootRef}
+      className="relative flex justify-end md:static md:block"
+      onBlur={(e) => {
+        // Tabbing out of the open panel closes it; a null target is a pointer press, handled above.
+        if (
+          e.relatedTarget instanceof Node &&
+          !e.currentTarget.contains(e.relatedTarget)
+        ) {
+          setOpen(false);
+        }
+      }}
+    >
       <button
         ref={buttonRef}
         type="button"
