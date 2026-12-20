@@ -467,7 +467,6 @@ public sealed class SleeperProvider : IFantasyProvider
     // id, so the lookup ignores it. Taxi folds into Bench. A payload without starters can't tell
     // starter from bench, so those players read Unknown (not Bench), though reserve is still
     // Reserve.
-
     private static RosterSlot SlotOf(string playerId, SleeperRoster roster)
     {
         if (roster.starters?.Contains(playerId, StringComparer.Ordinal) == true)
