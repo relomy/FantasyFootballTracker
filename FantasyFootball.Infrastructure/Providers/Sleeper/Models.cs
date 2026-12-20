@@ -51,11 +51,11 @@ internal sealed record SleeperRoster(
 
 // Standings inside a roster: fpts is whole points, fpts_decimal the hundredths.
 internal sealed record SleeperRosterSettings(
-    int? wins = null,
-    int? losses = null,
-    int? ties = null,
-    int? fpts = null,
-    int? fpts_decimal = null
+    [property: JsonConverter(typeof(LenientIntConverter))] int? wins = null,
+    [property: JsonConverter(typeof(LenientIntConverter))] int? losses = null,
+    [property: JsonConverter(typeof(LenientIntConverter))] int? ties = null,
+    [property: JsonConverter(typeof(LenientIntConverter))] int? fpts = null,
+    [property: JsonConverter(typeof(LenientIntConverter))] int? fpts_decimal = null
 );
 
 // One side of GET /v1/league/{id}/matchups/{week}: the two entries of a pairing share a matchup_id,
