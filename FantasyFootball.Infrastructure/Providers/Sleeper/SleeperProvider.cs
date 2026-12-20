@@ -134,7 +134,7 @@ public sealed class SleeperProvider : IFantasyProvider
                 var team = new TeamDto(TeamIds.ForRoster(r.roster_id), teamName, ownerName)
                 {
                     OwnerIdentityTokens = tokens.Distinct(StringComparer.Ordinal).ToList(),
-                };
+                }.WithStandings(r.settings);
 
                 var playerDtos = new List<PlayerDto>();
                 foreach (var pid in r.players ?? Enumerable.Empty<string>())
@@ -467,6 +467,7 @@ public sealed class SleeperProvider : IFantasyProvider
     // id, so the lookup ignores it. Taxi folds into Bench. A payload without starters can't tell
     // starter from bench, so those players read Unknown (not Bench), though reserve is still
     // Reserve.
+
     private static RosterSlot SlotOf(string playerId, SleeperRoster roster)
     {
         if (roster.starters?.Contains(playerId, StringComparer.Ordinal) == true)

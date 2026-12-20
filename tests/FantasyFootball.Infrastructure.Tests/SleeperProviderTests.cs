@@ -229,6 +229,50 @@ public partial class SleeperProviderTests
     }
 
     [Fact]
+    public async Task GetRostersAsync_Maps_Standings_From_Roster_Settings()
+    {
+        var (sut, _, http) = BuildProviderWithStub(
+            new Dictionary<string, string>
+            {
+                ["v1/league/demo-league/users"] = """
+                [ { "user_id":"u1", "display_name":"Alice" } ]
+                """,
+                ["v1/league/demo-league/rosters"] = """
+                [
+                  { "roster_id":1, "owner_id":"u1", "players": [],
+                    "settings": { "wins":7, "losses":3, "ties":1, "fpts":1141, "fpts_decimal":5 } },
+                  { "roster_id":2, "owner_id":"u1", "players": [], "settings": { "fpts":900 } },
+                  { "roster_id":3, "owner_id":"u1", "players": [], "settings": { "fpts_decimal":50 } },
+                  { "roster_id":4, "owner_id":"u1", "players": [],
+                    "settings": { "wins":0, "losses":0, "ties":0, "fpts":0, "fpts_decimal":0 } },
+                  { "roster_id":5, "owner_id":"u1", "players": [], "settings": { "wins":2 } },
+                  { "roster_id":6, "owner_id":"u1", "players": [] }
+                ]
+                """,
+            }
+        );
+        using var ownedHttp = http;
+
+        var roster = await sut.GetRostersAsync("demo-league");
+
+        var standings = roster.Teams.Select(t =>
+            (t.Team.Wins, t.Team.Losses, t.Team.Ties, t.Team.PointsFor)
+        );
+        Assert.Equal(
+            new (int?, int?, int?, decimal?)[]
+            {
+                (7, 3, 1, 1141.05m),
+                (null, null, null, 900m),
+                (null, null, null, null),
+                (0, 0, 0, 0m),
+                (2, null, null, null),
+                (null, null, null, null),
+            },
+            standings
+        );
+    }
+
+    [Fact]
     public async Task GetRostersAsync_Surfaces_Owner_And_CoOwner_UserIds_As_Identity_Tokens()
     {
         var (sut, _, http) = BuildProviderWithStub(

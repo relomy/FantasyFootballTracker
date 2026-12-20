@@ -5,7 +5,7 @@ import { NameWithBadges } from "@/components/NameWithBadges";
 import { PositionPill } from "@/components/PositionPill";
 import { sectionLabel } from "@/components/sectionLabel";
 import { cn } from "@/lib/utils";
-import { groupByPos, playerLink } from "@/lib/format";
+import { formatStandings, groupByPos, playerLink } from "@/lib/format";
 import type { TeamWithPlayers } from "@/types/dtos";
 
 function TeamPlayers({ players }: { players: TeamWithPlayers["players"] }) {
@@ -32,6 +32,11 @@ function TeamPlayers({ players }: { players: TeamWithPlayers["players"] }) {
       ))}
     </div>
   );
+}
+
+function Standings({ team }: { team: TeamWithPlayers["team"] }) {
+  const text = formatStandings(team);
+  return text ? <span className="block">{text}</span> : null;
 }
 
 function TeamRow({
@@ -69,8 +74,9 @@ function TeamRow({
             {team.owner}
           </span>
         </span>
-        <span className="text-xs text-muted-foreground">
-          {players.length} players
+        <span className="shrink-0 text-right text-xs text-muted-foreground">
+          <Standings team={team} />
+          <span className="block">{players.length} players</span>
         </span>
       </button>
       {open && (

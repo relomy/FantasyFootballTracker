@@ -145,6 +145,12 @@ public sealed class EspnTeamRoster
     public IReadOnlyList<string> OwnerSwids { get; set; } = Array.Empty<string>();
     public List<EspnRosterPlayer> Players { get; set; } = new();
 
+    /// <summary>mTeam <c>record.overall</c> values; each null when the payload did not report it.</summary>
+    public int? Wins { get; set; }
+    public int? Losses { get; set; }
+    public int? Ties { get; set; }
+    public decimal? PointsFor { get; set; }
+
     public override string ToString() => $"{Owner} {TeamName} ({TeamId}): {Players.Count} players";
 }
 

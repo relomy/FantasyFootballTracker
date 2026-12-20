@@ -15,4 +15,16 @@ public sealed record TeamDto(string TeamId, string Name, string Owner)
     /// by the owned-by-me matcher on the roster path, never by a provider. False is neutral.
     /// </summary>
     public bool OwnedByMe { get; init; }
+
+    /// <summary>Overall wins as the provider reports them; null when not reported.</summary>
+    public int? Wins { get; init; }
+
+    /// <summary>Overall losses as the provider reports them; null when not reported.</summary>
+    public int? Losses { get; init; }
+
+    /// <summary>Overall ties as the provider reports them; null when not reported.</summary>
+    public int? Ties { get; init; }
+
+    /// <summary>Season points for at full precision; null when not reported.</summary>
+    public decimal? PointsFor { get; init; }
 }

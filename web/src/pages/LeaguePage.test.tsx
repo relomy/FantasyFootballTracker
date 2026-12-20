@@ -263,6 +263,39 @@ describe("LeaguePage (My team)", () => {
     expect(screen.getByText("Other Guy")).toBeInTheDocument();
   });
 
+  it.each([
+    [{ wins: 7, losses: 3, ties: 1, pointsFor: 1141.5 }, "7-3-1 · 1,142 pts"],
+    [{ wins: 7, losses: 3, ties: 0, pointsFor: 1141.49 }, "7-3 · 1,141 pts"],
+    [{ wins: 7, losses: 3, ties: null, pointsFor: 1141.5 }, "7-3 · 1,142 pts"],
+    [{ pointsFor: 1141.5 }, "1,142 pts"],
+    [{ wins: 7, losses: 3 }, "7-3"],
+    [{ wins: 7, ties: 2, pointsFor: 10 }, "10 pts"],
+    [{ wins: 0, losses: 0, ties: 0, pointsFor: 0 }, "0-0 · 0 pts"],
+  ])("shows %j as '%s' on a collapsed rival row", async (standings, text) => {
+    const [mine, rival] = [
+      team("t1", "Team One", [player("p1", "Quarter Back", "QB")]),
+      team("t2", "Team Two", [player("p9", "Other Guy", "WR")]),
+    ];
+    rival.team = { ...rival.team, ...standings };
+    setup([mine, rival]);
+    await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
+    const toggle = screen.getByRole("button", { name: /Team Two/ });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveTextContent(text);
+    await userEvent.click(toggle);
+    expect(toggle).toHaveTextContent(text);
+    expect(screen.getByText("Other Guy")).toBeInTheDocument();
+  });
+
+  it("renders no standings text or separator when none are reported", async () => {
+    setup(two());
+    await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
+    const toggle = screen.getByRole("button", { name: /Team Two/ });
+    expect(toggle).not.toHaveTextContent("·");
+    expect(toggle).not.toHaveTextContent("pts");
+    expect(toggle).toHaveTextContent("1 players");
+  });
+
   it("lists recent activity in place of League pulse, marking the Viewing as team (you)", async () => {
     activity.mockReturnValue({
       data: [moved("t1", "Team One"), moved("t2", "Team Two")],

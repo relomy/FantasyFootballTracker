@@ -99,6 +99,7 @@ test.describe("My team", () => {
 
     const others = page.getByRole("region", { name: "Other teams" });
     const rebels = others.getByRole("button", { name: /Red Zone Rebels/ });
+    await expect(rebels).toContainText("7-3-1 · 1,142 pts");
     await rebels.click();
     await expect(rebels).toHaveAttribute("aria-expanded", "true");
     await expectInjuryBadge(others, "Out", "O");

@@ -45,7 +45,17 @@ internal sealed record SleeperRoster(
     List<string>? players,
     List<string>? co_owners = null,
     List<string>? starters = null,
-    List<string>? reserve = null
+    List<string>? reserve = null,
+    SleeperRosterSettings? settings = null
+);
+
+// Standings inside a roster: fpts is whole points, fpts_decimal the hundredths.
+internal sealed record SleeperRosterSettings(
+    int? wins = null,
+    int? losses = null,
+    int? ties = null,
+    int? fpts = null,
+    int? fpts_decimal = null
 );
 
 // One side of GET /v1/league/{id}/matchups/{week}: the two entries of a pairing share a matchup_id,

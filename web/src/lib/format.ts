@@ -8,6 +8,37 @@ export function compact(n: number): string {
   return String(n);
 }
 
+/** "7-3", with "-1" appended for a positive tie count; null unless wins and losses are both present. */
+export function formatRecord(t: {
+  wins?: number | null;
+  losses?: number | null;
+  ties?: number | null;
+}): string | null {
+  if (t.wins == null || t.losses == null) return null;
+  const base = `${t.wins}-${t.losses}`;
+  return t.ties != null && t.ties > 0 ? `${base}-${t.ties}` : base;
+}
+
+/** Whole, grouped season points such as "1,142 pts"; halves round up. */
+export function formatPointsFor(
+  points: number | null | undefined,
+): string | null {
+  if (points == null) return null;
+  return `${Math.round(points).toLocaleString("en-US")} pts`;
+}
+
+/** Record and points joined with " · "; null when neither is reported. */
+export function formatStandings(
+  t: Parameters<typeof formatRecord>[0] & {
+    pointsFor?: number | null;
+  },
+): string | null {
+  const parts = [formatRecord(t), formatPointsFor(t.pointsFor)].filter(
+    (p): p is string => p !== null,
+  );
+  return parts.length ? parts.join(" · ") : null;
+}
+
 const byName = (a: { fullName: string }, b: { fullName: string }) =>
   a.fullName.localeCompare(b.fullName);
 

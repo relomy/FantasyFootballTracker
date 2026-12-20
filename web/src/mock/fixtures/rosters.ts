@@ -2,6 +2,7 @@
 import type {
   Roster,
   RosterSlot,
+  Team,
   TeamWithPlayers,
   WaiverEntry,
 } from "@/types/dtos";
@@ -41,6 +42,11 @@ const team = (
   }),
 });
 
+const withStandings = (
+  entry: TeamWithPlayers,
+  standings: Pick<Team, "wins" | "losses" | "ties" | "pointsFor">,
+): TeamWithPlayers => ({ ...entry, team: { ...entry.team, ...standings } });
+
 /**
  * Teams per league. Maple Street and Office Gridiron mark one team owned-by-me, so it is
  * preselected; Harbor League marks none, so My team asks the user to pick.
@@ -66,7 +72,12 @@ export const rosters: Record<MockLeagueId, TeamWithPlayers[]> = {
       ["m-102", "m-201", "m-305", "m-402"],
       { "m-305": "bench" },
     ),
-    team("t3", "Red Zone Rebels", "sam_t", ["m-103", "m-204"]),
+    withStandings(team("t3", "Red Zone Rebels", "sam_t", ["m-103", "m-204"]), {
+      wins: 7,
+      losses: 3,
+      ties: 1,
+      pointsFor: 1141.5,
+    }),
   ],
   "mock-sl-2": [
     team("h1", "Harbor Hawks", "alex_r", ["m-301", "m-101", "m-204"]),
