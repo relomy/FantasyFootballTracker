@@ -112,4 +112,19 @@ describe("RosterList column alignment", () => {
       }
     }
   });
+
+  it("lets a long unbroken name break so it cannot widen the row past the viewport", () => {
+    render(
+      <MemoryRouter>
+        <RosterList
+          players={[player("a", "Bartholomew", "starter")]}
+          statusOf={() => ({ label: "Active", tone: "muted", derived: true })}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("link", { name: "Bartholomew" }).className).toMatch(
+      /\bwrap-anywhere\b/,
+    );
+  });
 });

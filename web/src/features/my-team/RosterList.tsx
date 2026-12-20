@@ -23,7 +23,7 @@ function PlayerRow({ p, status }: { p: RosterPlayer; status: PlayerStatus }) {
       <NameWithBadges injuryStatus={p.injuryStatus} byeThisWeek={p.byeThisWeek}>
         <Link
           to={playerLink(p.playerId)}
-          className="min-w-0 font-medium hover:underline"
+          className="min-w-0 font-medium wrap-anywhere hover:underline"
         >
           {p.fullName}
         </Link>
