@@ -24,7 +24,8 @@ export function formatPointsFor(
   points: number | null | undefined,
 ): string | null {
   if (points == null) return null;
-  return `${Math.round(points).toLocaleString("en-US")} pts`;
+  // `|| 0` turns the -0 that rounding a small negative produces into 0.
+  return `${(Math.round(points) || 0).toLocaleString("en-US")} pts`;
 }
 
 /** Record and points joined with " · "; null when neither is reported. */
