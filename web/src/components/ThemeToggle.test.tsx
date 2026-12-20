@@ -326,4 +326,21 @@ describe("ThemeToggle settings button (phone)", () => {
     expect(button).toHaveAttribute("aria-expanded", "false");
     expect(button).toHaveFocus();
   });
+
+  it("returns focus to the settings button when a pick closes the panel", async () => {
+    const user = userEvent.setup();
+    render(<ThemeToggle />);
+    const button = screen.getByRole("button", { name: "Theme settings" });
+
+    await user.click(button);
+    screen.getByRole("radio", { name: "Dark" }).focus();
+    await user.keyboard("{Enter}");
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(button).toHaveFocus();
+
+    await user.click(button);
+    screen.getByRole("radio", { name: "Mocha" }).focus();
+    await user.keyboard("{Enter}");
+    expect(button).toHaveFocus();
+  });
 });

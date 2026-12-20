@@ -124,6 +124,12 @@ export default function ThemeToggle() {
     };
   }, [open]);
 
+  // Closing after a pick hides the focused radio, so hand focus back to the button.
+  const closeAfterPick = () => {
+    setOpen(false);
+    buttonRef.current?.focus();
+  };
+
   // On phones the controls sit behind one settings button; from md they are always shown.
   return (
     <div ref={rootRef} className="relative flex justify-end md:static md:block">
@@ -156,7 +162,7 @@ export default function ThemeToggle() {
           onPick={(next) => {
             writeMode(next);
             setMode(next);
-            setOpen(false);
+            closeAfterPick();
           }}
         />
         <p className="hidden px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground md:block">
@@ -170,7 +176,7 @@ export default function ThemeToggle() {
           onPick={(next) => {
             writePalette(next);
             setPalette(next);
-            setOpen(false);
+            closeAfterPick();
           }}
         />
       </div>
