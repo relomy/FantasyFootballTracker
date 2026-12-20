@@ -252,3 +252,113 @@ describe("ThemeToggle", () => {
     });
   });
 });
+
+describe("ThemeToggle settings button (phone)", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    mockMatchMedia(false);
+  });
+
+  it("collapses the controls behind one settings button until opened", async () => {
+    const user = userEvent.setup();
+    render(<ThemeToggle />);
+    const button = screen.getByRole("button", { name: "Theme settings" });
+    const panel = document.getElementById(
+      button.getAttribute("aria-controls") ?? "",
+    );
+
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(panel).toHaveClass("hidden");
+    // The floating panel uses the popover token role (docs/design-system.md).
+    expect(panel).toHaveClass("bg-popover");
+
+    await user.click(button);
+
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(panel).not.toHaveClass("hidden");
+
+    await user.keyboard("{Escape}");
+
+    expect(button).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("closes when a pointer lands outside the panel, but not inside it", async () => {
+    const user = userEvent.setup();
+    render(
+      <div>
+        <ThemeToggle />
+        <p>elsewhere</p>
+      </div>,
+    );
+    const button = screen.getByRole("button", { name: "Theme settings" });
+
+    await user.click(button);
+    await user.click(screen.getByRole("radiogroup", { name: "Theme" }));
+    expect(button).toHaveAttribute("aria-expanded", "true");
+
+    await user.click(screen.getByText("elsewhere"));
+    expect(button).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("closes after a theme or palette is picked", async () => {
+    const user = userEvent.setup();
+    render(<ThemeToggle />);
+    const button = screen.getByRole("button", { name: "Theme settings" });
+
+    await user.click(button);
+    await user.click(screen.getByRole("radio", { name: "Dark" }));
+    expect(button).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(button);
+    await user.click(screen.getByRole("radio", { name: "Mocha" }));
+    expect(button).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("returns focus to the settings button when Escape closes the panel", async () => {
+    const user = userEvent.setup();
+    render(<ThemeToggle />);
+    const button = screen.getByRole("button", { name: "Theme settings" });
+
+    await user.click(button);
+    screen.getByRole("radio", { name: "Dark" }).focus();
+    await user.keyboard("{Escape}");
+
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(button).toHaveFocus();
+  });
+
+  it("returns focus to the settings button when a pick closes the panel", async () => {
+    const user = userEvent.setup();
+    render(<ThemeToggle />);
+    const button = screen.getByRole("button", { name: "Theme settings" });
+
+    await user.click(button);
+    screen.getByRole("radio", { name: "Dark" }).focus();
+    await user.keyboard("{Enter}");
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(button).toHaveFocus();
+
+    await user.click(button);
+    screen.getByRole("radio", { name: "Mocha" }).focus();
+    await user.keyboard("{Enter}");
+    expect(button).toHaveFocus();
+  });
+
+  it("closes when keyboard focus moves out of the panel", async () => {
+    const user = userEvent.setup();
+    render(
+      <div>
+        <ThemeToggle />
+        <a href="#next">next</a>
+      </div>,
+    );
+    const button = screen.getByRole("button", { name: "Theme settings" });
+
+    await user.click(button);
+    screen.getByRole("radio", { name: "Mocha" }).focus();
+    await user.tab();
+
+    expect(screen.getByRole("link", { name: "next" })).toHaveFocus();
+    expect(button).toHaveAttribute("aria-expanded", "false");
+  });
+});
