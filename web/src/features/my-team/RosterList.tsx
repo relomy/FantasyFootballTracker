@@ -19,7 +19,7 @@ const POS_LABEL: Record<string, string> = {
 
 function PlayerRow({ p, status }: { p: RosterPlayer; status: PlayerStatus }) {
   return (
-    <li className="flex items-center gap-3 border-t border-border py-2 text-sm first:border-t-0 pointer-coarse:py-3">
+    <li className="flex items-center gap-2 border-t border-border py-2 text-sm first:border-t-0 pointer-coarse:py-3">
       <NameWithBadges injuryStatus={p.injuryStatus} byeThisWeek={p.byeThisWeek}>
         <Link
           to={playerLink(p.playerId)}
@@ -28,11 +28,16 @@ function PlayerRow({ p, status }: { p: RosterPlayer; status: PlayerStatus }) {
           {p.fullName}
         </Link>
       </NameWithBadges>
-      <span className="w-9 font-mono text-xs text-muted-foreground">
+      <span
+        data-col="team"
+        className="w-9 shrink-0 font-mono text-xs text-muted-foreground"
+      >
         {p.nflTeam || "FA"}
       </span>
-      <SlotLabel slot={p.slot} />
-      <span className="flex w-28 justify-end">
+      <span data-col="slot" className="w-14 shrink-0">
+        <SlotLabel slot={p.slot} />
+      </span>
+      <span data-col="status" className="flex w-28 shrink-0 justify-end">
         <StatusPill status={status} />
       </span>
     </li>

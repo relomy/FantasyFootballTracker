@@ -78,3 +78,40 @@ describe("RosterList injury status", () => {
     expect(within(healthy).queryByText(/Injury/)).toBeNull();
   });
 });
+
+describe("RosterList column alignment", () => {
+  it("gives team, slot and status fixed non-shrinking cells on every row, badge or not", () => {
+    render(
+      <MemoryRouter>
+        <RosterList
+          players={[
+            {
+              ...withInjury("a", "Ann Injured", {
+                state: "known",
+                value: "IR",
+              }),
+              slot: "reserve",
+            },
+            {
+              ...player("b", "Ben Long Name Of Considerable Length", "starter"),
+            },
+            player("c", "Cy Unknown", "unknown"),
+          ]}
+          statusOf={() => ({ label: "Active", tone: "muted", derived: true })}
+        />
+      </MemoryRouter>,
+    );
+
+    for (const name of [
+      "Ann Injured",
+      "Ben Long Name Of Considerable Length",
+      "Cy Unknown",
+    ]) {
+      for (const col of ["team", "slot", "status"]) {
+        const cell = row(name).querySelector(`[data-col="${col}"]`);
+        expect(cell?.className).toMatch(/\bshrink-0\b/);
+        expect(cell?.className).toMatch(/\bw-\d+\b/);
+      }
+    }
+  });
+});
