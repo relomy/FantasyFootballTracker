@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import {
   expect,
   expectInjuryBadge,
@@ -5,6 +6,12 @@ import {
   expectWaiverTag,
   test,
 } from "./support";
+
+async function boxOf(item: Locator): Promise<{ x: number; y: number }> {
+  const box = await item.boundingBox();
+  if (!box) throw new Error("Opponent starter has no box");
+  return box;
+}
 
 test.describe("My team", () => {
   test("opens the default league on the owned-by-me team with injuries and a waiver target", async ({
@@ -48,6 +55,30 @@ test.describe("My team", () => {
     ).toBeVisible();
 
     await expectLayout(page, theme);
+  });
+
+  test("reads the opponent's starters down each column", async ({ page }) => {
+    await page.goto("/league/sleeper/mock-sl-1");
+
+    const items = page
+      .getByRole("list", { name: "Opponent starters" })
+      .getByRole("listitem");
+    await expect(items).toHaveCount(3);
+    const first = await boxOf(items.nth(0));
+    const second = await boxOf(items.nth(1));
+    const third = await boxOf(items.nth(2));
+
+    expect(second.x).toBe(first.x);
+    expect(second.y).toBeGreaterThan(first.y);
+    const twoColumns = (page.viewportSize()?.width ?? 0) >= 640;
+    if (twoColumns) {
+      // Column 1 fills first (QB, RB); the last starter tops column 2.
+      expect(third.x).toBeGreaterThan(first.x);
+      expect(third.y).toBe(first.y);
+    } else {
+      expect(third.x).toBe(first.x);
+      expect(third.y).toBeGreaterThan(second.y);
+    }
   });
 
   test("switches the Viewing-as team from the picker and from Other teams", async ({
