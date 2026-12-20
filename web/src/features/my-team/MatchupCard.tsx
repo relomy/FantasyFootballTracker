@@ -1,5 +1,6 @@
 import { PositionPill } from "@/components/PositionPill";
 import { sectionLabel } from "@/components/sectionLabel";
+import { groupByPos } from "@/lib/format";
 import type { Matchup } from "@/types/dtos";
 
 type Props = {
@@ -45,20 +46,24 @@ function MatchupBody({ matchup, error }: Props) {
       ) : (
         <ul
           aria-label="Opponent starters"
-          className="mt-3 grid gap-x-6 sm:grid-cols-2"
+          className="mt-3 gap-x-6 sm:columns-2"
         >
-          {starters.map((p) => (
-            <li
-              key={p.playerId}
-              className="flex items-center gap-2 border-t border-border py-1.5 text-sm"
-            >
-              <PositionPill position={p.position} />
-              <span className="min-w-0 truncate font-medium">{p.fullName}</span>
-              <span className="ml-auto font-mono text-xs text-muted-foreground">
-                {p.nflTeam || "FA"}
-              </span>
-            </li>
-          ))}
+          {groupByPos(starters)
+            .flatMap(([, ps]) => ps)
+            .map((p) => (
+              <li
+                key={p.playerId}
+                className="flex break-inside-avoid items-center gap-2 border-t border-border py-1.5 text-sm"
+              >
+                <PositionPill position={p.position} />
+                <span className="min-w-0 truncate font-medium">
+                  {p.fullName}
+                </span>
+                <span className="ml-auto font-mono text-xs text-muted-foreground">
+                  {p.nflTeam || "FA"}
+                </span>
+              </li>
+            ))}
         </ul>
       )}
     </>

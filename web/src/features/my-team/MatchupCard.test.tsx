@@ -71,4 +71,43 @@ describe("MatchupCard", () => {
 
     expect(card()).toHaveTextContent("No starters set for this week.");
   });
+
+  it("lists starters in roster position order", () => {
+    const mixed: Matchup = {
+      ...paired,
+      starters: [
+        player("a", "Kai K", "K"),
+        player("b", "Wes WR", "WR"),
+        player("c", "Dee DEF", "DEF"),
+        player("d", "Quinn QB", "QB"),
+        player("e", "Rex RB", "RB"),
+        player("f", "Ida IDP", "LB"),
+        player("g", "Tom TE", "TE"),
+        player("h", "Ann WR", "WR"),
+      ],
+    };
+    render(<MatchupCard matchup={mixed} error={null} />);
+    const names = within(
+      screen.getByRole("list", { name: "Opponent starters" }),
+    )
+      .getAllByRole("listitem")
+      .map((li) => li.textContent);
+    expect(
+      names.map(
+        (t) =>
+          t?.match(
+            /(Kai K|Wes WR|Dee DEF|Quinn QB|Rex RB|Ida IDP|Tom TE|Ann WR)/,
+          )?.[0],
+      ),
+    ).toEqual([
+      "Quinn QB",
+      "Rex RB",
+      "Ann WR",
+      "Wes WR",
+      "Tom TE",
+      "Kai K",
+      "Dee DEF",
+      "Ida IDP",
+    ]);
+  });
 });
