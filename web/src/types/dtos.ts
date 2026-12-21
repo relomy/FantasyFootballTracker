@@ -76,6 +76,11 @@ export type Team = {
   owner: string; // e.g., "Alice"
   // True only when a configured identity matches this team. False is neutral, never "not yours".
   ownedByMe: boolean;
+  // Overall standings as the provider reports them; absent or null when unreported.
+  wins?: number | null;
+  losses?: number | null;
+  ties?: number | null;
+  pointsFor?: number | null;
 };
 
 export type TeamWithPlayers = {

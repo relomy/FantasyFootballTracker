@@ -93,7 +93,8 @@ public sealed partial class EspnApiClient : IEspnClient
         var espnMemberBySwid = BuildMemberLookup(site);
         var teamMeta = BuildTeamMetaLookup(site);
 
-        var url = $"apis/v3/games/ffl/seasons/{season}/segments/0/leagues/{leagueId}?view=mRoster";
+        var url =
+            $"apis/v3/games/ffl/seasons/{season}/segments/0/leagues/{leagueId}?view=mRoster&view=mTeam";
         using var res = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
         res.EnsureSuccessStatusCode();
 
@@ -169,8 +170,41 @@ public sealed partial class EspnApiClient : IEspnClient
 
         team.Players.AddRange(ParseRosterPlayers(teamNode));
 
+        ApplyOverallRecord(team, teamNode);
+
         return team;
     }
+
+    // record.overall from the mTeam half of the roster read; any missing level leaves values null.
+    private static void ApplyOverallRecord(EspnTeamRoster team, JsonElement teamNode)
+    {
+        if (!TryGetObject(teamNode, "record", out var record))
+            return;
+        if (!TryGetObject(record, "overall", out var overall))
+            return;
+
+        team.Wins = ReadInt(overall, "wins");
+        team.Losses = ReadInt(overall, "losses");
+        team.Ties = ReadInt(overall, "ties");
+        team.PointsFor = ReadDecimal(overall, "pointsFor");
+    }
+
+    private static bool TryGetObject(JsonElement node, string name, out JsonElement value) =>
+        node.TryGetProperty(name, out value) && value.ValueKind == JsonValueKind.Object;
+
+    private static int? ReadInt(JsonElement node, string name) =>
+        node.TryGetProperty(name, out var v)
+        && v.ValueKind == JsonValueKind.Number
+        && v.TryGetInt32(out var i)
+            ? i
+            : null;
+
+    private static decimal? ReadDecimal(JsonElement node, string name) =>
+        node.TryGetProperty(name, out var v)
+        && v.ValueKind == JsonValueKind.Number
+        && v.TryGetDecimal(out var d)
+            ? d
+            : null;
 
     // look up team abbrev + owner SWIDs + first owner name from the website metadata
     private static (string TeamName, string OwnerName, string[] OwnerSwids) ResolveTeamOwnerInfo(

@@ -134,7 +134,7 @@ public sealed class SleeperProvider : IFantasyProvider
                 var team = new TeamDto(TeamIds.ForRoster(r.roster_id), teamName, ownerName)
                 {
                     OwnerIdentityTokens = tokens.Distinct(StringComparer.Ordinal).ToList(),
-                };
+                }.WithStandings(r.settings);
 
                 var playerDtos = new List<PlayerDto>();
                 foreach (var pid in r.players ?? Enumerable.Empty<string>())

@@ -228,6 +228,10 @@ public sealed partial class EspnProvider(
                 // Surface the team's owner SWIDs as its owner identity tokens; matching against the
                 // caller's Espn.Swid happens in the ownership service, never here.
                 OwnerIdentityTokens = t.OwnerSwids,
+                Wins = t.Wins,
+                Losses = t.Losses,
+                Ties = t.Ties,
+                PointsFor = t.PointsFor,
             };
 
             mappedTeams.Add(new TeamWithPlayersDto(teamDto, players));
