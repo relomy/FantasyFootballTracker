@@ -72,7 +72,7 @@ public sealed class SleeperBackedPlayerIdCrosswalk : IPlayerIdCrosswalk
         }
 
         // 1) Catalog (authoritative, from Sleeper payload)
-        if (_catalog.TryMapEspnToInternal(espnPlayerId, out var internalId))
+        if (_catalog.Loaded.TryMapEspnToInternal(espnPlayerId, out var internalId))
         {
             return internalId;
         }
@@ -132,7 +132,7 @@ public sealed class SleeperBackedPlayerIdCrosswalk : IPlayerIdCrosswalk
         }
 
         // If the catalog already knows a mapping, keep that as the source of truth.
-        if (_catalog.TryMapEspnToInternal(espnPlayerId, out var catalogId))
+        if (_catalog.Loaded.TryMapEspnToInternal(espnPlayerId, out var catalogId))
         {
             if (!string.Equals(catalogId, internalId, StringComparison.Ordinal))
             {

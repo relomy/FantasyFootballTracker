@@ -313,7 +313,7 @@ public class FileBackedPlayersCatalogTests
         Assert.Equal("Player Beta", player.FullName);
         Assert.Equal("RB", player.Position);
         Assert.Equal("SF", player.NflTeam);
-        Assert.True(cat.TryMapEspnToInternal("200", out var internalId));
+        Assert.True(cat.Loaded.TryMapEspnToInternal("200", out var internalId));
         Assert.Equal("high-rank", internalId);
     }
 
@@ -337,9 +337,9 @@ public class FileBackedPlayersCatalogTests
         );
         await cat.WarmAsync();
 
-        Assert.True(cat.TryMapEspnToInternal("-16034", out var hou));
+        Assert.True(cat.Loaded.TryMapEspnToInternal("-16034", out var hou));
         Assert.Equal("HOU", hou);
-        Assert.True(cat.TryMapEspnToInternal("-16028", out var was));
+        Assert.True(cat.Loaded.TryMapEspnToInternal("-16028", out var was));
         Assert.Equal("WAS", was);
     }
 
@@ -361,7 +361,7 @@ public class FileBackedPlayersCatalogTests
         );
         await cat.WarmAsync();
 
-        Assert.True(cat.TryMapEspnToInternal("100", out var internalId));
+        Assert.True(cat.Loaded.TryMapEspnToInternal("100", out var internalId));
         Assert.Equal("first", internalId);
     }
 

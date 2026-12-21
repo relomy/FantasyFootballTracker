@@ -7,12 +7,10 @@ namespace FantasyFootball.Infrastructure.WaiverRanks;
 internal sealed record MatchedRank(RankedPlayer Ranked, PlayerDetail? Player);
 
 /// <summary>Joins ranked players to canonical players (docs/adr/0006).</summary>
-internal sealed class RankedPlayerMatcher(
-    SleeperPlayersCatalog catalog,
-    PlayersSnapshot players,
-    IPlayerSearchRanker names
-)
+internal sealed class RankedPlayerMatcher(LoadedPlayersCatalog loaded, IPlayerSearchRanker names)
 {
+    private PlayersSnapshot players => loaded.Players;
+
     /// <summary>Each ranked player matched, in order.</summary>
     public IReadOnlyList<MatchedRank> Match(IReadOnlyList<RankedPlayer> ranked)
     {
@@ -95,7 +93,7 @@ internal sealed class RankedPlayerMatcher(
             : null;
 
     private PlayerDetail? BySportradarId(RankedPlayer ranked) =>
-        catalog.TryMapSportradarToInternal(ranked.SportradarId ?? "", out var id)
+        loaded.TryMapSportradarToInternal(ranked.SportradarId ?? "", out var id)
         && players.TryGetDetail(id, out var player)
             ? player
             : null;
