@@ -87,9 +87,8 @@ internal sealed class WaiverRanksModule(
         CancellationToken ct
     )
     {
-        // The Sportradar index is only filled once the catalog has loaded.
-        var players = await catalog.GetSnapshotAsync(ct).ConfigureAwait(false);
-        var matcher = new RankedPlayerMatcher(catalog, players, names);
+        var loaded = await catalog.GetLoadedAsync(ct).ConfigureAwait(false);
+        var matcher = new RankedPlayerMatcher(loaded, names);
         var matches = reads.Select(r => matcher.Match(r.Ranking?.Players ?? [])).ToArray();
         PlayerDetail[] matched =
         [

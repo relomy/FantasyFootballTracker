@@ -12,10 +12,10 @@ public sealed class SportradarIdMappingApiTests
     {
         await using var factory = new ApiTestFactory();
         var catalog = factory.Services.GetRequiredService<SleeperPlayersCatalog>();
-        await catalog.WarmAsync();
+        var loaded = await catalog.GetLoadedAsync();
 
         Assert.True(
-            catalog.TryMapSportradarToInternal(
+            loaded.TryMapSportradarToInternal(
                 "00000000-0000-4000-8000-00000000000a",
                 out var playerId
             )
@@ -29,8 +29,8 @@ public sealed class SportradarIdMappingApiTests
     {
         await using var factory = new ApiTestFactory();
         var catalog = factory.Services.GetRequiredService<SleeperPlayersCatalog>();
-        await catalog.WarmAsync();
+        var loaded = await catalog.GetLoadedAsync();
 
-        Assert.False(catalog.TryMapSportradarToInternal("", out _));
+        Assert.False(loaded.TryMapSportradarToInternal("", out _));
     }
 }

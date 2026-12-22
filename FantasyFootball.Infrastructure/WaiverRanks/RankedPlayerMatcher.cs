@@ -7,11 +7,7 @@ namespace FantasyFootball.Infrastructure.WaiverRanks;
 internal sealed record MatchedRank(RankedPlayer Ranked, PlayerDetail? Player);
 
 /// <summary>Joins ranked players to canonical players (docs/adr/0006).</summary>
-internal sealed class RankedPlayerMatcher(
-    SleeperPlayersCatalog catalog,
-    PlayersSnapshot players,
-    IPlayerSearchRanker names
-)
+internal sealed class RankedPlayerMatcher(LoadedPlayersCatalog loaded, IPlayerSearchRanker names)
 {
     /// <summary>Each ranked player matched, in order.</summary>
     public IReadOnlyList<MatchedRank> Match(IReadOnlyList<RankedPlayer> ranked)
@@ -42,8 +38,8 @@ internal sealed class RankedPlayerMatcher(
         if (team.Length == 0)
             return null;
         var position = NflCodes.NormalizePositionClass(ranked.Position);
-        var candidates = players
-            .All.Where(p =>
+        var candidates = loaded
+            .Players.All.Where(p =>
                 NflCodes.NormalizeTeam(p.NflTeam) == team
                 && NflCodes.NormalizePositionClass(p.Position) == position
             )
@@ -57,7 +53,7 @@ internal sealed class RankedPlayerMatcher(
         return
             hits is [var only]
             && !claimed.Contains(only.PlayerId)
-            && players.TryGetDetail(only.PlayerId, out var player)
+            && loaded.Players.TryGetDetail(only.PlayerId, out var player)
             ? player
             : null;
     }
@@ -90,13 +86,13 @@ internal sealed class RankedPlayerMatcher(
     // Sleeper's team defense has no Sportradar id: its player id is the team code.
     private PlayerDetail? ByDefenseTeam(RankedPlayer ranked) =>
         NflCodes.NormalizePositionClass(ranked.Position) == "DEF"
-        && players.TryGetDetail(NflCodes.NormalizeTeam(ranked.Team), out var defense)
+        && loaded.Players.TryGetDetail(NflCodes.NormalizeTeam(ranked.Team), out var defense)
             ? defense
             : null;
 
     private PlayerDetail? BySportradarId(RankedPlayer ranked) =>
-        catalog.TryMapSportradarToInternal(ranked.SportradarId ?? "", out var id)
-        && players.TryGetDetail(id, out var player)
+        loaded.TryMapSportradarToInternal(ranked.SportradarId ?? "", out var id)
+        && loaded.Players.TryGetDetail(id, out var player)
             ? player
             : null;
 }

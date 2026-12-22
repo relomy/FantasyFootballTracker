@@ -15,18 +15,11 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog, IDisposable
 
     // lifecycle
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private volatile PlayersSnapshot? _snapshot; // cached immutable snapshot
-    private volatile SleeperPlayersIndex? _index; // cached search index
+
+    // One load (players, search index, id maps) swapped in whole, so a reader never combines
+    // parts of two loads.
+    private volatile LoadedPlayersCatalog? _loaded;
     private volatile string? _etag; // last known players etag
-
-    // ESPN → internal id crosswalk, rebuilt with the snapshot and swapped in whole, so a reader
-    // never sees a half-built map
-    private volatile IReadOnlyDictionary<string, string> _espnToInternal =
-        new Dictionary<string, string>();
-
-    // Sportradar → internal id, swapped in the same way
-    private volatile IReadOnlyDictionary<string, string> _sportradarToInternal =
-        new Dictionary<string, string>();
 
     // store handles disk/network mechanics
     private readonly SleeperPlayersStore _store;
@@ -63,25 +56,35 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog, IDisposable
         }
     }
 
-    public async Task<PlayersSnapshot> GetSnapshotAsync(CancellationToken ct = default)
+    public async Task<PlayersSnapshot> GetSnapshotAsync(CancellationToken ct = default) =>
+        (await GetLoadedAsync(ct).ConfigureAwait(false)).Players;
+
+    /// <summary>The players and id lookups of the current load, loading the catalog first if needed.</summary>
+    public async Task<LoadedPlayersCatalog> GetLoadedAsync(CancellationToken ct = default)
     {
-        if (_snapshot is not null)
-            return _snapshot;
+        if (_loaded is not null)
+            return _loaded;
 
         await _gate.WaitAsync(ct);
         try
         {
-            if (_snapshot is not null)
-                return _snapshot;
+            if (_loaded is not null)
+                return _loaded;
 
             await WarmUnderGateAsync(ct);
-            return _snapshot ?? new PlayersSnapshot(new Dictionary<string, PlayerDetail>());
+            return _loaded ?? LoadedPlayersCatalog.Empty;
         }
         finally
         {
             _gate.Release();
         }
     }
+
+    /// <summary>
+    /// The current load without awaiting one: empty until the catalog has loaded (startup warmup
+    /// fills it), for synchronous callers.
+    /// </summary>
+    public LoadedPlayersCatalog Loaded => _loaded ?? LoadedPlayersCatalog.Empty;
 
     public async Task<PlayerDetail?> GetPlayerAsync(string playerId, CancellationToken ct = default)
     {
@@ -117,9 +120,10 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog, IDisposable
         CancellationToken ct = default
     )
     {
-        var snapshot = await GetSnapshotAsync(ct).ConfigureAwait(false);
-        var index = _index; // local for thread-safety
-        if (string.IsNullOrWhiteSpace(query) || snapshot.Count == 0 || index is null)
+        var loaded = await GetLoadedAsync(ct).ConfigureAwait(false);
+        var snapshot = loaded.Players;
+        var index = loaded.Index;
+        if (string.IsNullOrWhiteSpace(query) || snapshot.Count == 0)
         {
             return Array.Empty<PlayerLite>();
         }
@@ -138,35 +142,6 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog, IDisposable
         {
             _gate.Release();
         }
-    }
-
-    // ------------ public helper used elsewhere ------------
-
-    /// <summary>Try to map an ESPN numeric player id to our canonical internal id.</summary>
-    public bool TryMapEspnToInternal(string espnId, out string internalId)
-    {
-        if (_espnToInternal.TryGetValue(espnId, out var id))
-        {
-            internalId = id;
-            return true;
-        }
-        internalId = string.Empty;
-        return false;
-    }
-
-    /// <summary>
-    /// Try to map a Sportradar player id to our canonical internal id. Reads the loaded catalog only,
-    /// so await <see cref="GetSnapshotAsync"/> first.
-    /// </summary>
-    public bool TryMapSportradarToInternal(string sportradarId, out string internalId)
-    {
-        if (_sportradarToInternal.TryGetValue(sportradarId, out var id))
-        {
-            internalId = id;
-            return true;
-        }
-        internalId = string.Empty;
-        return false;
     }
 
     // ------------ internal mechanics ------------
@@ -218,7 +193,7 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog, IDisposable
             _log.LogInformation("players catalog not modified (etag={Etag})", _etag);
             await SleeperPlayersStore.WriteMetaAsync(metaPath, _etag, DateTimeOffset.UtcNow, ct);
             // Cold start with a stale file: the disk payload is current but not yet in memory.
-            if (_snapshot is null)
+            if (_loaded is null)
             {
                 await LoadSnapshotAsync(payloadPath, ct);
             }
@@ -244,17 +219,14 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog, IDisposable
         await using var fs = File.OpenRead(payloadPath);
         var raw = await SleeperPlayersStore.ReadPlayersAsync(fs, _opts.Compressed, ct);
 
-        // Build new snapshot + index into locals, then swap atomically
-        var (snapshot, index, espnMap, sportradarMap) = SleeperPlayersSnapshotBuilder.Build(
-            raw,
-            _ranker,
-            _log
+        // Build the whole load into locals, then swap it in with one write
+        var built = SleeperPlayersSnapshotBuilder.Build(raw, _ranker, _log);
+
+        _loaded = new LoadedPlayersCatalog(
+            built.Snapshot,
+            built.Index,
+            built.EspnMap,
+            built.SportradarMap
         );
-
-        _snapshot = snapshot;
-        _index = index;
-
-        _espnToInternal = new Dictionary<string, string>(espnMap, StringComparer.OrdinalIgnoreCase);
-        _sportradarToInternal = sportradarMap;
     }
 }
