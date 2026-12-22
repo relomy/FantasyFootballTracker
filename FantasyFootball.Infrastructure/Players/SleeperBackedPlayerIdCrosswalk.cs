@@ -94,11 +94,8 @@ public sealed class SleeperBackedPlayerIdCrosswalk : IPlayerIdCrosswalk
         var result = new List<string>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
 
-        foreach (var raw in espnPlayerIds)
+        foreach (var raw in espnPlayerIds.Where(id => !string.IsNullOrWhiteSpace(id)))
         {
-            if (string.IsNullOrWhiteSpace(raw))
-                continue;
-
             var internalId = MapEspnToInternal(raw);
             if (internalId is null)
             {
@@ -106,22 +103,31 @@ public sealed class SleeperBackedPlayerIdCrosswalk : IPlayerIdCrosswalk
                 continue;
             }
 
-            // suppress duplicates of the same internal id within this batch
-            if (seen.Add(internalId))
-            {
-                result.Add(internalId);
-            }
-            else
-            {
-                _logger.LogInformation(
-                    "suppressing duplicate internal id '{InternalId}' for ESPN player id {EspnId}",
-                    internalId,
-                    raw
-                );
-            }
+            AddUnlessDuplicate(result, seen, internalId, raw);
         }
 
         return result;
+    }
+
+    // suppress duplicates of the same internal id within a batch
+    private void AddUnlessDuplicate(
+        List<string> result,
+        HashSet<string> seen,
+        string internalId,
+        string espnPlayerId
+    )
+    {
+        if (seen.Add(internalId))
+        {
+            result.Add(internalId);
+            return;
+        }
+
+        _logger.LogInformation(
+            "suppressing duplicate internal id '{InternalId}' for ESPN player id {EspnId}",
+            internalId,
+            espnPlayerId
+        );
     }
 
     public bool TryLearnEspnToInternal(string espnPlayerId, string internalId)
