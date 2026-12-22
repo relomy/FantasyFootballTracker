@@ -365,6 +365,47 @@ public class FileBackedPlayersCatalogTests
         Assert.Equal("first", internalId);
     }
 
+    [Fact]
+    public async Task A_reload_swaps_players_and_id_maps_together_and_leaves_a_held_load_intact()
+    {
+        var (cat, stub, _, http) = Build(opts: StaleOptions());
+        using var ownedHttp = http;
+        stub.AddJson(
+            "v1/players/nfl",
+            """
+            { "old": { "full_name":"Old Player", "position":"WR", "espn_id":"100", "sportradar_id":"sr-old" } }
+            """,
+            HttpStatusCode.OK,
+            etag: "\"tag-old\""
+        );
+        var before = await cat.GetLoadedAsync();
+
+        stub.AddJson(
+            "v1/players/nfl",
+            """
+            { "new": { "full_name":"New Player", "position":"WR", "espn_id":"200", "sportradar_id":"sr-new" } }
+            """,
+            HttpStatusCode.OK,
+            etag: "\"tag-new\""
+        );
+        await cat.WarmAsync();
+        var after = await cat.GetLoadedAsync();
+
+        // a reader that already holds the first load still sees all of it
+        Assert.True(before.Players.TryGet("old", out _));
+        Assert.True(before.TryMapEspnToInternal("100", out _));
+        Assert.True(before.TryMapSportradarToInternal("sr-old", out _));
+        // the new load has players and both maps from the same payload
+        Assert.True(after.Players.TryGet("new", out _));
+        Assert.False(after.Players.TryGet("old", out _));
+        Assert.True(after.TryMapEspnToInternal("200", out var espn));
+        Assert.Equal("new", espn);
+        Assert.True(after.TryMapSportradarToInternal("sr-new", out var sportradar));
+        Assert.Equal("new", sportradar);
+        Assert.False(after.TryMapEspnToInternal("100", out _));
+        Assert.False(after.TryMapSportradarToInternal("sr-old", out _));
+    }
+
     // --- helpers ---
 
     // Writes the default payload and its meta (etag "tag-1") to opts.Directory, as a previous run would.
