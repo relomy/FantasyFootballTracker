@@ -109,10 +109,7 @@ static (Dictionary<string, int> Complexities, HashSet<string> Declared) Measure(
     var build = ProcessRunner.Run(
         worktree.Root,
         "dotnet",
-        MeasurementBuild.Arguments(
-            solutionFile,
-            Environment.GetEnvironmentVariable("VERIFY_SINGLE_NODE") == "1"
-        )
+        MeasurementBuild.Arguments(solutionFile)
     );
     MeasurementCheck.EnsureBuildSucceeded(
         build.ExitCode,
