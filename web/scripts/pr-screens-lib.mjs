@@ -1,6 +1,6 @@
 // Helpers for pr-screens.mjs: argument parsing, the Screenshots Markdown, and publishing images to
 // the `pr-screenshots` branch through a temporary worktree (the current checkout never switches).
-// The repo is private and GitHub's API cannot upload attachments, so images live on that orphan
+// The repo is public and GitHub's API cannot upload attachments, so images live on that orphan
 // branch under pr-<number>/ and the PR body links them with `?raw=true`.
 import { execFileSync, spawnSync } from "node:child_process";
 import {

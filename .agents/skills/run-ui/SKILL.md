@@ -30,8 +30,8 @@ Evidence ladder, for each changed state (new states belong in the fixtures, `doc
 2. When the fixtures cannot express the state, show an isolated render, labelled as isolated.
 3. Otherwise the PR states the gap.
 
-The repo is private and GitHub's API cannot upload attachments, so images live on the
-orphan branch `pr-screenshots` under `pr-<number>/`, and the
+The repo is public and published pictures are visible to everyone. GitHub's API cannot upload
+attachments, so images live on the orphan branch `pr-screenshots` under `pr-<number>/`, and the
 body embeds `![caption](https://github.com/<owner>/<repo>/blob/pr-screenshots/pr-<n>/<file>.png?raw=true)`.
 The feature branch and main get no PNGs.
 
