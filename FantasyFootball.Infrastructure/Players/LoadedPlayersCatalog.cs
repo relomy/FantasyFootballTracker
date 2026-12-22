@@ -1,4 +1,5 @@
 using FantasyFootball.Application.Players;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FantasyFootball.Infrastructure.Players;
 
@@ -11,6 +12,7 @@ public sealed class LoadedPlayersCatalog
     public static LoadedPlayersCatalog Empty { get; } =
         new(
             new PlayersSnapshot(new Dictionary<string, PlayerDetail>()),
+            new SleeperPlayersIndex([], NullLogger.Instance),
             new Dictionary<string, string>(),
             new Dictionary<string, string>()
         );
@@ -18,20 +20,22 @@ public sealed class LoadedPlayersCatalog
     private readonly IReadOnlyDictionary<string, string> _espnToInternal;
     private readonly IReadOnlyDictionary<string, string> _sportradarToInternal;
 
-    public LoadedPlayersCatalog(
+    internal LoadedPlayersCatalog(
         PlayersSnapshot players,
+        SleeperPlayersIndex index,
         IReadOnlyDictionary<string, string> espnToInternal,
         IReadOnlyDictionary<string, string> sportradarToInternal
     )
     {
         Players = players;
+        Index = index;
         _espnToInternal = espnToInternal;
         _sportradarToInternal = sportradarToInternal;
     }
 
     public PlayersSnapshot Players { get; }
 
-    internal SleeperPlayersIndex? Index { get; init; }
+    internal SleeperPlayersIndex Index { get; }
 
     /// <summary>Try to map an ESPN numeric player id to our canonical internal id.</summary>
     public bool TryMapEspnToInternal(string espnId, out string internalId) =>

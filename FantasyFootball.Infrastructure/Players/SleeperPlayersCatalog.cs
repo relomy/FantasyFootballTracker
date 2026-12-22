@@ -123,7 +123,7 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog, IDisposable
         var loaded = await GetLoadedAsync(ct).ConfigureAwait(false);
         var snapshot = loaded.Players;
         var index = loaded.Index;
-        if (string.IsNullOrWhiteSpace(query) || snapshot.Count == 0 || index is null)
+        if (string.IsNullOrWhiteSpace(query) || snapshot.Count == 0)
         {
             return Array.Empty<PlayerLite>();
         }
@@ -222,9 +222,11 @@ public sealed class SleeperPlayersCatalog : IPlayersCatalog, IDisposable
         // Build the whole load into locals, then swap it in with one write
         var built = SleeperPlayersSnapshotBuilder.Build(raw, _ranker, _log);
 
-        _loaded = new LoadedPlayersCatalog(built.Snapshot, built.EspnMap, built.SportradarMap)
-        {
-            Index = built.Index,
-        };
+        _loaded = new LoadedPlayersCatalog(
+            built.Snapshot,
+            built.Index,
+            built.EspnMap,
+            built.SportradarMap
+        );
     }
 }

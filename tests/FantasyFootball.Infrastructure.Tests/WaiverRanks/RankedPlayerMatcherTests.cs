@@ -1,6 +1,7 @@
 using FantasyFootball.Application.Players;
 using FantasyFootball.Infrastructure.Players;
 using FantasyFootball.Infrastructure.WaiverRanks;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FantasyFootball.Infrastructure.Tests.WaiverRanks;
 
@@ -21,6 +22,7 @@ public sealed class RankedPlayerMatcherTests
                         ["HOU"] = Defense,
                     }
                 ),
+                new SleeperPlayersIndex([], NullLogger.Instance),
                 new Dictionary<string, string>(),
                 new Dictionary<string, string> { ["sr-1"] = "p1" }
             ),
