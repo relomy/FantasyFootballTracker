@@ -2,6 +2,7 @@ import { INJURY_REASON_LABEL } from "@/lib/injuryReasons";
 import { injuryOf } from "@/lib/injury";
 import type { InjuryInput, InjuryReason } from "@/types/dtos";
 import { BADGE_BASE, BADGE_TONE, SEVERITY_TONE } from "./badgeTone";
+import { UnknownBadge } from "./UnknownBadge";
 
 /**
  * Compact injury code (Q, O, IR…) tinted by severity; nothing for a healthy player. On a roster
@@ -24,12 +25,11 @@ function checkedInjury(status: InjuryInput) {
 }
 
 function UnknownInjury({ reason }: { reason: InjuryReason }) {
-  const label = `Injury status couldn't be checked: ${INJURY_REASON_LABEL[reason]}`;
   return (
-    <span title={label} className={`${BADGE_BASE} ${BADGE_TONE.neutral}`}>
-      <span aria-hidden="true">?</span>
-      <span className="sr-only">{label}</span>
-    </span>
+    <UnknownBadge
+      noun="Injury status"
+      reasonLabel={INJURY_REASON_LABEL[reason]}
+    />
   );
 }
 
