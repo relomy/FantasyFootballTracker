@@ -38,11 +38,16 @@ flag is set, and the server refuses a non-empty `VITE_API_BASE`. Each route's DT
   Never a real league id, team, user or email.
 - A path with no fixture answers a 404 that names it, and a spec fails on it.
 - A new DTO field or availability state goes into the fixtures and a spec in the same diff.
+- Screenshot evidence for a UI PR: a factory PR's Review screenshots block in `## Evidence`, or a
+  human PR's `## Screenshots` (`pr:screens`). Dark is required; light only when the change touches
+  theme code. Each changed state is shown on its real route from the fixtures; when they can't
+  express it, an isolated render labelled as isolated; otherwise the PR states the gap, and a
+  factory run ends in human review.
 - Scripts read pages and players from the fixtures (`defaultLeague`, `featuredPlayer`), never
   hard-code their ids.
 
 `web/scripts/pr-screens.test.mjs` tests the PR-screenshot publisher's git logic against temporary
-repos.
+repos, including that it leaves `pr-<n>/<run-id>/` subfolders alone.
 
 ## Frontend lint rules
 

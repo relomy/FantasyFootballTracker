@@ -3,7 +3,13 @@
 // The repo is private and GitHub's API cannot upload attachments, so images live on that orphan
 // branch under pr-<number>/ and the PR body links them with `?raw=true`.
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -148,7 +154,8 @@ function pushWithRetry({ worktree, repoRoot, base, attempt, beforePush }) {
 }
 
 /**
- * Replaces pr-<number>/ on the shared branch with `files` (`{ name, path }`). Creates the orphan
+ * Replaces the files in pr-<number>/ on the shared branch with `files` (`{ name, path }`); subfolders
+ * (the factory's pr-<number>/<run-id>/) stay. Creates the orphan
  * branch when the remote has none. Returns `{ changed }`; false when the images were identical.
  * `beforePush(attempt)` is a test seam for a racing push.
  */
@@ -170,8 +177,9 @@ export function publishScreenshots({ repoRoot, prNumber, files, beforePush }) {
     }
     const dirName = `pr-${prNumber}`;
     const dir = path.join(worktree, dirName);
-    rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
+    for (const entry of readdirSync(dir, { withFileTypes: true }))
+      if (!entry.isDirectory()) rmSync(path.join(dir, entry.name));
     for (const f of files) copyFileSync(f.path, path.join(dir, f.name));
     git(["add", "-A", "--", dirName], worktree);
     if (git(["status", "--porcelain"], worktree).trim() === "")
