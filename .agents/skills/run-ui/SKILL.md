@@ -41,9 +41,9 @@ The feature branch and main get no PNGs.
 
 After opening the PR: `npm run pr:screens -- <pr-number> [/extra/route ...] --edit`.
 
-- It captures My team, Market, Players and Player detail (phone and desktop, light and dark; a human may drop light when no theme code changed), plus
-  the same four views of each extra route. Add routes only for screens the PR changes that those
-  four do not show.
+- It captures My team, Market, Players and Player detail (phone and desktop, always light and
+  dark; the dark-only rule is for factory PRs), plus the same four views of each extra route. Add
+  routes only for screens the PR changes that those four do not show.
 - It pushes through a temporary worktree, so your checkout never switches. An existing
   `pr-screenshots` branch is reused; it replaces only the files it wrote in `pr-<n>/` and leaves
   subfolders (the factory's `pr-<n>/<run-id>/`) alone; a rejected push is fetched, rebased and retried, never forced.
