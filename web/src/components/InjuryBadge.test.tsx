@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { parentOrThrow } from "@/test/dom";
+import { INJURY_REASON_LABEL } from "@/lib/injuryReasons";
 import { InjuryBadge } from "./InjuryBadge";
 
 const tone = (label: string) =>
@@ -27,6 +28,17 @@ describe("InjuryBadge", () => {
     expect(screen.getByText("IR")).toBeVisible();
     expect(badge).not.toHaveAttribute("role");
     expect(badge).not.toHaveAttribute("aria-label");
+  });
+
+  it("shows a neutral ? with the reason label as tooltip when unknown", () => {
+    render(<InjuryBadge status={{ state: "unknown", reason: "readFailed" }} />);
+    const spoken = screen.getByText(
+      `Injury status couldn't be checked: ${INJURY_REASON_LABEL.readFailed}`,
+    );
+    expect(parentOrThrow(spoken)).toHaveAttribute("title", spoken.textContent);
+    expect(screen.getByText("?")).toBeVisible();
+    expect(screen.queryByText("IR")).toBeNull();
+    expect(screen.queryByText(/^Injury: /)).toBeNull();
   });
 
   it("gives warn and serious statuses different tones", () => {

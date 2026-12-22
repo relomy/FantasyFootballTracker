@@ -90,7 +90,8 @@ Compact status badges share `components/badgeTone.ts`: `BADGE_BASE` (size and sh
 `InjuryBadge` maps a *warn* severity to `attention` and a *serious* one to `serious`
 through `SEVERITY_TONE`. `ByeBadge` shows "BYE" in the `attention` tone for a roster
 player on a bye this week: a lineup warning, not an injury. `NameWithBadges` renders a
-name followed by both badges.
+name followed by both badges. `ByeBadge` and `InjuryBadge` render an undeterminable value
+through the shared `UnknownBadge`.
 
 ## Foundations
 

@@ -1,6 +1,7 @@
 import { BYE_REASON_LABEL } from "@/lib/byeReasons";
 import type { ByeReason, Checked } from "@/types/dtos";
 import { BADGE_BASE, BADGE_TONE } from "./badgeTone";
+import { UnknownBadge } from "./UnknownBadge";
 
 const LABEL = "no game this week";
 
@@ -37,11 +38,7 @@ function OnBye() {
 }
 
 function UnknownBye({ reason }: { reason: ByeReason }) {
-  const label = `Bye week couldn't be checked: ${BYE_REASON_LABEL[reason]}`;
   return (
-    <span title={label} className={`${BADGE_BASE} ${BADGE_TONE.neutral}`}>
-      <span aria-hidden="true">?</span>
-      <span className="sr-only">{label}</span>
-    </span>
+    <UnknownBadge noun="Bye week" reasonLabel={BYE_REASON_LABEL[reason]} />
   );
 }
