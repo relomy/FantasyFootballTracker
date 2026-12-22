@@ -6,7 +6,7 @@
   ],
   "checks": [
     "sh scripts/check-token-budget.sh --tracked && sh scripts/check-adr-numbers.sh && sh scripts/check-glossary.sh && sh scripts/check-long-ids.sh",
-    "base=${FACTORY_DIFF_BASE:?} && VERIFY_SINGLE_NODE=1 VERIFY_BASE_REF=$base sh scripts/verify-backend.sh",
+    "base=${FACTORY_DIFF_BASE:?} && VERIFY_BASE_REF=$base sh scripts/verify-backend.sh",
     "base=${FACTORY_DIFF_BASE:?} && cd web && VERIFY_BASE_REF=$base npm run verify"
   ]
 }
