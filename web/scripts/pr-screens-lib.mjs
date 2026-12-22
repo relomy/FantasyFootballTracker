@@ -154,9 +154,9 @@ function pushWithRetry({ worktree, repoRoot, base, attempt, beforePush }) {
 }
 
 /**
- * Replaces the files in pr-<number>/ on the shared branch with `files` (`{ name, path }`); subfolders
- * (the factory's pr-<number>/<run-id>/) stay. Creates the orphan
- * branch when the remote has none. Returns `{ changed }`; false when the images were identical.
+ * Replaces the loose files in pr-<number>/ on the shared branch with `files` (`{ name, path }`);
+ * subfolders (pr-<number>/<name>/) stay. Creates the orphan branch when the remote has none.
+ * Returns `{ changed }`; false when the images were identical.
  * `beforePush(attempt)` is a test seam for a racing push.
  */
 export function publishScreenshots({ repoRoot, prNumber, files, beforePush }) {
