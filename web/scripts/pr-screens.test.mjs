@@ -255,6 +255,29 @@ describe("publishScreenshots", () => {
     );
   });
 
+  it("leaves a subfolder it did not write under pr-<n>/ untouched", () => {
+    publishScreenshots({
+      repoRoot: work,
+      prNumber: 1,
+      files: [image("a.png", "one"), image("stale.png", "old")],
+    });
+    const other = cloneOf("other");
+    git(other, "checkout", "-q", BRANCH);
+    mkdirSync(path.join(other, "pr-1", "run-7"));
+    writeFileSync(path.join(other, "pr-1", "run-7", "f.png"), "factory");
+    git(other, "add", ".");
+    git(other, "commit", "-q", "-m", "factory run");
+    git(other, "push", "-q", "origin", BRANCH);
+
+    publishScreenshots({
+      repoRoot: work,
+      prNumber: 1,
+      files: [image("a.png", "uno")],
+    });
+
+    expect(remoteFiles()).toEqual(["pr-1/a.png", "pr-1/run-7/f.png"]);
+  });
+
   it("fetches, rebases and retries when another push wins the race, never forcing", () => {
     publishScreenshots({
       repoRoot: work,
