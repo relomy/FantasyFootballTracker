@@ -253,3 +253,14 @@ too.
 **Viewing as** — the team the user treats as theirs in a league: the team they picked, if it is still
 in the league; otherwise the league's one **Owned-by-me** team, if exactly one; otherwise none. A team
 is never guessed.
+
+## Standings
+
+**Record** — a team's overall wins, losses and ties as its provider reports them, shown on other
+teams' rows in My Team as "7-3", with "-1" added only when ties are above zero. It needs both wins
+and losses; without both it is left out, never shown as "0-0".
+
+**Points for** — a team's season points as its provider reports them, shown rounded to whole points
+with a thousands separator, as "1,142 pts" (halves round up). Sleeper reports it only when whole
+points are present, even if hundredths are. When a value is missing, the row shows the other part
+alone, and with neither it shows no standings line.

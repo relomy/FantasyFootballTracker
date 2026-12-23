@@ -9,7 +9,8 @@ belongs in a check, not here. Each rule cites its source: a PR, an ADR or a repo
 
 - **Glossary terms.** Identifiers, test names, UI copy and PR text use `GLOSSARY.md` terms, per
   `docs/agents/domain.md`; synonyms blur concepts the glossary separates, such as *map* and
-  *resolve*. [GLOSSARY.md "Two verbs"]
+  *resolve*. A change that shows users a new concept adds its `GLOSSARY.md` entry in the same diff.
+  [#281; GLOSSARY.md "Two verbs"]
 - **One vocabulary per concept.** A concept carries one name and one value set across backend, web
   and copy. [#83]
 - **Labels match contents.** A section or group title describes exactly what lands in it. [#83]
