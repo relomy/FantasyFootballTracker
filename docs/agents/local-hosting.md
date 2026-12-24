@@ -111,6 +111,10 @@ refuses and how to stop and restart the API around it.
 
 Run `scripts/deploy-local.sh` from the live checkout; `--help` lists its flags and steps. The
 live checkout lags `origin/main` until someone deploys, so a merged PR is not live yet.
+A checkout pulled without a deploy (by hand or by T3 Code's Automatically pull) is ahead of the
+deployed build, so its HEAD does not say what is live. The last successfully deployed commit is in
+`~/Library/Logs/FantasyFootballTracker/api-built-commit`. After a failed deploy, parts of the newer commit may already be served; fix the
+cause and deploy again.
 `--dry-run` changes nothing: its only launchd call is one read-only `launchctl print` of the API
 job.
 
@@ -124,9 +128,8 @@ by hand, use the same two commands.
 
 `--help` step 8 says how deploy recovers when the wait times out or `bootstrap` fails.
 
-A successful deploy records its commit in `~/Library/Logs/FantasyFootballTracker/api-built-commit`;
-step 4 of `scripts/deploy-local.sh --help` says when that decides a build (#141). `--dry-run`
-never writes it.
+Only a successful deploy writes that record; steps 3 and 4 of `scripts/deploy-local.sh --help` say
+when it decides `npm ci` (#298) and the API build (#141). `--dry-run` never writes it.
 
 Every deploy builds the web app (`npm run build` in `web/`) before restarting any agent. A failed
 build stops the deploy there, and the web agent keeps serving the previous build.

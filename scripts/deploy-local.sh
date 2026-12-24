@@ -22,6 +22,8 @@ LOG_MAX_MB=10
 LOG_KEEP=3
 # File in the log directory holding the commit the API was last built at.
 BUILD_RECORD="api-built-commit"
+# Present in the log directory while an npm ci has no successful deploy after it.
+NPM_CI_MARKER="npm-ci-unrecorded"
 # Paths whose change means the API needs a rebuild and restart.
 BACKEND_PATHS=("FantasyFootball.Api" "FantasyFootball.Application" "FantasyFootball.Infrastructure" "*.sln" "*.slnx" "Directory.*.props" "global.json" "nuget.config")
 
@@ -44,7 +46,9 @@ Steps:
      key (${HOST_CONFIG_KEYS[*]}; blank and # lines are allowed), or if node or dotnet
      is not on PATH.
   2. git pull --ff-only.
-  3. npm ci in web/, only if web/package-lock.json changed between old and new HEAD.
+  3. npm ci in web/, only if web/package-lock.json differs between the last deployed commit
+     and the new HEAD, no deploy is recorded, or an npm ci had no successful deploy after it
+     (file ${NPM_CI_MARKER}, same folder as step 4's record).
   4. dotnet build FantasyFootball.Api, only if backend files (${BACKEND_PATHS[*]}) differ
      between the last deployed commit and the new HEAD, or no deploy is recorded. A deploy
      that passes its smoke checks records its commit in
@@ -181,8 +185,21 @@ changed() {
   ! git diff --quiet "$base" "$new_head" -- "$@"
 }
 
-# 3. Web dependencies.
-if changed "$old_head" web/package-lock.json; then
+# Compare with the last deployed commit: this deploy's own pull misses changes pulled
+# beforehand (#141, #298).
+log_dir="${HOME}/Library/Logs/FantasyFootballTracker"
+build_record="${log_dir}/${BUILD_RECORD}"
+built_head=""
+if [ -f "$build_record" ]; then built_head=$(head -n 1 "$build_record"); fi
+
+# 3. Web dependencies. The marker covers a lockfile revert after a failed deploy.
+npm_ci_marker="${log_dir}/${NPM_CI_MARKER}"
+if [ -z "$built_head" ] || [ -f "$npm_ci_marker" ] ||
+  changed "$built_head" web/package-lock.json; then
+  if [ "$dry_run" -eq 0 ]; then
+    mkdir -p "$log_dir"
+    : >"$npm_ci_marker"
+  fi
   (cd web && run npm ci)
 else
   echo "web/package-lock.json unchanged: skipping npm ci"
@@ -190,7 +207,6 @@ fi
 
 uid=$(id -u)
 agents_dir="${HOME}/Library/LaunchAgents"
-log_dir="${HOME}/Library/Logs/FantasyFootballTracker"
 
 xml_escape() {
   local value=$1
@@ -362,11 +378,6 @@ read_job() {
 }
 
 # 4. Backend build.
-# Compared with the commit last built and deployed, not this deploy's own pull: a checkout pulled
-# by hand before deploying still has backend changes to build (#141). No usable record means build.
-build_record="${log_dir}/${BUILD_RECORD}"
-built_head=""
-if [ -f "$build_record" ]; then built_head=$(head -n 1 "$build_record"); fi
 needs_api_build=0
 if [ -z "$built_head" ] || changed "$built_head" "${BACKEND_PATHS[@]}"; then needs_api_build=1; fi
 if [ "$needs_api_build" -eq 1 ]; then run dotnet build FantasyFootball.Api; fi
@@ -478,4 +489,5 @@ check "${BASE_URL}${API_ROUTE}" "$API_LABEL"
 # its build must build and restart again next time.
 mkdir -p "$log_dir"
 echo "$new_head" | write_atomically "$build_record"
+rm -f "$npm_ci_marker"
 echo "Deployed ${new_head:0:7}"
