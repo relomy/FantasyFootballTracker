@@ -114,23 +114,9 @@ public sealed class SleeperProvider : IFantasyProvider
         {
             var (_, teamName, ownerName) = teamInfoByRosterId[r.roster_id];
 
-            // Owner identity tokens: the durable user_id of the owner and each co-owner. The
-            // league users payload carries no username, so a configured handle is resolved to a
-            // user_id by IMyTeamIdentity. The matcher — not this provider — decides which team
-            // is the caller's. An ownerless roster (null or unknown owner_id) is kept as
-            // "Unassigned" with no identity tokens, so it is never the caller's team.
-            var tokens =
-                r.owner_id is not null && userIds.Contains(r.owner_id)
-                    ? new[] { r.owner_id }
-                        .Concat(r.co_owners ?? Enumerable.Empty<string>())
-                        .Where(oid => !string.IsNullOrWhiteSpace(oid))
-                        .Distinct(StringComparer.Ordinal)
-                        .ToList()
-                    : new List<string>();
-
             var team = new TeamDto(TeamIds.ForRoster(r.roster_id), teamName, ownerName)
             {
-                OwnerIdentityTokens = tokens,
+                OwnerIdentityTokens = OwnerTokens(r, userIds),
             }.WithStandings(r.settings);
 
             var playerDtos = new List<PlayerDto>();
@@ -143,6 +129,23 @@ public sealed class SleeperProvider : IFantasyProvider
         }
 
         return new RosterDto(configuredId, teams);
+    }
+
+    // Owner identity tokens: the durable user_id of the owner and each co-owner. The league users
+    // payload carries no username, so a configured handle is resolved to a user_id by
+    // IMyTeamIdentity. The matcher — not this provider — decides which team is the caller's. An
+    // ownerless roster (null or unknown owner_id) is kept as "Unassigned" with no identity
+    // tokens, so it is never the caller's team.
+    private static List<string> OwnerTokens(SleeperRoster roster, HashSet<string> userIds)
+    {
+        if (roster.owner_id is null || !userIds.Contains(roster.owner_id))
+            return [];
+
+        return new[] { roster.owner_id }
+            .Concat(roster.co_owners ?? Enumerable.Empty<string>())
+            .Where(oid => !string.IsNullOrWhiteSpace(oid))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
     }
 
     public async Task<IReadOnlyList<WaiverEntryDto>> GetWaiversAsync(
