@@ -106,44 +106,40 @@ public sealed class SleeperProvider : IFantasyProvider
             );
         }
 
-        // map user_id -> (owner display name, team name from metadata.team_name)
-        var usersById = users.ToDictionary(
-            u => u.user_id,
-            u => new { OwnerName = u.display_name ?? u.user_id, TeamName = u.metadata?.team_name },
-            StringComparer.Ordinal
-        );
+        var teamInfoByRosterId = BuildTeamInfoByRosterId(users, rosters);
+        var userIds = users.Select(u => u.user_id).ToHashSet(StringComparer.Ordinal);
         var teams = new List<TeamWithPlayersDto>();
 
         foreach (var r in rosters)
         {
-            if (r.owner_id is not null && usersById.TryGetValue(r.owner_id, out var info))
+            var (_, teamName, ownerName) = teamInfoByRosterId[r.roster_id];
+
+            // Owner identity tokens: the durable user_id of the owner and each co-owner. The
+            // league users payload carries no username, so a configured handle is resolved to a
+            // user_id by IMyTeamIdentity. The matcher — not this provider — decides which team
+            // is the caller's. An ownerless roster (null or unknown owner_id) is kept as
+            // "Unassigned" with no identity tokens, so it is never the caller's team.
+            var tokens =
+                r.owner_id is not null && userIds.Contains(r.owner_id)
+                    ? new[] { r.owner_id }
+                        .Concat(r.co_owners ?? Enumerable.Empty<string>())
+                        .Where(oid => !string.IsNullOrWhiteSpace(oid))
+                        .Distinct(StringComparer.Ordinal)
+                        .ToList()
+                    : new List<string>();
+
+            var team = new TeamDto(TeamIds.ForRoster(r.roster_id), teamName, ownerName)
             {
-                // prefer user-defined team name from /users metadata; fallback to "Team {roster_id}"
-                var ownerName = info.OwnerName ?? "Unassigned";
-                var teamName = info.TeamName ?? $"Team {ownerName}";
+                OwnerIdentityTokens = tokens,
+            }.WithStandings(r.settings);
 
-                // Owner identity tokens: the durable user_id of the owner and each co-owner. The
-                // league users payload carries no username, so a configured handle is resolved to a
-                // user_id by IMyTeamIdentity. The matcher — not this provider — decides which team
-                // is the caller's.
-                var tokens = new[] { r.owner_id }
-                    .Concat(r.co_owners ?? Enumerable.Empty<string>())
-                    .Where(oid => !string.IsNullOrWhiteSpace(oid))
-                    .ToList();
-
-                var team = new TeamDto(TeamIds.ForRoster(r.roster_id), teamName, ownerName)
-                {
-                    OwnerIdentityTokens = tokens.Distinct(StringComparer.Ordinal).ToList(),
-                }.WithStandings(r.settings);
-
-                var playerDtos = new List<PlayerDto>();
-                foreach (var pid in r.players ?? Enumerable.Empty<string>())
-                {
-                    playerDtos.Add(MapPlayer(pid, snapshot) with { Slot = SlotOf(pid, r) });
-                }
-
-                teams.Add(new TeamWithPlayersDto(team, playerDtos));
+            var playerDtos = new List<PlayerDto>();
+            foreach (var pid in r.players ?? Enumerable.Empty<string>())
+            {
+                playerDtos.Add(MapPlayer(pid, snapshot) with { Slot = SlotOf(pid, r) });
             }
+
+            teams.Add(new TeamWithPlayersDto(team, playerDtos));
         }
 
         return new RosterDto(configuredId, teams);
