@@ -16,8 +16,6 @@ cd "$repo_root" || exit 2
 baseline='
 FantasyFootball.Infrastructure/Providers/ESPN/EspnApiClient.cs
 FantasyFootball.Infrastructure/Providers/ESPN/EspnApiClient.PlayerPool.cs
-FantasyFootball.Infrastructure/Providers/ESPN/EspnProvider.cs
-FantasyFootball.Infrastructure/Providers/ESPN/EspnProvider.Activity.cs
 '
 pattern='\bpartial[[:space:]]+((sealed|static|abstract|readonly|ref|unsafe)[[:space:]]+)*(class|record|struct|interface)\b'
 
