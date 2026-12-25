@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check-partial-classes.sh"
-BASELINED = "FantasyFootball.Infrastructure/Providers/ESPN/EspnProvider.cs"
+BASELINED = "FantasyFootball.Infrastructure/Providers/ESPN/EspnApiClient.cs"
 
 
 class PartialClassCheckerTests(unittest.TestCase):
@@ -53,10 +53,10 @@ class PartialClassCheckerTests(unittest.TestCase):
         self.assertEqual(self.check("tests/A.Tests/A.cs", "public partial class A { }\n").returncode, 0)
 
     def test_allows_a_baselined_file_while_it_still_holds_a_partial(self):
-        self.assertEqual(self.check(BASELINED, "public sealed partial class EspnProvider { }\n").returncode, 0)
+        self.assertEqual(self.check(BASELINED, "public sealed partial class EspnApiClient { }\n").returncode, 0)
 
     def test_fails_when_a_baselined_file_no_longer_holds_a_partial(self):
-        result = self.check(BASELINED, "public sealed class EspnProvider { }\n")
+        result = self.check(BASELINED, "public sealed class EspnApiClient { }\n")
         self.assertEqual(result.returncode, 1)
         self.assertIn("remove it from the baseline", result.stderr)
 

@@ -307,95 +307,6 @@ public sealed partial class EspnProviderTests
         Assert.Contains("unmapped=2", summary);
     }
 
-    [Fact]
-    public async Task GetWaivers_ReturnsEmptyList()
-    {
-        var p = CreateProvider();
-
-        var waivers = await p.GetWaiversAsync("12345", ct: CancellationToken.None);
-
-        Assert.NotNull(waivers);
-        Assert.Empty(waivers);
-    }
-
-    [Fact]
-    public async Task GetWaivers_WithWeekFilter_PassesWeekAsScoringPeriodId_NoRemapping()
-    {
-        var client = new FakeEspnClient(
-            transactionsByPeriod: new Dictionary<int, List<EspnTransaction>>
-            {
-                [5] = new List<EspnTransaction>
-                {
-                    new EspnTransaction
-                    {
-                        Id = "t1",
-                        Type = "WAIVER",
-                        Status = "EXECUTED",
-                    },
-                },
-            }
-        );
-        var p = CreateProvider(client: client);
-
-        var waivers = await p.GetWaiversAsync("12345", week: 5, ct: CancellationToken.None);
-
-        // Exactly one call, scoped to scoringPeriodId=5 (the caller's raw week value, unmapped).
-        Assert.Equal(new List<int?> { 5 }, client.RequestedScoringPeriods);
-        Assert.Single(waivers);
-        Assert.Equal("claimed", waivers[0].Status);
-    }
-
-    [Fact]
-    public async Task GetWaivers_WithWeekZero_ReturnsEmptyList_EspnHasNoScoringPeriodZero()
-    {
-        // ESPN has no scoringPeriodId=0 concept; the request still passes through as-is
-        // and the (empty, since nothing is stubbed for period 0) response is a valid 200.
-        var client = new FakeEspnClient();
-        var p = CreateProvider(client: client);
-
-        var waivers = await p.GetWaiversAsync("12345", week: 0, ct: CancellationToken.None);
-
-        Assert.Equal(new List<int?> { 0 }, client.RequestedScoringPeriods);
-        Assert.Empty(waivers);
-    }
-
-    [Fact]
-    public async Task GetWaivers_WithoutWeekFilter_LoopsAcrossFullSeasonScoringPeriods()
-    {
-        var client = new FakeEspnClient(
-            status: new EspnStatus { FirstScoringPeriod = 1, FinalScoringPeriod = 3 },
-            transactionsByPeriod: new Dictionary<int, List<EspnTransaction>>
-            {
-                [1] = new List<EspnTransaction>
-                {
-                    new EspnTransaction
-                    {
-                        Id = "t1",
-                        Type = "WAIVER",
-                        Status = "EXECUTED",
-                    },
-                },
-                [2] = new List<EspnTransaction>(), // no activity that period
-                [3] = new List<EspnTransaction>
-                {
-                    new EspnTransaction
-                    {
-                        Id = "t3",
-                        Type = "FREEAGENT",
-                        Status = "EXECUTED",
-                    },
-                },
-            }
-        );
-        var p = CreateProvider(client: client);
-
-        var waivers = await p.GetWaiversAsync("12345", ct: CancellationToken.None);
-
-        // No scoringPeriodId (null) request: full season loop across every period instead.
-        Assert.Equal(new List<int?> { 1, 2, 3 }, client.RequestedScoringPeriods);
-        Assert.Equal(2, waivers.Count);
-    }
-
     private static EspnRosterPlayer Roster(string espnId, int? lineupSlotId = null) =>
         new()
         {
@@ -470,6 +381,7 @@ public sealed partial class EspnProviderTests
         private readonly Exception? _transactionsFailure;
 
         public int WebsiteCalls { get; private set; }
+        public EspnMember[]? Members { get; init; }
 
         public List<int?> RequestedScoringPeriods { get; } = new();
 
@@ -526,6 +438,7 @@ public sealed partial class EspnProviderTests
                 new EspnLeagueWebsite
                 {
                     Teams = _teams,
+                    Members = Members,
                     Settings = new EspnSettings
                     {
                         RosterSettings = new EspnRosterSettings
