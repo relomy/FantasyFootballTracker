@@ -98,9 +98,8 @@ internal sealed class SleeperFixture : IDisposable
 
     /// <summary>The schedule request times out as HttpClient reports it: a cancellation nobody asked for.</summary>
     public void TimeOutSchedule() =>
-        Stub.AddResponder(
-            Schedule,
-            _ => throw new TaskCanceledException("Timed out.", new TimeoutException())
+        Stub.AddResponder(Schedule, _ =>
+            throw new TaskCanceledException("Timed out.", new TimeoutException())
         );
 
     /// <summary>Pacific wall-clock time in 2026 (DST as Pacific keeps it), as an instant.</summary>

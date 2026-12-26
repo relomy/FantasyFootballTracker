@@ -32,8 +32,7 @@ public static class ProcessRunner
             psi.Environment[name] = value;
         }
 
-        using var process =
-            Process.Start(psi)
+        using var process = Process.Start(psi)
             ?? throw new InvalidOperationException($"Failed to start {fileName}");
         var stderrTask = process.StandardError.ReadToEndAsync();
         var stdout = process.StandardOutput.ReadToEnd();

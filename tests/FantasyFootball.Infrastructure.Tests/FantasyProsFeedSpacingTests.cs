@@ -50,9 +50,8 @@ public sealed class FantasyProsFeedSpacingTests
         await read.WaitAsync(Guard);
 
         Assert.Equal(WaiverPositions.All.Length, handler.Arrivals.Count);
-        Assert.All(
-            handler.Arrivals.Zip(handler.Arrivals.Skip(1), (a, b) => b - a),
-            gap => Assert.True(gap >= CallSpacing, $"Only {gap} apart.")
+        Assert.All(handler.Arrivals.Zip(handler.Arrivals.Skip(1), (a, b) => b - a), gap =>
+            Assert.True(gap >= CallSpacing, $"Only {gap} apart.")
         );
     }
 

@@ -54,8 +54,7 @@ public sealed class SleeperApiClient
 
         var content = await response.Content.ReadAsStringAsync(ct);
 
-        var sleeperUsers =
-            JsonSerializer.Deserialize<List<SleeperUser>>(content, _jsonOptions)
+        var sleeperUsers = JsonSerializer.Deserialize<List<SleeperUser>>(content, _jsonOptions)
             ?? new List<SleeperUser>();
 
         return sleeperUsers;
@@ -239,8 +238,8 @@ public sealed class SleeperApiClient
         );
 
         return entries
-                ?.Select(entry => new TrendingSignalEntry(entry.PlayerId, entry.Count))
-                .ToList()
+            ?.Select(entry => new TrendingSignalEntry(entry.PlayerId, entry.Count))
+            .ToList()
             ?? [];
     }
 

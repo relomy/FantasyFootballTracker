@@ -124,15 +124,11 @@ public sealed class OwnershipWaiverStatusApiTests
     [Fact]
     public async Task A_kicker_has_no_roster_slot_only_where_the_lineup_is_known_to_lack_one()
     {
-        var (_, byLeague) = await GetAsync(
-            "k3",
-            ["L-no-k", "L-k", "L-unknown"],
-            sleeper =>
-            {
-                sleeper.LineupPositions["L-no-k"] = Positions("QB", "RB", "WR", "TE", "DEF");
-                sleeper.LineupPositions["L-k"] = Positions("QB", "RB", "WR", "TE", "K");
-            }
-        );
+        var (_, byLeague) = await GetAsync("k3", ["L-no-k", "L-k", "L-unknown"], sleeper =>
+        {
+            sleeper.LineupPositions["L-no-k"] = Positions("QB", "RB", "WR", "TE", "DEF");
+            sleeper.LineupPositions["L-k"] = Positions("QB", "RB", "WR", "TE", "K");
+        });
 
         Assert.Equal("""{"state":"noRosterSlot"}""", byLeague["L-no-k"]);
         Assert.Equal("""{"state":"freeAgent"}""", byLeague["L-k"]);
@@ -142,10 +138,8 @@ public sealed class OwnershipWaiverStatusApiTests
     [Fact]
     public async Task A_rostered_player_stays_owned_even_where_the_lineup_lacks_its_position()
     {
-        var (_, byLeague) = await GetAsync(
-            "p1",
-            ["L-no-rb"],
-            sleeper => sleeper.LineupPositions["L-no-rb"] = Positions("QB", "WR")
+        var (_, byLeague) = await GetAsync("p1", ["L-no-rb"], sleeper =>
+            sleeper.LineupPositions["L-no-rb"] = Positions("QB", "WR")
         );
 
         Assert.Equal("""{"state":"owned"}""", byLeague["L-no-rb"]);
@@ -192,8 +186,8 @@ internal sealed class FakeWaiverStatusLookup : IWaiverStatusLookup
             Asked.AddRange(playerIds.Select(id => (leagueId, id)));
         if (Failing.Contains(leagueId))
             throw new HttpRequestException($"waiver status unavailable for {leagueId}");
-        IReadOnlyDictionary<string, WaiverStatus> statuses =
-            ByLeague.GetValueOrDefault(leagueId) ?? new Dictionary<string, WaiverStatus>();
+        IReadOnlyDictionary<string, WaiverStatus> statuses = ByLeague.GetValueOrDefault(leagueId)
+            ?? new Dictionary<string, WaiverStatus>();
         return Task.FromResult(statuses);
     }
 }

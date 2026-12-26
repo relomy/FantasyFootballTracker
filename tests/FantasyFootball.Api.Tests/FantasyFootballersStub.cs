@@ -74,16 +74,15 @@ public sealed class FantasyFootballersStub : HttpMessageHandler
         );
 
     /// <summary>A page whose data names <paramref name="week"/> and carries these rows.</summary>
-    public static string Wrap(int week, string rankings, string defenses) =>
-        $$"""
-            <!DOCTYPE html><html><head><title>Invented waiver rankings</title></head><body>
-            <script>var other = {"week":99};</script>
-            <script>
-            window.tool = window.tool || {}; window.tool.waiverRankings = window.tool.waiverRankings || {}; window.tool.waiverRankings.data = {"week":{{week}},"seasonWeeks":18,"rankings":[{{rankings}}],"defenseRankings":[{{defenses}}],"allGames":[{"week":"{{week}}","home":"SF","away":"GB"}]};
-            window.tool.waiverRankings.options = {"tableId":"waiver-rankings","position":"ALL","toolLocked":true};
-            </script>
-            </body></html>
-            """;
+    public static string Wrap(int week, string rankings, string defenses) => $$"""
+        <!DOCTYPE html><html><head><title>Invented waiver rankings</title></head><body>
+        <script>var other = {"week":99};</script>
+        <script>
+        window.tool = window.tool || {}; window.tool.waiverRankings = window.tool.waiverRankings || {}; window.tool.waiverRankings.data = {"week":{{week}},"seasonWeeks":18,"rankings":[{{rankings}}],"defenseRankings":[{{defenses}}],"allGames":[{"week":"{{week}}","home":"SF","away":"GB"}]};
+        window.tool.waiverRankings.options = {"tableId":"waiver-rankings","position":"ALL","toolLocked":true};
+        </script>
+        </body></html>
+        """;
 
     // A string as the page gives it, or null; anything else is passed as written.
     private static string Faab(string? low, string? high) =>
@@ -101,13 +100,12 @@ public sealed class FantasyFootballersStub : HttpMessageHandler
         int rank = 1,
         string? faabLow = "0",
         string? faabHigh = "10"
-    ) =>
-        $$"""
-            {"season":"2026","week":"13","type":"waiv_all","analyst_id":"1","player_id":"9{{playerId}}",
-             "rank":"{{rank}}","name":"{{name}}","team":"{{team}}","bye_week":"10",
-             "fantasy_position":"{{position}}","slug":"invented-{{playerId}}","college_player_id":null,
-             "headshot":null,"team_primary_color":"000000","team_secondary_color":"FFFFFF",
-             {{Faab(faabLow, faabHigh)}},"pickup_type":"","college_headshot":null,
-             "avg":{{consensus}}.5,"andy":"{{rank}}","jason":"2","mike":"3","consensus":{{consensus}}}
-            """;
+    ) => $$"""
+        {"season":"2026","week":"13","type":"waiv_all","analyst_id":"1","player_id":"9{{playerId}}",
+         "rank":"{{rank}}","name":"{{name}}","team":"{{team}}","bye_week":"10",
+         "fantasy_position":"{{position}}","slug":"invented-{{playerId}}","college_player_id":null,
+         "headshot":null,"team_primary_color":"000000","team_secondary_color":"FFFFFF",
+         {{Faab(faabLow, faabHigh)}},"pickup_type":"","college_headshot":null,
+         "avg":{{consensus}}.5,"andy":"{{rank}}","jason":"2","mike":"3","consensus":{{consensus}}}
+        """;
 }

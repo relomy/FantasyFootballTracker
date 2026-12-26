@@ -106,10 +106,9 @@ public sealed class EspnPlayerIndex(
             .ConfigureAwait(false);
         res.EnsureSuccessStatusCode();
         await using var stream = await res.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-        var players =
-            await JsonSerializer
-                .DeserializeAsync<List<EspnIndexedPlayer>>(stream, Json, ct)
-                .ConfigureAwait(false)
+        var players = await JsonSerializer
+            .DeserializeAsync<List<EspnIndexedPlayer>>(stream, Json, ct)
+            .ConfigureAwait(false)
             ?? throw new JsonException("ESPN players_wl payload is not a player list.");
         return players
             .DistinctBy(p => p.Id)

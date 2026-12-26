@@ -110,9 +110,8 @@ public sealed class EspnApiClientTests : IDisposable
             (null, null, null, null),
             (teams[2].Wins, teams[2].Losses, teams[2].Ties, teams[2].PointsFor)
         );
-        Assert.DoesNotContain(
-            _stub.RequestedPaths,
-            r => r.Contains("view=mStandings", StringComparison.Ordinal)
+        Assert.DoesNotContain(_stub.RequestedPaths, r =>
+            r.Contains("view=mStandings", StringComparison.Ordinal)
         );
     }
 

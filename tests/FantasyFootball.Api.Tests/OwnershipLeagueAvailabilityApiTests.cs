@@ -68,13 +68,10 @@ public sealed class OwnershipLeagueAvailabilityApiTests
             """{"state":"unknown","reason":"unavailableLeague"}""",
             entries["L-down"].GetProperty("leagueAvailability").GetRawText()
         );
-        Assert.All(
-            entries.Values,
-            e =>
-            {
-                Assert.Equal(JsonValueKind.Null, e.GetProperty("teamId").ValueKind);
-                Assert.False(e.TryGetProperty("dataIncomplete", out _));
-            }
-        );
+        Assert.All(entries.Values, e =>
+        {
+            Assert.Equal(JsonValueKind.Null, e.GetProperty("teamId").ValueKind);
+            Assert.False(e.TryGetProperty("dataIncomplete", out _));
+        });
     }
 }

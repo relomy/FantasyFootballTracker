@@ -118,9 +118,8 @@ public sealed class SleeperKickoffGuardGameStartedSignalTests : IDisposable
     [Fact]
     public async Task An_espn_read_that_times_out_is_a_failure_not_a_cancellation()
     {
-        _espn.AddResponder(
-            EspnPath,
-            _ => throw new TaskCanceledException("Timed out.", new TimeoutException())
+        _espn.AddResponder(EspnPath, _ =>
+            throw new TaskCanceledException("Timed out.", new TimeoutException())
         );
 
         var started = await Guard().HasStartedAsync(["p"]);
@@ -241,14 +240,11 @@ public sealed class SleeperKickoffGuardGameStartedSignalTests : IDisposable
     public async Task A_read_the_caller_cancels_propagates_and_is_not_remembered()
     {
         using var cts = new CancellationTokenSource();
-        _espn.AddResponder(
-            EspnPath,
-            _ =>
-            {
-                cts.Cancel();
-                throw new OperationCanceledException(cts.Token);
-            }
-        );
+        _espn.AddResponder(EspnPath, _ =>
+        {
+            cts.Cancel();
+            throw new OperationCanceledException(cts.Token);
+        });
         var guard = Guard();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>

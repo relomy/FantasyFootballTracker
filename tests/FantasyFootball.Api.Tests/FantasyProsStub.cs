@@ -111,16 +111,15 @@ public sealed class FantasyProsStub : HttpMessageHandler
         Capped(position, players.Length, players);
 
     /// <summary>As <see cref="List"/>, of a ranking <paramref name="count"/> players long.</summary>
-    private static string Capped(string position, int count, params string[] players) =>
-        $$"""
-            {
-              "sport": "NFL", "type": "Waiver Wire PPR", "ranking_type_name": "waiver", "year": "2026",
-              "week": "13", "position_id": "{{position}}", "scoring": "PPR",
-              "count": {{count}}, "limit": 10, "total_experts": 7,
-              "last_updated_ts": 1796400000,
-              "players": [ {{string.Join(",", players)}} ]
-            }
-            """;
+    private static string Capped(string position, int count, params string[] players) => $$"""
+        {
+          "sport": "NFL", "type": "Waiver Wire PPR", "ranking_type_name": "waiver", "year": "2026",
+          "week": "13", "position_id": "{{position}}", "scoring": "PPR",
+          "count": {{count}}, "limit": 10, "total_experts": 7,
+          "last_updated_ts": 1796400000,
+          "players": [ {{string.Join(",", players)}} ]
+        }
+        """;
 
     public static string Player(
         int rank,
@@ -129,18 +128,17 @@ public sealed class FantasyProsStub : HttpMessageHandler
         string team = "SF",
         string position = "RB",
         string? note = null
-    ) =>
-        $$"""
-            {
-              "player_id": {{rank}}, "player_name": "{{name}}",
-              "sportsdata_id": {{Quoted(sportsdataId)}},
-              "player_team_id": "{{team}}", "player_position_id": "{{position}}",
-              "player_page_url": "https://www.fantasypros.com/nfl/players/invented-{{rank}}.php",
-              "player_owned_avg": 12.5, "rank_ecr": {{rank}}, "rank_min": "1", "rank_max": "4",
-              "rank_std": "0.5", "tag": "$2", "pos_rank": "{{position}}{{rank}}",
-              "note": {{Quoted(note)}}
-            }
-            """;
+    ) => $$"""
+        {
+          "player_id": {{rank}}, "player_name": "{{name}}",
+          "sportsdata_id": {{Quoted(sportsdataId)}},
+          "player_team_id": "{{team}}", "player_position_id": "{{position}}",
+          "player_page_url": "https://www.fantasypros.com/nfl/players/invented-{{rank}}.php",
+          "player_owned_avg": 12.5, "rank_ecr": {{rank}}, "rank_min": "1", "rank_max": "4",
+          "rank_std": "0.5", "tag": "$2", "pos_rank": "{{position}}{{rank}}",
+          "note": {{Quoted(note)}}
+        }
+        """;
 
     private static string Quoted(string? value) => value is null ? "null" : $"\"{value}\"";
 }

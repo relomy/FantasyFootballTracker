@@ -189,9 +189,8 @@ public sealed partial class WaiverRanksApiTests
 
         Assert.Equal([null, null, null, "p4", null], rbs.Select(PlayerId));
         Assert.Equal(["RB1", "RB2", "RB3", "RB4", "RB5"], Strings(rbs, "waiverRank"));
-        Assert.All(
-            rbs.Where(r => PlayerId(r) is null),
-            r => Assert.Equal(UnmatchedLeague, Availability(r, "L1"))
+        Assert.All(rbs.Where(r => PlayerId(r) is null), r =>
+            Assert.Equal(UnmatchedLeague, Availability(r, "L1"))
         );
         Assert.Equal("unknown", rbs[1].GetProperty("ownershipHeadline").GetString());
     }

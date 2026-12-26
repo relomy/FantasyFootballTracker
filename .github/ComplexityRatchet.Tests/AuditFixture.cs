@@ -67,14 +67,13 @@ public sealed class AuditFixture : IDisposable
     /// <summary>Publishes a source with vulnerability data: one advisory per package given.</summary>
     public void PublishAdvisories(params (string Id, Severity Severity)[] advisories)
     {
-        var entries = advisories.Select(a =>
-            $$"""
-                "{{a.Id.ToLowerInvariant()}}": [{
-                  "url": "https://github.com/advisories/GHSA-canary",
-                  "severity": {{(int)a.Severity}},
-                  "versions": "(, 2.0.0)"
-                }]
-                """
+        var entries = advisories.Select(a => $$"""
+            "{{a.Id.ToLowerInvariant()}}": [{
+              "url": "https://github.com/advisories/GHSA-canary",
+              "severity": {{(int)a.Severity}},
+              "versions": "(, 2.0.0)"
+            }]
+            """
         );
         documents["/page.json"] = "{" + string.Join(",", entries) + "}";
         documents["/vulnerabilities.json"] = $$"""
