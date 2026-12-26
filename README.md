@@ -77,7 +77,8 @@ Non-secret config lives in [`FantasyFootball.Api/appsettings.Development.json`](
   To find a Sleeper league id, run `dotnet run scripts/sleeper-leagues.cs -- <username-or-user-id>`
   from the repo root. It prints one `id<TAB>name` line per league for the current season, using
   Sleeper's public API only (no login, no tracked files changed). The rollover keeps a configured id
-  current, so run it once per league.
+  current, so you only need to look up each
+  league's id once.
 - **`Providers:Espn:Enabled`** — set to `false` to run Sleeper-only and skip ESPN entirely.
 - **`Espn:Season`** — the ESPN season year. Optional: it defaults to the season in progress, which
   is the current year from March and the previous year in January and February (the playoffs).

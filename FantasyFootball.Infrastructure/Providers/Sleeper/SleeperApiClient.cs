@@ -148,8 +148,11 @@ public sealed class SleeperApiClient
         return string.IsNullOrWhiteSpace(user?.user_id) ? null : user.user_id;
     }
 
-    /// <summary>Leagues a user belongs to for a season; empty when Sleeper returns 404.</summary>
-    internal async Task<List<SleeperLeague>> GetUserLeaguesAsync(
+    /// <summary>
+    /// Leagues a user belongs to for a season; null when Sleeper gives no list (404, or a 200 with
+    /// a null body), which is not the same as the empty list of a user with no leagues.
+    /// </summary>
+    internal async Task<List<SleeperLeague>?> GetUserLeaguesAsync(
         string userId,
         int season,
         CancellationToken ct
@@ -157,11 +160,10 @@ public sealed class SleeperApiClient
     {
         var resp = await _http.GetAsync($"v1/user/{userId}/leagues/nfl/{season}", ct);
         if (resp.StatusCode == HttpStatusCode.NotFound)
-            return [];
+            return null;
         resp.EnsureSuccessStatusCode();
         await using var stream = await resp.Content.ReadAsStreamAsync(ct);
-        return await JsonSerializer.DeserializeAsync<List<SleeperLeague>>(stream, _jsonOptions, ct)
-            ?? [];
+        return await JsonSerializer.DeserializeAsync<List<SleeperLeague>>(stream, _jsonOptions, ct);
     }
 
     internal async Task<SleeperState?> GetNflStateAsync(CancellationToken ct) =>

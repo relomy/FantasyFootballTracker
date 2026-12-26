@@ -52,6 +52,6 @@ catch (Exception ex)
                 or IOException
     )
 {
-    await Console.Error.WriteLineAsync($"error: Sleeper league lookup failed: {ex.Message}");
+    await Console.Error.WriteLineAsync($"error: league lookup failed: {ex.Message}");
     return 1;
 }

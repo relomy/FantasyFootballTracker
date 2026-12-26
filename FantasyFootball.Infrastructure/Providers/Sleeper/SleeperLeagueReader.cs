@@ -84,12 +84,16 @@ public sealed class SleeperLeagueReader(
         foreach (var user in users)
         {
             var leagues = await api.GetUserLeaguesAsync(user.user_id, currentSeason, ct);
-            var match = leagues.FirstOrDefault(l => l.previous_league_id == leagueId);
+            var match = SuccessorIn(leagues, leagueId);
             if (match is not null)
                 return match.league_id;
         }
         return null;
     }
+
+    // A member with no league list counts as no match, so the search moves on to the next one.
+    private static SleeperLeague? SuccessorIn(List<SleeperLeague>? leagues, string leagueId) =>
+        leagues?.FirstOrDefault(l => l.previous_league_id == leagueId);
 
     /// <summary>The league payload by resolved id; null when Sleeper has no such league.</summary>
     internal Task<SleeperLeague?> GetLeagueAsync(string resolvedLeagueId, CancellationToken ct) =>

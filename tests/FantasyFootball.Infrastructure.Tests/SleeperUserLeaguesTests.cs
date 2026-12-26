@@ -79,6 +79,18 @@ public sealed class SleeperUserLeaguesTests : IDisposable
     }
 
     [Theory]
+    [InlineData(HttpStatusCode.NotFound)]
+    [InlineData(HttpStatusCode.OK)]
+    public async Task ListAsync_Throws_when_Sleeper_gives_no_league_list(HttpStatusCode status)
+    {
+        _handler.AddJson(LeaguesPath, "null", status);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            SleeperUserLeagues.ListAsync(_http, "someone")
+        );
+    }
+
+    [Theory]
     [InlineData("v1/user/someone")]
     [InlineData("v1/state/nfl")]
     [InlineData(LeaguesPath)]

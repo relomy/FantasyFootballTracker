@@ -35,7 +35,9 @@ run_step 'Build' dotnet build FantasyFootballTracker.sln --no-restore --configur
 run_step 'Complexity floor (cyclomatic complexity <= 20)' \
     dotnet build FantasyFootballTracker.sln --no-restore --configuration Release -warnaserror:S1541
 # A file-based script is in no solution, so no step above compiles it.
-run_step 'Build scripts' dotnet build scripts/sleeper-leagues.cs --configuration Release
+for script in scripts/*.cs; do
+    run_step "Build $script" dotnet build "$script" --configuration Release
+done
 run_step 'Test' dotnet test FantasyFootballTracker.sln --no-build --configuration Release \
     --blame-hang-timeout "$HANG_TIMEOUT"
 run_step 'Complexity ratchet unit tests' \
