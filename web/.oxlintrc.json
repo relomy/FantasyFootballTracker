@@ -36,6 +36,9 @@
     ],
     // Type-aware correctness rules the ts-standard base turns off. web/ enforced them before
     // #158 (#157), so they stay on here.
+    // The shared config sets these two only for .ts/.tsx; these entries cover .js/.mjs.
+    "typescript/await-thenable": "error",
+    "typescript/no-floating-promises": "error",
     "typescript/no-base-to-string": "error",
     "typescript/no-duplicate-type-constituents": "error",
     "typescript/no-for-in-array": "error",
