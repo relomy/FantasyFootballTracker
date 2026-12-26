@@ -33,7 +33,7 @@ jobs:
         run: >-
           python3 -m unittest tests.token_budget_checker_tests tests.doc_checker_tests
           tests.long_id_checker_tests tests.commit_subject_checker_tests
-          tests.partial_class_checker_tests
+          tests.partial_class_checker_tests tests.sleeper_leagues_tests
 
   deploy-script:
     name: Deploy script
