@@ -1,0 +1,13 @@
+<Project>
+  <!-- NuGet audit policy, for every project through Directory.Build.props. High and critical
+       advisories (NU1903, NU1904) and unreadable audit data (NU1900, NU1905) fail restore; low and
+       moderate (NU1901, NU1902) only warn. Audit sources are in nuget.config. Exceptions: see
+       docs/TESTING.md#nuget-vulnerability-audit. -->
+  <PropertyGroup>
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>low</NuGetAuditLevel>
+    <WarningsAsErrors>$(WarningsAsErrors);NU1900;NU1903;NU1904;NU1905</WarningsAsErrors>
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902</WarningsNotAsErrors>
+  </PropertyGroup>
+</Project>

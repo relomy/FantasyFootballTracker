@@ -13,6 +13,7 @@ public sealed class RatchetCanaryTests : IDisposable
     private static readonly string[] ConfigFiles =
     [
         "Directory.Build.props",
+        "NuGetAudit.props",
         "SonarLint.xml",
         ".editorconfig",
         "BannedSymbols.txt",
