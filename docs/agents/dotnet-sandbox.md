@@ -14,7 +14,7 @@ backend complexity gates and CSharpier.
 ## CSharpier: the runner round-trip
 
 Push a **temporary** workflow that runs the real `dotnet csharpier format .` on a GitHub-hosted
-runner (full internet access, and `ci.yml`'s `backend` job already proves `actions/setup-dotnet@v4`
+runner (full internet access, and `ci.yml`'s `backend` job already proves `actions/setup-dotnet@v6`
 works there) and commits the result back:
 
 ```yaml
@@ -36,8 +36,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - uses: actions/setup-dotnet@v4
-        with: { dotnet-version: '10.0.x' }
+      - uses: actions/setup-dotnet@v6
+        with: { global-json-file: global.json }
       - run: dotnet tool restore
       - run: dotnet csharpier format .
       - name: Commit and push if changed
