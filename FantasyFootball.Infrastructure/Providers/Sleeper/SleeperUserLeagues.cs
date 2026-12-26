@@ -34,8 +34,7 @@ public static class SleeperUserLeagues
         if (!int.TryParse(state?.league_season, out var season))
             throw new InvalidOperationException("Sleeper's NFL state has no league_season.");
 
-        var leagues =
-            await api.GetUserLeaguesAsync(userId, season, ct)
+        var leagues = await api.GetUserLeaguesAsync(userId, season, ct)
             ?? throw new InvalidOperationException(
                 $"Sleeper returned no league list for the {season} season."
             );

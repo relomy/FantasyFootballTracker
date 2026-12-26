@@ -142,9 +142,8 @@ public sealed partial class ApiTestFactory : WebApplicationFactory<Program>
 
             // Replace the provider resolver so "sleeper" resolves to a fake provider
             services.RemoveAll<IProviderResolver>();
-            services.AddSingleton<IProviderResolver>(sp => new FakeResolver(
-                SleeperProvider,
-                () => EspnRosters is null ? null : CreateEspnProvider(sp, this)
+            services.AddSingleton<IProviderResolver>(sp => new FakeResolver(SleeperProvider, () =>
+                EspnRosters is null ? null : CreateEspnProvider(sp, this)
             ));
             services.RemoveAll<ITrendingPlayersService>();
             services.AddSingleton<ITrendingPlayersService>(TrendingService);

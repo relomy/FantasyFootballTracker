@@ -78,14 +78,11 @@ public class LeaguesApiTests
 
         var sleeper = leagues.Where(l => l.Provider == "sleeper").ToList();
         Assert.Equal(2, sleeper.Count);
-        Assert.All(
-            sleeper,
-            l =>
-            {
-                Assert.Equal("Test League", l.Name);
-                Assert.Equal(2025, l.Season);
-            }
-        );
+        Assert.All(sleeper, l =>
+        {
+            Assert.Equal("Test League", l.Name);
+            Assert.Equal(2025, l.Season);
+        });
         Assert.Contains(sleeper, l => l.LeagueId == "L1");
         Assert.Contains(sleeper, l => l.LeagueId == "L2");
     }

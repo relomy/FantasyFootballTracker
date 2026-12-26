@@ -405,8 +405,8 @@ public sealed partial class EspnProviderTests
             _rosters = rosters ?? [];
             _rostersFailure = rostersFailure;
             _status = status;
-            _transactionsByPeriod =
-                transactionsByPeriod ?? new Dictionary<int, List<EspnTransaction>>();
+            _transactionsByPeriod = transactionsByPeriod
+                ?? new Dictionary<int, List<EspnTransaction>>();
         }
 
         public Task<IReadOnlyList<EspnPoolPlayer>> GetFreeAgentsAndWaiversAsync(

@@ -159,14 +159,11 @@ public sealed class NflByeWeekSourceTests : IDisposable
     public async Task A_read_the_caller_cancels_propagates()
     {
         using var cts = new CancellationTokenSource();
-        _espn.AddResponder(
-            EspnPath,
-            _ =>
-            {
-                cts.Cancel();
-                throw new OperationCanceledException(cts.Token);
-            }
-        );
+        _espn.AddResponder(EspnPath, _ =>
+        {
+            cts.Cancel();
+            throw new OperationCanceledException(cts.Token);
+        });
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Source().GetAsync(cts.Token));
     }

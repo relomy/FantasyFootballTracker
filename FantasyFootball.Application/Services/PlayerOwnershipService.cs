@@ -102,8 +102,7 @@ public sealed class PlayerOwnershipService(
         {
             OwnedByMe = me.Owns(team),
             OwnerIdentityTokens = team.OwnerIdentityTokens,
-            Slot =
-                owner.Players.FirstOrDefault(p => p.PlayerId == playerId)?.Slot
+            Slot = owner.Players.FirstOrDefault(p => p.PlayerId == playerId)?.Slot
                 ?? RosterSlot.Unknown,
         };
     }

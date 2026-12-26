@@ -75,17 +75,14 @@ internal sealed class EspnPlayerPoolFixture : IDisposable
         string json,
         HttpStatusCode status = HttpStatusCode.OK
     ) =>
-        Stub.AddResponder(
-            KonaPath(leagueId),
-            request => new HttpResponseMessage(status)
-            {
-                Content = new StringContent(
-                    status == HttpStatusCode.OK ? Select(json, request) : json,
-                    Encoding.UTF8,
-                    "application/json"
-                ),
-            }
-        );
+        Stub.AddResponder(KonaPath(leagueId), request => new HttpResponseMessage(status)
+        {
+            Content = new StringContent(
+                status == HttpStatusCode.OK ? Select(json, request) : json,
+                Encoding.UTF8,
+                "application/json"
+            ),
+        });
 
     /// <summary>The X-Fantasy-Filter of each pool read, in request order.</summary>
     public IReadOnlyList<JsonElement> Filters =>

@@ -89,9 +89,8 @@ public sealed class InjuryStatusApiTests
         var bye = players["p1"].GetProperty("byeThisWeek");
         Assert.Equal("known", bye.GetProperty("state").GetString()); // SF is on its bye
         Assert.True(bye.GetProperty("value").GetBoolean());
-        Assert.Contains(
-            logs.Entries,
-            e => e.Level == LogLevel.Warning && e.Message.Contains("Injury catalog unavailable")
+        Assert.Contains(logs.Entries, e =>
+            e.Level == LogLevel.Warning && e.Message.Contains("Injury catalog unavailable")
         );
     }
 

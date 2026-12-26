@@ -123,9 +123,8 @@ public sealed class OwnershipEspnWaiverStatusApiTests
     [Fact]
     public async Task An_espn_waivers_player_is_on_waivers_until_espns_process_date()
     {
-        var (_, byLeague) = await GetAsync(
-            "p2",
-            f => f.EspnPoolEntries.Add(Entry(222, "WAIVERS", ClearsAtMs))
+        var (_, byLeague) = await GetAsync("p2", f =>
+            f.EspnPoolEntries.Add(Entry(222, "WAIVERS", ClearsAtMs))
         );
 
         Assert.Equal(
@@ -138,9 +137,8 @@ public sealed class OwnershipEspnWaiverStatusApiTests
     [Fact]
     public async Task An_espn_free_agent_is_a_free_agent()
     {
-        var (_, byLeague) = await GetAsync(
-            "p2",
-            f => f.EspnPoolEntries.Add(Entry(222, "FREEAGENT"))
+        var (_, byLeague) = await GetAsync("p2", f =>
+            f.EspnPoolEntries.Add(Entry(222, "FREEAGENT"))
         );
 
         Assert.Equal("""{"state":"freeAgent"}""", byLeague["E1"]);
@@ -175,9 +173,8 @@ public sealed class OwnershipEspnWaiverStatusApiTests
     [Fact]
     public async Task A_player_espn_does_not_list_is_unknown_in_espn_leagues()
     {
-        var (_, byLeague) = await GetAsync(
-            "k3",
-            f => f.EspnPoolEntries.Add(Entry(222, "FREEAGENT"))
+        var (_, byLeague) = await GetAsync("k3", f =>
+            f.EspnPoolEntries.Add(Entry(222, "FREEAGENT"))
         );
 
         Assert.Equal("""{"state":"unknown","reason":"waiverStatusUnavailable"}""", byLeague["E1"]);
@@ -187,9 +184,8 @@ public sealed class OwnershipEspnWaiverStatusApiTests
     [Fact]
     public async Task An_espn_player_pool_outage_is_unknown_and_the_endpoint_still_answers()
     {
-        var (status, byLeague) = await GetAsync(
-            "p2",
-            f => f.EspnPoolStatus = HttpStatusCode.Unauthorized
+        var (status, byLeague) = await GetAsync("p2", f =>
+            f.EspnPoolStatus = HttpStatusCode.Unauthorized
         );
 
         Assert.Equal(HttpStatusCode.OK, status);
@@ -214,9 +210,8 @@ public sealed class OwnershipEspnWaiverStatusApiTests
     [Fact]
     public async Task A_defense_takes_espns_dst_status_through_its_nfl_team()
     {
-        var (_, byLeague) = await GetAsync(
-            "HOU",
-            f => f.EspnPoolEntries.Add(Entry(-16034, "WAIVERS", ClearsAtMs))
+        var (_, byLeague) = await GetAsync("HOU", f =>
+            f.EspnPoolEntries.Add(Entry(-16034, "WAIVERS", ClearsAtMs))
         );
 
         Assert.Equal(

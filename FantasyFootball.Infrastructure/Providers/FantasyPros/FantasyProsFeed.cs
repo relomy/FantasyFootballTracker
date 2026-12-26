@@ -132,10 +132,9 @@ public sealed class FantasyProsFeed(
             return new PositionOutcome.NotPublished();
         response.EnsureSuccessStatusCode();
         await using var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
-        var payload =
-            await JsonSerializer
-                .DeserializeAsync<FantasyProsPayload>(stream, Json)
-                .ConfigureAwait(false)
+        var payload = await JsonSerializer
+            .DeserializeAsync<FantasyProsPayload>(stream, Json)
+            .ConfigureAwait(false)
             ?? throw new JsonException("The FantasyPros payload is empty.");
         // Another week's list is no ranking for this one.
         return payload.Week == week.Week.ToString(CultureInfo.InvariantCulture)

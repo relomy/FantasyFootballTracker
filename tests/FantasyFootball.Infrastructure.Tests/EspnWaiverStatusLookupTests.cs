@@ -65,9 +65,8 @@ public sealed class EspnWaiverStatusLookupTests : IDisposable
         var statuses = await Lookup(pageSize).GetAsync("L1", ["c1001", "c-dst"]);
 
         Assert.Equal(offsets, _fixture.Filters.Select(f => f.GetProperty("offset").GetInt32()));
-        Assert.All(
-            _fixture.Filters,
-            f => Assert.Equal(pageSize, f.GetProperty("limit").GetInt32())
+        Assert.All(_fixture.Filters, f =>
+            Assert.Equal(pageSize, f.GetProperty("limit").GetInt32())
         );
         Assert.Equal(2, statuses.Count);
     }

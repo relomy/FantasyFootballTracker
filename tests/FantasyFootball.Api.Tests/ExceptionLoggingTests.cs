@@ -57,13 +57,10 @@ public class ExceptionLoggingTests
 
                 app.UseEndpoints(endpoints =>
                 {
-                    endpoints.MapGet(
-                        "/",
-                        () =>
-                        {
-                            throw (Exception)Activator.CreateInstance(exceptionType, "Boom!")!;
-                        }
-                    );
+                    endpoints.MapGet("/", () =>
+                    {
+                        throw (Exception)Activator.CreateInstance(exceptionType, "Boom!")!;
+                    });
                 });
             });
         });

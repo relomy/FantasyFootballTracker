@@ -300,10 +300,9 @@ public partial class SleeperProviderTests
         var routes = ActivityRoutes();
         var (sut, handler, http) = BuildProviderWithStub(routes);
         using var ownedHttp = http;
-        handler.AddResponder(
-            "v1/league/demo-league/transactions/4",
-            _ => new HttpResponseMessage(HttpStatusCode.InternalServerError)
-        );
+        handler.AddResponder("v1/league/demo-league/transactions/4", _ => new HttpResponseMessage(
+            HttpStatusCode.InternalServerError
+        ));
 
         await Assert.ThrowsAnyAsync<Exception>(() => sut.GetActivityAsync("demo-league", 2));
     }

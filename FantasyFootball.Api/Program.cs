@@ -80,13 +80,10 @@ const string DevCors = "DevCors";
 builder.Services.AddCors(o =>
 {
     var origins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
-    o.AddPolicy(
-        DevCors,
-        p =>
-        {
-            p.WithOrigins(origins ?? Array.Empty<string>()).AllowAnyHeader().AllowAnyMethod();
-        }
-    );
+    o.AddPolicy(DevCors, p =>
+    {
+        p.WithOrigins(origins ?? Array.Empty<string>()).AllowAnyHeader().AllowAnyMethod();
+    });
 });
 
 builder.Services.AddOptions();
@@ -104,18 +101,15 @@ builder.Services.AddHttpContextAccessor();
 
 // ---------- HttpClientFactory + Polly (wired but unused by the stub)
 builder
-    .Services.AddHttpClient(
-        "Sleeper",
-        client =>
-        {
-            client.BaseAddress = ExternalApiUrls.Require(
-                builder.Configuration,
-                ExternalApiUrls.Sleeper
-            );
-            client.Timeout = TimeSpan.FromSeconds(10); // hard cap per request
-            client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
-        }
-    )
+    .Services.AddHttpClient("Sleeper", client =>
+    {
+        client.BaseAddress = ExternalApiUrls.Require(
+            builder.Configuration,
+            ExternalApiUrls.Sleeper
+        );
+        client.Timeout = TimeSpan.FromSeconds(10); // hard cap per request
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+    })
     // Compose: Timeout (soft), Retry on transient, Circuit-breaker on sustained failures
     .AddPolicyHandler(GetTimeoutPolicy())
     .AddPolicyHandler(GetRetryPolicy())
@@ -264,9 +258,8 @@ static IAsyncPolicy<HttpResponseMessage> GetRetryPolicy()
     return HttpPolicyExtensions
         .HandleTransientHttpError() // 5xx, 408, network failures
         .OrResult(msg => msg.StatusCode == HttpStatusCode.TooManyRequests)
-        .WaitAndRetryAsync(
-            3,
-            retryAttempt => TimeSpan.FromMilliseconds(200 * Math.Pow(2, retryAttempt))
+        .WaitAndRetryAsync(3, retryAttempt =>
+            TimeSpan.FromMilliseconds(200 * Math.Pow(2, retryAttempt))
         );
 }
 

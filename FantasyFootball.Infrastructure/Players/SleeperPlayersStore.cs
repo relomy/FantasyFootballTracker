@@ -42,17 +42,17 @@ internal sealed class SleeperPlayersStore
             ms.Position = 0;
             input = ms;
             return await JsonSerializer.DeserializeAsync<Dictionary<string, SleeperPlayer>>(
-                    input,
-                    WebJson,
-                    ct
-                ) ?? new Dictionary<string, SleeperPlayer>();
-        }
-
-        return await JsonSerializer.DeserializeAsync<Dictionary<string, SleeperPlayer>>(
                 input,
                 WebJson,
                 ct
             ) ?? new Dictionary<string, SleeperPlayer>();
+        }
+
+        return await JsonSerializer.DeserializeAsync<Dictionary<string, SleeperPlayer>>(
+            input,
+            WebJson,
+            ct
+        ) ?? new Dictionary<string, SleeperPlayer>();
     }
 
     internal static async Task WritePayloadAsync(

@@ -399,8 +399,7 @@ public sealed partial class EspnApiClient : IEspnClient
         var res = await _http.GetAsync(url, ct);
         res.EnsureSuccessStatusCode();
 
-        var site =
-            await res.Content.ReadFromJsonAsync<EspnLeagueWebsite>(cancellationToken: ct)
+        var site = await res.Content.ReadFromJsonAsync<EspnLeagueWebsite>(cancellationToken: ct)
             ?? new EspnLeagueWebsite();
 
         var cache = BuildCachePayload(season, leagueId, site);
