@@ -1,4 +1,12 @@
+import type { Page } from "@playwright/test";
 import { expect, expectLayout, isPhone, test } from "./support";
+
+/** Phones keep the theme controls behind a settings button. */
+async function openThemeSettings(page: Page): Promise<void> {
+  if (isPhone(page)) {
+    await page.getByRole("button", { name: "Theme settings" }).click();
+  }
+}
 
 test.describe("League page", () => {
   test("switches leagues from the league nav", async ({ page, theme }) => {
@@ -69,10 +77,7 @@ test.describe("League page", () => {
     await expect(page).toHaveURL(/\/league\/espn\/mock-espn-1$/);
 
     const other = theme === "dark" ? "light" : "dark";
-    // Phones keep the theme controls behind a settings button.
-    if (isPhone(page)) {
-      await page.getByRole("button", { name: "Theme settings" }).click();
-    }
+    await openThemeSettings(page);
     await page
       .getByRole("radiogroup", { name: "Theme" })
       .getByRole("radio", { name: other === "dark" ? "Dark" : "Light" })
