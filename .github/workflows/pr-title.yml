@@ -20,5 +20,16 @@ jobs:
         # The title is untrusted text: pass it through the environment, never into the script.
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
-          SUBJECT_AUTHOR: ${{ github.event.pull_request.user.login }}
-        run: sh scripts/check-commit-subject.sh "$PR_TITLE"
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          # The check is one dependency-free file, so fetch it at the commit web/'s lockfile pins
+          # instead of installing web/.
+          sha=$(jq -er '.packages["node_modules/ts-standard"].resolved | split("#")[1]' web/package-lock.json)
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/commit-subject.mjs" \
+            "https://raw.githubusercontent.com/relomy/ts-standard/$sha/commit-subject.js"
+
+          # Dependabot's NuGet updater writes "Bump" and no setting changes it. For that author only.
+          if [ "$PR_AUTHOR" = 'dependabot[bot]' ]; then
+            PR_TITLE=${PR_TITLE/: Bump /: bump }
+          fi
+          node "$RUNNER_TEMP/commit-subject.mjs" "$PR_TITLE"

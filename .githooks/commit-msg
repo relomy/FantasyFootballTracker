@@ -1,5 +1,11 @@
 #!/bin/sh
 set -eu
 
-subject=$(sed -n '1p' "$1")
-exec sh "$(git rev-parse --show-toplevel)/scripts/check-commit-subject.sh" "$subject"
+# The shared rule ships with web/'s ts-standard pin. Git runs hooks from the worktree root, so $1
+# resolves whether it is relative or absolute.
+check="$(git rev-parse --show-toplevel)/web/node_modules/.bin/ts-standard-commit-subject"
+if [ ! -x "$check" ]; then
+  echo "commit-msg: the commit-subject check is not installed. Run 'npm ci --prefix web', then commit again." >&2
+  exit 1
+fi
+exec "$check" --file "$1"

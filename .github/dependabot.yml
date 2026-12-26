@@ -1,6 +1,5 @@
 # Weekly version updates: minor and patch grouped per ecosystem, majors one PR each. Commit
-# subjects use chore, since the PR title check has no "build" type. Security updates are a repo
-# setting, not set here.
+# subjects use chore. Security updates are a repo setting, not set here.
 version: 2
 updates:
   # One entry for the solution, the .NET tool manifest and the complexity tooling under .github/.
