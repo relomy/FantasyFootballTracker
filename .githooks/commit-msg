@@ -6,6 +6,7 @@ set -eu
 check="$(git rev-parse --show-toplevel)/web/node_modules/.bin/ts-standard-commit-subject"
 if [ ! -x "$check" ]; then
   echo "commit-msg: the commit-subject check is not installed. Run 'npm ci --prefix web', then commit again." >&2
+  echo "If that doesn't help, this branch predates ts-standard v0.8.0: rebase onto main first." >&2
   exit 1
 fi
 exec "$check" --file "$1"
