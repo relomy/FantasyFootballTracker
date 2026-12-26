@@ -1,5 +1,6 @@
 """Behavior tests for scripts/check-commit-subject.sh and the commit-msg hook that runs it."""
 
+import os
 import shutil
 import subprocess
 import tempfile
@@ -11,8 +12,16 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "check-commit-subject.sh"
 
 
-def check(subject):
-    return subprocess.run(["sh", str(SCRIPT), subject], capture_output=True, text=True)
+DEPENDABOT = "dependabot[bot]"
+
+
+def check(subject, author=""):
+    return subprocess.run(
+        ["sh", str(SCRIPT), subject],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "SUBJECT_AUTHOR": author},
+    )
 
 
 class CommitSubjectCheckerTests(unittest.TestCase):
@@ -43,6 +52,31 @@ class CommitSubjectCheckerTests(unittest.TestCase):
                 result = check(subject)
                 self.assertEqual(result.returncode, 1)
                 self.assertIn("type(scope): lowercase summary", result.stderr)
+
+    def test_accepts_bump_from_dependabot_only(self):
+        for subject in (
+            "chore: Bump xunit from 2.9.2 to 2.9.3",
+            "chore(deps): Bump the nuget-minor-and-patch group with 13 updates",
+        ):
+            with self.subTest(subject=subject):
+                self.assertEqual(check(subject, DEPENDABOT).returncode, 0)
+                self.assertEqual(check(subject).returncode, 1)
+                self.assertEqual(check(subject, "relomy").returncode, 1)
+
+    def test_holds_dependabot_to_the_rest_of_the_rule(self):
+        for subject in (
+            "Bump xunit",
+            "build: Bump xunit",
+            "chore: Update xunit",
+            "chore: Bump xunit.",
+            "feat: Bump xunit",
+        ):
+            with self.subTest(subject=subject):
+                self.assertEqual(check(subject, DEPENDABOT).returncode, 1)
+
+    def test_pr_title_workflow_names_the_author(self):
+        workflow = (ROOT / ".github" / "workflows" / "pr-title.yml").read_text()
+        self.assertIn("SUBJECT_AUTHOR: ${{ github.event.pull_request.user.login }}", workflow)
 
     def test_hook_blocks_a_commit_with_a_bad_subject(self):
         with tempfile.TemporaryDirectory() as temporary:
