@@ -5,8 +5,8 @@ import type {
   TrendingPlayers,
   TrendingSection,
 } from "@/types/dtos";
-import { summaryFor } from "./ownership";
-import { MOCK_NOW, fixturePlayer, lite } from "./players";
+import { summaryFor } from "./ownership.ts";
+import { MOCK_NOW, fixturePlayer, lite } from "./players.ts";
 
 const item = (
   playerId: string,

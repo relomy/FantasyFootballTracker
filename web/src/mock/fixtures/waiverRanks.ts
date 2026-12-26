@@ -6,8 +6,8 @@ import type {
   ReadyWaiverRanks,
   WaiverRankEntry,
 } from "@/types/dtos";
-import { ownershipFor, summaryFor } from "./ownership";
-import { MOCK_NFL_WEEK, MOCK_NOW, fixturePlayer, lite } from "./players";
+import { ownershipFor, summaryFor } from "./ownership.ts";
+import { MOCK_NFL_WEEK, MOCK_NOW, fixturePlayer, lite } from "./players.ts";
 
 const entry = (
   playerId: string,

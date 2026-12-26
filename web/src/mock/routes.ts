@@ -14,14 +14,14 @@ import type {
   WaiverEntry,
   WaiverRanks,
 } from "@/types/dtos";
-import { activityFor } from "./fixtures/activity";
-import { configuredLeagues, leagueDetail } from "./fixtures/leagues";
-import { matchupFor } from "./fixtures/matchups";
-import { ownershipFor } from "./fixtures/ownership";
-import { playerById, suggest } from "./fixtures/players";
-import { rosterFor, waiversFor } from "./fixtures/rosters";
-import { trendingFor } from "./fixtures/trending";
-import { ffbsWaiverRanks, waiverRanks } from "./fixtures/waiverRanks";
+import { activityFor } from "./fixtures/activity.ts";
+import { configuredLeagues, leagueDetail } from "./fixtures/leagues.ts";
+import { matchupFor } from "./fixtures/matchups.ts";
+import { ownershipFor } from "./fixtures/ownership.ts";
+import { playerById, suggest } from "./fixtures/players.ts";
+import { rosterFor, waiversFor } from "./fixtures/rosters.ts";
+import { trendingFor } from "./fixtures/trending.ts";
+import { ffbsWaiverRanks, waiverRanks } from "./fixtures/waiverRanks.ts";
 
 /** The DTO each endpoint answers with: what apiClient.ts reads it as. */
 type Wire = {
