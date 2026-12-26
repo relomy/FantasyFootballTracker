@@ -35,6 +35,9 @@ updates:
       - dependency-name: "oxlint-tsgolint"
       - dependency-name: "prettier"
       - dependency-name: "typescript"
+      # Types follow CI's Node major (24). Lift when ci.yml moves to a newer Node.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: chore
       include: scope
