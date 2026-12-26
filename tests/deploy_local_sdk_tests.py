@@ -17,6 +17,7 @@ class DeployLocalSdkTests(DeployLocalHarness):
         self.fake("dotnet --list-sdks", stdout="10.0.405 [/usr/local/share/dotnet/sdk]\n")
         pkg = "dotnet-sdk-11.0.101-osx-arm64.pkg"
 
+        self.git(self.live, "fetch", "-q")
         for args in ((), ("--dry-run",)):
             with self.subTest(args=args):
                 self.forget_calls()
@@ -28,19 +29,39 @@ class DeployLocalSdkTests(DeployLocalHarness):
                     result.stderr.splitlines(),
                     [
                         "Refusing to deploy: no installed .NET SDK satisfies the incoming"
-                        " global.json, which requires 11.0.101. dotnet --version said:",
-                        "  A compatible .NET SDK was not found.",
-                        "Installed SDKs:",
+                        " global.json, which requires 11.0.101.",
+                        f"SDKs installed for {self.fakes / 'dotnet'}:",
                         "  10.0.405 [/usr/local/share/dotnet/sdk]",
                         "Install it on this host (macOS arm64), then re-run this script:",
-                        "  curl -fLO https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.101/" + pkg,
-                        f"  sudo installer -pkg {pkg} -target /",
+                        f"  curl -fLo /tmp/{pkg} https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.101/{pkg}",
+                        f"  sudo installer -pkg /tmp/{pkg} -target /",
                     ],
                 )
                 self.assertEqual(
                     self.calls(), [["dotnet", "--version"], ["dotnet", "--list-sdks"]]
                 )
                 self.assertEqual(self.head(), head)
+
+    def test_other_dotnet_failures_show_what_dotnet_said(self):
+        self.push_change({"global.json": GLOBAL_JSON}, "raise the SDK pin")
+        self.fake("dotnet --version", stderr="hostfxr could not be loaded\n", exit=131)
+
+        result = self.deploy()
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("dotnet --version said:\n  hostfxr could not be loaded\n", result.stderr)
+
+    def test_dry_run_with_a_matching_sdk_passes_without_moving_the_checkout(self):
+        head = self.head()
+        upstream = self.push_change({"global.json": GLOBAL_JSON}, "raise the SDK pin")
+        self.git(self.live, "fetch", "-q")
+
+        result = self.deploy("--dry-run")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"with upstream {upstream[:7]}", result.stdout)
+        self.assertEqual(self.calls("dotnet")[0], ["dotnet", "--version"])
+        self.assertEqual(self.head(), head)
 
     def test_matching_sdk_for_the_incoming_commit_deploys_it(self):
         upstream = self.push_change({"global.json": GLOBAL_JSON}, "raise the SDK pin")

@@ -34,7 +34,7 @@ Usage: scripts/deploy-local.sh [--dry-run] [--help]
 Deploys the live checkout (the primary clone served by launchd). Run it from there.
 
 Flags:
-  --dry-run   Run step 1's checks and one read-only launchctl print of the API job, then
+  --dry-run   Run steps 1-2's checks and one read-only launchctl print of the API job, then
               print what each step would do without pulling, building, writing, rotating,
               restarting or smoke-checking. Compares HEAD with the already-fetched
               upstream, so run \`git fetch\` first for a current answer.

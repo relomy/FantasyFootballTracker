@@ -1,3 +1,4 @@
+# shellcheck shell=bash disable=SC2034,SC2154
 # Step 2 of scripts/deploy-local.sh, which sources this file and sets dry_run.
 
 # Refuse unless an installed SDK satisfies a commit's global.json. dotnet applies rollForward
@@ -13,14 +14,18 @@ require_sdk() {
   if [ "$status" -eq 0 ]; then return 0; fi
   {
     echo "Refusing to deploy: no installed .NET SDK satisfies the incoming global.json," \
-      "which requires ${required}. dotnet --version said:"
-    printf '%s\n' "$output" | sed 's/^/  /'
-    echo "Installed SDKs:"
+      "which requires ${required}."
+    # dotnet's own text for a missing SDK repeats this and names the deleted copy.
+    if [[ $output != *"A compatible .NET SDK was not found"* ]]; then
+      echo "dotnet --version said:"
+      printf '%s\n' "$output" | sed 's/^/  /'
+    fi
+    echo "SDKs installed for ${dotnet_bin}:"
     dotnet --list-sdks | sed 's/^/  /'
     local pkg="dotnet-sdk-${required}-osx-arm64.pkg"
     echo "Install it on this host (macOS arm64), then re-run this script:"
-    echo "  curl -fLO https://builds.dotnet.microsoft.com/dotnet/Sdk/${required}/${pkg}"
-    echo "  sudo installer -pkg ${pkg} -target /"
+    echo "  curl -fLo /tmp/${pkg} https://builds.dotnet.microsoft.com/dotnet/Sdk/${required}/${pkg}"
+    echo "  sudo installer -pkg /tmp/${pkg} -target /"
   } >&2
   exit 1
 }
