@@ -20,7 +20,7 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "deploy-local.sh"
 JOB_TEMPLATES = SCRIPT.parent / "launchd"
-FAKED_TOOLS = ("launchctl", "npm", "dotnet", "curl", "sleep", "node")
+FAKED_TOOLS = ("launchctl", "npm", "dotnet", "curl", "sleep", "node", "pkgutil", "sudo")
 WEB_LABEL = "com.relomy.fantasyfootball-web"
 API_LABEL = "com.relomy.fantasyfootball-api"
 SITE = "http://127.0.0.1:5173/"
@@ -46,6 +46,8 @@ name = Path(__file__).name
 env = {{k: os.environ[k] for k in ("VITE_API_BASE",) if k in os.environ}}
 with open(fakes / "calls.jsonl", "a") as log:
     entry = {{"tool": name, "args": sys.argv[1:], "cwd": os.getcwd(), "env": env}}
+    if name == "dotnet" and Path("global.json").is_file():
+        entry["global_json"] = Path("global.json").read_text()
     log.write(json.dumps(entry) + "\\n")
 configs = json.loads((fakes / "config.json").read_text())
 # A "<tool> <subcommand>" entry overrides the tool's entry. A list answers its calls in turn,
