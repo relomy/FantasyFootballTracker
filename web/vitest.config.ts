@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 // Standalone Vitest config so the tailwind/proxy dev setup in vite.config.ts stays out of the test
 // run. Mirrors the "@" -> src alias and jsdom environment the components expect. The "config"
-// project tests vite.config.ts itself; it needs node, because Vite's esbuild breaks under jsdom.
+// project tests vite.config.ts itself, in node.
 export default defineConfig({
   plugins: [react()],
   resolve: {
