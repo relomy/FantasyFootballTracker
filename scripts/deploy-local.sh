@@ -45,7 +45,8 @@ Steps:
      stashes, resets or commits), if ${HOST_CONFIG} is missing or has a line other than KEY=value with a known
      key (${HOST_CONFIG_KEYS[*]}; blank and # lines are allowed), or if node or dotnet
      is not on PATH.
-  2. git pull --ff-only.
+  2. git fetch; refuse, saying how to install one, if no installed .NET SDK satisfies the
+     upstream global.json (--dry-run: already-fetched upstream); git merge --ff-only.
   3. npm ci in web/, only if web/package-lock.json differs between the last deployed commit
      and the new HEAD, no deploy is recorded, or an npm ci had no successful deploy after it
      (file ${NPM_CI_MARKER}, same folder as step 4's record).
@@ -105,6 +106,9 @@ run() {
   fi
 }
 
+# Step 2.
+source "$(dirname "${BASH_SOURCE[0]}")/deploy-fast-forward.sh"
+
 repo_root=$(git rev-parse --show-toplevel)
 cd "$repo_root"
 
@@ -163,15 +167,8 @@ done
 node_bin=$(command -v node)
 dotnet_bin=$(command -v dotnet)
 
-# 2. Fast-forward.
-old_head=$(git rev-parse HEAD)
-if [ "$dry_run" -eq 1 ]; then
-  new_head=$(git rev-parse '@{u}')
-  echo "[dry-run] git pull --ff-only (comparing ${old_head:0:7} with upstream ${new_head:0:7})"
-else
-  git pull --ff-only
-  new_head=$(git rev-parse HEAD)
-fi
+# 2. Sets old_head and new_head.
+fast_forward
 
 # Whether paths differ between a base commit and the new HEAD.
 changed() {

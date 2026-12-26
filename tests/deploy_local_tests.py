@@ -38,7 +38,7 @@ class DeployLocalTests(DeployLocalHarness):
         self.assertEqual(
             result.stdout.splitlines(),
             [
-                f"[dry-run] git pull --ff-only (comparing {head[:7]} with upstream {head[:7]})",
+                f"[dry-run] git merge --ff-only (comparing {head[:7]} with upstream {head[:7]})",
                 "web/package-lock.json unchanged: skipping npm ci",
                 DRY_RUN_WEB_BUILD,
                 *self.dry_run_write_jobs("unchanged", "unchanged"),
@@ -63,7 +63,7 @@ class DeployLocalTests(DeployLocalHarness):
         self.assertEqual(
             result.stdout.splitlines(),
             [
-                f"[dry-run] git pull --ff-only (comparing {head[:7]} with upstream {upstream[:7]})",
+                f"[dry-run] git merge --ff-only (comparing {head[:7]} with upstream {upstream[:7]})",
                 "[dry-run] npm ci",
                 "[dry-run] dotnet build FantasyFootball.Api",
                 DRY_RUN_WEB_BUILD,

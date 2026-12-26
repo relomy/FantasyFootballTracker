@@ -46,6 +46,8 @@ name = Path(__file__).name
 env = {{k: os.environ[k] for k in ("VITE_API_BASE",) if k in os.environ}}
 with open(fakes / "calls.jsonl", "a") as log:
     entry = {{"tool": name, "args": sys.argv[1:], "cwd": os.getcwd(), "env": env}}
+    if name == "dotnet" and Path("global.json").is_file():
+        entry["global_json"] = Path("global.json").read_text()
     log.write(json.dumps(entry) + "\\n")
 configs = json.loads((fakes / "config.json").read_text())
 # A "<tool> <subcommand>" entry overrides the tool's entry. A list answers its calls in turn,
