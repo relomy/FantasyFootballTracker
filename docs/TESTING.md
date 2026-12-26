@@ -122,7 +122,7 @@ allows newer stable patches within the same feature band, but excludes previews 
 bands. Update the baseline there when upgrading; keep CI reading that file rather than declaring
 another version.
 
-`Directory.Build.props` applies nullable analysis, the .NET 10.0 analysis wave
+`Directory.Build.props` applies nullable analysis, the .NET 11.0 analysis wave
 (`AnalysisMode=Recommended`), and the pinned
 SonarAnalyzer package to every project, including tests and complexity tooling, and sets
 `TreatWarningsAsErrors`: warnings are errors, so any compiler or analyzer warning fails the build

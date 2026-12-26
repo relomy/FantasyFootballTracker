@@ -86,9 +86,7 @@ internal sealed class EspnPlayerPoolFixture : IDisposable
 
     /// <summary>The X-Fantasy-Filter of each pool read, in request order.</summary>
     public IReadOnlyList<JsonElement> Filters =>
-        Stub
-            .FantasyFilters.Select(f => JsonDocument.Parse(f).RootElement.GetProperty("players"))
-            .ToList();
+        Stub.FantasyFilters.Select(f => JsonElement.Parse(f).GetProperty("players")).ToList();
 
     public EspnPlayerPool CreatePool(int pageSize = 1000) =>
         new(

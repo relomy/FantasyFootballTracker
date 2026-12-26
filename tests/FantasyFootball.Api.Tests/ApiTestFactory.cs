@@ -442,9 +442,9 @@ public sealed partial class ApiTestFactory : WebApplicationFactory<Program>
                 return Task.FromResult(new HttpResponseMessage(status));
 
             // Like ESPN: the entries whose status the filter asks for, one page of them.
-            var filter = JsonDocument
+            var filter = JsonElement
                 .Parse(request.Headers.GetValues("X-Fantasy-Filter").Single())
-                .RootElement.GetProperty("players");
+                .GetProperty("players");
             var statuses = filter
                 .GetProperty("filterStatus")
                 .GetProperty("value")
