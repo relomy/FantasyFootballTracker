@@ -77,7 +77,7 @@ public sealed class EspnPlayerIndexTests : IDisposable
     {
         await _index.FindAsync("2222", CancellationToken.None);
 
-        var filter = JsonDocument.Parse(Assert.Single(_stub.FantasyFilters)).RootElement;
+        var filter = JsonElement.Parse(Assert.Single(_stub.FantasyFilters));
         Assert.True(filter.TryGetProperty("players", out _));
     }
 

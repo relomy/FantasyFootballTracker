@@ -3,7 +3,7 @@
 Tracks fantasy football rosters, waivers, and player ownership across multiple leagues and providers
 (Sleeper + ESPN), normalizing every provider's players onto a single canonical player id.
 
-- **Backend** — ASP.NET Core Web API (.NET 10), clean-architecture layers: `FantasyFootball.Api`,
+- **Backend** — ASP.NET Core Web API (.NET 11), clean-architecture layers: `FantasyFootball.Api`,
   `FantasyFootball.Application`, `FantasyFootball.Infrastructure`.
 - **Frontend** — React + Vite + TanStack Query (`web/`).
 
@@ -11,7 +11,7 @@ For domain vocabulary see [`GLOSSARY.md`](GLOSSARY.md); for design decisions see
 
 ## Prerequisites
 
-- **.NET 10 SDK** (`dotnet --version` → `10.0.x`)
+- **.NET 11 SDK** (`dotnet --version` → `11.0.x`)
 - **Node.js 20+** and **npm**
 
 ## Quick start

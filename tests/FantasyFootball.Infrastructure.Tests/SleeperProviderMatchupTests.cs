@@ -25,8 +25,8 @@ public partial class SleeperProviderTests
 
     private static string[] Starters(int rosterId) =>
         System
-            .Text.Json.JsonDocument.Parse(Matchups())
-            .RootElement.EnumerateArray()
+            .Text.Json.JsonElement.Parse(Matchups())
+            .EnumerateArray()
             .Single(e => e.GetProperty("roster_id").GetInt32() == rosterId)
             .GetProperty("starters")
             .EnumerateArray()
