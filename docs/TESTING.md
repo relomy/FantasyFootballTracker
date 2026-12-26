@@ -121,6 +121,8 @@ verification is explicit; the pre-commit hook remains the fast staged token-budg
 allows newer stable patches within the same feature band, but excludes previews and newer feature
 bands. Update the baseline there when upgrading; keep CI reading that file rather than declaring
 another version.
+Dependabot proposes SDK updates to it weekly: install the new SDK on the live host before merging
+such a PR, because builds there fail without it.
 
 `Directory.Build.props` applies nullable analysis, the .NET 11.0 analysis wave
 (`AnalysisMode=Recommended`), and the pinned

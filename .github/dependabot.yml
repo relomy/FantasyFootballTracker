@@ -54,3 +54,16 @@ updates:
     commit-message:
       prefix: chore
       include: scope
+  # The SDK pin in global.json. Majors are upgraded by hand.
+  - package-ecosystem: dotnet-sdk
+    directory: /
+    schedule:
+      interval: weekly
+      day: wednesday
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
+    commit-message:
+      prefix: chore
+      include: scope
