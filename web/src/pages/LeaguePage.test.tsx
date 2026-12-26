@@ -12,11 +12,11 @@ import type {
   WaiverEntry,
 } from "@/types/dtos";
 
-const league = vi.fn();
-const rosters = vi.fn();
-const waivers = vi.fn();
-const trending = vi.fn();
-const activity = vi.fn();
+const league = vi.fn<() => unknown>();
+const rosters = vi.fn<() => unknown>();
+const waivers = vi.fn<() => unknown>();
+const trending = vi.fn<() => unknown>();
+const activity = vi.fn<() => unknown>();
 vi.mock("@/queries/activity", () => ({ useActivityQuery: () => activity() }));
 vi.mock("@/queries/league", () => ({ useLeagueQuery: () => league() }));
 vi.mock("@/queries/roster", () => ({ useRostersQuery: () => rosters() }));

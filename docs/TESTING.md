@@ -52,12 +52,13 @@ repos, including that it leaves `pr-<n>/<name>/` subfolders alone.
 
 `npm run lint` runs oxlint, pinned exactly, with `web/.oxlintrc.json`. It extends ts-standard
 (`web/package.json` pins the tag): the base (correctness, suspicious and perf at error, the
-`quality/*` rules, `ts-standard/max-llm-tokens`, the five `no-unsafe-*` rules and
+`quality/*` rules, `ts-standard/max-llm-tokens`, the five `no-unsafe-*` rules,
+`no-floating-promises`, `no-misused-promises` and `await-thenable` on `.ts`/`.tsx`,
 `no-unnecessary-type-assertion` on `.ts`, and outside tests 200 lines and complexity 40 per
 function), the React
 preset (rules-of-hooks, exhaustive-deps as a warning) and the Vite preset (only-export-components on
 `.jsx`/`.tsx`). Local entries keep what `web/` enforced before: complexity 20, unicorn's correctness
-rules, the type-aware correctness rules the base turns off (such as `no-floating-promises`), and an
+rules, the type-aware correctness rules the base turns off (such as `unbound-method`), and an
 owned-by-me guard: `no-restricted-properties` allows `.ownedByMe` reads only in
 `src/hooks/useViewingAs.ts`, the single Viewing-as rule (ADR-0005). Its message shows as `help:` in
 the default output, not with `-f unix`. On `.ts`/`.tsx` it also enforces the rules ESLint did until
@@ -251,7 +252,7 @@ exceptions and the shrinking baseline. CI runs it in the token-budget job;
 Commit subjects and PR titles read `type(scope): lowercase imperative summary`, with an optional
 scope and ` (#N)` suffix. PRs are squash-merged, so the title lands on `main`. The rule and its
 allowed types are ts-standard's; see
-[Commit subjects](https://github.com/relomy/ts-standard/blob/v0.8.0/README.md#commit-subjects).
+[Commit subjects](https://github.com/relomy/ts-standard/blob/v0.9.0/README.md#commit-subjects).
 
 The `.githooks/commit-msg` hook checks each commit with the copy installed in `web/`, and fails
 until you run `npm ci --prefix web` (a fresh worktree, or a .NET-only change). The PR title workflow
