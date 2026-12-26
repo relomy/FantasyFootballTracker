@@ -52,7 +52,9 @@ repos, including that it leaves `pr-<n>/<name>/` subfolders alone.
 
 `npm run lint` runs oxlint, pinned exactly, with `web/.oxlintrc.json`. It extends ts-standard
 (`web/package.json` pins the tag): the base (correctness, suspicious and perf at error, the
-`quality/*` rules, `ts-standard/max-llm-tokens`, the five `no-unsafe-*` rules on `.ts`), the React
+`quality/*` rules, `ts-standard/max-llm-tokens`, the five `no-unsafe-*` rules and
+`no-unnecessary-type-assertion` on `.ts`, and outside tests 200 lines and complexity 40 per
+function), the React
 preset (rules-of-hooks, exhaustive-deps as a warning) and the Vite preset (only-export-components on
 `.jsx`/`.tsx`). Local entries keep what `web/` enforced before: complexity 20, unicorn's correctness
 rules, the type-aware correctness rules the base turns off (such as `no-floating-promises`), and an
@@ -247,12 +249,15 @@ exceptions and the shrinking baseline. CI runs it in the token-budget job;
 ## Commit subjects
 
 Commit subjects and PR titles read `type(scope): lowercase imperative summary`, with an optional
-scope and ` (#N)` suffix. PRs are squash-merged, so the title lands on `main`.
-`scripts/check-commit-subject.sh` owns the allowed types. The `.githooks/commit-msg` hook runs it on
-each commit and the PR title workflow on each title. On Dependabot's own PRs the title check also
+scope and ` (#N)` suffix. PRs are squash-merged, so the title lands on `main`. The rule and its
+allowed types are ts-standard's; see
+[Commit subjects](https://github.com/relomy/ts-standard/blob/v0.8.0/README.md#commit-subjects).
+
+The `.githooks/commit-msg` hook checks each commit with the copy installed in `web/`, and fails
+until you run `npm ci --prefix web` (a fresh worktree, or a .NET-only change). The PR title workflow
+fetches the same file at the commit `web/package-lock.json` pins. On Dependabot's own PRs it also
 accepts `chore: Bump ...`, which its NuGet updater hardcodes; squash merging puts that subject on
-`main`. `python3 -m unittest
-tests.commit_subject_checker_tests` tests it.
+`main`. `web/scripts/commit-msg-hook.test.mjs` tests the hook.
 
 ## Token budget
 
