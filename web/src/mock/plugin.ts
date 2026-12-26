@@ -2,7 +2,7 @@
 // /api/* from the checked-in fixtures, so the UI runs with no backend and no credentials. It
 // applies to `vite` (serve) only; a production build never contains it.
 import type { Plugin } from "vite";
-import { mockResponse } from "./routes";
+import { mockResponse } from "./routes.ts";
 
 export const MOCK_PLUGIN_NAME = "fft-mock-api";
 

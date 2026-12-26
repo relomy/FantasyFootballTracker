@@ -8,9 +8,9 @@ import type {
   Roster,
   TrendingPlayers,
 } from "@/types/dtos";
-import { configuredLeagues } from "./fixtures/leagues";
-import { WAIVERS_CLEAR_AT } from "./fixtures/ownership";
-import { mockResponse, type MockResponse } from "./routes";
+import { configuredLeagues } from "./fixtures/leagues.ts";
+import { WAIVERS_CLEAR_AT } from "./fixtures/ownership.ts";
+import { mockResponse, type MockResponse } from "./routes.ts";
 
 const get = (url: string): MockResponse => mockResponse("GET", url);
 
