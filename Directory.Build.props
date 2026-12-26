@@ -1,4 +1,5 @@
 <Project>
+  <Import Project="NuGetAudit.props" />
   <PropertyGroup>
     <Nullable>enable</Nullable>
     <AnalysisLevel>10.0</AnalysisLevel>

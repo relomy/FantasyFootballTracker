@@ -28,13 +28,26 @@ run_step() {
     fi
 }
 
+# Restore is where NuGet audits (NuGetAudit.props). --force, because a restore with nothing to do
+# skips the audit; an empty HTTP cache, because NuGet otherwise reuses advisory data for 30 minutes,
+# even with --no-http-cache, and an unreachable audit source would look clean.
+NUGET_HTTP_CACHE_PATH=$(mktemp -d)
+export NUGET_HTTP_CACHE_PATH
+trap 'rm -rf "$NUGET_HTTP_CACHE_PATH"' EXIT
+
 run_step 'SDK selected by global.json' dotnet --version
-run_step 'Restore dependencies' dotnet restore FantasyFootballTracker.sln
+run_step 'Restore dependencies' dotnet restore FantasyFootballTracker.sln --force
+run_step 'Restore complexity tooling' \
+    dotnet restore .github/ComplexityRatchet.Tests/ComplexityRatchet.Tests.csproj --force
+# A file-based script is in no solution, so it is restored and built by name.
+for script in scripts/*.cs; do
+    run_step "Restore $script" dotnet restore "$script" --force
+done
 run_step 'Restore tools' dotnet tool restore
 run_step 'Build' dotnet build FantasyFootballTracker.sln --no-restore --configuration Release
 run_step 'Complexity floor (cyclomatic complexity <= 20)' \
     dotnet build FantasyFootballTracker.sln --no-restore --configuration Release -warnaserror:S1541
-# A file-based script is in no solution, so no step above compiles it.
+# No solution step above compiles the file-based scripts.
 for script in scripts/*.cs; do
     run_step "Build $script" dotnet build "$script" --configuration Release
 done

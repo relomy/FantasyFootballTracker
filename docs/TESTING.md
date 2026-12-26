@@ -106,7 +106,7 @@ Run the same backend verification command used by CI, from the repository root:
 sh scripts/verify-backend.sh
 ```
 
-`scripts/verify-backend.sh` owns the step list: dependency/tool restore, Release build, complexity
+`scripts/verify-backend.sh` owns the step list: audited dependency restore, tool restore, Release build, complexity
 floor, script build (file-based scripts are in no solution), solution tests, complexity-tooling
 tests, touched-code ratchet, and CSharpier check. It stops at the first failure and names the failed
 step; it never skips a gate. A test that hangs for 2 minutes is aborted with a hang dump and fails
@@ -173,6 +173,28 @@ filter that matches nothing cannot pass silently.
 To verify enforcement after changing this policy, temporarily introduce a nullable dereference and
 a caught-exception `throw exception;` in each project category. Each build must fail with CS8602
 and CA2200, respectively. Remove the probes and repeat the builds; no probe belongs in a commit.
+
+## NuGet vulnerability audit
+
+`NuGetAudit.props` (all projects and `scripts/*.cs`, direct and transitive) fails restore on a high
+(`NU1903`) or critical (`NU1904`) advisory; low and moderate only warn. Missing audit data also
+fails: `NU1900` (a source is unreachable) or `NU1905` (the audit source in `nuget.config` gave no
+data; an outage shows both). Re-run once nuget.org answers. The verify script restores with
+`--force` and an empty HTTP cache, or NuGet may skip the audit or reuse old data. A plain local
+build can do either. `.config/dotnet-tools.json` is **not audited**.
+
+Canaries in `.github/ComplexityRatchet.Tests` cover this against a fake feed and audit source.
+
+A new advisory can turn every branch red. To unblock:
+
+1. Read the package and advisory URL in the error; `dotnet nuget why <project> <package>` shows
+   what pulls it in.
+2. Upgrade it (or its parent) in its own PR, merge that, then update the other branches. For a
+   transitive package with no fixed parent, reference the fixed version directly.
+3. With no fixed version, and the owner's approval, suppress that one advisory in
+   `NuGetAudit.props`, with a comment giving the reason and when to remove it:
+   `<ItemGroup><NuGetAuditSuppress Include="<advisory URL>" /></ItemGroup>`. Never use `NoWarn` or
+   `NuGetAudit=false`.
 
 ## Deploy script
 
