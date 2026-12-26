@@ -16,10 +16,6 @@ updates:
         update-types:
           - minor
           - patch
-    # Extensions majors follow .NET majors. Lift when the app moves past net10.0 (issue #105).
-    ignore:
-      - dependency-name: "Microsoft.Extensions.*"
-        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: chore
       include: scope
