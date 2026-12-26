@@ -13,7 +13,7 @@ public sealed class SleeperBackedPlayerIdCrosswalk : IPlayerIdCrosswalk
 
     // Learned mappings are stored here (ESPN id -> internal id)
     private readonly string _sidecarPath;
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly Dictionary<string, string> _learned = new(StringComparer.Ordinal); // in-memory cache
 
     public SleeperBackedPlayerIdCrosswalk(
