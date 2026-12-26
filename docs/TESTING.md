@@ -249,7 +249,9 @@ exceptions and the shrinking baseline. CI runs it in the token-budget job;
 Commit subjects and PR titles read `type(scope): lowercase imperative summary`, with an optional
 scope and ` (#N)` suffix. PRs are squash-merged, so the title lands on `main`.
 `scripts/check-commit-subject.sh` owns the allowed types. The `.githooks/commit-msg` hook runs it on
-each commit and the PR title workflow on each title. `python3 -m unittest
+each commit and the PR title workflow on each title. On Dependabot's own PRs the title check also
+accepts `chore: Bump ...`, which its NuGet updater hardcodes; squash merging puts that subject on
+`main`. `python3 -m unittest
 tests.commit_subject_checker_tests` tests it.
 
 ## Token budget

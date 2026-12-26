@@ -19,6 +19,14 @@ subject=${subject#fixup! }
 subject=${subject#squash! }
 subject=${subject#amend! }
 
+# Dependabot's NuGet updater writes "Bump" and no setting changes it. Allowed from that author
+# only, which the PR title workflow names in SUBJECT_AUTHOR.
+if [ "${SUBJECT_AUTHOR:-}" = 'dependabot[bot]' ]; then
+  case $subject in
+    'chore: Bump '* | 'chore('*'): Bump '*) subject="${subject%%: Bump *}: bump ${subject#*: Bump }" ;;
+  esac
+fi
+
 pattern='^(feat|fix|test|docs|refactor|chore|ci)(\([^()[:space:]]+\))?: [a-z0-9`./_-][^[:space:]]*( [^[:space:]]+)*( \(#[0-9]+\))*$'
 
 if printf '%s\n' "$subject" | grep -E "$pattern" >/dev/null &&
