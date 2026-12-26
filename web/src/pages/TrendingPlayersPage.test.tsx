@@ -25,9 +25,9 @@ import { closestOrThrow } from "@/test/dom";
 import type { Roster } from "@/types/dtos";
 
 // Mock the query seam to drive visible states directly; assert user-visible behaviour.
-const useTrendingPlayers = vi.fn();
-const useLeaguesQuery = vi.fn();
-const rostersQuery = vi.fn();
+const useTrendingPlayers = vi.fn<(...args: unknown[]) => unknown>();
+const useLeaguesQuery = vi.fn<(...args: unknown[]) => unknown>();
+const rostersQuery = vi.fn<(...args: unknown[]) => unknown>();
 vi.mock("@/queries/trending", () => ({
   useTrendingPlayers: (...a: unknown[]) => useTrendingPlayers(...a),
 }));

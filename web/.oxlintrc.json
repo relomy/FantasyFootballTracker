@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  // ts-standard v0.8.0 (#158): its base (correctness, suspicious and perf at error, type-aware
+  // ts-standard v0.9.0 (#158): its base (correctness, suspicious and perf at error, type-aware
   // linting, the nkzw quality rules), the React preset (rules-of-hooks, exhaustive-deps) and the
   // Vite preset (only-export-components). Everything below is local on top of them.
   "extends": [
@@ -36,10 +36,11 @@
     ],
     // Type-aware correctness rules the ts-standard base turns off. web/ enforced them before
     // #158 (#157), so they stay on here.
+    // The shared config sets these two only for .ts/.tsx; these entries cover .js/.mjs.
     "typescript/await-thenable": "error",
+    "typescript/no-floating-promises": "error",
     "typescript/no-base-to-string": "error",
     "typescript/no-duplicate-type-constituents": "error",
-    "typescript/no-floating-promises": "error",
     "typescript/no-for-in-array": "error",
     "typescript/no-implied-eval": "error",
     "typescript/no-meaningless-void-operator": "error",

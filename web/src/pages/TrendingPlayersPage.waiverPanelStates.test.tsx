@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import TrendingPlayersPage from "./TrendingPlayersPage";
 import { makeData, makeSection } from "@/test/marketFixtures";
+import type * as apiClient from "@/lib/apiClient";
 import type {
   ExpertPanel,
   WaiverRankEntry,
@@ -14,9 +15,16 @@ import type {
   WaiverRanks,
 } from "@/types/dtos";
 
-const getWaiverRanks = vi.fn();
+// A panel with no answer set returns undefined, which the real client never does.
+const getWaiverRanks =
+  vi.fn<
+    (
+      ...a: Parameters<typeof apiClient.getWaiverRanks>
+    ) => ReturnType<typeof apiClient.getWaiverRanks> | undefined
+  >();
 vi.mock("@/lib/apiClient", () => ({
-  getWaiverRanks: (...a: unknown[]) => getWaiverRanks(...a),
+  getWaiverRanks: (...a: Parameters<typeof apiClient.getWaiverRanks>) =>
+    getWaiverRanks(...a),
   getLeagues: () => Promise.resolve([]),
   getTrendingPlayers: () =>
     Promise.resolve(makeData(makeSection("add", []), makeSection("drop", []))),

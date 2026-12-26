@@ -6,11 +6,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import TrendingPlayersPage from "./TrendingPlayersPage";
 import { makeData, makeSection } from "@/test/marketFixtures";
+import type * as apiClient from "@/lib/apiClient";
 import type { ExpertPanel, WaiverRankEntry, WaiverRanks } from "@/types/dtos";
 
-const getWaiverRanks = vi.fn();
+const getWaiverRanks = vi.fn<typeof apiClient.getWaiverRanks>();
 vi.mock("@/lib/apiClient", () => ({
-  getWaiverRanks: (...a: unknown[]) => getWaiverRanks(...a),
+  getWaiverRanks: (...a: Parameters<typeof apiClient.getWaiverRanks>) =>
+    getWaiverRanks(...a),
   getLeagues: () =>
     Promise.resolve([
       {

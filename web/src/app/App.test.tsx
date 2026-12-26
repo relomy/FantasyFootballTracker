@@ -5,7 +5,7 @@ import { Route, Routes, useLocation } from "react-router-dom";
 import App from "./App";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
-const useLeaguesQuery = vi.fn();
+const useLeaguesQuery = vi.fn<() => unknown>();
 vi.mock("@/queries/leagues", () => ({
   useLeaguesQuery: () => useLeaguesQuery(),
 }));
