@@ -1,0 +1,54 @@
+# Weekly version updates: minor and patch grouped per ecosystem, majors one PR each. Commit
+# subjects use chore, since the PR title check has no "build" type. Security updates are a repo
+# setting, not set here.
+version: 2
+updates:
+  # One entry for the solution, the .NET tool manifest and the complexity tooling under .github/.
+  - package-ecosystem: nuget
+    directories:
+      - /
+      - /.github/ComplexityRatchet
+      - /.github/ComplexityRatchet.Tests
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      nuget-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+    commit-message:
+      prefix: chore
+      include: scope
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      npm-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+    # Pinned by the ts-standard tag; upgrade them only by bumping that tag.
+    ignore:
+      - dependency-name: "oxlint"
+      - dependency-name: "oxlint-tsgolint"
+      - dependency-name: "prettier"
+      - dependency-name: "typescript"
+    commit-message:
+      prefix: chore
+      include: scope
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      actions-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+    commit-message:
+      prefix: chore
+      include: scope
