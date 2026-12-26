@@ -483,7 +483,8 @@ public partial class SleeperProviderTests
                 ["v1/league/old-25"] = """
                 { "league_id":"old-25", "name":"L", "season":2025, "sport":"nfl" }
                 """,
-                ["v1/league/old-25/users"] = """[ { "user_id":"u1", "display_name":"Alice" } ]""",
+                // u0's leagues are not stubbed (404): the successor search moves on to u1.
+                ["v1/league/old-25/users"] = """[ { "user_id":"u0" }, { "user_id":"u1" } ]""",
                 ["v1/league/old-25/rosters"] =
                     """[ { "roster_id":1, "owner_id":"u1", "players": [] } ]""",
                 ["v1/user/u1/leagues/nfl/2026"] = """
