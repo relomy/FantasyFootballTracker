@@ -20,7 +20,7 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "deploy-local.sh"
 JOB_TEMPLATES = SCRIPT.parent / "launchd"
-FAKED_TOOLS = ("launchctl", "npm", "dotnet", "curl", "sleep", "node")
+FAKED_TOOLS = ("launchctl", "npm", "dotnet", "curl", "sleep", "node", "pkgutil", "sudo")
 WEB_LABEL = "com.relomy.fantasyfootball-web"
 API_LABEL = "com.relomy.fantasyfootball-api"
 SITE = "http://127.0.0.1:5173/"

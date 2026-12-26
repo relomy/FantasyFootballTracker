@@ -22,10 +22,17 @@ require_sdk() {
     fi
     echo "SDKs installed for ${dotnet_bin}:"
     dotnet --list-sdks | sed 's/^/  /'
-    local pkg="dotnet-sdk-${required}-osx-arm64.pkg"
-    echo "Install it on this host (macOS arm64), then re-run this script:"
-    echo "  curl -fLo /tmp/${pkg} https://builds.dotnet.microsoft.com/dotnet/Sdk/${required}/${pkg}"
-    echo "  sudo installer -pkg /tmp/${pkg} -target /"
+    # A private download directory: other accounts must not be able to swap what root installs.
+    local file="dotnet-sdk-${required}-osx-arm64.pkg" pkg
+    pkg="\"\$d/${file}\""
+    local signer="Developer ID Installer: Microsoft Corporation (UBF8T346G9)"
+    echo "Install it on this host (macOS arm64), then re-run this script. Paste all of these lines;"
+    echo "they install only a package signed by ${signer}:"
+    echo "  d=\$(mktemp -d) &&"
+    echo "  curl -fLo ${pkg} https://builds.dotnet.microsoft.com/dotnet/Sdk/${required}/${file} &&"
+    echo "  pkgutil --check-signature ${pkg} &&"
+    echo "  pkgutil --check-signature ${pkg} | grep -F '${signer}' &&"
+    echo "  sudo installer -pkg ${pkg} -target /"
   } >&2
   exit 1
 }

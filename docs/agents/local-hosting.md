@@ -133,8 +133,9 @@ when it decides `npm ci` (#298) and the API build (#141). `--dry-run` never writ
 
 Before the checkout moves, deploy checks that an installed SDK satisfies the incoming commit's
 `global.json`. If none does, it exits non-zero with the required and installed versions and the
-`curl` and `sudo installer` commands for Microsoft's macOS arm64 .pkg, which installs beside older
-SDKs in `/usr/local/share/dotnet`. It installs nothing itself. `--dry-run` makes the same check
+commands for Microsoft's macOS arm64 .pkg, which installs beside older SDKs in
+`/usr/local/share/dotnet`: download to a fresh `mktemp -d` directory, check that Microsoft signed
+it, then `sudo installer`. A failed step stops the rest. It installs nothing itself. `--dry-run` makes the same check
 against the already-fetched upstream. A checkout already pulled (by hand or by auto-pull) holds the
 new `global.json` even when deploy refuses, so install a new SDK before pulling. Homebrew and these pkg installs
 do not update each other, and nothing updates the pkg SDK automatically.

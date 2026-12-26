@@ -1,12 +1,15 @@
 """Behavior tests for scripts/deploy-local.sh: it refuses, before the checkout moves, a commit
 whose global.json no installed .NET SDK satisfies (#340)."""
 
+import subprocess
 import unittest
 from pathlib import Path
 
 from tests.deploy_local_harness import DeployLocalHarness
 
 GLOBAL_JSON = '{\n  "sdk": {\n    "version": "11.0.101",\n    "rollForward": "latestPatch"\n  }\n}\n'
+SIGNER = "Developer ID Installer: Microsoft Corporation (UBF8T346G9)"
+PKG = '"$d/dotnet-sdk-11.0.101-osx-arm64.pkg"'
 
 
 class DeployLocalSdkTests(DeployLocalHarness):
@@ -15,7 +18,6 @@ class DeployLocalSdkTests(DeployLocalHarness):
         self.push_change({"global.json": GLOBAL_JSON}, "raise the SDK pin")
         self.fake("dotnet --version", stderr="A compatible .NET SDK was not found.\n", exit=155)
         self.fake("dotnet --list-sdks", stdout="10.0.405 [/usr/local/share/dotnet/sdk]\n")
-        pkg = "dotnet-sdk-11.0.101-osx-arm64.pkg"
 
         self.git(self.live, "fetch", "-q")
         for args in ((), ("--dry-run",)):
@@ -32,15 +34,44 @@ class DeployLocalSdkTests(DeployLocalHarness):
                         " global.json, which requires 11.0.101.",
                         f"SDKs installed for {self.fakes / 'dotnet'}:",
                         "  10.0.405 [/usr/local/share/dotnet/sdk]",
-                        "Install it on this host (macOS arm64), then re-run this script:",
-                        f"  curl -fLo /tmp/{pkg} https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.101/{pkg}",
-                        f"  sudo installer -pkg /tmp/{pkg} -target /",
+                        "Install it on this host (macOS arm64), then re-run this script."
+                        " Paste all of these lines;",
+                        f"they install only a package signed by {SIGNER}:",
+                        "  d=$(mktemp -d) &&",
+                        f"  curl -fLo {PKG} https://builds.dotnet.microsoft.com/dotnet/Sdk/"
+                        "11.0.101/dotnet-sdk-11.0.101-osx-arm64.pkg &&",
+                        f"  pkgutil --check-signature {PKG} &&",
+                        f"  pkgutil --check-signature {PKG} | grep -F '{SIGNER}' &&",
+                        f"  sudo installer -pkg {PKG} -target /",
                     ],
                 )
                 self.assertEqual(
                     self.calls(), [["dotnet", "--version"], ["dotnet", "--list-sdks"]]
                 )
                 self.assertEqual(self.head(), head)
+
+    def test_printed_commands_install_only_a_downloaded_package_microsoft_signed(self):
+        self.push_change({"global.json": GLOBAL_JSON}, "raise the SDK pin")
+        self.fake("dotnet --version", exit=155)
+        lines = self.deploy().stderr.splitlines()
+        commands = "\n".join(lines[lines.index("  d=$(mktemp -d) &&") :])
+        signed = f"    1. {SIGNER}\n"
+        cases = (
+            ("all steps pass", 0, 0, signed, True),
+            ("download fails", 22, 0, signed, False),
+            ("signature check fails", 0, 1, signed, False),
+            ("another signer", 0, 0, "    1. Developer ID Installer: Someone Else\n", False),
+        )
+
+        for name, curl_exit, pkgutil_exit, signature, installs in cases:
+            with self.subTest(name):
+                self.forget_calls()
+                self.fake("curl", exit=curl_exit)
+                self.fake("pkgutil", stdout=signature, exit=pkgutil_exit)
+
+                subprocess.run(["sh", "-c", commands], env=self.env, capture_output=True)
+
+                self.assertEqual(bool(self.calls("sudo")), installs)
 
     def test_other_dotnet_failures_show_what_dotnet_said(self):
         self.push_change({"global.json": GLOBAL_JSON}, "raise the SDK pin")
