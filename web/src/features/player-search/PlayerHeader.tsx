@@ -15,7 +15,8 @@ import type { PlayerDetail } from "@/types/dtos";
 /** The header's height with a photo, held while the player loads so the page doesn't jump. */
 const TALL = "min-h-[240px]";
 
-function Name({ player }: { player?: PlayerDetail }) {
+function Name({ player, failed }: { player?: PlayerDetail; failed?: boolean }) {
+  if (failed) return null;
   if (!player)
     return (
       <div aria-hidden="true" className="animate-pulse">
@@ -108,7 +109,7 @@ export function PlayerHeader({
           pictured ? "w-[52%]" : "w-full pt-2",
         )}
       >
-        {!failed && <Name player={player} />}
+        <Name player={player} failed={failed} />
       </div>
     </header>
   );
