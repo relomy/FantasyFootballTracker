@@ -252,7 +252,7 @@ public class RatchetComparerTests
     [Fact]
     public void ChangingParametersOfAGrownMethodStillFails()
     {
-        // The signature change makes a new key, read as a rename: it may not grow.
+        // The signature change makes a new key, held to the score of the signature it replaced.
         var baseline = new Dictionary<string, int> { ["Foo.cs::Ns.Foo.Map(string)"] = 4 };
         var head = new Dictionary<string, int> { ["Foo.cs::Ns.Foo.Map(string,int)"] = 9 };
 
@@ -260,6 +260,109 @@ public class RatchetComparerTests
 
         Assert.Equal("Foo.cs::Ns.Foo.Map(string,int)", violation.QualifiedName);
         Assert.Equal(4, violation.BaseComplexity);
+    }
+
+    [Fact]
+    public void ChangingParametersOfAGrownMethodFailsEvenWithAnotherNewMemberInTheFile()
+    {
+        var baseline = new Dictionary<string, int> { ["Foo.cs::Ns.Foo.Map(string)"] = 4 };
+        var head = new Dictionary<string, int>
+        {
+            ["Foo.cs::Ns.Foo.Map(string,int)"] = 10,
+            ["Foo.cs::Ns.Foo.Extra()"] = 2,
+        };
+
+        var violation = Assert.Single(RatchetComparer.Evaluate(baseline, head));
+
+        Assert.Equal("Foo.cs::Ns.Foo.Map(string,int)", violation.QualifiedName);
+        Assert.Equal(4, violation.BaseComplexity);
+        Assert.Contains("Map(string)", violation.Reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ChangingParametersOfTwoMethodsInOneFileChecksEachAgainstItsOwnBase()
+    {
+        var baseline = new Dictionary<string, int>
+        {
+            ["Foo.cs::Ns.Foo.Map(string)"] = 4,
+            ["Foo.cs::Ns.Foo.Load(int)"] = 6,
+        };
+        var head = new Dictionary<string, int>
+        {
+            ["Foo.cs::Ns.Foo.Map(string,int)"] = 9,
+            ["Foo.cs::Ns.Foo.Load(long)"] = 6,
+        };
+
+        var violation = Assert.Single(RatchetComparer.Evaluate(baseline, head));
+
+        Assert.Equal("Foo.cs::Ns.Foo.Map(string,int)", violation.QualifiedName);
+    }
+
+    [Fact]
+    public void ChangingParametersOfAComplexMethodWithoutGrowingItPasses()
+    {
+        var baseline = new Dictionary<string, int> { ["Foo.cs::Ns.Foo.Map(string)"] = 12 };
+        var head = new Dictionary<string, int> { ["Foo.cs::Ns.Foo.Map(string,int)"] = 12 };
+
+        Assert.Empty(RatchetComparer.Evaluate(baseline, head));
+    }
+
+    [Fact]
+    public void ChangingTheParametersOfAMethodWithALocalFunctionComparesTheLocalFunctionToo()
+    {
+        var baseline = new Dictionary<string, int>
+        {
+            ["Foo.cs::Ns.Foo.Map(string).Local(int)"] = 3,
+        };
+        var head = new Dictionary<string, int>
+        {
+            ["Foo.cs::Ns.Foo.Map(string,int).Local(int)"] = 6,
+        };
+
+        var violation = Assert.Single(RatchetComparer.Evaluate(baseline, head));
+
+        Assert.Equal("Foo.cs::Ns.Foo.Map(string,int).Local(int)", violation.QualifiedName);
+    }
+
+    [Fact]
+    public void ChangingTheGenericArityOfAGrownMethodFails()
+    {
+        var baseline = new Dictionary<string, int> { ["Foo.cs::Ns.Foo.Map(int)"] = 4 };
+        var head = new Dictionary<string, int> { ["Foo.cs::Ns.Foo.Map`1(int)"] = 8 };
+
+        Assert.Single(RatchetComparer.Evaluate(baseline, head));
+    }
+
+    [Fact]
+    public void AddingAnOverloadBesideAnExistingOneIsOnlyHeldToTheNewBlockLimit()
+    {
+        var baseline = new Dictionary<string, int> { ["Foo.cs::Ns.Foo.Map(string)"] = 4 };
+        var head = new Dictionary<string, int>
+        {
+            ["Foo.cs::Ns.Foo.Map(string)"] = 4,
+            ["Foo.cs::Ns.Foo.Map(string,int)"] = 9,
+        };
+
+        Assert.Empty(RatchetComparer.Evaluate(baseline, head));
+    }
+
+    [Fact]
+    public void ASignatureChangeDoesNotHideAnUnrelatedRenameThatGrew()
+    {
+        var baseline = new Dictionary<string, int>
+        {
+            ["Foo.cs::Ns.Foo.Map(string)"] = 4,
+            ["Foo.cs::Ns.Foo.Old()"] = 3,
+        };
+        var head = new Dictionary<string, int>
+        {
+            ["Foo.cs::Ns.Foo.Map(string,int)"] = 4,
+            ["Foo.cs::Ns.Foo.New()"] = 6,
+        };
+
+        var violation = Assert.Single(RatchetComparer.Evaluate(baseline, head));
+
+        Assert.Equal("Foo.cs::Ns.Foo.New()", violation.QualifiedName);
     }
 
     private static IEnumerable<KeyValuePair<string, int>> Order(
