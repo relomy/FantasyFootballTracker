@@ -1,4 +1,5 @@
 import { EXPERT_PANELS } from "@/features/market/expertPanels";
+import ThemeToggle from "@/components/ThemeToggle";
 import { FallingPanel } from "@/features/market/FallingPanel";
 import { LeagueChips } from "@/features/market/LeagueChips";
 import { ErrorState, LoadingState } from "@/features/market/LoadStates";
@@ -171,7 +172,11 @@ export default function TrendingPlayersPage() {
   const { tab } = state;
   return (
     <div className="mx-auto max-w-3xl pb-12">
-      <h1 className="type-title">Market</h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="type-title">Market</h1>
+        {/* Phones have no theme menu in the bar; it sits here until Home takes it. */}
+        <ThemeToggle className="md:hidden" />
+      </div>
       {tab === "waiverRanks" ? (
         <WaiverRanksSubtitle panel={state.panel} />
       ) : (

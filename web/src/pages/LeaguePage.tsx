@@ -4,6 +4,7 @@ import { writeLastLeague } from "@/lib/leaguePrefs";
 import { useLeagueQuery } from "@/queries/league";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { MyTeam } from "@/features/my-team/MyTeam";
+import LeagueSwitcher from "@/features/my-team/LeagueSwitcher";
 
 export default function LeaguePage() {
   const { provider = "", leagueId = "" } = useParams();
@@ -17,11 +18,8 @@ export default function LeaguePage() {
 
   return (
     <section className="space-y-4">
-      <h1 className="text-sm text-muted-foreground">
-        {league.data
-          ? `${league.data.name} · ${league.data.season} season`
-          : "My team"}
-      </h1>
+      <LeagueSwitcher />
+      <h1 className="type-title">{league.data ? league.data.name : "Teams"}</h1>
 
       {league.error && (
         <Alert variant="failed">

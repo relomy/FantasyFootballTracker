@@ -20,6 +20,15 @@
     height: 100%;
   }
 
+  /* Scrolling something into view (keyboard focus, an anchor) stops above the bottom bar. */
+  @media (width < 48rem) {
+    html {
+      scroll-padding-bottom: calc(
+        4rem + max(1.25rem, env(safe-area-inset-bottom))
+      );
+    }
+  }
+
   /* App-wide surface + text pulled from the design system tokens. */
   body {
     @apply bg-background text-foreground;

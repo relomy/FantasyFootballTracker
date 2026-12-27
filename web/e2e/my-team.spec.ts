@@ -22,7 +22,7 @@ test.describe("My team", () => {
 
     await expect(page).toHaveURL(/\/league\/sleeper\/mock-sl-1$/);
     await expect(
-      page.getByRole("heading", { name: "Maple Street Dynasty · 2026 season" }),
+      page.getByRole("heading", { name: "Maple Street Dynasty" }),
     ).toBeVisible();
     await expect(
       page.getByRole("heading", { level: 2, name: "Pigskin Prophets" }),

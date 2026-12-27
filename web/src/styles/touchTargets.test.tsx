@@ -11,9 +11,17 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectTrigger, SelectValue } from "@/components/ui/select";
 import ThemeToggle from "@/components/ThemeToggle";
 import PrimaryNav from "@/components/shell/PrimaryNav";
+import LeagueSwitcher from "@/features/my-team/LeagueSwitcher";
 import { SegmentedControl } from "@/features/market/SegmentedControl";
 import { LeagueChips } from "@/features/market/LeagueChips";
 import { TeamPicker } from "@/features/my-team/TeamPicker";
+import { renderWithProviders } from "@/test/renderWithProviders";
+
+vi.mock("@/queries/leagues", () => ({
+  useLeaguesQuery: () => ({
+    data: [{ provider: "espn", leagueId: "1", name: "Sunday Funday" }],
+  }),
+}));
 
 const css = readFileSync("src/styles/tailwind.css", "utf8");
 
@@ -212,6 +220,11 @@ describe("shared primitives are reached by the touch-target rule", () => {
         <PrimaryNav />
       </MemoryRouter>,
     );
+    for (const a of screen.getAllByRole("link")) expectHitBox(a);
+  });
+
+  it("LeagueSwitcher links", () => {
+    renderWithProviders(<LeagueSwitcher />);
     for (const a of screen.getAllByRole("link")) expectHitBox(a);
   });
 

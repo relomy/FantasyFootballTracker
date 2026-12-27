@@ -120,8 +120,24 @@ checkpoints:
 - **~768px (tablet)** — the Adds/Drops columns may share a row; controls remain
   reachable.
 - **~1024px (desktop/tablet)** — Adds and Drops sit side by side (`lg:grid-cols-2`).
-- **~1440px (wide desktop)** — content is centred at `max-w-6xl`; space is used
+- **~1440px (wide desktop)** — content is centred, at most 1140px; space is used
   deliberately rather than stretched.
+
+## Navigation
+
+One `header` (`app/App.tsx`) holds the destinations: Teams, Market, Players, each an icon and a
+label.
+
+- **Below 768px** it is a bar stuck to the bottom of the screen, on `raised`, padded for the home
+  indicator. It is sticky, so it never covers the end of a page. The current destination is in
+  `heading`.
+- **From 768px** it is a bar at the top, content-wide, with the theme menu at its right. The current
+  destination sits on `card`.
+- **The theme menu** is one icon button that opens Light, Dark, System. On phones it sits at the
+  right of Market's title row.
+- **League switcher** (Teams page): short-code chips; each is named in full for screen readers, and
+  the selected one is `primary`. Many leagues scroll sideways.
+- Content is at most 1140px wide and centred.
 
 ## Accessibility (practical, not a full audit)
 
@@ -154,7 +170,8 @@ Keep the rule working:
   an inner `<span>` instead; `touchTargets.test.tsx` fails when a link or button
   in `src/` carries one of these classes.
 - A scroll container (`overflow-x-auto`) clips the hit boxes of its children.
-  Give it enough padding on touch, as `LeaguePills` does.
+  Make each child at least 44px both ways, as `LeagueSwitcher` does, or give the container
+  enough padding on touch.
 - Where neighbours sit closer than 44px, add `pointer-coarse:` spacing (e.g.
   `pointer-coarse:py-3` on list rows). Otherwise the later neighbour wins the
   overlap.

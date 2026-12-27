@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ThemeToggle from "./ThemeToggle";
@@ -128,15 +136,6 @@ describe("ThemeToggle", () => {
     },
   );
 
-  it("gives every option a 44px mobile hit area", () => {
-    render(<ThemeToggle />);
-
-    const group = screen.getByRole("radiogroup", { name: "Theme" });
-    for (const r of within(group).getAllByRole("radio")) {
-      expect(r).toHaveClass("h-11", "w-11");
-    }
-  });
-
   it("persists System only once the user explicitly picks it", async () => {
     const user = userEvent.setup();
 
@@ -148,28 +147,65 @@ describe("ThemeToggle", () => {
     expect(localStorage.getItem(STORAGE_KEY)).toBe("system");
   });
 
-  it("offers Light, System and Dark in a labelled group with one checked", () => {
+  it("offers Light, Dark and System, in that order, with one checked", () => {
     localStorage.setItem(STORAGE_KEY, "system");
 
     render(<ThemeToggle />);
 
     const group = screen.getByRole("radiogroup", { name: "Theme" });
-    expect(within(group).getAllByRole("radio")).toHaveLength(3);
+    expect(
+      within(group)
+        .getAllByRole("radio")
+        .map((r) => r.textContent),
+    ).toEqual(["Light", "Dark", "System"]);
     expect(screen.getByRole("radio", { name: "System" })).toBeChecked();
-    expect(screen.getByRole("radio", { name: "Light" })).not.toBeChecked();
+  });
+
+  it("keeps a pick made in another copy when the OS theme changes", async () => {
+    const listeners: (() => void)[] = [];
+    const mql = {
+      matches: false,
+      addEventListener: (_: string, cb: () => void) => listeners.push(cb),
+      removeEventListener: vi.fn(),
+    };
+    vi.stubGlobal("matchMedia", vi.fn().mockReturnValue(mql));
+    const user = userEvent.setup();
+    render(
+      <>
+        <ThemeToggle />
+        <ThemeToggle />
+      </>,
+    );
+    const [first, second] = screen.getAllByRole("button", { name: "Theme" });
+    assert.isDefined(first);
+    assert.isDefined(second);
+
+    await user.click(first);
+    const [dark] = screen.getAllByRole("radio", { name: "Dark" });
+    assert.isDefined(dark);
+    await user.click(dark);
+    mql.matches = false;
+    act(() => {
+      for (const l of listeners) l();
+    });
+    expect(document.documentElement.dataset.theme).toBe("dark");
+
+    await user.click(second);
+    const [, other] = screen.getAllByRole("radio", { name: "Dark" });
+    expect(other).toBeChecked();
   });
 });
 
-describe("ThemeToggle settings button (phone)", () => {
+describe("ThemeToggle menu", () => {
   beforeEach(() => {
     localStorage.clear();
     mockMatchMedia(false);
   });
 
-  it("collapses the controls behind one settings button until opened", async () => {
+  it("keeps the choices behind one button until opened", async () => {
     const user = userEvent.setup();
     render(<ThemeToggle />);
-    const button = screen.getByRole("button", { name: "Theme settings" });
+    const button = screen.getByRole("button", { name: "Theme" });
     const panel = document.getElementById(
       button.getAttribute("aria-controls") ?? "",
     );
@@ -197,7 +233,7 @@ describe("ThemeToggle settings button (phone)", () => {
         <p>elsewhere</p>
       </div>,
     );
-    const button = screen.getByRole("button", { name: "Theme settings" });
+    const button = screen.getByRole("button", { name: "Theme" });
 
     await user.click(button);
     await user.click(screen.getByRole("radiogroup", { name: "Theme" }));
@@ -210,7 +246,7 @@ describe("ThemeToggle settings button (phone)", () => {
   it("closes after a theme is picked", async () => {
     const user = userEvent.setup();
     render(<ThemeToggle />);
-    const button = screen.getByRole("button", { name: "Theme settings" });
+    const button = screen.getByRole("button", { name: "Theme" });
 
     await user.click(button);
     await user.click(screen.getByRole("radio", { name: "Dark" }));
@@ -220,7 +256,7 @@ describe("ThemeToggle settings button (phone)", () => {
   it("returns focus to the settings button when Escape closes the panel", async () => {
     const user = userEvent.setup();
     render(<ThemeToggle />);
-    const button = screen.getByRole("button", { name: "Theme settings" });
+    const button = screen.getByRole("button", { name: "Theme" });
 
     await user.click(button);
     screen.getByRole("radio", { name: "Dark" }).focus();
@@ -233,7 +269,7 @@ describe("ThemeToggle settings button (phone)", () => {
   it("returns focus to the settings button when a pick closes the panel", async () => {
     const user = userEvent.setup();
     render(<ThemeToggle />);
-    const button = screen.getByRole("button", { name: "Theme settings" });
+    const button = screen.getByRole("button", { name: "Theme" });
 
     await user.click(button);
     screen.getByRole("radio", { name: "Dark" }).focus();
@@ -250,10 +286,10 @@ describe("ThemeToggle settings button (phone)", () => {
         <a href="#next">next</a>
       </div>,
     );
-    const button = screen.getByRole("button", { name: "Theme settings" });
+    const button = screen.getByRole("button", { name: "Theme" });
 
     await user.click(button);
-    screen.getByRole("radio", { name: "Dark" }).focus();
+    screen.getByRole("radio", { name: "System" }).focus();
     await user.tab();
 
     expect(screen.getByRole("link", { name: "next" })).toHaveFocus();

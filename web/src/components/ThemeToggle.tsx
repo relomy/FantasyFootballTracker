@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Sun, Moon, Monitor, Settings } from "lucide-react";
+import { Sun, Moon, Monitor, SunMoon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   applyMode,
@@ -16,13 +16,13 @@ interface Option {
 }
 
 const MODES: Option[] = [
-  { value: "light", label: "Light", icon: <Sun className="size-3.5" /> },
-  { value: "system", label: "System", icon: <Monitor className="size-3.5" /> },
-  { value: "dark", label: "Dark", icon: <Moon className="size-3.5" /> },
+  { value: "light", label: "Light", icon: <Sun className="size-4" /> },
+  { value: "dark", label: "Dark", icon: <Moon className="size-4" /> },
+  { value: "system", label: "System", icon: <Monitor className="size-4" /> },
 ];
 
-/** The labelled Light / System / Dark radio group; 44px touch targets on mobile. */
-function Segments({
+/** The Light / Dark / System radio group. */
+function Choices({
   value,
   onPick,
 }: {
@@ -30,53 +30,46 @@ function Segments({
   onPick: (value: ThemeMode) => void;
 }) {
   return (
-    <div
-      role="radiogroup"
-      aria-label="Theme"
-      className="inline-flex rounded-lg bg-muted p-0.5 md:flex"
-    >
+    <div role="radiogroup" aria-label="Theme" className="flex flex-col">
       {MODES.map((o) => (
         <button
           key={o.value}
           type="button"
           role="radio"
           aria-checked={value === o.value}
-          aria-label={o.label}
-          title={o.label}
           onClick={() => {
             onPick(o.value);
           }}
           className={cn(
-            "inline-flex h-11 w-11 items-center justify-center gap-1.5 rounded-md text-xs font-medium md:h-7 md:w-auto md:flex-1 md:px-2",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "flex h-11 items-center gap-2.5 rounded-md px-3 text-sm font-medium",
             value === o.value
               ? "bg-primary text-primary-foreground"
               : "text-muted-foreground hover:text-foreground",
           )}
         >
           {o.icon}
-          <span className="hidden md:inline">{o.label}</span>
+          {o.label}
         </button>
       ))}
     </div>
   );
 }
 
-/** Light / System / Dark control. */
-export default function ThemeToggle() {
+/**
+ * The theme menu: one icon button. More than one copy can be mounted, so none holds the
+ * mode as its own truth: the stored pick is read again on opening and on an OS change.
+ */
+export default function ThemeToggle({ className }: { className?: string }) {
   const [mode, setMode] = useState<ThemeMode>(readMode);
   const [open, setOpen] = useState(false);
   const panelId = useId();
-  const modeRef = useRef(mode);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    modeRef.current = mode;
-    applyMode(mode);
-  }, [mode]);
-
-  useEffect(() => watchSystemTheme(() => modeRef.current), []);
+    applyMode(readMode());
+    return watchSystemTheme(readMode);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -106,11 +99,10 @@ export default function ThemeToggle() {
     buttonRef.current?.focus();
   };
 
-  // On phones the controls sit behind one settings button; from md they are always shown.
   return (
     <div
       ref={rootRef}
-      className="relative flex justify-end md:static md:block"
+      className={cn("relative", className)}
       onBlur={(e) => {
         // Tabbing out of the open panel closes it; a null target is a pointer press, handled above.
         if (
@@ -124,29 +116,31 @@ export default function ThemeToggle() {
       <button
         ref={buttonRef}
         type="button"
-        aria-label="Theme settings"
+        aria-label="Theme"
         aria-expanded={open}
         aria-controls={panelId}
-        title="Theme settings"
+        title="Theme"
         onClick={() => {
+          setMode(readMode());
           setOpen((o) => !o);
         }}
-        className="inline-flex size-11 items-center justify-center rounded-lg bg-muted text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+        className="flex size-11 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
       >
-        <Settings className="size-4" />
+        <SunMoon aria-hidden="true" className="size-5" />
       </button>
       <div
         id={panelId}
         className={cn(
-          "absolute right-0 top-full z-20 mt-2 flex-col items-end gap-1.5 rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-md md:static md:mt-0 md:flex md:items-stretch md:border-0 md:bg-transparent md:p-0 md:shadow-none",
-          open ? "flex" : "hidden",
+          "absolute right-0 top-full z-30 mt-1 w-40 rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-md",
+          !open && "hidden",
         )}
       >
-        <Segments
+        <Choices
           value={mode}
           onPick={(next) => {
             writeMode(next);
             setMode(next);
+            applyMode(next);
             closeAfterPick();
           }}
         />
