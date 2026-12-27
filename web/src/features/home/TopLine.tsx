@@ -1,3 +1,4 @@
+import { useState } from "react";
 import ThemeToggle from "@/components/ThemeToggle";
 import { DEFAULT_PANEL, otherPanelOf } from "@/lib/expertPanels";
 import { useWaiverRanks } from "@/queries/waiverRanks";
@@ -16,7 +17,8 @@ function useNflWeek() {
 /** The NFL week and today's date; on phones the theme menu ends the line. */
 export function TopLine() {
   const week = useNflWeek();
-  const date = new Date().toLocaleDateString("en-US", {
+  const [today] = useState(() => new Date());
+  const date = today.toLocaleDateString("en-US", {
     weekday: "long",
     month: "short",
     day: "numeric",

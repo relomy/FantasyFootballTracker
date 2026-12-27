@@ -37,7 +37,7 @@ function Rows({
   const rows = trendingRows(section, view.leagues, standingOf);
   const worth = rows
     .filter(openToYou)
-    .sort((a, b) => b.count - a.count)
+    .toSorted((a, b) => b.count - a.count)
     .slice(0, SHOWN);
   return (
     <>

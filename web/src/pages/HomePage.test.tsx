@@ -81,10 +81,16 @@ const adds = (
 const FREE: LeagueAvailability = { state: "freeAgent" };
 const TAKEN: LeagueAvailability = { state: "owned" };
 
+const verdict = (
+  leagueId: string,
+  leagueName: string,
+  leagueAvailability: LeagueAvailability,
+) => ({ provider: "sleeper", leagueId, leagueName, leagueAvailability });
+
 const ranked = (
   fullName: string,
   waiverRank: string,
-  [alpha, beta]: LeagueAvailability[] = [FREE, TAKEN],
+  [alpha, beta]: [LeagueAvailability, LeagueAvailability] = [FREE, TAKEN],
 ): WaiverRankEntry => ({
   player: makePlayer({
     playerId: fullName,
@@ -94,8 +100,8 @@ const ranked = (
   waiverRank,
   ownershipHeadline: "ownedInSome",
   leagues: [
-    { ...LEAGUES[0]!, leagueName: "Alpha League", leagueAvailability: alpha! },
-    { ...LEAGUES[1]!, leagueName: "Beta Bros", leagueAvailability: beta! },
+    verdict("L1", "Alpha League", alpha),
+    verdict("L2", "Beta Bros", beta),
   ],
 });
 

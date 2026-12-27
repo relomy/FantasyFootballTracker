@@ -12,7 +12,7 @@ test.describe("My team", () => {
     page,
     theme,
   }) => {
-    await page.goto("/");
+    await page.goto("/league");
 
     await expect(page).toHaveURL(/\/league\/sleeper\/mock-sl-1$/);
     await expect(

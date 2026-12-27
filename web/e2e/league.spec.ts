@@ -1,9 +1,5 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { expect, expectLayout, isPhone, test } from "./support";
-
-async function toMarket(primary: Locator): Promise<void> {
-  await primary.getByRole("link", { name: "Market" }).click();
-}
 
 async function boxOf(
   page: Page,
@@ -102,8 +98,9 @@ test.describe("League page", () => {
     await expect(page).toHaveURL(/\/league\/espn\/mock-espn-1$/);
 
     const other = theme === "dark" ? "light" : "dark";
-    // Phones have the theme menu on Market; desktop has it in the bar on every page.
-    if (isPhone(page)) await toMarket(primary);
+    // Phones have the theme menu on Home; desktop has it in the bar on every page.
+    if (isPhone(page))
+      await primary.getByRole("link", { name: "Home" }).click();
     await page.getByRole("button", { name: "Theme" }).click();
     await page
       .getByRole("radiogroup", { name: "Theme" })

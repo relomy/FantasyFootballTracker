@@ -93,7 +93,7 @@ function inBoth(
     .filter(
       ({ player }) => other.has(player.playerId) && !added.has(player.playerId),
     )
-    .sort(
+    .toSorted(
       (a, b) =>
         numberOf(a.entry) - numberOf(b.entry) ||
         a.position - b.position ||
@@ -114,25 +114,27 @@ export function quietPlayers(
   reads: Record<ExpertPanel, PanelRead>,
 ): QuietPlayers {
   const order = [DEFAULT_PANEL, otherPanelOf(DEFAULT_PANEL)];
-  const panels = order.map((p) => ({ panel: p, ...panelState(p, reads[p]) }));
+  const panels = order.map((panel) => ({
+    panel,
+    answer: panelState(panel, reads[panel]),
+  }));
   const failed = [
     ...(added === null ? ["Sleeper's adds"] : []),
     ...panels
-      .filter((p) => p.state === "failed")
+      .filter((p) => p.answer.state === "failed")
       .map((p) => panelOf(p.panel).label),
   ];
   const said = [
     ...(failed.length ? [`Couldn't check ${failed.join(" and ")}.`] : []),
-    ...panels.flatMap((p) => (p.state === "none" ? [p.said] : [])),
+    ...panels.flatMap(({ answer }) =>
+      answer.state === "none" ? [answer.said] : [],
+    ),
   ];
   if (said.length) return { state: "missing", said };
-  const [first, second] = panels;
-  if (
-    added === null ||
-    added === "loading" ||
-    first?.state !== "ready" ||
-    second?.state !== "ready"
-  )
+  const [first, second] = panels.flatMap(({ panel, answer }) =>
+    answer.state === "ready" ? [{ panel, ranks: answer.ranks }] : [],
+  );
+  if (added === null || added === "loading" || !first || !second)
     return { state: "loading" };
   return {
     state: "ready",
