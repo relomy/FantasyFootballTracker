@@ -51,7 +51,7 @@ Each has exactly one meaning. A `-cell` pair is the filled form (grid cells, pil
 | `unchecked`               | Couldn't be checked, failed or stale: a dashed outline (`border-dashed border-unchecked`), never a fill |
 
 Failed requests have no red of their own: they use the `unchecked` outline and say what failed
-(`Alert variant="failed"`). The one tint is the Can't play pill, `bg-cant-play/10 text-cant-play`.
+(`CouldntCheck`). The one tint is the Can't play pill, `bg-cant-play/10 text-cant-play`.
 League marks and positions carry no colour; their text identifies them.
 
 ## Surface, text and control tokens
@@ -134,6 +134,9 @@ Don't use `font-mono`; figures already line up.
   the panel's page. A row with nothing to say is left out; a failed read says it couldn't be checked.
 - **Drop hint**: at most one per league, a bench player on the Viewing-as team in Sleeper's most
   dropped, ranked by the 7d count, then anyone only in the 24h list; never a starter or anyone in an IR spot or with IR status.
+- **One open row**: a screen shows one row's or cell's details at a time. Escape closes them and
+  returns focus; with the theme menu open it closes only the menu.
+- **No team picked**: a league in view is named above the grid with a link to pick one.
 - **Long names** wrap or use a narrower face; they are never cut off.
 - **Player rows** (`PlayerRows`; Rising, Falling and Home): name, position and NFL team, injury
   word, `ExpertRanksLine` and league chips. A list with heat adds the count and a bar. A bar in `being-added` (from the left) or
@@ -157,15 +160,15 @@ read names it) and today's date; on phones both sit at its left and the theme me
 
 - **Injury line**, under the date: injuries to your starters that are new, or worse, since this
   device last saw them (`lib/injuryNews.ts`). It covers every league with a picked team, whatever
-  the league chip says. One row per player links to that team, three at most, then "and N more";
-  the status word takes the injury's colour. With nothing new it is one line, and a first visit
-  counts injured starters instead. A league that couldn't be checked is named, dashed, and never
+  the league chip says. One row per player links to that team, three at most, then "and N more",
+  which shows the rest; the status word takes the injury's colour. With nothing new it is one
+  line. Injured starters with nothing to compare with (a first visit) are counted instead. A league that couldn't be checked is named, dashed, and never
   counted as having no news.
 - **Worth adding**: players open in a league in view, most added on Sleeper in 24h first, six at
-  most, as player rows with heat. League chips ("All" and short codes) narrow every list, and a
+  most, as player rows with heat. A cut list ends "Top 6 of N". League chips ("All" and short codes) narrow every list, and a
   league whose team couldn't be read has a dashed chip. A key names the two chip colours.
 - **Ranked by both experts, quiet on Sleeper**: open in a league in view, ranked by both Expert
-  panels and not among today's adds, five at most, as player rows without heat. The default panel's
+  panels and not among today's adds, five at most ("Top 5 of N" when cut), as player rows without heat. The default panel's
   position rank orders them, and a line under the heading says so; ranks are never combined. A
   source that failed or isn't published replaces the list with one dashed line naming it. Without
   today's adds, neither list claims anything. "See everyone in Market" follows.

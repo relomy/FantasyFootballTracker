@@ -2,7 +2,7 @@ import { CouldntCheck } from "@/components/CouldntCheck";
 import { AlertTriangle } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
-/** Placeholder rows while a Market view loads; `label` is read out to screen readers. */
+/** Placeholder rows while a screen loads; `label` is read out to screen readers. */
 export function LoadingState({ label }: { label: string }) {
   return (
     <div role="status" aria-live="polite" className="mt-6 space-y-2">

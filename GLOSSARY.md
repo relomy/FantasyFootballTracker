@@ -24,9 +24,9 @@ codes joined as the **Crosswalk** joins them. It is unknown, with a reason, when
 determined: the schedule read failed or the team is unmatched. A player with no team has no bye
 week, and neither does any player in the offseason. Unknown is never shown as "no bye", and never
 fails the request. Player detail shows it as "Bye N". A roster player is *on a bye this week* only
-in the regular season, when their team's bye week is Sleeper's current NFL week; My Team marks
-them with a BYE badge, shown as a warning (a bye is not an injury severity), or with a neutral "?"
-when that cannot be determined.
+in the regular season, when their team's bye week is Sleeper's current NFL week; Teams marks
+them with the word "Bye" in the warning colour (a bye is not an injury severity), or "Bye not
+known" in the dashed style when that cannot be determined.
 
 **Injury status** — a player's reported availability, as a short code normalized once on the
 backend from Sleeper's raw `injury_status`. Healthy, blank or unrecognised values have
@@ -148,6 +148,10 @@ across leagues. It takes one of five forms (the fifth is **No roster slot**):
 **Waiver clear time** — when an **On waivers** player stops being claim-only in a league and becomes
 a **Free agent**.
 
+**New injury** — an injury to one of your starters that is new, or worse, since this device last
+looked at that team. With nothing remembered to compare with it is not new, and a status that
+couldn't be read is never "no new injury".
+
 **Waiver day** — a day on which a league's unrostered players can only be claimed. Each one ends
 with a waiver run that processes its claims.
 
@@ -188,6 +192,10 @@ _Avoid_: Available, Available in some (they read as "can be added").
 **No roster slot** — a **League availability** for a player whose position the league's lineup does
 not use (e.g. a kicker in a league without a kicker slot). That league is left out of the player's
 **Ownership headline** and its free-player lists.
+
+**Drop hint** — the player a league suggests dropping to fit another: a bench player on the
+Viewing-as team among Sleeper's most dropped. Never a starter, anyone in an IR spot or anyone with
+IR status. When a failed read leaves that open, it is unknown rather than "nobody".
 
 **Sleeper trending signal** — a market-activity signal sourced from Sleeper and enriched with
 ownership information from the tracker's configured leagues, which may include other providers.
