@@ -39,14 +39,14 @@ test.describe("League page", () => {
     await expect(
       page.getByRole("heading", { name: "Office Gridiron" }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("heading", { level: 2, name: "Cubicle Kings" }),
-    ).toBeVisible();
+    await expect(page.getByRole("region", { name: "Your team" })).toBeVisible();
     await expectLayout(page, theme);
 
     await leagues.getByRole("link", { name: "Harbor League" }).click();
     await expect(page).toHaveURL(/\/league\/sleeper\/mock-sl-2$/);
-    await expect(page.getByText(/Pick your team above/)).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Which team is yours?" }),
+    ).toBeVisible();
   });
 
   test("never guesses a team, and remembers the one the user picks", async ({
@@ -55,10 +55,10 @@ test.describe("League page", () => {
   }) => {
     await page.goto("/league/sleeper/mock-sl-2");
 
-    await expect(page.getByLabel("Viewing as")).toHaveValue("");
-    await expect(
-      page.getByRole("region", { name: "Your roster" }),
-    ).not.toBeVisible();
+    const chooser = page.getByRole("region", { name: "Which team is yours?" });
+    const mine = page.getByRole("region", { name: "Your team" });
+    await expect(chooser).toBeVisible();
+    await expect(mine).not.toBeVisible();
     await expect(
       page.getByRole("heading", { name: "Teams · 3" }),
     ).toBeVisible();
@@ -67,17 +67,11 @@ test.describe("League page", () => {
     ).toBeVisible();
     await expectLayout(page, theme);
 
-    // selectOption skips the hit test; a trial click proves the picker can be clicked.
-    await page.getByLabel("Viewing as").click({ trial: true });
-    await page.getByLabel("Viewing as").selectOption("h2");
-    await expect(
-      page.getByRole("heading", { level: 2, name: "Dockside Dogs" }),
-    ).toBeVisible();
+    await chooser.getByRole("button", { name: /Dockside Dogs/ }).click();
+    await expect(mine).toContainText("Morrow");
     await page.reload();
-    await expect(page.getByLabel("Viewing as")).toHaveValue("h2");
-    await expect(
-      page.getByRole("region", { name: "Your roster" }),
-    ).toBeVisible();
+    await expect(mine).toContainText("Morrow");
+    await expect(chooser).not.toBeVisible();
   });
 
   test("keeps the bar at the screen's edge and clear of the page's end", async ({
@@ -136,10 +130,12 @@ test.describe("League page when the API fails", () => {
     );
     await page.goto("/league/sleeper/mock-sl-1");
 
-    await expect(page.getByText("Request failed")).toBeVisible();
-    await expect(page.getByText("Provider down — Try later")).toBeVisible();
+    await expect(page.getByRole("alert")).toContainText(
+      "Couldn’t load this league from Sleeper",
+    );
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
     await expect(
-      page.getByRole("region", { name: "Your roster" }),
+      page.getByRole("region", { name: "Your team" }),
     ).not.toBeVisible();
     await expectLayout(page, theme);
   });

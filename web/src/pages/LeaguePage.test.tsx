@@ -1,26 +1,20 @@
-import { assert, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import LeaguePage from "./LeaguePage";
 import { closestOrThrow } from "@/test/dom";
 import { renderWithProviders } from "@/test/renderWithProviders";
-import type {
-  ActivityEntry,
-  Player,
-  TeamWithPlayers,
-  WaiverEntry,
-} from "@/types/dtos";
+import type { ActivityEntry, Player, TeamWithPlayers } from "@/types/dtos";
 
 const league = vi.fn<() => unknown>();
 const rosters = vi.fn<() => unknown>();
-const waivers = vi.fn<() => unknown>();
 const trending = vi.fn<() => unknown>();
 const activity = vi.fn<() => unknown>();
 vi.mock("@/queries/activity", () => ({ useActivityQuery: () => activity() }));
 vi.mock("@/queries/league", () => ({ useLeagueQuery: () => league() }));
 vi.mock("@/queries/roster", () => ({ useRostersQuery: () => rosters() }));
-vi.mock("@/queries/waivers", () => ({ useWaiversQuery: () => waivers() }));
+vi.mock("@/queries/leagues", () => ({ useLeaguesQuery: () => ({ data: [] }) }));
 vi.mock("@/queries/trending", () => ({ useTrendingPlayers: () => trending() }));
 
 const player = (
@@ -34,6 +28,7 @@ const player = (
   position,
   nflTeam: "SF",
   injuryStatus,
+  slot: "starter",
 });
 const team = (
   id: string,
@@ -43,14 +38,6 @@ const team = (
 ): TeamWithPlayers => ({
   team: { teamId: id, name, owner: `${name} owner`, ownedByMe },
   players,
-});
-
-/** Ownership that is available only in L1, as a free agent or on waivers. */
-const inL1 = (
-  availability:
-    { state: "freeAgent" } | { state: "onWaivers"; waiverClearsAt?: string },
-) => ({
-  availableIn: [{ provider: "sleeper", leagueId: "L1", ...availability }],
 });
 
 /** A free-agent add by a team, as the activity feed lists it. */
@@ -69,21 +56,15 @@ const moved = (teamId: string, teamName: string): ActivityEntry => ({
   ],
 });
 
-const DEFAULT_ADDS = [
-  { player: player("p2", "Walker", "RB"), activityCount: 5 },
-];
-
-function mockData(teams: TeamWithPlayers[], adds: unknown[]) {
+function mockData(teams: TeamWithPlayers[]) {
   league.mockReturnValue({
     data: { leagueId: "L1", name: "Alpha League", season: 2025 },
   });
   rosters.mockReturnValue({ data: { leagueId: "L1", teams } });
   trending.mockReturnValue({
     data: {
-      adds: { items: adds },
-      drops: {
-        items: [{ player: player("p3", "Kicker Guy", "K"), activityCount: 5 }],
-      },
+      adds: { items: [{ player: { playerId: "p2" }, activityCount: 26_000 }] },
+      drops: { items: [{ player: { playerId: "p3" }, activityCount: 83_000 }] },
     },
   });
 }
@@ -97,15 +78,24 @@ function renderLeague() {
   );
 }
 
-function setup(
-  teams: TeamWithPlayers[],
-  moves: WaiverEntry[] = [],
-  adds: unknown[] = DEFAULT_ADDS,
-) {
-  mockData(teams, adds);
-  waivers.mockReturnValue({ data: moves });
+function setup(teams: TeamWithPlayers[]) {
+  mockData(teams);
   return renderLeague();
 }
+
+const teamButton = (name: RegExp) =>
+  within(screen.getByRole("region", { name: "Your team" })).getByRole(
+    "button",
+    { name },
+  );
+const chooser = () =>
+  screen.getByRole("region", { name: "Which team is yours?" });
+const yourTeam = () => screen.getByRole("region", { name: "Your team" });
+const queryYourTeam = () => screen.queryByRole("region", { name: "Your team" });
+const pickTeam = (name: string) =>
+  userEvent.click(
+    within(chooser()).getByRole("button", { name: new RegExp(name) }),
+  );
 
 const two = () => [
   team("t1", "Team One", [
@@ -122,22 +112,30 @@ beforeEach(() => {
   activity.mockReturnValue({ data: [] });
 });
 
-describe("LeaguePage (My team)", () => {
-  it("asks the user to pick a team and never guesses the first one", () => {
-    setup(two());
-    expect(screen.getByText(/pick your team above/i)).toBeInTheDocument();
-    const picker = screen.getByLabelText("Viewing as") as HTMLSelectElement;
-    expect(picker.value).toBe("");
-    expect(screen.queryByText("Quarter Back")).not.toBeInTheDocument();
-    expect(screen.queryByText("Your roster")).not.toBeInTheDocument();
-  });
+const slotted = (
+  id: string,
+  name: string,
+  position: string,
+  slot: Player["slot"],
+  extra: Partial<Player> = {},
+): Player => ({ ...player(id, name, position), slot, ...extra });
 
-  it("treats ownedByMe=false as neutral (still unselected)", () => {
-    setup([
-      team("t1", "Team One", [], false),
-      team("t2", "Team Two", [], false),
+describe("LeaguePage (My team)", () => {
+  it("asks the user to pick from a list with owners and records, never guessing", () => {
+    const [mine, rival] = [
+      team("t1", "Team One", [player("p1", "Quarter Back", "QB")]),
+      team("t2", "Team Two", []),
+    ];
+    rival.team = { ...rival.team, wins: 5, losses: 9 };
+    setup([mine, rival]);
+    const rows = within(chooser()).getAllByRole("button");
+    expect(rows.map((r) => r.textContent)).toEqual([
+      "Team OneTeam One owner",
+      "Team TwoTeam Two owner5–9",
     ]);
-    expect(screen.getByText(/pick your team above/i)).toBeInTheDocument();
+    expect(chooser()).toHaveTextContent("your Sleeper account");
+    expect(queryYourTeam()).not.toBeInTheDocument();
+    expect(screen.queryByText("Quarter Back")).not.toBeInTheDocument();
   });
 
   it("preselects the single ownedByMe team", () => {
@@ -145,115 +143,116 @@ describe("LeaguePage (My team)", () => {
       team("t1", "Team One", [player("p1", "Quarter Back", "QB")]),
       team("t2", "Team Two", [], true),
     ]);
-    const picker = screen.getByLabelText("Viewing as") as HTMLSelectElement;
-    expect(picker.value).toBe("t2");
-    expect(screen.getByText("Your roster")).toBeInTheDocument();
+    expect(yourTeam()).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /Which team/ })).toBeNull();
   });
 
-  it("shows a position-grouped roster with NFL team and a labelled derived status", async () => {
+  it("changes team only through Not your team?, and can keep the current one", async () => {
     setup(two());
-    await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
-    const roster = screen.getByRole("region", { name: "Your roster" });
-    expect(within(roster).getByText("Quarter Back")).toBeInTheDocument();
-    expect(within(roster).getByText("Running backs")).toBeInTheDocument();
-    expect(within(roster).getAllByText("SF").length).toBe(3);
-    expect(within(roster).getByText("Trending up")).toBeInTheDocument();
-    expect(within(roster).getByText("Dropped widely")).toBeInTheDocument();
-    expect(within(roster).getByText(/derived/i)).toBeInTheDocument();
-  });
-
-  it("summarises the viewed team in stat cards derived from roster and trending", async () => {
-    setup(two());
-    expect(screen.queryByLabelText("Team summary")).not.toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
-    const summary = screen.getByLabelText("Team summary");
-    const card = (k: string) => within(summary).getByText(k).parentElement;
-    expect(card("Players")).toHaveTextContent("3");
-    expect(card("Dropped widely")).toHaveTextContent("1");
-    expect(card("Targets")).toHaveTextContent("0");
-  });
-
-  it("counts every available target even when the list is limited", async () => {
-    const free = {
-      availableIn: [
-        { provider: "sleeper", leagueId: "L1", state: "freeAgent" },
-      ],
-    };
-    const adds = [1, 2, 3, 4, 5, 6, 7].map((n) => ({
-      player: player(`f${n}`, `Free Agent ${n}`, "WR"),
-      activityCount: n,
-      ownership: free,
-    }));
-    setup(two(), [], adds);
-    await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
-    const summary = screen.getByLabelText("Team summary");
-    expect(
-      within(summary).getByText("Targets").parentElement,
-    ).toHaveTextContent("7");
-    const worth = screen.getByRole("region", { name: "Worth a look" });
-    expect(within(worth).getAllByRole("listitem").length).toBe(5);
-  });
-
-  it("keeps waiver targets in Worth a look, in trending order, labelled W · day", async () => {
-    vi.stubEnv("TZ", "America/Los_Angeles");
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-12-05T18:00:00Z"));
-    try {
-      setup(
-        two(),
-        [],
-        [
-          {
-            player: player("w1", "Waiver Wes", "WR"),
-            activityCount: 9,
-            ownership: inL1({
-              state: "onWaivers",
-              waiverClearsAt: "2026-12-07T08:00:00Z",
-            }),
-          },
-          {
-            player: player("f1", "Free Fran", "WR"),
-            activityCount: 8,
-            ownership: inL1({ state: "freeAgent" }),
-          },
-        ],
-      );
-      await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
-      const worth = screen.getByRole("region", { name: "Worth a look" });
-      const rows = within(worth).getAllByRole("listitem");
-      expect(rows.map((r) => within(r).getByRole("link").textContent)).toEqual([
-        "Waiver Wes",
-        "Free Fran",
-      ]);
-      const [waiverRow, freeRow] = rows;
-      assert.isDefined(waiverRow, "Worth a look needs a waiver row");
-      assert.isDefined(freeRow, "Worth a look needs a free agent row");
-      expect(within(waiverRow).getByText("W · Mon")).toBeVisible();
-      expect(
-        within(waiverRow).getByText("On waivers until Mon, Dec 7, 00:00"),
-      ).toHaveClass("sr-only");
-      expect(within(freeRow).queryByText(/On waivers/)).not.toBeInTheDocument();
-    } finally {
-      vi.useRealTimers();
-      vi.unstubAllEnvs();
-    }
-  });
-
-  it("shows only notable statuses as pills and keeps Active as plain text", async () => {
-    setup(two());
-    await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
-    const roster = screen.getByRole("region", { name: "Your roster" });
-    expect(within(roster).getByText("Quarter Back")).toBeInTheDocument();
-    const active = within(roster).getByText("Active");
-    expect(active).not.toHaveClass("rounded-full");
-    expect(within(roster).getByText("Dropped widely")).toHaveClass(
-      "rounded-full",
+    await pickTeam("Team One");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Not your team?" }),
     );
+    expect(queryYourTeam()).not.toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Keep current team" }),
+    );
+    expect(yourTeam()).toHaveTextContent("Quarter Back");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Not your team?" }),
+    );
+    await pickTeam("Team Two");
+    expect(yourTeam()).toHaveTextContent("Other Guy");
+    expect(localStorage.getItem("fft-viewing-as:sleeper:L1")).toBe("t2");
+  });
+
+  it("lists starters by name, the bench on one line, IR spots and unknown slots apart", async () => {
+    setup([
+      team("t1", "Team One", [
+        slotted("p1", "Quarter Back", "QB", "starter"),
+        slotted("p2", "Run Walker", "RB", "starter", { nflTeam: "" }),
+        slotted("p3", "Ben Runner", "RB", "bench"),
+        slotted("p4", "Cy Spot", "RB", "reserve"),
+        slotted("p5", "Di Mystery", "RB", "unknown"),
+      ]),
+    ]);
+    await pickTeam("Team One");
+    const starters = within(yourTeam()).getByRole("list", {
+      name: "RB starters",
+    });
+    expect(starters).toHaveTextContent("Run Walker");
+    expect(starters).toHaveTextContent("no NFL team");
+    expect(starters).toHaveTextContent("+26k");
+    expect(starters).not.toHaveTextContent(/Di|Cy|Ben/);
+    const bench = within(yourTeam()).getByRole("button", { name: /^Bench:/ });
+    expect(bench).toHaveTextContent("Bench: Runner");
+    expect(bench).toHaveTextContent("−83k");
+    expect(bench).not.toHaveTextContent(/Mystery|Spot/);
+    expect(yourTeam()).toHaveTextContent("IR spots Spot");
+    expect(yourTeam()).toHaveTextContent("Lineup spot unknown Mystery");
+    expect(yourTeam()).not.toHaveTextContent(/Active|Just added/);
+  });
+
+  it("opens one line of details at a time, with a link to the player", async () => {
+    setup([
+      team("t1", "Team One", [
+        slotted("p1", "Quarter Back", "QB", "starter"),
+        slotted("p3", "Ben Runner", "RB", "bench"),
+      ]),
+    ]);
+    await pickTeam("Team One");
+    const starter = within(yourTeam()).getByRole("button", {
+      name: /Quarter Back/,
+    });
+    const bench = within(yourTeam()).getByRole("button", { name: /^Bench:/ });
+    expect(within(yourTeam()).queryByRole("link")).toBeNull();
+    await userEvent.click(bench);
+    expect(bench).toHaveAttribute("aria-expanded", "true");
+    expect(
+      within(yourTeam()).getByRole("link", { name: "Ben Runner" }),
+    ).toHaveAttribute("href", "/player?playerId=p3");
+    await userEvent.click(starter);
+    expect(bench).toHaveAttribute("aria-expanded", "false");
+    expect(starter).toHaveAttribute("aria-expanded", "true");
+    expect(within(yourTeam()).getByRole("link").textContent).toBe(
+      "Quarter Back",
+    );
+  });
+
+  it("says when add and drop counts couldn't be loaded", async () => {
+    mockData(two());
+    trending.mockReturnValue({ error: { message: "down" } });
+    renderLeague();
+    await pickTeam("Team One");
+    expect(yourTeam()).toHaveTextContent(
+      "add and drop counts couldn’t be loaded",
+    );
+  });
+
+  it("keeps the page's shape while loading", () => {
+    mockData(two());
+    rosters.mockReturnValue({ data: undefined });
+    renderLeague();
+    expect(screen.getByRole("status")).toHaveTextContent("Loading your team");
+    expect(screen.getByText("Your team")).toBeInTheDocument();
+  });
+
+  it("says a league is down and offers to try again", async () => {
+    mockData(two());
+    const refetch = vi.fn();
+    rosters.mockReturnValue({ error: { message: "boom" }, refetch });
+    renderLeague();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Couldn’t load this league from Sleeper",
+    );
+    expect(queryYourTeam()).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(refetch).toHaveBeenCalledOnce();
   });
 
   it("collapses other teams until expanded", async () => {
     setup(two());
-    await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
+    await pickTeam("Team One");
     expect(screen.queryByText("Other Guy")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Team One/ })).toBeNull();
     const toggle = screen.getByRole("button", { name: /Team Two/ });
@@ -278,7 +277,7 @@ describe("LeaguePage (My team)", () => {
     ];
     rival.team = { ...rival.team, ...standings };
     setup([mine, rival]);
-    await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
+    await pickTeam("Team One");
     const toggle = screen.getByRole("button", { name: /Team Two/ });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(toggle).toHaveTextContent(text);
@@ -289,7 +288,7 @@ describe("LeaguePage (My team)", () => {
 
   it("renders no standings text or separator when none are reported", async () => {
     setup(two());
-    await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
+    await pickTeam("Team One");
     const toggle = screen.getByRole("button", { name: /Team Two/ });
     expect(toggle).not.toHaveTextContent("·");
     expect(toggle).not.toHaveTextContent("pts");
@@ -304,7 +303,7 @@ describe("LeaguePage (My team)", () => {
     expect(
       screen.queryByRole("region", { name: "League pulse" }),
     ).not.toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
+    await pickTeam("Team One");
     const feed = screen.getByRole("region", { name: "Recent activity" });
     const mine = closestOrThrow(
       within(feed).getByText("Added by Team One"),
@@ -348,116 +347,50 @@ const badges = (el: HTMLElement) =>
     .queryAllByText(/^Injury: /)
     .map((b) => b.textContent);
 
-describe("LeaguePage (waivers failure)", () => {
-  it("shows an error instead of a silently empty roster statuses when moves fail to load", () => {
-    mockData(two(), DEFAULT_ADDS);
-    waivers.mockReturnValue({
-      data: undefined,
-      error: { message: "Provider unavailable" },
-    });
-    renderLeague();
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      /recent activity.*unavailable.*roster statuses such as just added.*incomplete/i,
-    );
-    expect(screen.getByRole("alert")).not.toHaveTextContent(/league pulse/i);
-  });
-});
-
 describe("LeaguePage injury badges", () => {
-  it("badges injured players on my roster and leaves healthy ones bare", async () => {
-    setup(injured());
-    await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
-    const roster = screen.getByRole("region", { name: "Your roster" });
-    const qb = closestOrThrow(within(roster).getByText("Quarter Back"), "li");
-    const rb = closestOrThrow(within(roster).getByText("Walker"), "li");
-    expect(badges(qb)).toEqual(["Injury: Questionable"]);
-    expect(badges(rb)).toEqual([]);
+  it("writes injuries beside my starters and leaves healthy ones bare", async () => {
+    setup([
+      team("t1", "Team One", [
+        slotted("p1", "Quarter Back", "QB", "starter", { injuryStatus: "Q" }),
+        slotted("p2", "Walker", "RB", "starter"),
+      ]),
+    ]);
+    await pickTeam("Team One");
+    const qb = within(yourTeam()).getByRole("button", {
+      name: /Quarter Back/,
+    });
+    const rb = within(yourTeam()).getByRole("button", { name: /Walker/ });
+    expect(qb).toHaveTextContent("Questionable");
+    expect(rb).not.toHaveTextContent(/Questionable|not known/);
   });
 
   it("badges injured players on other teams", async () => {
     setup(injured());
-    await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
+    await pickTeam("Team One");
     await userEvent.click(screen.getByRole("button", { name: /Team Two/ }));
     const others = screen.getByRole("region", { name: /other teams/i });
     expect(badges(others)).toEqual(["Injury: Injured reserve"]);
   });
-
-  it("badges injured trending targets under Worth a look", async () => {
-    const free = {
-      availableIn: [
-        { provider: "sleeper", leagueId: "L1", state: "freeAgent" },
-      ],
-    };
-    setup(
-      injured(),
-      [],
-      [
-        {
-          player: player("f1", "Hurt Target", "WR", "O"),
-          activityCount: 9,
-          ownership: free,
-        },
-        {
-          player: player("f2", "Fit Target", "WR"),
-          activityCount: 8,
-          ownership: free,
-        },
-      ],
-    );
-    await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
-    const worth = screen.getByRole("region", { name: "Worth a look" });
-    expect(badges(worth)).toEqual(["Injury: Out"]);
-  });
 });
 
-const onBye = (
-  id: string,
-  name: string,
-  byeThisWeek?: Player["byeThisWeek"],
-): Player => ({
-  ...player(id, name, "WR"),
-  byeThisWeek,
-});
-const byeBadges = (el: HTMLElement) =>
-  within(el)
-    .queryAllByText(/^Bye week: /)
-    .map((b) => b.textContent);
-
-describe("LeaguePage bye badges", () => {
-  it("badges only the roster players whose team is on a bye this week", async () => {
+describe("LeaguePage bye weeks", () => {
+  it("marks a bye, and says when bye or injury couldn't be checked", async () => {
     setup([
       team("t1", "Team One", [
-        onBye("b1", "Resting Rex", { state: "known", value: true }),
-        onBye("b2", "Playing Pat", { state: "known", value: false }),
-        onBye("b3", "Unknown Uma", { state: "unknown", reason: "readFailed" }),
+        slotted("b1", "Resting Rex", "WR", "starter", {
+          byeThisWeek: { state: "known", value: true },
+        }),
+        slotted("b2", "Playing Pat", "WR", "starter", {
+          byeThisWeek: { state: "known", value: false },
+        }),
+        slotted("b3", "Unknown Uma", "WR", "starter", {
+          byeThisWeek: { state: "unknown", reason: "readFailed" },
+        }),
       ]),
     ]);
-    await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
-    const roster = screen.getByRole("region", { name: "Your roster" });
-    const rex = closestOrThrow(within(roster).getByText("Resting Rex"), "li");
-    const pat = closestOrThrow(within(roster).getByText("Playing Pat"), "li");
-    const uma = closestOrThrow(within(roster).getByText("Unknown Uma"), "li");
-    expect(byeBadges(rex)).toEqual(["Bye week: no game this week"]);
-    expect(within(rex).getByText("BYE")).toBeVisible();
-    expect(byeBadges(pat)).toEqual([]);
-    expect(byeBadges(uma)).toEqual([]);
-    expect(within(uma).getByText("?")).toBeVisible();
-    expect(within(uma).getByTitle(/couldn't be checked/)).toBeVisible();
-    expect(within(pat).queryByText("BYE")).not.toBeInTheDocument();
-  });
-
-  it("shows the bye badge beside an injury badge", async () => {
-    setup([
-      team("t1", "Team One", [
-        {
-          ...onBye("b1", "Hurt Rex", { state: "known", value: true }),
-          injuryStatus: "Q",
-        },
-      ]),
-    ]);
-    await userEvent.selectOptions(screen.getByLabelText("Viewing as"), "t1");
-    const row = closestOrThrow(screen.getByText("Hurt Rex"), "li");
-    expect(badges(row)).toEqual(["Injury: Questionable"]);
-    expect(byeBadges(row)).toEqual(["Bye week: no game this week"]);
+    await pickTeam("Team One");
+    expect(teamButton(/Rex/)).toHaveTextContent("Bye");
+    expect(teamButton(/Pat/)).not.toHaveTextContent("Bye");
+    expect(teamButton(/Uma/)).toHaveTextContent("Bye not known");
   });
 });

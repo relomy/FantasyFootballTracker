@@ -1,11 +1,5 @@
 import type { Locator } from "@playwright/test";
-import {
-  expect,
-  expectInjuryBadge,
-  expectLayout,
-  expectWaiverTag,
-  test,
-} from "./support";
+import { expect, expectInjuryBadge, expectLayout, test } from "./support";
 
 async function boxOf(item: Locator): Promise<{ x: number; y: number }> {
   const box = await item.boundingBox();
@@ -14,7 +8,7 @@ async function boxOf(item: Locator): Promise<{ x: number; y: number }> {
 }
 
 test.describe("My team", () => {
-  test("opens the default league on the owned-by-me team with injuries and a waiver target", async ({
+  test("opens the default league on the owned-by-me team with injuries and Sleeper counts", async ({
     page,
     theme,
   }) => {
@@ -24,35 +18,16 @@ test.describe("My team", () => {
     await expect(
       page.getByRole("heading", { name: "Maple Street Dynasty" }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("heading", { level: 2, name: "Pigskin Prophets" }),
-    ).toBeVisible();
-    await expect(page.getByLabel("Viewing as")).toHaveValue("t1");
     const opponent = page.getByRole("region", { name: "This week's opponent" });
     await expect(opponent).toContainText("Fourth and Long");
     await expect(opponent).toContainText("Week 9");
 
-    const roster = page.getByRole("region", { name: "Your roster" });
-    const vance = roster
-      .getByRole("listitem")
-      .filter({ hasText: "Theo Vance" });
-    await expectInjuryBadge(vance, "Questionable", "Q");
-    await expect(vance).toContainText("Trending up");
-    const fischer = roster
-      .getByRole("listitem")
-      .filter({ hasText: "Owen Fischer" });
-    await expectInjuryBadge(fischer, "Injured reserve", "IR");
-    await expect(fischer).toContainText("Dropped widely");
-
-    const worth = page.getByRole("region", { name: "Worth a look" });
-    const brooks = worth
-      .getByRole("listitem")
-      .filter({ hasText: "Jalen Brooks" });
-    await expectInjuryBadge(brooks, "Questionable", "Q");
-    await expectWaiverTag(brooks, "W · Thu");
+    const mine = page.getByRole("region", { name: "Your team" });
     await expect(
-      worth.getByRole("listitem").filter({ hasText: "Nolan Price" }),
-    ).toBeVisible();
+      mine.getByRole("button", { name: /Theo Vance/ }),
+    ).toContainText("Questionable");
+    await expect(mine.getByRole("button", { name: /^Bench:/ })).toHaveCount(3);
+    await expect(mine).toContainText("IR spots Fischer");
 
     await expectLayout(page, theme);
   });
@@ -81,21 +56,19 @@ test.describe("My team", () => {
     }
   });
 
-  test("switches the Viewing-as team from the picker and from Other teams", async ({
+  test("switches the team from Not your team? and from Other teams", async ({
     page,
     theme,
   }) => {
     await page.goto("/league/sleeper/mock-sl-1");
 
-    await page.getByLabel("Viewing as").selectOption("t2");
-    await expect(
-      page.getByRole("heading", { level: 2, name: "Fourth and Long" }),
-    ).toBeVisible();
-    await expectInjuryBadge(
-      page.getByRole("region", { name: "Your roster" }),
-      "Doubtful",
-      "D",
-    );
+    const mine = page.getByRole("region", { name: "Your team" });
+    await mine.getByRole("button", { name: "Not your team?" }).click();
+    await page
+      .getByRole("region", { name: "Which team is yours?" })
+      .getByRole("button", { name: /Fourth and Long/ })
+      .click();
+    await expect(mine).toContainText("Doubtful");
 
     const others = page.getByRole("region", { name: "Other teams" });
     const rebels = others.getByRole("button", { name: /Red Zone Rebels/ });
@@ -106,10 +79,7 @@ test.describe("My team", () => {
     await expectLayout(page, theme);
 
     await others.getByRole("button", { name: "View as this team" }).click();
-    await expect(
-      page.getByRole("heading", { level: 2, name: "Red Zone Rebels" }),
-    ).toBeVisible();
-    await expect(page.getByLabel("Viewing as")).toHaveValue("t3");
+    await expect(mine).toContainText("Alvarez");
   });
 
   test("lists recent activity of every type, marks my team (you), and expands with Show all", async ({
@@ -156,13 +126,12 @@ test.describe("My team", () => {
     await expectLayout(page, theme);
   });
 
-  test("opens a roster player's detail", async ({ page }) => {
+  test("opens a roster player's detail from the team", async ({ page }) => {
     await page.goto("/league/sleeper/mock-sl-1");
 
-    await page
-      .getByRole("region", { name: "Your roster" })
-      .getByRole("link", { name: "Theo Vance" })
-      .click();
+    const mine = page.getByRole("region", { name: "Your team" });
+    await mine.getByRole("button", { name: /Theo Vance/ }).click();
+    await mine.getByRole("link", { name: "Theo Vance" }).click();
 
     await expect(page).toHaveURL(/\/player\?playerId=m-202$/);
     await expect(
