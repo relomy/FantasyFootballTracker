@@ -86,7 +86,7 @@ describe("ThemeToggle", () => {
     render(<ThemeToggle />);
     expect(document.documentElement.classList.contains("dark")).toBe(false);
 
-    await user.click(screen.getByRole("radio", { name: "Dark" }));
+    await user.click(screen.getByRole("button", { name: "Dark" }));
 
     expect(localStorage.getItem(STORAGE_KEY)).toBe("dark");
     expect(document.documentElement.dataset.theme).toBe("dark");
@@ -117,7 +117,10 @@ describe("ThemeToggle", () => {
     render(<ThemeToggle />);
 
     expect(document.documentElement.dataset.theme).toBe("light");
-    expect(screen.getByRole("radio", { name: "System" })).toBeChecked();
+    expect(screen.getByRole("button", { name: "System" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
   it.each([
@@ -131,7 +134,10 @@ describe("ThemeToggle", () => {
       render(<ThemeToggle />);
 
       expect(document.documentElement.dataset.theme).toBe(expected);
-      expect(screen.getByRole("radio", { name: "System" })).toBeChecked();
+      expect(screen.getByRole("button", { name: "System" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
       expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
     },
   );
@@ -142,7 +148,7 @@ describe("ThemeToggle", () => {
     render(<ThemeToggle />);
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
 
-    await user.click(screen.getByRole("radio", { name: "System" }));
+    await user.click(screen.getByRole("button", { name: "System" }));
 
     expect(localStorage.getItem(STORAGE_KEY)).toBe("system");
   });
@@ -152,13 +158,16 @@ describe("ThemeToggle", () => {
 
     render(<ThemeToggle />);
 
-    const group = screen.getByRole("radiogroup", { name: "Theme" });
+    const group = screen.getByRole("group", { name: "Theme" });
     expect(
       within(group)
-        .getAllByRole("radio")
+        .getAllByRole("button")
         .map((r) => r.textContent),
     ).toEqual(["Light", "Dark", "System"]);
-    expect(screen.getByRole("radio", { name: "System" })).toBeChecked();
+    expect(screen.getByRole("button", { name: "System" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
   it("keeps a pick made in another copy when the OS theme changes", async () => {
@@ -181,7 +190,7 @@ describe("ThemeToggle", () => {
     assert.isDefined(second);
 
     await user.click(first);
-    const [dark] = screen.getAllByRole("radio", { name: "Dark" });
+    const [dark] = screen.getAllByRole("button", { name: "Dark" });
     assert.isDefined(dark);
     await user.click(dark);
     mql.matches = false;
@@ -191,8 +200,8 @@ describe("ThemeToggle", () => {
     expect(document.documentElement.dataset.theme).toBe("dark");
 
     await user.click(second);
-    const [, other] = screen.getAllByRole("radio", { name: "Dark" });
-    expect(other).toBeChecked();
+    const [, other] = screen.getAllByRole("button", { name: "Dark" });
+    expect(other).toHaveAttribute("aria-pressed", "true");
   });
 });
 
@@ -236,7 +245,7 @@ describe("ThemeToggle menu", () => {
     const button = screen.getByRole("button", { name: "Theme" });
 
     await user.click(button);
-    await user.click(screen.getByRole("radiogroup", { name: "Theme" }));
+    await user.click(screen.getByRole("group", { name: "Theme" }));
     expect(button).toHaveAttribute("aria-expanded", "true");
 
     await user.click(screen.getByText("elsewhere"));
@@ -249,7 +258,7 @@ describe("ThemeToggle menu", () => {
     const button = screen.getByRole("button", { name: "Theme" });
 
     await user.click(button);
-    await user.click(screen.getByRole("radio", { name: "Dark" }));
+    await user.click(screen.getByRole("button", { name: "Dark" }));
     expect(button).toHaveAttribute("aria-expanded", "false");
   });
 
@@ -259,7 +268,7 @@ describe("ThemeToggle menu", () => {
     const button = screen.getByRole("button", { name: "Theme" });
 
     await user.click(button);
-    screen.getByRole("radio", { name: "Dark" }).focus();
+    screen.getByRole("button", { name: "Dark" }).focus();
     await user.keyboard("{Escape}");
 
     expect(button).toHaveAttribute("aria-expanded", "false");
@@ -272,7 +281,7 @@ describe("ThemeToggle menu", () => {
     const button = screen.getByRole("button", { name: "Theme" });
 
     await user.click(button);
-    screen.getByRole("radio", { name: "Dark" }).focus();
+    screen.getByRole("button", { name: "Dark" }).focus();
     await user.keyboard("{Enter}");
     expect(button).toHaveAttribute("aria-expanded", "false");
     expect(button).toHaveFocus();
@@ -289,7 +298,7 @@ describe("ThemeToggle menu", () => {
     const button = screen.getByRole("button", { name: "Theme" });
 
     await user.click(button);
-    screen.getByRole("radio", { name: "System" }).focus();
+    screen.getByRole("button", { name: "System" }).focus();
     await user.tab();
 
     expect(screen.getByRole("link", { name: "next" })).toHaveFocus();

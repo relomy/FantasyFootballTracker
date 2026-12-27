@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { AroundTheLeague } from "@/features/league/AroundTheLeague";
 import { useViewingAs } from "@/hooks/useViewingAs";
 import { cn } from "@/lib/utils";
@@ -25,11 +25,23 @@ type Header = (action: ReactNode) => ReactNode;
 function useTeamChooser(teams: Team[], select: (teamId: string) => void) {
   const [choosing, setChoosing] = useState(false);
   const [sent, setSent] = useState(0);
+  // Cancelling takes the focused button away, so the one that opened the list takes focus back.
+  const returning = useRef(false);
+  const changeRef = useCallback((button: HTMLButtonElement | null) => {
+    if (!button || !returning.current) return;
+    returning.current = false;
+    button.focus();
+  }, []);
+  /** Sends focus to the list. */
+  const send = () => setSent((n) => n + 1);
   return {
     choosing,
-    change: () => setChoosing(true),
-    /** Sends focus to the list. */
-    send: () => setSent((n) => n + 1),
+    change: () => {
+      setChoosing(true);
+      send();
+    },
+    changeRef,
+    send,
     props: (mine: TeamWithPlayers | undefined) => ({
       teams,
       focusRequest: sent,
@@ -37,7 +49,12 @@ function useTeamChooser(teams: Team[], select: (teamId: string) => void) {
         select(teamId);
         setChoosing(false);
       },
-      onCancel: mine ? () => setChoosing(false) : undefined,
+      onCancel: mine
+        ? () => {
+            returning.current = true;
+            setChoosing(false);
+          }
+        : undefined,
     }),
   };
 }
@@ -75,6 +92,7 @@ function useTeamOnPage(
     },
     chooser: chooser.props(mine),
     change: chooser.change,
+    changeRef: chooser.changeRef,
     around: { mine, onView: view, onPickTeam: pickTeam },
   };
 }
@@ -86,10 +104,8 @@ function Loaded({
   entries,
   header,
 }: Props & { entries: TeamWithPlayers[]; header: Header }) {
-  const { opened, shown, viewingBar, chooser, change, around } = useTeamOnPage(
-    { provider, leagueId },
-    entries,
-  );
+  const onPage = useTeamOnPage({ provider, leagueId }, entries);
+  const { opened, shown, viewingBar, chooser, around } = onPage;
   const counts = useSleeperCounts();
 
   return (
@@ -115,7 +131,8 @@ function Loaded({
               countsFailed={counts.failed}
               countsStale={counts.stale}
               whose={shown.whose}
-              onChangeTeam={change}
+              onChangeTeam={onPage.change}
+              changeRef={onPage.changeRef}
             />
           ) : (
             <TeamChooser provider={provider} {...chooser} />

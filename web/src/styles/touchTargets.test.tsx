@@ -3,7 +3,7 @@
 // rule's selectors reach. Rendered sizes are checked in a browser; see the design-system doc.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { assert, beforeEach, describe, expect, it, vi } from "vitest";
 import { Button } from "@/components/ui/button";
@@ -193,9 +193,11 @@ describe("shared primitives are reached by the touch-target rule", () => {
 
   it("ThemeToggle options", () => {
     render(<ThemeToggle />);
-    const radios = screen.getAllByRole("radio");
-    expect(radios).toHaveLength(3);
-    for (const r of radios) expectHitBox(r);
+    const options = within(
+      screen.getByRole("group", { name: "Theme", hidden: true }),
+    ).getAllByRole("button", { hidden: true });
+    expect(options).toHaveLength(3);
+    for (const o of options) expectHitBox(o);
   });
 
   it("PrimaryNav links", () => {

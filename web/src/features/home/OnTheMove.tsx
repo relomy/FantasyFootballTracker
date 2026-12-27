@@ -89,7 +89,7 @@ function List({
           type="button"
           aria-expanded={all}
           onClick={() => setAll((was) => !was)}
-          className="min-h-11 w-full border-t border-border px-4 text-left text-[14.5px] font-semibold text-yours"
+          className="min-h-11 w-full border-t border-border px-4 text-left text-[14.5px] font-semibold text-foreground"
         >
           {all ? "Show fewer" : `Show all ${rows.length}`}
         </button>

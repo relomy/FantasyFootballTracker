@@ -1,5 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
+// Closes whichever list has a row open, so a screen never has two.
+let closeOpen: (() => void) | null = null;
+
 /**
  * Which row or cell has its details open; choosing it again, or Escape, closes it. The chosen one
  * keeps its place on screen and keeps focus as details open and close above it.
@@ -13,6 +16,7 @@ export function useChosenRow() {
     top.current = button.getBoundingClientRect().top;
     // Safari does not focus a clicked button.
     button.focus({ preventScroll: true });
+    if (chosen !== id) closeOpen?.();
     setChosen((was) => (was === id ? null : id));
   };
   useLayoutEffect(() => {
@@ -23,13 +27,19 @@ export function useChosenRow() {
   }, [chosen]);
   useEffect(() => {
     if (!chosen) return;
-    const close = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+    const shut = () => setChosen(null);
+    closeOpen = shut;
+    const onKey = (e: KeyboardEvent) => {
+      // A menu that took the Escape for itself says so.
+      if (e.key !== "Escape" || e.defaultPrevented) return;
       row.current?.focus();
-      setChosen(null);
+      shut();
     };
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      if (closeOpen === shut) closeOpen = null;
+    };
   }, [chosen]);
   return [chosen, choose] as const;
 }

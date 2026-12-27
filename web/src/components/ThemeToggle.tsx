@@ -21,7 +21,7 @@ const MODES: Option[] = [
   { value: "system", label: "System", icon: <Monitor className="size-4" /> },
 ];
 
-/** The Light / Dark / System radio group. */
+/** The Light / Dark / System buttons, the chosen one pressed. */
 function Choices({
   value,
   onPick,
@@ -30,13 +30,12 @@ function Choices({
   onPick: (value: ThemeMode) => void;
 }) {
   return (
-    <div role="radiogroup" aria-label="Theme" className="flex flex-col">
+    <div role="group" aria-label="Theme" className="flex flex-col">
       {MODES.map((o) => (
         <button
           key={o.value}
           type="button"
-          role="radio"
-          aria-checked={value === o.value}
+          aria-pressed={value === o.value}
           onClick={() => {
             onPick(o.value);
           }}
@@ -75,6 +74,7 @@ export default function ThemeToggle({ className }: { className?: string }) {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        e.preventDefault();
         setOpen(false);
         // The panel is about to be hidden; keep focus from falling back to <body>.
         buttonRef.current?.focus();
@@ -93,7 +93,7 @@ export default function ThemeToggle({ className }: { className?: string }) {
     };
   }, [open]);
 
-  // Closing after a pick hides the focused radio, so hand focus back to the button.
+  // Closing after a pick hides the focused button, so hand focus back to the button.
   const closeAfterPick = () => {
     setOpen(false);
     buttonRef.current?.focus();

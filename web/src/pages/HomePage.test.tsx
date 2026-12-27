@@ -207,6 +207,13 @@ describe("Home worth adding", () => {
     expect(names(worth())).toEqual(["Ann", "Fay", "Bo", "Cal", "Di", "Ed"]);
     expect(within(worth()).getByText("+9k")).toBeInTheDocument();
     expect(useTrendingPlayers).toHaveBeenCalledWith(24, 100);
+    expect(worth()).toHaveTextContent("Top 6 of 7");
+  });
+
+  it("claims no cap when it shows everyone", () => {
+    useTrendingPlayers.mockReturnValue(adds([add("Ann", 9000)]));
+    renderHome();
+    expect(worth()).not.toHaveTextContent(/Top \d/);
   });
 
   it("narrows to the chosen league", async () => {
@@ -312,6 +319,17 @@ describe("Home worth adding", () => {
 });
 
 describe("Home quiet on Sleeper", () => {
+  it("says how many it leaves out past five", () => {
+    ranks(
+      ["A", "B", "C", "D", "E", "F", "G"].map((n, i) =>
+        ranked(`${n} Back`, `RB${i + 1}`),
+      ),
+    );
+    renderHome();
+    expect(names(quiet())).toHaveLength(5);
+    expect(quiet()).toHaveTextContent("Top 5 of 7");
+  });
+
   it("lists players both panels rank, open and not being added, in the Footballers' order", () => {
     useTrendingPlayers.mockReturnValue(adds([add("Added", 9000)]));
     ranks(

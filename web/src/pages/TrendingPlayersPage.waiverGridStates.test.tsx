@@ -16,6 +16,7 @@ import type { ExpertPanel, WaiverRanks } from "@/types/dtos";
 
 const getWaiverRanks = vi.fn<typeof apiClient.getWaiverRanks>();
 const getLeagues = vi.fn<typeof apiClient.getLeagues>();
+const getRosters = vi.fn<typeof apiClient.getRosters>();
 vi.mock("@/lib/apiClient", () => ({
   getWaiverRanks: (...a: Parameters<typeof apiClient.getWaiverRanks>) =>
     getWaiverRanks(...a),
@@ -23,8 +24,8 @@ vi.mock("@/lib/apiClient", () => ({
     getLeagues(...a),
   getTrendingPlayers: () =>
     Promise.resolve(makeData(makeSection("add", []), makeSection("drop", []))),
-  getRosters: (_: string, leagueId: string) =>
-    Promise.resolve(rosterWith(leagueId, [])),
+  getRosters: (...a: Parameters<typeof apiClient.getRosters>) =>
+    getRosters(...a),
 }));
 
 const PROS = ready([ranking("RB", [entry("RB1", "Pia Pros")])], {
@@ -43,6 +44,11 @@ beforeEach(() => {
   window.scrollTo = vi.fn();
   getWaiverRanks.mockReset();
   getLeagues.mockReset().mockResolvedValue(LEAGUES);
+  getRosters
+    .mockReset()
+    .mockImplementation((_, leagueId) =>
+      Promise.resolve(rosterWith(leagueId, [])),
+    );
 });
 
 const column = (position: string) =>
@@ -50,6 +56,20 @@ const column = (position: string) =>
 const heading = (name: string) => screen.findByRole("heading", { name });
 const button = (name: string) => screen.getByRole("button", { name });
 const panel = "fantasyFootballers";
+
+describe("Waiver ranks with no team picked", () => {
+  it("asks for one above the grid", async () => {
+    getRosters.mockImplementation((_, leagueId) =>
+      Promise.resolve({ ...rosterWith(leagueId, []), teams: [] }),
+    );
+    answer(PROS);
+    renderMarket();
+
+    expect(
+      await screen.findByText(/to see which of these are yours\./),
+    ).toHaveTextContent("Pick your team in");
+  });
+});
 
 describe("Waiver ranks with no ranks at all", () => {
   it("says the week is not out, and offers the other panel when it has ranks", async () => {

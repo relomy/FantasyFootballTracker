@@ -17,6 +17,10 @@ export function PickTeam({
   const names = new Intl.ListFormat("en-US").formatToParts(
     leagues.map((l) => l.league.name),
   );
+  // The list's parts name the leagues in order; two leagues can share a name.
+  const named = names.flatMap((part, i) =>
+    part.type === "element" ? [i] : [],
+  );
   return (
     <CouldntCheck
       as="p"
@@ -24,9 +28,7 @@ export function PickTeam({
     >
       Pick your team in{" "}
       {names.map((part, i) => {
-        const league = leagues.find(
-          (l) => part.type === "element" && l.league.name === part.value,
-        )?.league;
+        const league = leagues[named.indexOf(i)]?.league;
         return (
           // oxlint-disable-next-line react/no-array-index-key -- a fixed list of words
           <Fragment key={i}>

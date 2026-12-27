@@ -114,15 +114,16 @@ function Name({ player, age }: { player: PlayerRow["player"]; age?: boolean }) {
   const injury = injuryOf(player.injuryStatus);
   return (
     <span className="type-name min-w-0 text-foreground">
-      {player.fullName}
+      {/* Spacing trails each part, so a part that wraps lines up with the name. */}
+      <span className="mr-0.5">{player.fullName}</span>
       {/* The spaces let the details wrap before the name does. */}{" "}
-      <span className="ml-0.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground">
+      <span className="mr-0.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground">
         {`${player.position} ${teamCode(player.nflTeam)}`}
         {age && player.age != null && `, age ${player.age}`}
       </span>{" "}
       {injury && (
         <span
-          className={`ml-0.5 text-[13px] font-medium whitespace-nowrap ${SEVERITY_TONE[injury.severity]}`}
+          className={`text-[13px] font-medium whitespace-nowrap ${SEVERITY_TONE[injury.severity]}`}
         >
           {injury.label}
         </span>

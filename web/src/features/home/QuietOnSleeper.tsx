@@ -6,6 +6,7 @@ import { useVerdictStandings } from "@/features/standing/useStandings";
 import { DEFAULT_PANEL, panelOf } from "@/lib/expertPanels";
 import { useWaiverRanks } from "@/queries/waiverRanks";
 import type { ConfiguredLeague, WaiverRankEntry } from "@/types/dtos";
+import { CapNote } from "./CapNote";
 import { MISSING } from "./missing";
 import type { InView } from "@/lib/leagueMeta";
 import { quietPlayers } from "./quietPlayers";
@@ -49,8 +50,14 @@ function Rows({
         ]
       : [],
   );
-  const open = rows.filter(openToYou).slice(0, SHOWN);
-  if (open.length > 0) return <PlayerRows rows={open} chips="open" />;
+  const open = rows.filter(openToYou);
+  if (open.length > 0)
+    return (
+      <>
+        <PlayerRows rows={open.slice(0, SHOWN)} chips="open" />
+        <CapNote shown={SHOWN} total={open.length} />
+      </>
+    );
   const gaps = rows.some((r) =>
     r.leagues.some((l) => l.state?.state === "unknown"),
   );

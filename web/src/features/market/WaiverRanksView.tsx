@@ -1,4 +1,6 @@
 import { LoadingState } from "@/components/LoadStates";
+import { PickTeam } from "@/components/PickTeam";
+import { useMyTeams } from "@/features/standing/useMyTeams";
 import { useVerdictStandings } from "@/features/standing/useStandings";
 import { labelLeagues, leaguesInView } from "@/lib/leagueMeta";
 import { useLeaguesQuery } from "@/queries/leagues";
@@ -34,6 +36,9 @@ function Ready({
 }) {
   const standingOf = useVerdictStandings(leagues);
   const inView = leaguesInView(labelLeagues(leagues), selected).leagues;
+  const noTeam = useMyTeams(leagues).noTeam.filter(({ key }) =>
+    inView.some((l) => l.key === key),
+  );
   const unchecked = ranks.positions.some(
     (r) =>
       r.state === "ready" &&
@@ -42,6 +47,7 @@ function Ready({
   return (
     <>
       <PartialNotice ranks={ranks} onRetry={onRetry} />
+      <PickTeam leagues={noTeam} to="to see which of these are yours." />
       <ChoosableGrid ranks={ranks} leagues={inView} standingOf={standingOf} />
       <WaiverKey showUnchecked={unchecked} />
       <CapNote ranks={ranks} />

@@ -253,6 +253,7 @@ export function YourTeam({
   countsStale,
   whose,
   onChangeTeam,
+  changeRef,
 }: {
   players: RosterPlayer[];
   countsOf: CountsOf;
@@ -261,6 +262,7 @@ export function YourTeam({
   whose: Whose;
   /** Offered only on your own team. */
   onChangeTeam: () => void;
+  changeRef: (button: HTMLButtonElement | null) => void;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const toggle = (key: string) => setOpen((was) => (was === key ? null : key));
@@ -273,6 +275,7 @@ export function YourTeam({
         </h2>
         {whose === "yours" && (
           <button
+            ref={changeRef}
             type="button"
             onClick={onChangeTeam}
             className="text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground"

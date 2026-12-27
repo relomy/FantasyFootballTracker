@@ -9,6 +9,7 @@ import {
 } from "@/features/player-rows/trendingRows";
 import { useTrendingStandings } from "@/features/standing/useStandings";
 import type { ConfiguredLeague, TrendingSection } from "@/types/dtos";
+import { CapNote } from "./CapNote";
 import { MISSING } from "./missing";
 import { nothingIn, type InView } from "@/lib/leagueMeta";
 import type { TodaysList } from "./useTodaysMoves";
@@ -36,21 +37,21 @@ function Rows({
 }) {
   const standingOf = useTrendingStandings(leagues);
   const rows = trendingRows(section, view.leagues, standingOf);
-  const worth = rows
-    .filter(openToYou)
-    .toSorted((a, b) => b.count - a.count)
-    .slice(0, SHOWN);
+  const worth = rows.filter(openToYou).toSorted((a, b) => b.count - a.count);
   return (
     <>
       <div className="px-4">
         <SignalNotices section={section} />
       </div>
       {worth.length > 0 ? (
-        <PlayerRows
-          rows={worth}
-          chips="open"
-          heat={{ direction: "add", max: largestCount(section) }}
-        />
+        <>
+          <PlayerRows
+            rows={worth.slice(0, SHOWN)}
+            chips="open"
+            heat={{ direction: "add", max: largestCount(section) }}
+          />
+          <CapNote shown={SHOWN} total={worth.length} />
+        </>
       ) : (
         <p className="border-t border-border px-4 py-[18px] text-muted-foreground">
           {emptyText(rows, view)}

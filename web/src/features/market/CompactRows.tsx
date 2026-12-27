@@ -81,7 +81,7 @@ export function CompactRows({
           type="button"
           aria-expanded={all}
           onClick={() => setAll((was) => !was)}
-          className="mt-2 min-h-11 text-[14.5px] font-semibold text-yours"
+          className="mt-2 min-h-11 text-[14.5px] font-semibold text-foreground"
         >
           {all ? "Show fewer" : `Show all ${rows.length}`}
         </button>

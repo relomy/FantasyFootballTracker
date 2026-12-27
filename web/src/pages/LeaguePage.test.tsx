@@ -140,10 +140,14 @@ describe("LeaguePage (My team)", () => {
       screen.getByRole("button", { name: "Not your team?" }),
     );
     expect(queryYourTeam()).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Which team is yours?" }),
+    ).toHaveFocus();
     await userEvent.click(
       screen.getByRole("button", { name: "Keep current team" }),
     );
     expect(yourTeam()).toHaveTextContent("Quarter Back");
+    expect(teamButton(/Not your team/)).toHaveFocus();
     await userEvent.click(
       screen.getByRole("button", { name: "Not your team?" }),
     );
