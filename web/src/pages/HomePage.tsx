@@ -53,6 +53,7 @@ function HomeBody({ leagues }: { leagues: ConfiguredLeague[] }) {
       {mine.nonePicked ? (
         <div className="mt-3">
           <PickTeam
+            className="mx-4"
             leagues={mine.noTeam}
             to="to see your new injuries and your players on the move."
           />

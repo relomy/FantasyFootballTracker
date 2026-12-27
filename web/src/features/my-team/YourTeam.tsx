@@ -10,6 +10,7 @@ import { benchNames, teamLineup, type PositionLineup } from "@/lib/teamLineup";
 import { cn } from "@/lib/utils";
 import { useGetPlayer } from "@/queries/playerSearch";
 import type { RosterPlayer } from "@/types/dtos";
+import { hasByeNote, hasInjuryNote } from "./hasNote";
 import { ByeNote, Counts, InjuryNote } from "./PlayerMarks";
 import { sectionHeading } from "./sectionHeading";
 import type { Whose } from "./whose";
@@ -207,6 +208,48 @@ function Position({
 }
 
 /** The players set apart from the lineup, named on one line. */
+// Each space comes with what follows it, so none is left before the next comma.
+function ApartPlayer({
+  player,
+  name,
+  counts,
+  marks,
+}: {
+  player: RosterPlayer;
+  name: string;
+  counts: ReturnType<CountsOf>;
+  marks?: boolean;
+}) {
+  return (
+    <>
+      <Link
+        to={playerLink(player.playerId)}
+        className="font-semibold text-foreground hover:underline"
+      >
+        {name}
+      </Link>
+      {marks && hasInjuryNote(player.injuryStatus) && (
+        <>
+          {" "}
+          <InjuryNote status={player.injuryStatus} parens />
+        </>
+      )}
+      {marks && hasByeNote(player.byeThisWeek) && (
+        <>
+          {" "}
+          <ByeNote bye={player.byeThisWeek} />
+        </>
+      )}
+      {counts.length > 0 && (
+        <>
+          {" "}
+          <Counts counts={counts} />
+        </>
+      )}
+    </>
+  );
+}
+
 function ApartLine({
   label,
   players,
@@ -226,19 +269,12 @@ function ApartLine({
       {benchNames(players).map(({ player, name }, i) => (
         <span key={player.playerId}>
           {i > 0 && ", "}
-          <Link
-            to={playerLink(player.playerId)}
-            className="font-semibold text-foreground hover:underline"
-          >
-            {name}
-          </Link>{" "}
-          {marks && (
-            <>
-              <InjuryNote status={player.injuryStatus} parens />{" "}
-              <ByeNote bye={player.byeThisWeek} />{" "}
-            </>
-          )}
-          <Counts counts={countsOf(player.playerId)} />
+          <ApartPlayer
+            player={player}
+            name={name}
+            counts={countsOf(player.playerId)}
+            marks={marks}
+          />
         </span>
       ))}
     </p>

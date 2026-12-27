@@ -163,6 +163,7 @@ describe("LeaguePage (My team)", () => {
         slotted("p2", "Run Walker", "RB", "starter", { nflTeam: "" }),
         slotted("p3", "Ben Runner", "RB", "bench"),
         slotted("p4", "Cy Spot", "RB", "reserve"),
+        slotted("p6", "Ed Other", "RB", "reserve"),
         slotted("p5", "Di Mystery", "RB", "unknown", {
           injuryStatus: "O",
         }),
@@ -180,7 +181,7 @@ describe("LeaguePage (My team)", () => {
     expect(bench).toHaveTextContent("Bench: Runner");
     expect(bench).toHaveTextContent("−83k");
     expect(bench).not.toHaveTextContent(/Mystery|Spot/);
-    expect(yourTeam()).toHaveTextContent("IR spots Spot");
+    expect(yourTeam()).toHaveTextContent("IR spots Spot, Other");
     expect(yourTeam()).toHaveTextContent("Lineup spot unknown Mystery (Out)");
     expect(yourTeam()).not.toHaveTextContent(/Active|Just added/);
   });

@@ -1,4 +1,5 @@
 import { CouldntCheck } from "@/components/CouldntCheck";
+import { cn } from "@/lib/utils";
 import { Fragment } from "react";
 import { Link } from "react-router-dom";
 import type { LabelledLeague } from "@/lib/leagueMeta";
@@ -8,10 +9,13 @@ import { leaguePath } from "@/lib/leaguePrefs";
 export function PickTeam({
   leagues,
   to,
+  className,
 }: {
   leagues: LabelledLeague[];
   /** What picking a team gets you: "to see …". */
   to: string;
+  /** Where the box sits; the page places it. */
+  className?: string;
 }) {
   if (leagues.length === 0) return null;
   const names = new Intl.ListFormat("en-US").formatToParts(
@@ -24,7 +28,10 @@ export function PickTeam({
   return (
     <CouldntCheck
       as="p"
-      className="mx-4 mb-3 rounded-md p-3 text-sm text-muted-foreground"
+      className={cn(
+        "mb-3 rounded-md p-3 text-sm text-muted-foreground",
+        className,
+      )}
     >
       Pick your team in{" "}
       {names.map((part, i) => {

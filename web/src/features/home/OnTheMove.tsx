@@ -201,6 +201,7 @@ function Moves({ moves, mine, leagues, view }: Props) {
   return (
     <>
       <PickTeam
+        className="mx-4"
         leagues={mine.noTeam.filter(inView)}
         to="to see your players there."
       />

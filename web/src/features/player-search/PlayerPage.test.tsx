@@ -256,7 +256,7 @@ describe("Player page: waiver ranks", () => {
     await waitFor(() =>
       expect(ranks).toHaveTextContent("FantasyPros WR9, Footballers WR7"),
     );
-    expect(ranks).toHaveTextContent("Footballers suggest 3–5");
+    expect(ranks).toHaveTextContent("Suggested bid 3–5");
     expect(ranks).toHaveTextContent("Pros say yes.");
     expect(
       within(ranks).getByRole("link", { name: "Footballers page" }),

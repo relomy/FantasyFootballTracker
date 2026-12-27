@@ -68,7 +68,11 @@ export function FallingView(
   return (
     <>
       <Section title="On your teams" bleed>
-        <PickTeam leagues={noTeam} to="to see which of these are yours." />
+        <PickTeam
+          className="mx-4"
+          leagues={noTeam}
+          to="to see which of these are yours."
+        />
         {mine.length > 0 && (
           <PlayerRows
             rows={mine}

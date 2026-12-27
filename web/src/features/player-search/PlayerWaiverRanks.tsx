@@ -2,7 +2,7 @@ import { ExternalLink } from "lucide-react";
 import { ExpertRanksLine } from "@/features/player-details/ExpertRanksLine";
 import { useExpertRanks } from "@/features/player-details/useExpertRanks";
 import { EXPERT_PANELS } from "@/lib/expertPanels";
-import { faabText } from "@/lib/faab";
+import { suggestedBidText } from "@/lib/faab";
 import type { ExpertPanel, WaiverRankEntry } from "@/types/dtos";
 import { PageSection } from "./PageSection";
 
@@ -16,7 +16,7 @@ function Panel({
   label: string;
   entry: WaiverRankEntry;
 }) {
-  const faab = faabText(panel, entry.faabRange);
+  const faab = suggestedBidText(panel, entry.faabRange);
   const { expertNote: note, playerPageUrl: page } = entry;
   if (!faab && !note && !page) return null;
   return (
