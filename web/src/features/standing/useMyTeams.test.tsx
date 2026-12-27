@@ -41,9 +41,7 @@ describe("useMyTeams", () => {
   });
 
   it("says none is picked anywhere when no team applies", async () => {
-    const roster = rosterWith("L1", []);
-    for (const { team } of roster.teams) team.ownedByMe = false;
-    getRosters.mockResolvedValue(roster);
+    getRosters.mockResolvedValue({ ...rosterWith("L1", []), teams: [] });
     const result = render();
     await waitFor(() => expect(result.current.nonePicked).toBe(true));
     expect(result.current.noTeam).toHaveLength(1);
