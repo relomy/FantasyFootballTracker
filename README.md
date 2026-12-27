@@ -79,7 +79,8 @@ Non-secret config lives in [`FantasyFootball.Api/appsettings.Development.json`](
   Sleeper's public API only (no login, no tracked files changed). The rollover keeps a configured id
   current, so you only need to look up each
   league's id once.
-- **`Providers:Espn:Enabled`** — set to `false` to run Sleeper-only and skip ESPN entirely.
+- **`Providers:Espn:Enabled`** — set to `false` to run Sleeper-only and skip ESPN entirely: its
+  configured leagues are left out of the league list, and their league routes answer 400.
 - **`Espn:Season`** — the ESPN season year. Optional: it defaults to the season in progress, which
   is the current year from March and the previous year in January and February (the playoffs).
 - **`PlayersStore`** — where the Sleeper players cache lives and how long it's valid.
