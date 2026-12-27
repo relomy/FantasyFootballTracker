@@ -59,10 +59,10 @@ export function WorthALook({
               {waivers && (
                 <WaiverTag
                   clearsAt={waivers.waiverClearsAt}
-                  className="rounded bg-attention/15 px-1 py-0.5 text-[11px] font-semibold text-attention"
+                  className="rounded bg-wait-cell px-1 py-0.5 text-[11px] font-semibold text-wait-cell-foreground"
                 />
               )}
-              <span className="w-12 text-right font-mono text-xs font-semibold text-positive">
+              <span className="w-12 text-right text-xs font-semibold text-being-added">
                 +{compact(activityCount)}
               </span>
             </li>

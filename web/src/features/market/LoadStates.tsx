@@ -17,7 +17,7 @@ export function ErrorState({ message }: { message: string }) {
   return (
     <p
       role="alert"
-      className="mt-6 flex items-center gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive"
+      className="mt-6 flex items-center gap-2 rounded-md border border-dashed border-unchecked p-4 text-sm"
     >
       <AlertTriangle className="h-4 w-4" />
       {message}

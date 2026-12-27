@@ -25,7 +25,6 @@ export function LeagueRefsLine<T extends LeagueRef>({
           <LeagueTag
             key={`${l.provider}:${l.leagueId}`}
             code={m.code}
-            hue={m.hue}
             name={l.leagueName}
             {...tagProps(l)}
           />

@@ -5,7 +5,7 @@ import type { ConfiguredLeague } from "@/types/dtos";
 
 const NONE: ConfiguredLeague[] = [];
 
-/** Configured leagues plus their display metadata (code, hue). */
+/** Configured leagues plus their display metadata (code). */
 export function useLeagueContext() {
   const leagues = useLeaguesQuery().data ?? NONE;
   const meta = useMemo(() => buildLeagueMeta(leagues), [leagues]);

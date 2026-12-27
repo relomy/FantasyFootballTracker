@@ -1,4 +1,3 @@
-import { LeagueDot } from "@/components/LeagueTag";
 import { WaiverTag } from "@/components/WaiverTag";
 import type { LeagueMeta } from "@/lib/leagueMeta";
 import { LEAGUE_STATE, textOf, type LeagueState } from "@/lib/ownershipStates";
@@ -35,7 +34,6 @@ export function StateChip({
     <span
       className={`inline-flex max-w-full items-center gap-1.5 rounded-md py-0.5 pl-1.5 pr-2 text-[11px] ${LEAGUE_STATE[state.state].tone}`}
     >
-      <LeagueDot hue={meta.hue} />
       <b className="font-semibold">{meta.code}</b>
       <span className="truncate">{label(state)}</span>
     </span>
@@ -51,7 +49,7 @@ export function DeltaTag({ delta }: { delta?: Delta }) {
   return (
     <span
       title="Sleeper adds/drops, last 24h"
-      className={`font-mono text-xs font-semibold ${add ? "text-positive" : "text-negative"}`}
+      className={`text-xs font-semibold ${add ? "text-being-added" : "text-being-dropped"}`}
     >
       {add ? "+" : "−"}
       {compact(delta.count)}

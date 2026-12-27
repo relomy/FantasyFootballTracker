@@ -29,7 +29,7 @@ function OnBye() {
   return (
     <span
       title={`Bye week: ${LABEL}`}
-      className={`${BADGE_BASE} ${BADGE_TONE.attention}`}
+      className={`${BADGE_BASE} ${BADGE_TONE.wait}`}
     >
       <span aria-hidden="true">BYE</span>
       <span className="sr-only">Bye week: {LABEL}</span>

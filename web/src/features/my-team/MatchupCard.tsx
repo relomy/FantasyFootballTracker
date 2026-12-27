@@ -59,7 +59,7 @@ function MatchupBody({ matchup, error }: Props) {
                 <span className="min-w-0 truncate font-medium">
                   {p.fullName}
                 </span>
-                <span className="ml-auto font-mono text-xs text-muted-foreground">
+                <span className="ml-auto text-xs text-muted-foreground">
                   {p.nflTeam || "FA"}
                 </span>
               </li>

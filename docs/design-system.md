@@ -7,20 +7,14 @@ resolution: the values here win.
 
 ## Principles
 
-- **Direction D light, Mocha dark.** Light is green-tinted neutrals with a
-  forest-green accent, ported from prototype D as token values. Dark is
-  Catppuccin Mocha (MIT).
-- **Dark is designed, not inverted.** It has its own tinted surfaces, a brighter
-  accent and lifted status hues. Light and Dark are contrast-checked against
-  WCAG AA (4.5:1) by `src/styles/tokens.test.ts`. The app follows the OS theme
-  (System) unless the user chose otherwise.
+- **One meaning per colour**, always paired with text, so meaning survives for colour-blind and
+  low-vision users. Controls are neutral: they never use a signal colour.
+- **Dark is designed, not inverted.** Light and Dark each have their own values, both
+  contrast-checked by `src/styles/tokens.test.ts` (text 4.5:1, outlines 3:1). The app follows the
+  OS theme (System) unless the user chose otherwise.
 - **Semantic over palette.** Components consume semantic tokens (`bg-card`,
-  `text-muted-foreground`, `text-positive`) rather than hardcoded palette
-  utilities (`bg-zinc-900`, `text-emerald-600`). Palette values live in exactly
-  one place.
-- **Colour is never the only signal.** Product states (Adds, Drops, Attention)
-  pair colour with text and structure so meaning survives for colour-blind and
-  low-vision users.
+  `text-muted-foreground`, `text-being-added`), never hex or palette shades.
+- **Unknown, empty, zero and failed never look alike.** A failed read says so.
 
 ## Architecture
 
@@ -30,7 +24,7 @@ resolution: the values here win.
   override on `.dark`.
 - **Tailwind integration** — `web/tailwind.config.js` maps each token to a
   semantic Tailwind colour (`background`, `foreground`, `card`, `primary`,
-  `positive`, …). Existing utility-based components migrate incrementally; no
+  `add-now`, …). Existing utility-based components migrate incrementally; no
   component references a raw hex or palette shade for a themed surface.
 - **Theme switching** — `ThemeToggle` (logic in `src/lib/theme.ts`) toggles the
   `.dark` class, `data-theme` and `color-scheme` on `<html>`, and persists the
@@ -46,45 +40,64 @@ resolution: the values here win.
   button colours, automatic `color-scheme`) have been removed. `index.css` is
   gone; `color-scheme` is set deliberately per theme.
 
-## Semantic tokens
+## Signal tokens
 
-| Token | Role |
+Each has exactly one meaning. A `-cell` pair is the filled form (grid cells, pills):
+`bg-<name>-cell text-<name>-cell-foreground`. The plain token is coloured text.
+
+| Token | Its one meaning |
 | --- | --- |
-| `background` / `foreground` | App surface and primary text |
-| `card` / `card-foreground` | Raised surfaces (player cards, panels) |
-| `popover` / `popover-foreground` | Menus, selects, dialogs |
-| `primary` / `primary-foreground` | Brand emphasis — green |
-| `secondary` / `secondary-foreground` | Soft accent fill (selected, pills) |
-| `muted` / `muted-foreground` | Subtle fills and secondary text |
-| `accent` / `accent-foreground` | Hover/active surfaces |
-| `border` / `input` / `ring` | Structure and focus ring |
-| `destructive` | System-level errors (not a product state) |
-| `scrim` | Modal backdrop behind dialogs, used at partial alpha (`bg-scrim/50`) |
-| `positive` | **Adds** — a positive Sleeper market signal |
-| `negative` | **Drops** — a negative Sleeper market signal |
-| `attention` | **Attention** — stale/degraded data, warnings, *warn* injuries, a bye this week |
-| `serious` | **Serious** — a *serious* injury: the player won't play |
+| `cant-play` | A player can't play (Out, IR, suspended, ...) |
+| `add-now`, `add-now-cell` | A free agent: add now. The only green |
+| `wait`, `wait-cell` | On waivers, questionable, doubtful or on bye; a pending claim |
+| `being-added` | Being added on Sleeper (market counts and league moves) |
+| `being-dropped` | Being dropped on Sleeper (market counts and league moves) |
+| `yours`, `yours-cell` | On your Viewing-as team |
+| `unchecked` | Couldn't be checked, failed or stale: a dashed outline (`border-dashed border-unchecked`), never a fill |
 
-`positive`, `negative`, `attention`, and `serious` are product-status colours and are
-deliberately distinct from the brand palette. They exist to communicate distinct
-Sleeper-market, data-quality and injury states and must remain readable on both themes.
-`destructive` is reserved for system failures (a failed request), not for the
-Drops product state.
+Failed requests have no red of their own: they use the `unchecked` outline and say what failed
+(`Alert variant="failed"`). The one tint is the Can't play pill, `bg-cant-play/10 text-cant-play`.
+League marks and positions carry no colour; their text identifies them.
+
+## Surface, text and control tokens
+
+| Token | Its one meaning |
+| --- | --- |
+| `background` | The page |
+| `raised` | The navigation bar |
+| `card` / `card-foreground` | Cards and panels |
+| `popover` / `popover-foreground` | Menus, selects, dialogs |
+| `heading` | Headings (applied to `h1`-`h3`) |
+| `foreground` | Text |
+| `muted-foreground` | Quiet text |
+| `primary` / `primary-foreground` | A selected chip, tab or segment, and the main button: the text colour inverted |
+| `secondary`, `muted`, `accent` (and their `-foreground`) | Neutral control fill (the shadcn primitives' three names for it) |
+| `border` / `input` / `ring` | Dividers, field edges, focus ring |
+| `scrim` | Modal backdrop behind dialogs, at partial alpha (`bg-scrim/50`) |
 
 Compact status badges share `components/badgeTone.ts`: `BADGE_BASE` (size and shape) and
-`BADGE_TONE`, keyed by tone (`attention`, `serious`), not by injury severity.
-`InjuryBadge` maps a *warn* severity to `attention` and a *serious* one to `serious`
-through `SEVERITY_TONE`. `ByeBadge` shows "BYE" in the `attention` tone for a roster
-player on a bye this week: a lineup warning, not an injury. `NameWithBadges` renders a
-name followed by both badges. `ByeBadge` and `InjuryBadge` render an undeterminable value
-through the shared `UnknownBadge`.
+`BADGE_TONE` (`wait`, `cantPlay`, `unchecked`). `InjuryBadge` maps a *warn* severity to `wait` and
+a *serious* one to `cantPlay`. `ByeBadge` shows "BYE" in the `wait` tone. `NameWithBadges` renders
+a name followed by both. An undeterminable value renders through `UnknownBadge`.
+
+## Type
+
+Archivo variable, self-hosted from `@fontsource-variable/archivo` with its width axis; nothing is
+loaded from another site. Body is 15px/1.4 with tabular figures. Use these styles:
+
+| Style | Use |
+| --- | --- |
+| `type-title` | Screen and section headings (condensed) |
+| `type-name` | A player or team name that leads a row or card |
+| `type-number` | A headline count (condensed) |
+| `type-cell` | A name in a tight grid cell (most condensed) |
+| (body) | Everything else |
+| `text-sm text-muted-foreground` | Quiet supporting text |
+
+Don't use `font-mono`; figures already line up.
 
 ## Foundations
 
-- **Typography** — `Inter`, falling back to the system sans stack. Page titles
-  `text-3xl font-bold tracking-tight`; section titles `font-semibold`; supporting
-  copy `text-sm`/`text-xs text-muted-foreground`. Numeric counts use
-  `tabular-nums` so figures align.
 - **Radii** — `--radius` (`0.625rem`) drives `rounded-sm/md/lg`; `--radius-card`
   (`0.875rem`) backs `rounded-card`.
 - **Spacing** — 4px base scale: `--space-1..6` and `--space-card` (`p-card`) in
@@ -116,7 +129,7 @@ checkpoints:
   via a global `:focus-visible` rule and per-component rings.
 - Filters are labelled controls (`<Label htmlFor>` bound to each Select/Input) so
   they expose accessible names.
-- Status is never colour-only: Adds/Drops carry `ADD`/`DROP` text, availability
+- Status is never colour-only: adds and drops carry `ADD`/`DROP` text, availability
   carries its label, and degraded data carries an explicit message and icon.
 - Text and controls target practical contrast against both dark and light
   surfaces. Touch targets follow "Touch targets" below.
@@ -156,7 +169,6 @@ are checked in a browser with touch emulation (#162).
   `Input`, `Badge`, `Select`, `Dialog`, `Table`). Do not introduce a second local
   component language.
 - `local/no-raw-colour` rejects raw hex and Tailwind palette classes (`docs/TESTING.md`, "Frontend lint rules").
-- Reach for `positive`/`negative`/`attention`/`serious` for product state; reach for
-  `primary` for brand emphasis; reach for `destructive` only for system errors.
+- Reach for a signal token only for its meaning; otherwise stay neutral.
 - Add or change a colour only in `tokens.css`, then expose it through
   `tailwind.config.js`. Never hardcode a themed colour in a component.

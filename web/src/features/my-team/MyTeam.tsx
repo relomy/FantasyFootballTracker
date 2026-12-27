@@ -23,7 +23,7 @@ function MovesUnavailable({ failed }: { failed: boolean }) {
     return null;
   }
   return (
-    <Alert variant="destructive">
+    <Alert variant="failed">
       <AlertDescription>
         Recent activity is unavailable, so roster statuses such as Just added
         are incomplete.
@@ -66,7 +66,7 @@ export function MyTeam({ provider, leagueId }: Props) {
 
   if (rosters.error) {
     return (
-      <Alert variant="destructive">
+      <Alert variant="failed">
         <AlertDescription>
           {rosters.error.message ?? "Failed to load rosters"}
         </AlertDescription>

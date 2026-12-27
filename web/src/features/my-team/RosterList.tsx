@@ -30,7 +30,7 @@ function PlayerRow({ p, status }: { p: RosterPlayer; status: PlayerStatus }) {
       </NameWithBadges>
       <span
         data-col="team"
-        className="w-9 shrink-0 font-mono text-xs text-muted-foreground"
+        className="w-9 shrink-0 text-xs text-muted-foreground"
       >
         {p.nflTeam || "FA"}
       </span>

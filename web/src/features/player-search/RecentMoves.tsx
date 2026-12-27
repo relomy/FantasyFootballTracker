@@ -66,7 +66,7 @@ export function RecentMoves({ playerId, leagues, timeZone }: Props) {
         <p
           key={leagueKey(l)}
           role="alert"
-          className="py-1 text-sm text-negative"
+          className="py-1 text-sm text-foreground"
         >
           {`Activity unavailable for ${l.name}`}
         </p>

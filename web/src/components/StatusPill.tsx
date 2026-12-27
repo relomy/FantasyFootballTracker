@@ -1,8 +1,8 @@
 import { DERIVED_NOTE, type PlayerStatus } from "@/lib/crossReference";
 
 const TONE: Record<PlayerStatus["tone"], string> = {
-  good: "bg-positive/15 text-positive",
-  warn: "bg-attention/15 text-attention",
+  added: "border border-being-added text-being-added",
+  dropped: "border border-being-dropped text-being-dropped",
   muted: "",
 };
 

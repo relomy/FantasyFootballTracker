@@ -142,7 +142,7 @@ export function PlayerDetail({
         </div>
         <LeagueRows rows={rows} meta={meta} loading={own.isLoading} />
         {own.isError && (
-          <p className="text-sm text-negative">Could not load ownership.</p>
+          <p className="text-sm text-foreground">Could not load ownership.</p>
         )}
       </section>
 

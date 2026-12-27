@@ -87,6 +87,7 @@ export type StateLook = {
 };
 
 const MUTED = "bg-muted text-muted-foreground";
+const UNCHECKED = "border border-dashed border-unchecked text-muted-foreground";
 
 export const LEAGUE_STATE: Record<StateKey, StateLook> = {
   freeAgent: {
@@ -95,7 +96,7 @@ export const LEAGUE_STATE: Record<StateKey, StateLook> = {
     shows: "text",
     chip: "Free agent",
     row: "Free agent",
-    tone: "bg-positive/15 text-positive",
+    tone: "bg-add-now-cell text-add-now-cell-foreground",
     pill: true,
     verdict: "freeAgent",
   },
@@ -105,7 +106,7 @@ export const LEAGUE_STATE: Record<StateKey, StateLook> = {
     shows: "waivers",
     chip: "On waivers",
     row: "On waivers",
-    tone: "bg-attention/15 text-attention",
+    tone: "bg-wait-cell text-wait-cell-foreground",
     pill: true,
     verdict: "onWaivers",
   },
@@ -115,7 +116,7 @@ export const LEAGUE_STATE: Record<StateKey, StateLook> = {
     shows: "text",
     chip: "You",
     row: "On your roster",
-    tone: "bg-primary/15 text-primary font-semibold",
+    tone: "bg-yours-cell text-yours-cell-foreground font-semibold",
     pill: true,
   },
   owned: {
@@ -133,7 +134,7 @@ export const LEAGUE_STATE: Record<StateKey, StateLook> = {
     shows: "text",
     chip: "?",
     row: "Unknown",
-    tone: MUTED,
+    tone: UNCHECKED,
     pill: false,
     verdict: "unknown",
     reasons: {

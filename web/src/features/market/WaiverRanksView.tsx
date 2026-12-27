@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { ChevronDown, ExternalLink } from "lucide-react";
-import { LeagueDot } from "@/components/LeagueTag";
 import { WaiverTag } from "@/components/WaiverTag";
 import { ErrorState, LoadingState } from "@/features/market/LoadStates";
 import { Notice } from "@/features/market/SignalNotices";
@@ -21,10 +20,11 @@ import type {
 } from "@/types/dtos";
 
 const MUTED_CHIP = "border-border bg-muted/50 text-muted-foreground";
-// Only a league where the player can be got is tinted; every other state is muted.
+// Only a league where the player can be got is filled; unchecked is outlined, the rest muted.
 const CHIP_TONES: Partial<Record<keyof typeof LEAGUE_STATE, string>> = {
-  freeAgent: "border-positive/40 bg-positive/10 text-foreground",
-  waivers: "border-attention/40 bg-attention/10 text-foreground",
+  freeAgent: "border-transparent bg-add-now-cell text-add-now-cell-foreground",
+  waivers: "border-transparent bg-wait-cell text-wait-cell-foreground",
+  unknown: "border-dashed border-unchecked text-muted-foreground",
 };
 
 function LeagueChip({
@@ -43,14 +43,11 @@ function LeagueChip({
       title={`${league.name}: ${textOf(state).row}`}
       className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-1 text-[11px] ${CHIP_TONES[state.state] ?? MUTED_CHIP}`}
     >
-      <LeagueDot hue={meta.hue} />
       <span className="font-semibold">{meta.code}</span>
       {state.state === "waivers" ? (
-        <WaiverTag clearsAt={state.clearsAt} className="text-attention" />
+        <WaiverTag clearsAt={state.clearsAt} />
       ) : (
-        <span className={state.state === "freeAgent" ? "text-positive" : ""}>
-          {LEAGUE_STATE[state.state].row}
-        </span>
+        <span>{LEAGUE_STATE[state.state].row}</span>
       )}
     </li>
   );
@@ -145,7 +142,7 @@ function Row({
 }) {
   const { fullName, nflTeam } = entry.player ?? entry.unmatched;
   return (
-    <li className={`px-4 py-3 ${dim ? "opacity-60" : ""}`}>
+    <li className={`px-4 py-3 ${dim ? "text-muted-foreground" : ""}`}>
       <div className="flex items-baseline gap-2">
         <RankLabel panel={panel} entry={entry} />
         <span className="min-w-0 flex-1 truncate text-sm font-medium">
@@ -230,7 +227,7 @@ function RankedPlayers({
   return (
     <>
       {isStale && (
-        <p className="text-xs text-attention">
+        <p className="rounded-md border border-dashed border-unchecked p-2 text-xs">
           Stale: the latest {position} refresh failed.
         </p>
       )}
@@ -373,7 +370,6 @@ function ReadyView({ ranks }: { ranks: ReadyWaiverRanks }) {
       {ranks.isStale && ranks.lastUpdatedUtc && (
         <Notice
           message={`The latest refresh failed for ${stale.join(", ")}. The oldest waiver ranks shown were last updated ${lastUpdated(ranks.lastUpdatedUtc)}.`}
-          warn
         />
       )}
       <JumpBar positions={ranks.positions.map((r) => r.position)} />

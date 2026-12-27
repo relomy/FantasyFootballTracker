@@ -7,7 +7,7 @@ describe("StatusPill", () => {
   it("shows the label and marks it as derived via title", () => {
     render(
       <StatusPill
-        status={{ label: "Trending up", tone: "good", derived: true }}
+        status={{ label: "Trending up", tone: "added", derived: true }}
       />,
     );
     expect(screen.getByText("Trending up")).toHaveAttribute(

@@ -171,9 +171,7 @@ export default function TrendingPlayersPage() {
   const { tab } = state;
   return (
     <div className="mx-auto max-w-3xl pb-12">
-      <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-        Market
-      </h1>
+      <h1 className="type-title">Market</h1>
       {tab === "waiverRanks" ? (
         <WaiverRanksSubtitle panel={state.panel} />
       ) : (

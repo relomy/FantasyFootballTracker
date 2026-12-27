@@ -49,9 +49,7 @@ export default function PlayerSearch() {
 
   return (
     <section className={`mx-auto ${selectedId ? "max-w-6xl" : "max-w-3xl"}`}>
-      <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-        Players
-      </h1>
+      <h1 className="type-title">Players</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         Look anyone up and see where they stand in each of your leagues.
       </p>

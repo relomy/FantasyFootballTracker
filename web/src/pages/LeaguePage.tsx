@@ -24,7 +24,7 @@ export default function LeaguePage() {
       </h1>
 
       {league.error && (
-        <Alert variant="destructive">
+        <Alert variant="failed">
           <AlertTitle>Request failed</AlertTitle>
           <AlertDescription>
             {league.error.message ?? "Something went wrong."}

@@ -24,7 +24,7 @@ ReactDOM.createRoot(rootElement).render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
       {enableDevtools && <ReactQueryDevtools initialIsOpen={false} />}
-      <Toaster richColors closeButton />
+      <Toaster closeButton />
     </QueryClientProvider>
   </React.StrictMode>,
 );

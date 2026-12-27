@@ -50,7 +50,7 @@ function Segments({
             "inline-flex h-11 w-11 items-center justify-center gap-1.5 rounded-md text-xs font-medium md:h-7 md:w-auto md:flex-1 md:px-2",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             value === o.value
-              ? "bg-card text-primary shadow-sm"
+              ? "bg-primary text-primary-foreground"
               : "text-muted-foreground hover:text-foreground",
           )}
         >

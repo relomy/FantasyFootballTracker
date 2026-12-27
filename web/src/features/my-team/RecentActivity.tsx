@@ -30,7 +30,7 @@ function TeamName({ side, mine }: { side: ActivitySide; mine: boolean }) {
   return (
     <>
       {side.teamName}
-      {mine && <span className="ml-1 text-primary">(you)</span>}
+      {mine && <span className="ml-1 text-yours">(you)</span>}
     </>
   );
 }
@@ -44,7 +44,7 @@ function SideMoves({ side }: { side: ActivitySide }) {
           className={m.kind === "add" ? "block" : "block text-muted-foreground"}
         >
           <span
-            className={`mr-1 font-semibold ${m.kind === "add" ? "text-positive" : "text-negative"}`}
+            className={`mr-1 font-semibold ${m.kind === "add" ? "text-being-added" : "text-being-dropped"}`}
           >
             {m.kind === "add" ? "+" : "−"}
           </span>
@@ -53,7 +53,7 @@ function SideMoves({ side }: { side: ActivitySide }) {
       ))}
       {side.picks.map((p) => (
         <span key={`${p.season}:${p.round}`} className="block">
-          <span className="mr-1 font-semibold text-positive">+</span>
+          <span className="mr-1 font-semibold text-being-added">+</span>
           {`${p.season} round ${p.round} pick`}
         </span>
       ))}
@@ -113,12 +113,12 @@ function Row({
           {ACTIVITY_TYPE_LABEL[entry.type]}
         </span>
         {entry.status === "pending" && (
-          <span className="rounded-full bg-attention/15 px-2 text-attention">
+          <span className="rounded-full bg-wait-cell px-2 text-wait-cell-foreground">
             Pending
           </span>
         )}
         {typeof entry.bidAmount === "number" && entry.bidAmount > 0 && (
-          <span className="ml-auto font-mono">${entry.bidAmount}</span>
+          <span className="ml-auto">${entry.bidAmount}</span>
         )}
       </div>
       <div className={isTrade ? "mt-1 space-y-1" : undefined}>
@@ -141,7 +141,10 @@ function Body({
 }: Omit<Props, "now"> & { showAll: boolean; now: Date }) {
   if (error !== null) {
     return (
-      <p role="alert" className="text-sm text-destructive">
+      <p
+        role="alert"
+        className="rounded-md border border-dashed border-unchecked p-2 text-sm"
+      >
         {`Couldn't load recent activity: ${error}`}
       </p>
     );

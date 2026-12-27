@@ -1,16 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { LeagueDot, LeagueTag } from "./LeagueTag";
+import { LeagueTag } from "./LeagueTag";
 
 describe("LeagueTag", () => {
-  it("shows the code and hides the decorative dot from assistive tech", () => {
-    const { container } = render(<LeagueTag code="DW" hue={152} />);
+  it("shows the code and carries no colour of its own", () => {
+    const { container } = render(<LeagueTag code="DW" />);
     expect(screen.getByText("DW")).toBeInTheDocument();
-    expect(container.querySelector("[aria-hidden='true']")).not.toBeNull();
+    expect(container.querySelector("[style]")).toBeNull();
   });
 
   it("exposes the full league name as a title when given", () => {
-    render(<LeagueTag code="DW" hue={152} name="Dynasty Warriors" />);
+    render(<LeagueTag code="DW" name="Dynasty Warriors" />);
     expect(screen.getByTitle("Dynasty Warriors")).toBeInTheDocument();
   });
 });
@@ -30,7 +30,7 @@ describe("LeagueTag on waivers", () => {
     render(
       <LeagueTag
         code="DW"
-        hue={152}
+
         name="Dynasty Warriors"
         waivers={{ clearsAt: "2026-12-07T08:00:00+00:00" }}
       />,
@@ -45,7 +45,7 @@ describe("LeagueTag on waivers", () => {
   });
 
   it("shows a bare W when the clear time is unknown", () => {
-    render(<LeagueTag code="DW" hue={152} waivers={{}} />);
+    render(<LeagueTag code="DW" waivers={{}} />);
     expect(screen.getByText("W")).toBeVisible();
     expect(screen.getByText("On waivers, clear time unknown")).toHaveClass(
       "sr-only",
@@ -53,16 +53,7 @@ describe("LeagueTag on waivers", () => {
   });
 
   it("adds no waiver text for a free agent league", () => {
-    render(<LeagueTag code="DW" hue={152} />);
+    render(<LeagueTag code="DW" />);
     expect(screen.queryByText(/On waivers/)).not.toBeInTheDocument();
-  });
-});
-
-describe("LeagueDot", () => {
-  it("colours itself from the hue", () => {
-    const { container } = render(<LeagueDot hue={200} />);
-    expect(container.firstElementChild).toHaveStyle({
-      backgroundColor: "hsl(200 65% 48%)",
-    });
   });
 });

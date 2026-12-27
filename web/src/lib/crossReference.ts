@@ -87,15 +87,15 @@ export const droppedOnRoster = (
 
 export type PlayerStatus = {
   label: "Dropped widely" | "Just added" | "Trending up" | "Active";
-  tone: "warn" | "good" | "muted";
+  tone: "dropped" | "added" | "muted";
   /** Always true: status is inferred from trending/waivers, never from the API. */
   derived: true;
 };
 
 const STATUS = {
-  dropped: { label: "Dropped widely", tone: "warn", derived: true },
-  added: { label: "Just added", tone: "good", derived: true },
-  rising: { label: "Trending up", tone: "good", derived: true },
+  dropped: { label: "Dropped widely", tone: "dropped", derived: true },
+  added: { label: "Just added", tone: "added", derived: true },
+  rising: { label: "Trending up", tone: "added", derived: true },
   active: { label: "Active", tone: "muted", derived: true },
 } as const satisfies Record<string, PlayerStatus>;
 

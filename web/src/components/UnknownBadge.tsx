@@ -13,7 +13,7 @@ export function UnknownBadge({
 }) {
   const label = `${noun} couldn't be checked: ${reasonLabel}`;
   return (
-    <span title={label} className={`${BADGE_BASE} ${BADGE_TONE.neutral}`}>
+    <span title={label} className={`${BADGE_BASE} ${BADGE_TONE.unchecked}`}>
       <span aria-hidden="true">?</span>
       <span className="sr-only">{label}</span>
     </span>

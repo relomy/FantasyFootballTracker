@@ -24,7 +24,7 @@ export function SegmentedControl<T extends string | number>({
           onClick={() => onChange(o.value)}
           className={`rounded-md px-3 py-1.5 text-sm pointer-coarse:min-w-11 ${
             o.value === value
-              ? "bg-card font-medium shadow-sm"
+              ? "bg-primary font-medium text-primary-foreground"
               : "text-muted-foreground"
           }`}
         >

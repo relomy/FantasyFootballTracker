@@ -3,7 +3,6 @@ import { NavLink } from "react-router-dom";
 import { useLeaguesQuery } from "@/queries/leagues";
 import { labelLeagues } from "@/lib/leagueMeta";
 import { leaguePath } from "@/lib/leaguePrefs";
-import { LeagueDot } from "@/components/LeagueTag";
 import { cn } from "@/lib/utils";
 import { focusRing } from "./PrimaryNav";
 
@@ -40,7 +39,6 @@ export default function LeaguePills() {
                   )
                 }
               >
-                <LeagueDot hue={meta.hue} />
                 <span className="hidden min-w-0 flex-1 truncate md:inline">
                   {l.name}
                 </span>

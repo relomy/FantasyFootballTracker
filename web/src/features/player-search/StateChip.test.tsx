@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import type { LeagueState } from "@/lib/ownershipStates";
 import { StateChip } from "./StateChip";
 
-const META = { code: "DW", hue: 152 };
+const META = { code: "DW" };
 const chip = (s: Omit<LeagueState, "provider" | "leagueId">) =>
   render(
     <StateChip

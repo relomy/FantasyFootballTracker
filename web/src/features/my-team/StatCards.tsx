@@ -21,13 +21,12 @@ export function StatCards({
       label: "Dropped widely",
       sub: "on your roster",
       value: droppedOnRoster(drops, ids).length,
-      tone: "text-attention",
+      tone: "text-being-dropped",
     },
     {
       label: "Targets",
       sub: "trending and available",
       value: targets,
-      tone: "text-positive",
     },
   ];
   return (

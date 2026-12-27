@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
 import { SlotLabel } from "@/components/SlotLabel";
-import { LeagueDot } from "@/components/LeagueTag";
 import { WaiverTag } from "@/components/WaiverTag";
 import { leagueKey, type LeagueMetaMap } from "@/lib/leagueMeta";
 import { leaguePath } from "@/lib/leaguePrefs";
@@ -77,7 +76,6 @@ export function LeagueRows({
             className="flex items-center gap-3 border-b border-border py-3 last:border-0"
           >
             <span className="flex min-w-0 flex-1 items-center gap-2.5">
-              {m && <LeagueDot hue={m.hue} />}
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium">
                   {l.name}

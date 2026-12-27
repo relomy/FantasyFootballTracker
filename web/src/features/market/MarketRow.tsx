@@ -60,7 +60,7 @@ export function MarketRow({
   const isAdd = kind === "add";
   return (
     <li
-      className={`flex items-start gap-3 px-4 py-3 ${dim ? "opacity-60" : ""}`}
+      className={`flex items-start gap-3 px-4 py-3 ${dim ? "text-muted-foreground" : ""}`}
     >
       <span className="w-5 pt-0.5 text-right text-xs tabular-nums text-muted-foreground">
         {rank}
@@ -82,7 +82,7 @@ export function MarketRow({
         <LeagueLines item={item} lens={lens} showAvailable={isAdd} />
       </div>
       <div
-        className={`pt-0.5 text-right text-sm font-semibold tabular-nums ${isAdd ? "text-positive" : "text-negative"}`}
+        className={`pt-0.5 text-right text-sm font-semibold tabular-nums ${isAdd ? "text-being-added" : "text-being-dropped"}`}
       >
         {isAdd ? "+" : "−"}
         {compact(item.activityCount)}

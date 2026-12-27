@@ -1,4 +1,3 @@
-import { LeagueDot } from "@/components/LeagueTag";
 import { leagueKey, type LeagueMetaMap } from "@/lib/leagueMeta";
 import type { ConfiguredLeague } from "@/types/dtos";
 
@@ -41,7 +40,6 @@ export function LeagueChips({
             onClick={() => onSelect(key)}
             title={l.name}
           >
-            {m && <LeagueDot hue={m.hue} />}
             <span className="md:hidden">{m?.code}</span>
             <span className="hidden md:inline">{l.name}</span>
           </button>

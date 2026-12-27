@@ -10,7 +10,7 @@ const DEFAULT_MODE: ThemeMode = "system";
 // tokens.css). index.html carries the same values in its bootstrap script.
 /* oxlint-disable local/no-raw-colour -- the one place palette values live; browser chrome cannot read CSS tokens */
 export const THEME_COLORS: Record<ResolvedTheme, string> = {
-  light: "#f3f5ef",
+  light: "#f7f8fc",
   dark: "#1e1e2e",
 };
 /* oxlint-enable local/no-raw-colour */

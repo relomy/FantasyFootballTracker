@@ -9,7 +9,7 @@ import LeaguePills from "@/components/shell/LeaguePills";
 export default function App() {
   return (
     <div className="min-h-dvh bg-background text-foreground md:pl-60">
-      <header className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b border-border bg-card px-4 py-3 md:fixed md:inset-y-0 md:left-0 md:flex md:w-60 md:flex-col md:items-stretch md:gap-1 md:overflow-y-auto md:border-b-0 md:border-r md:p-4">
+      <header className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b border-border bg-raised px-4 py-3 md:fixed md:inset-y-0 md:left-0 md:flex md:w-60 md:flex-col md:items-stretch md:gap-1 md:overflow-y-auto md:border-b-0 md:border-r md:p-4">
         <span className="flex min-w-0 items-center gap-2 text-base font-semibold tracking-tight md:mb-4">
           <span
             aria-hidden="true"

@@ -1,6 +1,7 @@
 /* TODO @config line should not be necessary? */
 @config "../../tailwind.config.js";
 @import "tailwindcss";
+@import "@fontsource-variable/archivo/wdth.css";
 @import "./tokens.css";
 
 @layer base {
@@ -22,6 +23,16 @@
   /* App-wide surface + text pulled from the design system tokens. */
   body {
     @apply bg-background text-foreground;
+    font-size: 0.9375rem;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    color: hsl(var(--heading));
   }
 
   /* Consistent, visible focus for keyboard users across the product. */
@@ -62,4 +73,34 @@
       min-height: 44px;
     }
   }
+}
+
+/* The type styles screens use (docs/design-system.md "Type"). Condensed widths are for headings,
+ * numbers and tight cells. */
+@utility type-title {
+  font-size: 1.6875rem;
+  line-height: 1;
+  font-weight: 720;
+  font-stretch: 76%;
+  color: hsl(var(--heading));
+}
+
+@utility type-name {
+  font-size: 1.125rem;
+  line-height: 1.25;
+  font-weight: 620;
+}
+
+@utility type-number {
+  font-size: 1.3125rem;
+  line-height: 1.2;
+  font-weight: 700;
+  font-stretch: 78%;
+}
+
+@utility type-cell {
+  font-size: 0.90625rem;
+  line-height: 1.12;
+  font-weight: 640;
+  font-stretch: 66%;
 }
