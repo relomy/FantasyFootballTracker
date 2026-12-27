@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import * as api from "@/lib/apiClient";
-import { RecentMoves } from "./RecentMoves";
+import { LeagueMoves } from "./LeagueMoves";
+import { buildLeagueMeta } from "@/lib/leagueMeta";
 import { LEAGUES } from "./testData";
 import type { ActivityEntry, ActivityMove } from "@/types/dtos";
 
@@ -51,19 +52,24 @@ function renderMoves() {
   });
   return render(
     <QueryClientProvider client={client}>
-      <RecentMoves playerId="p1" leagues={LEAGUES} timeZone="UTC" />
+      <LeagueMoves
+        playerId="p1"
+        leagues={LEAGUES}
+        meta={buildLeagueMeta(LEAGUES)}
+        timeZone="UTC"
+      />
     </QueryClientProvider>,
   );
 }
 
 const section = () =>
-  screen.findByRole("region", { name: "Recent activity (last 4 weeks)" });
+  screen.findByRole("region", { name: "Moves in your leagues, last 4 weeks" });
 
 beforeEach(() => {
   vi.resetAllMocks();
 });
 
-describe("RecentMoves", () => {
+describe("LeagueMoves", () => {
   it("asks each configured league for four weeks of activity", async () => {
     byLeague({});
     renderMoves();
@@ -97,8 +103,8 @@ describe("RecentMoves", () => {
     renderMoves();
     const items = await within(await section()).findAllByRole("listitem");
     expect(items.map((li) => li.textContent)).toEqual([
-      "Beta Squad · Dropped by Team Two · Nov 5",
-      "Alpha League · Added by Team One · Oct 30 · waiver ($12)",
+      "BSBeta Squad dropped by Team Two, Nov 5",
+      "ALAlpha League added by Team One, Oct 30, $12 bid",
     ]);
   });
 
@@ -116,7 +122,7 @@ describe("RecentMoves", () => {
     });
     renderMoves();
     expect(
-      await screen.findByText(/Traded from One to Two/),
+      await screen.findByText(/traded from One to Two/),
     ).toBeInTheDocument();
   });
 
@@ -135,9 +141,9 @@ describe("RecentMoves", () => {
     });
     renderMoves();
     expect(
-      await screen.findByText("Activity unavailable for Alpha League"),
+      await screen.findByText("Couldn't load moves from Alpha League"),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Added by Team Two/)).toBeInTheDocument();
+    expect(screen.getByText(/added by Team Two/)).toBeInTheDocument();
     expect(
       screen.queryByText("No moves in the last 4 weeks."),
     ).not.toBeInTheDocument();
@@ -151,7 +157,7 @@ describe("RecentMoves", () => {
     });
     renderMoves();
     expect(
-      await screen.findByText("Activity unavailable for Gamma Gang"),
+      await screen.findByText("Couldn't load moves from Gamma Gang"),
     ).toBeInTheDocument();
     expect(
       screen.queryByText("No moves in the last 4 weeks."),

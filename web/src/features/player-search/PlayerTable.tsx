@@ -5,6 +5,7 @@ import { labelLeagues } from "@/lib/leagueMeta";
 import { cn } from "@/lib/utils";
 import type { ConfiguredLeague, Player } from "@/types/dtos";
 import { LeagueCell } from "./LeagueCell";
+import { FROM_LIST } from "./fromList";
 import { playersUrl } from "./playersUrl";
 
 export type PlayerRow = {
@@ -96,6 +97,7 @@ export function PlayerTable({
             <li key={p.playerId} className="border-t border-border">
               <Link
                 to={playersUrl(query, p.playerId)}
+                state={FROM_LIST}
                 onClick={() =>
                   onOpen?.({
                     ...p,

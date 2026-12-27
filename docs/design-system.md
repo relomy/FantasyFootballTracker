@@ -178,6 +178,21 @@ day isn't known), **Yours** (only with a Viewing-as team), **Taken**, **No slot*
 with the `unchecked` outline. While loading it is a blank placeholder. Columns are 50px; past three
 leagues they scroll sideways together with their headings, and the names stay put.
 
+## Player page
+
+`features/player-search/PlayerPage.tsx`. Below 1024px it is the whole screen under "‹ Players", and
+going back keeps the search text and scroll place; from 1024px it is a `raised` card beside the list.
+
+- **Header**: the photo on a wash of the NFL team's colour that ends above the name. With no photo or
+  no NFL team it is shorter and plain `card`.
+- **In your leagues**: every configured league by full name, its status in the state's colour, one
+  button (the add page when addable, your team's page when yours), the drop hint under an addable
+  one, and "Try again" with the dashed style when it couldn't be checked. Rows load separately.
+- **Across Sleeper**: 4 hours, 24 hours and 7 days from the top 100. Adds and drops are shown apart;
+  outside the list reads "Not in the top 100", a failed read "Couldn't load".
+- **Waiver ranks**: both panels' ranks, then each one's FAAB, note and page, named.
+- **Moves**: the last 4 weeks, one line each; a league that couldn't be read is named.
+
 ## Accessibility (practical, not a full audit)
 
 - Every interactive control has a visible focus ring (`ring-ring` with an offset)

@@ -1,5 +1,5 @@
 // Pure cross-references between trending and ownership data.
-import type { OwnershipSummary, TrendingPlayer } from "@/types/dtos";
+import type { TrendingPlayer } from "@/types/dtos";
 
 const isAvailableSomewhere = (t: TrendingPlayer): boolean =>
   (t.ownership?.availableIn.length ?? 0) > 0;
@@ -54,22 +54,6 @@ export function splitAdds(
     onTheMove: rest.filter((t) => !rosteredIn(t, leagueId)),
   };
 }
-
-export function availableInLabel(o: OwnershipSummary | null): string | null {
-  if (!o) return null;
-  return countedLabel(o);
-}
-
-const countedLabel = (o: OwnershipSummary): string =>
-  o.checkedLeagues > 0
-    ? `Available in ${o.availableIn.length} of ${o.checkedLeagues}`
-    : noLeagueCounted(o);
-
-// Each league was Unknown or had No roster slot, so "0 of 0" would say nothing.
-const noLeagueCounted = (o: OwnershipSummary): string =>
-  o.unavailableLeagues > 0
-    ? "Availability unknown"
-    : "No roster slot in your leagues";
 
 /** Trending drops that are on the given roster. */
 export const droppedOnRoster = (

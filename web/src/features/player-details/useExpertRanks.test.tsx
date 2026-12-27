@@ -44,8 +44,16 @@ describe("useExpertRanks", () => {
     expect(ranks.current.fantasyPros).toEqual({ state: "pending" });
     await waitFor(() =>
       expect(ranks.current).toEqual({
-        fantasyFootballers: { state: "ranked", rank: "WR2" },
-        fantasyPros: { state: "ranked", rank: "WR9" },
+        fantasyFootballers: {
+          state: "ranked",
+          rank: "WR2",
+          entry: entry("WR2", "p1"),
+        },
+        fantasyPros: {
+          state: "ranked",
+          rank: "WR9",
+          entry: entry("WR9", "p1"),
+        },
       }),
     );
   });

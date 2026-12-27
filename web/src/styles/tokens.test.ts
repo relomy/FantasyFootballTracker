@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { assert, describe, expect, it } from "vitest";
+import { nflTeamColor } from "../lib/nflTeamColors";
 
 const css = readFileSync("src/styles/tokens.css", "utf8");
 
@@ -218,5 +219,36 @@ describe("shared design tokens", () => {
       luminance(token(light, "primary")),
     );
     expect(token(dark, "background").split(" ")[1]).not.toBe("0%");
+  });
+});
+
+/** A "#rrggbb" team colour at the header wash's strongest, 48%, over a surface. */
+function washedWith(surface: string, team: string): Rgb {
+  const [br, bg, bb] = rgb(surface);
+  const channel = (at: number) => parseInt(team.slice(at, at + 2), 16) / 255;
+  const mix = (under: number, at: number) => under * 0.52 + channel(at) * 0.48;
+  return [mix(br, 1), mix(bg, 3), mix(bb, 5)];
+}
+
+// The player page's header washes the NFL team's colour over the page (48% at its strongest, a
+// desktop card sits on --raised). The way back is written on it.
+describe("NFL team wash", () => {
+  const codes =
+    "ARI ATL BAL BUF CAR CHI CIN CLE DAL DEN DET GB HOU IND JAX KC LAC LAR LV MIA MIN NE NO NYG NYJ PHI PIT SEA SF TB TEN WAS".split(
+      " ",
+    );
+  it.each([":root", ".dark"])("keeps headings readable in %s", (theme) => {
+    const tokens = block(theme);
+    for (const code of codes) {
+      const team = nflTeamColor(code);
+      assert(team, `no colour for ${code}`);
+      for (const surface of ["background", "raised"]) {
+        const washed = washedWith(token(tokens, surface), team);
+        expect(
+          contrast(token(tokens, "heading"), washed),
+          `${code} on --${surface}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 });

@@ -3,16 +3,9 @@ import {
   PlayerDetailsCard,
   type DetailsLeague,
 } from "@/features/player-details/PlayerDetailsCard";
-import type { ExpertPanel, FaabRange, WaiverRankEntry } from "@/types/dtos";
+import type { ExpertPanel, WaiverRankEntry } from "@/types/dtos";
 import { panelOf } from "@/lib/expertPanels";
-
-function faabText(panel: ExpertPanel, faab: FaabRange | undefined) {
-  if (!faab) return undefined;
-  const { label, plural } = panelOf(panel);
-  const { low, high } = faab;
-  const bid = low === high ? `${low}` : `${low}–${high}`;
-  return `${label} ${plural ? "suggest" : "suggests"} ${high === 0 ? "bidding nothing" : bid}`;
-}
+import { faabText } from "@/lib/faab";
 
 export function WaiverDetails({
   panel,

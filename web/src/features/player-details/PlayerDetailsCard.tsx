@@ -5,15 +5,16 @@ import { useId, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { Standing } from "@/features/standing/useStandings";
 import { otherPanelOf, panelOf } from "@/lib/expertPanels";
-import { compact, playerLink } from "@/lib/format";
+import { playerLink } from "@/lib/format";
 import { injuryOf } from "@/lib/injury";
 import { addPlayersLink } from "@/lib/leagueLinks";
 import type { LabelledLeague } from "@/lib/leagueMeta";
 import { isAvailable } from "@/lib/ownershipStates";
 import { providerName } from "@/lib/providerName";
+import { dropHintText } from "./dropHintText";
 import { leagueStatus } from "./leagueStatus";
 import type { ExpertPanel } from "@/types/dtos";
-import { useDropHint, type LeagueDropHint } from "./useDropHint";
+import { useDropHint } from "./useDropHint";
 import { useExpertRanks } from "./useExpertRanks";
 
 export type DetailsLeague = LabelledLeague & Standing;
@@ -51,26 +52,10 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-const STILL = {
-  yes: " Still ranked.",
-  no: "",
-  unchecked: " Couldn't check whether the experts still rank them.",
-};
-
-function hintText(hint: LeagueDropHint): string | null {
-  if (hint.state === "none") return null;
-  if (hint.state === "unchecked") return "couldn't check who to drop";
-  const when = hint.week ? "this week" : "in 24h";
-  const said = `could drop ${hint.player.fullName} (dropped ${compact(hint.count)} ${when})`;
-  return hint.stillRanked === "no"
-    ? said
-    : `${said}.${STILL[hint.stillRanked]}`;
-}
-
 // Mounted only where the player can be added, so nothing is read for one who can't.
 function ToFit({ league: { meta, league } }: { league: DetailsLeague }) {
   const hint = useDropHint(league);
-  const text = hint && hintText(hint);
+  const text = hint && dropHintText(hint);
   return text ? <Row label="To fit">{`${meta.code}: ${text}`}</Row> : null;
 }
 

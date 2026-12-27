@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   availableCount,
-  availableState,
   countedCount,
   isAvailable,
   LEAGUE_STATE,
@@ -227,21 +226,5 @@ describe("LEAGUE_STATE", () => {
       Object.keys(LEAGUE_STATE) as (keyof typeof LEAGUE_STATE)[]
     ).filter(isAvailable);
     expect(available.toSorted()).toEqual(["freeAgent", "waivers"]);
-  });
-});
-
-describe("availableState", () => {
-  it("maps a trending Available in entry through the same verdict table", () => {
-    const base = { provider: "sleeper", leagueId: "a", leagueName: "A" };
-    expect(availableState({ ...base, state: "freeAgent" }).state).toBe(
-      "freeAgent",
-    );
-    expect(
-      availableState({
-        ...base,
-        state: "onWaivers",
-        waiverClearsAt: "2026-12-07T08:00:00Z",
-      }),
-    ).toMatchObject({ state: "waivers", clearsAt: "2026-12-07T08:00:00Z" });
   });
 });
