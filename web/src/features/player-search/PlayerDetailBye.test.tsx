@@ -29,7 +29,10 @@ describe("Player detail bye week", () => {
         await screen.findByText(`Couldn't check: ${BYE_REASON_LABEL[reason]}`),
       ).toBeVisible();
       expect(screen.queryByText(/^Bye \d/)).toBeNull();
-      expect(screen.getByText("Questionable")).toBeInTheDocument();
+      // The first field is the injury; the recents list names it too.
+      expect(screen.getAllByRole("definition")[0]).toHaveTextContent(
+        "Questionable",
+      );
     },
   );
 

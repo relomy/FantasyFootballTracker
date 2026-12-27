@@ -24,7 +24,6 @@ import {
   settle,
 } from "../e2e/browser.ts";
 import { defaultLeague } from "../src/mock/fixtures/leagues.ts";
-import { ownershipFor } from "../src/mock/fixtures/ownership.ts";
 import { featuredPlayer } from "../src/mock/fixtures/players.ts";
 import { startMockServer } from "./mock-server.mjs";
 import {
@@ -42,11 +41,6 @@ const THEMES = ["light", "dark"];
 
 // The pages come from the mock fixtures, so renaming one fails here. Each `ready` waits for
 // content that only renders once the page's data has loaded.
-const rosteringTeam = ownershipFor(featuredPlayer.playerId)?.ownerships.find(
-  (o) => o.leagueAvailability.state === "owned",
-)?.teamName;
-if (!rosteringTeam)
-  throw new Error("the featured player must be rostered in a mock league");
 const searchTerm = featuredPlayer.fullName.split(" ").at(-1)?.toLowerCase();
 const STANDARD_PAGES = [
   {
@@ -85,8 +79,8 @@ const STANDARD_PAGES = [
     ready: async (page) => {
       const results = page.getByRole("list", { name: "Search results" });
       await expect(results).toContainText(featuredPlayer.fullName);
-      // League states show once ownership has loaded: here, the team that rosters the player.
-      await expect(results).toContainText(rosteringTeam);
+      // League columns hold a "Checking" placeholder until ownership and rosters have loaded.
+      await expect(results).not.toContainText("Checking");
     },
   },
   {

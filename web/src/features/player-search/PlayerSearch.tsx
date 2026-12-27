@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { Alert } from "@/components/ui/alert";
+import { useLeaguesQuery } from "@/queries/leagues";
 import { useTrendingPlayers } from "@/queries/trending";
 import { PlayerDetail } from "./PlayerDetail";
 import { SearchBody } from "./SearchBody";
@@ -41,51 +43,53 @@ function useSearchText() {
 export default function PlayerSearch() {
   const { text, change, selectedId, closeDetail } = useSearchText();
   const { leagues, meta } = useLeagueContext();
+  const leaguesFailed = useLeaguesQuery().isError;
   const trending = useTrendingPlayers(24).data;
   const deltas = useMemo(() => buildDeltas(trending), [trending]);
   const { recents, open, clear } = useRecents(selectedId);
 
   const found = useSuggestions(text);
 
+  // Phones show the list or the player; desktop shows both, side by side.
   return (
-    <section className={`mx-auto ${selectedId ? "max-w-6xl" : "max-w-3xl"}`}>
-      <h1 className="type-title">Players</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Look anyone up and see where they stand in each of your leagues.
-      </p>
-      <div
-        className={`mt-6 grid items-start gap-6 ${selectedId ? "lg:grid-cols-5" : ""}`}
-      >
-        <div
-          className={`space-y-4 ${selectedId ? "hidden lg:col-span-2 lg:block" : ""}`}
-        >
+    <section className="mx-auto grid max-w-[1140px] grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-12">
+      <div className="min-w-0">
+        <h1 className="type-title">Players</h1>
+        <div className={`mt-4 ${selectedId ? "hidden lg:block" : ""}`}>
           <SearchBox value={text} onChange={change} />
-          <SearchBody
-            text={text}
-            {...found}
-            selectedId={selectedId}
-            leagues={leagues}
-            meta={meta}
-            deltas={deltas}
-            trending={trending}
-            recents={recents}
-            onOpen={open}
-            onClearText={() => change("")}
-            onClearRecents={clear}
-          />
-        </div>
-        {selectedId && (
-          <div className="min-w-0 lg:col-span-3">
-            <PlayerDetail
-              playerId={selectedId}
-              delta={deltas.get(selectedId)}
+          {leaguesFailed && (
+            <Alert variant="failed" className="mt-4">
+              Couldn't load your leagues.
+            </Alert>
+          )}
+          <div className="pt-5">
+            <SearchBody
+              text={text}
+              {...found}
+              selectedId={selectedId}
               leagues={leagues}
-              meta={meta}
-              onBack={closeDetail}
+              recents={recents}
+              onOpen={open}
+              onClearRecents={clear}
             />
           </div>
-        )}
+        </div>
       </div>
+      {selectedId ? (
+        <div className="min-w-0">
+          <PlayerDetail
+            playerId={selectedId}
+            delta={deltas.get(selectedId)}
+            leagues={leagues}
+            meta={meta}
+            onBack={closeDetail}
+          />
+        </div>
+      ) : (
+        <p className="hidden pt-11 text-muted-foreground lg:block">
+          Choose a player to see them here.
+        </p>
+      )}
     </section>
   );
 }
