@@ -76,7 +76,7 @@ function waiverDay(states: LeagueState[]): { short: string; said: string } {
     .flatMap((s) => (s.state === "waivers" && s.clearsAt ? [s.clearsAt] : []))
     .toSorted();
   if (!soonest) return { short: "W", said: "on waivers, day unknown" };
-  const short = waiverLabel(soonest).short.replace("W · ", "");
+  const short = waiverLabel(soonest).day ?? "W";
   return { short, said: `on waivers until ${short}` };
 }
 
