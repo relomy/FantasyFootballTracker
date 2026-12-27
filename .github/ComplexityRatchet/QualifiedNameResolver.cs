@@ -51,8 +51,12 @@ public static class QualifiedNameResolver
     private static string? MemberName(SyntaxNode node) =>
         node switch
         {
-            LocalFunctionStatementSyntax lf => lf.Identifier.Text + Signature(lf.ParameterList),
-            MethodDeclarationSyntax m => m.Identifier.Text + Signature(m.ParameterList),
+            LocalFunctionStatementSyntax lf => lf.Identifier.Text
+                + Arity(lf.TypeParameterList)
+                + Signature(lf.ParameterList),
+            MethodDeclarationSyntax m => m.Identifier.Text
+                + Arity(m.TypeParameterList)
+                + Signature(m.ParameterList),
             ConstructorDeclarationSyntax c => c.Identifier.Text + Signature(c.ParameterList),
             DestructorDeclarationSyntax d => $"~{d.Identifier.Text}()",
             OperatorDeclarationSyntax op => $"operator {op.OperatorToken.Text}",
@@ -69,6 +73,11 @@ public static class QualifiedNameResolver
     // names and defaults are left out: renaming a parameter keeps the key, changing a type
     // or the number of parameters makes a new key (which the comparer reads as a removal
     // plus an addition, so the new signature faces the new-block and rename rules).
+    // Generic overloads such as Map(int) and Map<T>(int) differ only in their type parameters,
+    // so the type parameter count joins the name, written like the CLR does: Map`1(int).
+    private static string Arity(TypeParameterListSyntax? typeParameters) =>
+        typeParameters is null ? "" : $"`{typeParameters.Parameters.Count}";
+
     private static string Signature(BaseParameterListSyntax list) =>
         "(" + ParameterTypes(list.Parameters) + ")";
 

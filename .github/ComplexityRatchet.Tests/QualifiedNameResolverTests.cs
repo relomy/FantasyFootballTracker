@@ -143,6 +143,28 @@ public class QualifiedNameResolverTests
     }
 
     [Fact]
+    public void OverloadsThatDifferOnlyInGenericArityGetDistinctNames()
+    {
+        const string source = """
+            namespace My.App;
+
+            public class Mapper
+            {
+                public int Map(int id) => id;
+                public int Map<T>(int id) => id;
+                public int Map<T, U>(int id) => id;
+            }
+            """;
+
+        var declared = QualifiedNameResolver.DeclaredNames(source, "Mapper.cs");
+
+        Assert.Equal(
+            ["My.App.Mapper.Map(int)", "My.App.Mapper.Map`1(int)", "My.App.Mapper.Map`2(int)"],
+            declared.Order(StringComparer.Ordinal)
+        );
+    }
+
+    [Fact]
     public void RenamingAParameterKeepsTheName()
     {
         var renamed = Overloads.Replace(
