@@ -110,13 +110,14 @@ function LeagueChipsOf({
   );
 }
 
-function Name({ player }: { player: PlayerRow["player"] }) {
+function Name({ player, age }: { player: PlayerRow["player"]; age?: boolean }) {
   const injury = injuryOf(player.injuryStatus);
   return (
     <span className="type-name min-w-0 text-foreground">
       {player.fullName}
       <span className="ml-1.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground">
         {`${player.position} ${player.nflTeam}`}
+        {age && player.age != null && `, age ${player.age}`}
       </span>
       {injury && (
         <span
@@ -153,6 +154,8 @@ type RowsProps = {
   chips: Chips;
   /** A bar and a count on each row; `max` is the count a full-width bar stands for. */
   heat?: { direction: Direction; max: number };
+  /** Says each player's age after their NFL team, when known. */
+  age?: boolean;
 };
 
 function Count({ direction, count }: { direction: Direction; count: number }) {
@@ -162,7 +165,7 @@ function Count({ direction, count }: { direction: Direction; count: number }) {
   );
 }
 
-export function PlayerRows({ rows, chips, heat }: RowsProps) {
+export function PlayerRows({ rows, chips, heat, age }: RowsProps) {
   const [chosen, choose] = useChosenRow();
   const id = useId();
   return (
@@ -185,7 +188,7 @@ export function PlayerRows({ rows, chips, heat }: RowsProps) {
               >
                 {/* Two lines of their own, so wide chips never squeeze the name. */}
                 <span className="flex items-center justify-between gap-3">
-                  <Name player={player} />
+                  <Name player={player} age={age} />
                   {heat && count !== undefined && (
                     <Count direction={heat.direction} count={count} />
                   )}

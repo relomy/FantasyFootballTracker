@@ -10,7 +10,7 @@ import { useTrendingStandings } from "@/features/standing/useStandings";
 import type { ConfiguredLeague, TrendingSection } from "@/types/dtos";
 import { Missing } from "./Missing";
 import { nothingIn, type InView } from "./inView";
-import type { TodaysAdds } from "./useTodaysAdds";
+import type { TodaysList } from "./useTodaysMoves";
 
 const SHOWN = 6;
 
@@ -64,7 +64,7 @@ export function WorthAdding({
   adds,
   ...rest
 }: {
-  adds: TodaysAdds;
+  adds: TodaysList;
   /** Every configured league. */
   leagues: ConfiguredLeague[];
   view: InView;

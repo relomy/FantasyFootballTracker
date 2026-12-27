@@ -7,11 +7,11 @@ import type { ConfiguredLeague, WaiverRankEntry } from "@/types/dtos";
 import { Missing } from "./Missing";
 import type { InView } from "./inView";
 import { quietPlayers } from "./quietPlayers";
-import type { TodaysAdds } from "./useTodaysAdds";
+import type { TodaysList } from "./useTodaysMoves";
 
 const SHOWN = 5;
 
-const addedIn = (adds: TodaysAdds) => {
+const addedIn = (adds: TodaysList) => {
   if (adds.state === "failed") return null;
   if (adds.state === "loading") return "loading";
   return new Set(adds.section.items.map((i) => i.player.playerId));
@@ -60,7 +60,7 @@ export function QuietOnSleeper({
   leagues,
   view,
 }: {
-  adds: TodaysAdds;
+  adds: TodaysList;
   /** Every configured league. */
   leagues: ConfiguredLeague[];
   view: InView;

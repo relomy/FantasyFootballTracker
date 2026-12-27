@@ -4,10 +4,11 @@ import { LeagueChips } from "@/components/LeagueChips";
 import { ErrorState, LoadingState } from "@/components/LoadStates";
 import { PickTeam } from "@/components/PickTeam";
 import { InjuryLine } from "@/features/home/InjuryLine";
+import { OnTheMove } from "@/features/home/OnTheMove";
 import { QuietOnSleeper } from "@/features/home/QuietOnSleeper";
 import { TopLine } from "@/features/home/TopLine";
 import { WorthAdding } from "@/features/home/WorthAdding";
-import { useTodaysAdds } from "@/features/home/useTodaysAdds";
+import { useTodaysMoves } from "@/features/home/useTodaysMoves";
 import { useInjuryNews } from "@/features/home/useInjuryNews";
 import { useMyTeams } from "@/features/home/useMyTeams";
 import { DEFAULT_PANEL, panelOf } from "@/lib/expertPanels";
@@ -39,10 +40,12 @@ function Key() {
   );
 }
 
-// Two columns on a wide screen: what's being added, then what the experts have that isn't.
+// Two columns on a wide screen: what's being added, then what the experts have that isn't and
+// your own players on the move.
 function Adding({ leagues }: { leagues: ConfiguredLeague[] }) {
   const [selected, setSelected] = useState<string | null>(null);
-  const adds = useTodaysAdds();
+  const moves = useTodaysMoves();
+  const { adds } = moves;
   const mine = useMyTeams(leagues);
   const news = useInjuryNews(mine);
   const labelled = labelLeagues(leagues);
@@ -56,6 +59,7 @@ function Adding({ leagues }: { leagues: ConfiguredLeague[] }) {
   const nonePicked = !mine.pending && mine.noTeam.length === leagues.length;
   const worthId = useId();
   const quietId = useId();
+  const movesId = useId();
   return (
     <>
       {nonePicked ? (
@@ -88,25 +92,44 @@ function Adding({ leagues }: { leagues: ConfiguredLeague[] }) {
           <Key />
           <WorthAdding adds={adds} leagues={leagues} view={view} />
         </section>
-        <section aria-labelledby={quietId} className="min-w-0">
-          <h2
-            id={quietId}
-            className="lg:type-title px-4 text-base font-[650] text-foreground"
-          >
-            Ranked by both experts, quiet on Sleeper
-          </h2>
-          <p className="px-4 pt-1 pb-2.5 text-sm text-muted-foreground">
-            {order()}
-          </p>
-          <QuietOnSleeper adds={adds} leagues={leagues} view={view} />
-          <Link
-            to="/trending"
-            className="flex min-h-11 items-center justify-between border-t border-border px-4 py-3.5 font-semibold"
-          >
-            See everyone in Market
-            <span aria-hidden="true">›</span>
-          </Link>
-        </section>
+        <div className="flex min-w-0 flex-col gap-y-7">
+          <section aria-labelledby={quietId} className="min-w-0">
+            <h2
+              id={quietId}
+              className="lg:type-title px-4 text-base font-[650] text-foreground"
+            >
+              Ranked by both experts, quiet on Sleeper
+            </h2>
+            <p className="px-4 pt-1 pb-2.5 text-sm text-muted-foreground">
+              {order()}
+            </p>
+            <QuietOnSleeper adds={adds} leagues={leagues} view={view} />
+            <Link
+              to="/trending"
+              className="flex min-h-11 items-center justify-between border-t border-border px-4 py-3.5 font-semibold"
+            >
+              See everyone in Market
+              <span aria-hidden="true">›</span>
+            </Link>
+          </section>
+          {!nonePicked && (
+            <section aria-labelledby={movesId}>
+              <h2 id={movesId} className="type-title px-4">
+                Your players on the move
+              </h2>
+              <p className="px-4 pt-1.5 pb-3.5 text-sm text-muted-foreground">
+                What other Sleeper managers did with them today. Many play in
+                one-season leagues, so weigh drops against age.
+              </p>
+              <OnTheMove
+                moves={moves}
+                mine={mine}
+                leagues={leagues}
+                view={view}
+              />
+            </section>
+          )}
+        </div>
       </div>
     </>
   );
