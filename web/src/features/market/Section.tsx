@@ -13,7 +13,7 @@ export function Section({
   const id = useId();
   return (
     <section aria-labelledby={id} className="mt-3">
-      <h2 id={id} className="pt-2 pb-2.5 font-[650]">
+      <h2 id={id} className="pt-2 pb-2.5 font-[650] text-foreground">
         {title}
       </h2>
       <div className={bleed ? "-mx-4" : undefined}>{children}</div>

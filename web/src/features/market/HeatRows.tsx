@@ -172,16 +172,23 @@ export function HeatRows({ rows, direction, max, chips }: RowsProps) {
                 aria-expanded={open}
                 aria-controls={open ? detailsId : undefined}
                 onClick={(e) => choose(player.playerId, e.currentTarget)}
-                className="relative grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-4 pt-3 pb-[13px] text-left"
+                className="relative flex w-full flex-col gap-0.5 px-4 pt-3 pb-[13px] text-left"
               >
-                <Name player={player} />
-                <span className={`type-number text-right ${countTone}`}>
-                  {`${sign}${compact(count)}`}
+                {/* Two lines of their own, so wide chips never squeeze the name. */}
+                <span className="flex items-center justify-between gap-3">
+                  <Name player={player} />
+                  <span className={`type-number ${countTone}`}>
+                    {`${sign}${compact(count)}`}
+                  </span>
                 </span>
-                <span className="min-w-0 text-sm text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground">
-                  <ExpertRanksLine player={player} />
+                <span className="flex items-center justify-between gap-3">
+                  <span className="min-w-0 text-sm text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground">
+                    <ExpertRanksLine player={player} />
+                  </span>
+                  <span className="ml-auto">
+                    <LeagueChipsOf chips={chips} leagues={leagues} />
+                  </span>
                 </span>
-                <LeagueChipsOf chips={chips} leagues={leagues} />
               </button>
             </div>
             {open && (
