@@ -9,10 +9,11 @@ import {
 import { waiverLabel } from "@/lib/waivers";
 import type { Roster, WaiverRankEntry } from "@/types/dtos";
 
-export type CellState = LeagueState["state"];
+/** "pending": a taken player who may yet turn out to be yours. */
+export type CellState = LeagueState["state"] | "pending";
 
 /** With every league in view, a cell takes the first of these that any league has. */
-const PRIORITY: CellState[] = [
+const PRIORITY: LeagueState["state"][] = [
   "freeAgent",
   "waivers",
   "mine",
@@ -28,12 +29,16 @@ const WORDS: Record<CellState, string> = {
   unknown: "couldn't check",
   owned: "taken",
   noRosterSlot: "no roster slot",
+  pending: "checking",
 };
 
 /** What "yours" is read from: each league's Viewing-as team and its roster. */
 export type MyTeams = {
   viewingAs: ViewingAsTeams;
   rosters: ReadonlyMap<string, Roster | undefined>;
+  /** Leagues whose roster is still being read, and those whose read failed. */
+  pending: ReadonlySet<string>;
+  failed: ReadonlySet<string>;
 };
 
 // Waiver ranks verdicts name no owning team, so "mine" is read from the Viewing-as team's roster.
@@ -45,20 +50,25 @@ function isOnMyTeam(key: string, playerId: string, mine: MyTeams): boolean {
     ?.players.some((p) => p.playerId === playerId);
 }
 
-function stateIn(
+/**
+ * The player's state in one league. Null while a taken player's roster is still being read, so
+ * nothing reads "Taken" and then turns out to be yours.
+ */
+export function standingIn(
   entry: WaiverRankEntry,
   { league, key }: LabelledLeague,
   mine: MyTeams,
-): LeagueState {
+): { state: LeagueState | null; mineUnchecked: boolean } {
   const sent = entry.leagues.find(
     (l) => leagueKey(l.provider, l.leagueId) === key,
   );
   const state = verdictState(league, sent?.leagueAvailability);
-  return state.state === "owned" &&
-    entry.player &&
-    isOnMyTeam(key, entry.player.playerId, mine)
-    ? { ...state, state: "mine" }
-    : state;
+  if (state.state !== "owned" || !entry.player)
+    return { state, mineUnchecked: false };
+  if (mine.pending.has(key)) return { state: null, mineUnchecked: false };
+  return isOnMyTeam(key, entry.player.playerId, mine)
+    ? { state: { ...state, state: "mine" }, mineUnchecked: false }
+    : { state, mineUnchecked: mine.failed.has(key) };
 }
 
 const SUFFIXES = /^(jr\.?|sr\.?|i{2,3}|iv|v)$/i;
@@ -83,9 +93,13 @@ function waiverDay(states: LeagueState[]): { short: string; said: string } {
 const joined = (parts: (string | undefined)[], by: string) =>
   parts.filter(Boolean).join(by);
 
-// The first of PRIORITY that any league in view has.
-const bestState = (states: LeagueState[]): CellState =>
-  PRIORITY.find((p) => states.some((s) => s.state === p)) ?? "unknown";
+// The first of PRIORITY that any league in view has. A league still being checked could only
+// make the cell "yours", so it holds back anything below that.
+function bestState(states: (LeagueState | null)[]): CellState {
+  const best = PRIORITY.find((p) => states.some((s) => s?.state === p));
+  const settled = best === "freeAgent" || best === "waivers" || best === "mine";
+  return !settled && states.includes(null) ? "pending" : (best ?? "unknown");
+}
 
 type Day = ReturnType<typeof waiverDay> | undefined;
 type Injury = ReturnType<typeof injuryOf>;
@@ -110,9 +124,10 @@ export function cellOf(
   mine: MyTeams,
 ) {
   const { fullName, position } = entry.player ?? entry.unmatched;
-  const states = leagues.map((l) => stateIn(entry, l, mine));
+  const states = leagues.map((l) => standingIn(entry, l, mine).state);
   const state = bestState(states);
-  const day = state === "waivers" ? waiverDay(states) : undefined;
+  const known = states.filter((s) => s !== null);
+  const day = state === "waivers" ? waiverDay(known) : undefined;
   const { line, said } = lines(entry, state, day);
   return {
     state,

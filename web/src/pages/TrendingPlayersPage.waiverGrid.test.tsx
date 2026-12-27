@@ -105,7 +105,7 @@ const key = () =>
     .getAllByRole("listitem")
     .map((li) => li.textContent);
 describe("Waiver ranks grid cells", () => {
-  it("say the full name, Waiver rank and state, and link to the player", async () => {
+  it("say the full name, Waiver rank and state, and open their details", async () => {
     renderMarket();
 
     expect(await said("RB")).toEqual([
@@ -118,10 +118,9 @@ describe("Waiver ranks grid cells", () => {
       "Remy Offbook, RB7, couldn't check, not matched",
     ]);
     expect(
-      screen.getByRole("link", { name: "Ada Addable, RB1, add now" }),
-    ).toHaveAttribute("href", "/player?playerId=Ada%20Addable");
-    // An Unmatched player has no player page.
-    expect(screen.getAllByRole("link")).toHaveLength(7);
+      screen.getByRole("button", { name: "Ada Addable, RB1, add now" }),
+    ).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
   it("show the short name, then rank, injury code and waiver day", async () => {
@@ -141,7 +140,7 @@ describe("Waiver ranks grid cells", () => {
   it("take the best state across all leagues", async () => {
     renderMarket();
 
-    await screen.findByRole("link", { name: /Mo Mine, RB3, yours/ });
+    await screen.findByRole("button", { name: /Mo Mine, RB3, yours/ });
     expect(await tones("RB")).toEqual([
       "freeAgent",
       "waivers",

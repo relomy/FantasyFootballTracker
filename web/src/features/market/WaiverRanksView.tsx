@@ -1,5 +1,4 @@
 import { LoadingState } from "@/features/market/LoadStates";
-import { useViewingAsTeams } from "@/features/player-search/useViewingAsTeams";
 import { labelLeagues } from "@/lib/leagueMeta";
 import { useLeaguesQuery } from "@/queries/leagues";
 import { useWaiverRanks } from "@/queries/waiverRanks";
@@ -8,8 +7,10 @@ import type {
   ExpertPanel,
   ReadyWaiverRanks,
 } from "@/types/dtos";
-import { cellOf, type MyTeams } from "./waiverCell";
-import { WaiverGrid, WaiverKey } from "./WaiverGrid";
+import { ChoosableGrid } from "./ChoosableGrid";
+import { useMyTeams } from "./useMyTeams";
+import { cellOf } from "./waiverCell";
+import { WaiverKey } from "./WaiverGrid";
 import { CapNote, LoadFailed, NoRanks, PartialNotice } from "./WaiverNotices";
 
 type Props = {
@@ -31,12 +32,8 @@ function Ready({
   selected: string | null;
   onRetry: () => void;
 }) {
-  const { teams, rosters } = useViewingAsTeams(leagues);
   const labelled = labelLeagues(leagues);
-  const mine: MyTeams = {
-    viewingAs: teams,
-    rosters: new Map(labelled.map((l, i) => [l.key, rosters[i]?.data])),
-  };
+  const mine = useMyTeams(leagues, labelled);
   const chosen = labelled.filter((l) => l.key === selected);
   const inView = chosen.length ? chosen : labelled;
   const unchecked = ranks.positions.some(
@@ -47,7 +44,7 @@ function Ready({
   return (
     <>
       <PartialNotice ranks={ranks} onRetry={onRetry} />
-      <WaiverGrid positions={ranks.positions} leagues={inView} mine={mine} />
+      <ChoosableGrid ranks={ranks} leagues={inView} mine={mine} />
       <WaiverKey showUnchecked={unchecked} />
       <CapNote ranks={ranks} />
     </>

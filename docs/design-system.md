@@ -45,15 +45,15 @@ resolution: the values here win.
 Each has exactly one meaning. A `-cell` pair is the filled form (grid cells, pills):
 `bg-<name>-cell text-<name>-cell-foreground`. The plain token is coloured text.
 
-| Token | Its one meaning |
-| --- | --- |
-| `cant-play` | A player can't play (Out, IR, suspended, ...) |
-| `add-now`, `add-now-cell` | A free agent: add now. The only green |
-| `wait`, `wait-cell` | On waivers, questionable, doubtful or on bye; a pending claim |
-| `being-added` | Being added on Sleeper (market counts and league moves) |
-| `being-dropped` | Being dropped on Sleeper (market counts and league moves) |
-| `yours`, `yours-cell` | On your Viewing-as team |
-| `unchecked` | Couldn't be checked, failed or stale: a dashed outline (`border-dashed border-unchecked`), never a fill |
+| Token                     | Its one meaning                                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `cant-play`               | A player can't play (Out, IR, suspended, ...)                                                           |
+| `add-now`, `add-now-cell` | A free agent: add now. The only green                                                                   |
+| `wait`, `wait-cell`       | On waivers, questionable, doubtful or on bye; a pending claim                                           |
+| `being-added`             | Being added on Sleeper (market counts and league moves)                                                 |
+| `being-dropped`           | Being dropped on Sleeper (market counts and league moves)                                               |
+| `yours`, `yours-cell`     | On your Viewing-as team                                                                                 |
+| `unchecked`               | Couldn't be checked, failed or stale: a dashed outline (`border-dashed border-unchecked`), never a fill |
 
 Failed requests have no red of their own: they use the `unchecked` outline and say what failed
 (`Alert variant="failed"`). The one tint is the Can't play pill, `bg-cant-play/10 text-cant-play`.
@@ -61,23 +61,23 @@ League marks and positions carry no colour; their text identifies them.
 
 ## Surface, text and control tokens
 
-| Token | Its one meaning |
-| --- | --- |
-| `background` | The page |
-| `raised` | The navigation bar |
-| `card` / `card-foreground` | Cards and panels |
-| `popover` / `popover-foreground` | Menus, selects, dialogs |
-| `heading` | Headings (applied to `h1`-`h3`) |
-| `foreground` | Text |
-| `muted-foreground` | Quiet text |
-| `primary` / `primary-foreground` | A selected chip, tab or segment, and the main button: the text colour inverted |
-| `secondary`, `muted`, `accent` (and their `-foreground`) | Neutral control fill (the shadcn primitives' three names for it) |
-| `border` / `input` / `ring` | Dividers, field edges, focus ring |
-| `scrim` | Modal backdrop behind dialogs, at partial alpha (`bg-scrim/50`) |
+| Token                                                    | Its one meaning                                                                |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `background`                                             | The page                                                                       |
+| `raised`                                                 | The navigation bar                                                             |
+| `card` / `card-foreground`                               | Cards and panels                                                               |
+| `popover` / `popover-foreground`                         | Menus, selects, dialogs                                                        |
+| `heading`                                                | Headings (applied to `h1`-`h3`)                                                |
+| `foreground`                                             | Text                                                                           |
+| `muted-foreground`                                       | Quiet text                                                                     |
+| `primary` / `primary-foreground`                         | A selected chip, tab or segment, and the main button: the text colour inverted |
+| `secondary`, `muted`, `accent` (and their `-foreground`) | Neutral control fill (the shadcn primitives' three names for it)               |
+| `border` / `input` / `ring`                              | Dividers, field edges, focus ring                                              |
+| `scrim`                                                  | Modal backdrop behind dialogs, at partial alpha (`bg-scrim/50`)                |
 
 Compact status badges share `components/badgeTone.ts`: `BADGE_BASE` (size and shape) and
-`BADGE_TONE` (`wait`, `cantPlay`, `unchecked`). `InjuryBadge` maps a *warn* severity to `wait` and
-a *serious* one to `cantPlay`. `ByeBadge` shows "BYE" in the `wait` tone. `NameWithBadges` renders
+`BADGE_TONE` (`wait`, `cantPlay`, `unchecked`). `InjuryBadge` maps a _warn_ severity to `wait` and
+a _serious_ one to `cantPlay`. `ByeBadge` shows "BYE" in the `wait` tone. `NameWithBadges` renders
 a name followed by both. An undeterminable value renders through `UnknownBadge`.
 
 ## Your team
@@ -93,14 +93,14 @@ Add and drop counts are 24 hours, else 7 days marked "wk".
 Archivo variable, self-hosted from `@fontsource-variable/archivo` with its width axis; nothing is
 loaded from another site. Body is 15px/1.4 with tabular figures. Use these styles:
 
-| Style | Use |
-| --- | --- |
-| `type-title` | Screen and section headings (condensed) |
-| `type-name` | A player or team name that leads a row or card |
-| `type-number` | A headline count (condensed) |
-| `type-cell` | A name in a tight grid cell (most condensed) |
-| (body) | Everything else |
-| `text-sm text-muted-foreground` | Quiet supporting text |
+| Style                           | Use                                            |
+| ------------------------------- | ---------------------------------------------- |
+| `type-title`                    | Screen and section headings (condensed)        |
+| `type-name`                     | A player or team name that leads a row or card |
+| `type-number`                   | A headline count (condensed)                   |
+| `type-cell`                     | A name in a tight grid cell (most condensed)   |
+| (body)                          | Everything else                                |
+| `text-sm text-muted-foreground` | Quiet supporting text                          |
 
 Don't use `font-mono`; figures already line up.
 
@@ -141,6 +141,14 @@ checkpoints:
   takes the first of: add now, on waivers, yours, couldn't check, taken, no slot. A key names each
   colour. The second line is rank, injury code and waiver day; the accessible name says the full
   name, rank and state.
+- **Player details** (`PlayerDetailsCard`): choosing a cell opens them, choosing it again or Escape
+  closes them; one is open and its cell is outlined `heading`. Below 1024px they sit full width under
+  the cell's row, from 1024px in a panel beside the grid that stays in view. Rows: each league in view
+  as status words, FAAB (0–0 reads "bidding nothing"), the other panel's own rank, the drop hint
+  ("To fit"), then add-page buttons for leagues where the player can be added, the expert's note and
+  the panel's page. A row with nothing to say is left out; a failed read says it couldn't be checked.
+- **Drop hint**: at most one per league, a bench player on the Viewing-as team in Sleeper's most
+  dropped (24h, else 7d); never a starter or anyone in an IR spot or with IR status.
 - **Long names** wrap or use a narrower face; they are never cut off.
 - **Missing ranks** say why: "Didn't load" (dashed), "Not out yet", "None ranked". Old ranks sit
   under a dashed notice with "Try again".

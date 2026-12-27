@@ -1,0 +1,46 @@
+// One Expert panel's rank of one player, apart from whichever panel is on screen.
+import { panelOf } from "@/features/market/expertPanels";
+import type { ExpertPanel, WaiverRanks } from "@/types/dtos";
+
+export type ExpertRank =
+  | { state: "ranked"; rank: string }
+  // "unranked": the panel was read and has no rank, or has none to give.
+  | { state: "unranked" | "unchecked" | "pending" };
+
+type Read = { data?: WaiverRanks; isError: boolean };
+
+type Who = { playerId: string; position: string };
+
+// Waiver rankings call a defense DST; player records call it DEF.
+const listOf = (position: string) => (position === "DEF" ? "DST" : position);
+
+// Only the player's own position list could have ranked them.
+function rankInRead(
+  data: WaiverRanks,
+  { playerId, position }: Who,
+): ExpertRank {
+  if (data.state !== "ready") return { state: "unranked" };
+  for (const r of data.positions) {
+    if (r.state !== "ready") continue;
+    const found = r.entries.find((e) => e.player?.playerId === playerId);
+    if (found) return { state: "ranked", rank: found.waiverRank };
+  }
+  const missed = data.positions.some(
+    (r) => r.state === "unavailable" && r.position === listOf(position),
+  );
+  return { state: missed ? "unchecked" : "unranked" };
+}
+
+export function expertRank(
+  panel: ExpertPanel,
+  { data, isError }: Read,
+  who: Who,
+): ExpertRank {
+  if (isError) return { state: "unchecked" };
+  if (!data) return { state: "pending" };
+  // Only a panel with a key can be not configured; for any other it can't be told why.
+  const failed =
+    data.state === "unavailable" ||
+    (data.state === "notConfigured" && !panelOf(panel).needsKey);
+  return failed ? { state: "unchecked" } : rankInRead(data, who);
+}

@@ -19,6 +19,8 @@ const cells = (page: Page, position: string) =>
 
 // No cell's name is wider than the cell: long names wrap, never cut off.
 async function expectNamesToFit(page: Page) {
+  // Measured before Archivo arrives, the fallback face is wider and can't condense.
+  await page.evaluate(() => document.fonts.ready);
   const cut = await page
     .locator("[data-state] .type-cell")
     .evaluateAll((names) =>
@@ -167,7 +169,20 @@ test.describe("Market", () => {
     await page.getByRole("button", { name: "Maple Street Dynasty" }).click();
     await expectLayout(page, theme);
 
-    await page.getByRole("link", { name: /^Jonah Pike, RB1/ }).click();
+    const pike = page.getByRole("button", { name: /^Jonah Pike, RB1/ });
+    await pike.click();
+    const details = page.getByRole("group", { name: "Jonah Pike" });
+    await expect(details).toContainText("Yours");
+    await expect(pike).toBeFocused();
+    await page.getByRole("button", { name: "All leagues" }).click();
+    await page.keyboard.press("Escape");
+    await expect(details).toBeHidden();
+    await pike.click();
+    await expect(
+      details.getByRole("link", { name: /on (ESPN|Sleeper)$/ }).first(),
+    ).toHaveAttribute("target", "_blank");
+    await expectLayout(page, theme);
+    await details.getByRole("link", { name: "Jonah Pike" }).click();
     await expect(page).toHaveURL(/\/player\?playerId=m-203/);
   });
 
