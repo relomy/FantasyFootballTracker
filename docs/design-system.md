@@ -80,6 +80,14 @@ Compact status badges share `components/badgeTone.ts`: `BADGE_BASE` (size and sh
 a *serious* one to `cantPlay`. `ByeBadge` shows "BYE" in the `wait` tone. `NameWithBadges` renders
 a name followed by both. An undeterminable value renders through `UnknownBadge`.
 
+## Your team
+
+Starters are names with a 4px NFL team colour stripe, the bench is one line per position, and IR
+spots and unknown lineup spots have their own lines. The stripe colours are data about the teams
+(`lib/nflTeamColors.ts`, exempt from `local/no-raw-colour`), never theme tokens. They are decoration:
+the team code is always written beside them. No NFL team gets a neutral stripe and "no NFL team".
+Add and drop counts are 24 hours, else 7 days marked "wk".
+
 ## Type
 
 Archivo variable, self-hosted from `@fontsource-variable/archivo` with its width axis; nothing is

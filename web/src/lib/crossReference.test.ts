@@ -1,18 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  DERIVED_NOTE,
-  buildStatusLookup,
   droppedOnRoster,
   availableInLabel,
   rosteredEverywhere,
   worthALook,
 } from "./crossReference";
-import type {
-  OwnershipSummary,
-  Player,
-  TrendingPlayer,
-  WaiverEntry,
-} from "@/types/dtos";
+import type { OwnershipSummary, Player, TrendingPlayer } from "@/types/dtos";
 
 const player = (id: string): Player => ({
   playerId: id,
@@ -98,47 +91,5 @@ describe("droppedOnRoster", () => {
     expect(
       droppedOnRoster(drops, new Set(["2"])).map((t) => t.player.playerId),
     ).toEqual(["2"]);
-  });
-});
-
-const waiver = (teamId: string, added: string): WaiverEntry => ({
-  playerAdded: player(added),
-  playerDropped: null,
-  status: "claimed",
-  addedByTeamId: teamId,
-});
-
-describe("buildStatusLookup", () => {
-  const lookup = buildStatusLookup({
-    drops: [tp("1", null), tp("2", null)],
-    adds: [tp("2", null), tp("3", null), tp("4", null)],
-    waivers: [waiver("t1", "3"), waiver("t2", "5")],
-    teamId: "t1",
-  });
-
-  it.each([
-    ["1", "Dropped widely"],
-    ["2", "Dropped widely"],
-    ["3", "Just added"],
-    ["4", "Trending up"],
-    ["9", "Active"],
-    ["5", "Active"],
-  ])("labels player %s as %s", (id, label) => {
-    expect(lookup(id).label).toBe(label);
-  });
-
-  it("marks every status as derived and exposes a note", () => {
-    expect(lookup("9").derived).toBe(true);
-    expect(DERIVED_NOTE).toMatch(/derived/i);
-  });
-
-  it("does not attribute waiver adds when no team is selected", () => {
-    const none = buildStatusLookup({
-      drops: [],
-      adds: [],
-      waivers: [waiver("t1", "3")],
-      teamId: null,
-    });
-    expect(none("3").label).toBe("Active");
   });
 });
