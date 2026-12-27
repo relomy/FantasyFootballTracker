@@ -139,3 +139,27 @@ test.describe("My team", () => {
     ).toBeVisible();
   });
 });
+
+test.describe("My team: what needs you", () => {
+  test("puts the lineup and the players being dropped ahead of your team", async ({
+    page,
+    theme,
+  }) => {
+    await page.goto("/league/sleeper/mock-sl-1");
+
+    const lineup = page.getByRole("region", { name: "Fix your lineup" });
+    const cards = lineup.getByRole("link");
+    await expect(cards).toHaveCount(3);
+    await expect(cards.first()).toContainText("On bye");
+    await expect(cards.last()).toContainText("Questionable");
+    const dropping = page.getByRole("region", { name: "Others are dropping" });
+    await expect(dropping.getByRole("link")).toContainText(/Calvin Hart.*age/);
+    await expect(
+      page.getByRole("link", { name: "Open in Sleeper" }),
+    ).toBeInViewport();
+    await expectLayout(page, theme);
+
+    await cards.first().click();
+    await expect(page).toHaveURL(/\/player\?playerId=m-203$/);
+  });
+});

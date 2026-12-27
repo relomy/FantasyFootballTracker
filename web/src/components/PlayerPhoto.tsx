@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { remoteImagesAllowed } from "@/lib/env";
 import { isDefense, playerImage, type Pictured } from "@/lib/playerImage";
 import { cn } from "@/lib/utils";
@@ -17,12 +17,19 @@ const initials = (name: string): string =>
 export function PlayerPhoto({
   player,
   className,
+  onMissing,
 }: {
   player: Pictured & { fullName: string };
   className?: string;
+  /** Called when there is no image to show, or it fails to load. */
+  onMissing?: () => void;
 }) {
   const [failed, setFailed] = useState<string | null>(null);
   const src = remoteImagesAllowed() ? playerImage(player) : null;
+  const shown = !!src && src !== failed;
+  useEffect(() => {
+    if (!shown) onMissing?.();
+  }, [shown, onMissing]);
   return (
     <span
       className={cn(
@@ -30,7 +37,7 @@ export function PlayerPhoto({
         className,
       )}
     >
-      {src && src !== failed ? (
+      {shown ? (
         <img
           src={src}
           alt=""

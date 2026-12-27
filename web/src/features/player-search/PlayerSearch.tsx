@@ -1,14 +1,13 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Alert } from "@/components/ui/alert";
 import { useLeaguesQuery } from "@/queries/leagues";
-import { useTrendingPlayers } from "@/queries/trending";
-import { PlayerDetail } from "./PlayerDetail";
+import { PlayerPage } from "./PlayerPage";
 import { SearchBody } from "./SearchBody";
 import { SearchBox } from "./SearchBox";
-import { buildDeltas } from "./deltas";
 import { useLeagueContext } from "./useLeagueContext";
 import { useRecents } from "./useRecents";
+import { useReturnScroll } from "./useReturnScroll";
 import { useSuggestions } from "./useSuggestions";
 
 /** Search text mirrored to the `q` URL param; the open player lives in `playerId`. */
@@ -28,34 +27,24 @@ function useSearchText() {
     );
   };
   const selectedId = params.get("playerId");
-  const closeDetail = () =>
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        next.delete("playerId");
-        return next;
-      },
-      { replace: true },
-    );
-  return { text, change, selectedId, closeDetail };
+  return { text, change, selectedId };
 }
 
 export default function PlayerSearch() {
-  const { text, change, selectedId, closeDetail } = useSearchText();
+  const { text, change, selectedId } = useSearchText();
   const { leagues, meta } = useLeagueContext();
   const leaguesFailed = useLeaguesQuery().isError;
-  const trending = useTrendingPlayers(24).data;
-  const deltas = useMemo(() => buildDeltas(trending), [trending]);
   const { recents, open, clear } = useRecents(selectedId);
 
   const found = useSuggestions(text);
+  const scroll = useReturnScroll(selectedId !== null);
 
   // Phones show the list or the player; desktop shows both, side by side.
   return (
     <section className="mx-auto grid max-w-[1140px] grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-12">
-      <div className="min-w-0">
+      <div className={`min-w-0 ${selectedId ? "hidden lg:block" : ""}`}>
         <h1 className="type-title">Players</h1>
-        <div className={`mt-4 ${selectedId ? "hidden lg:block" : ""}`}>
+        <div onClickCapture={scroll.keep} className="mt-4">
           <SearchBox value={text} onChange={change} />
           {leaguesFailed && (
             <Alert variant="failed" className="mt-4">
@@ -77,12 +66,13 @@ export default function PlayerSearch() {
       </div>
       {selectedId ? (
         <div className="min-w-0">
-          <PlayerDetail
+          <PlayerPage
+            key={selectedId}
             playerId={selectedId}
-            delta={deltas.get(selectedId)}
+            query={text}
             leagues={leagues}
+            leaguesFailed={leaguesFailed}
             meta={meta}
-            onBack={closeDetail}
           />
         </div>
       ) : (

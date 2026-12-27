@@ -258,56 +258,9 @@ describe("Players: no results", () => {
   });
 });
 
-describe("Players: detail", () => {
-  it("shows enrichment and where the player is available across your leagues", async () => {
-    mocked.getPlayer.mockResolvedValue(
-      player("p1", {
-        injuryStatus: "Q", // the API sends the code; the page spells it out
-        byeWeek: { state: "known", value: 9 },
-        age: 24,
-        yearsExperience: 0,
-      }),
-    );
-    mocked.getOwnership.mockResolvedValue(
-      ownership("p1", { L2: owned("Gridiron Gang"), L3: owned("Me FC", true) }),
-    );
-    mineInL3();
-    renderPlayers("/player?playerId=p1");
-    expect(await screen.findByText("Bye week 9")).toBeInTheDocument();
-    expect(screen.getAllByRole("definition")[0]).toHaveTextContent(
-      "Questionable",
-    );
-    expect(screen.getByText("24")).toBeInTheDocument();
-    expect(screen.getByText("Rookie")).toBeInTheDocument();
-    expect(await screen.findByText(/available in 1 of 3/i)).toBeInTheDocument();
-    expect(await screen.findByText("On your roster")).toBeInTheDocument();
-    expect(screen.getByText("Gridiron Gang")).toBeInTheDocument();
-  });
-});
-
-describe("Players: detail per-league status", () => {
-  it("shows waivers and no roster slot, leaving no-slot leagues out of the count", async () => {
-    mocked.getOwnership.mockResolvedValue(
-      ownership("k1", {
-        L1: { leagueAvailability: { state: "onWaivers" } },
-        L2: { leagueAvailability: { state: "noRosterSlot" } },
-      }),
-    );
-    renderPlayers("/player?playerId=k1");
-    const panel = within(await detail());
-    expect(await panel.findByText("No roster slot")).toBeInTheDocument();
-    expect(panel.getByText("W")).toBeInTheDocument();
-    expect(panel.getByText("On waivers, clear time unknown")).toHaveClass(
-      "sr-only",
-    );
-    expect(panel.getByText("Free agent")).toBeInTheDocument();
-    expect(panel.getByText(/available in 2 of 2/i)).toBeInTheDocument();
-  });
-});
-
 const resultRow = () => rowOf("Jaylen Waddle");
 const detail = async () =>
-  closestOrThrow(await screen.findByText("In your leagues"), "section");
+  screen.findByRole("region", { name: "In your leagues" });
 
 const columnSays = async (text: string) => {
   const row = await resultRow();
@@ -338,7 +291,7 @@ describe("Players: 'Yours' follows Viewing as", () => {
     const first = renderPlayers("/player?q=jay&playerId=s1");
     await columnSays("Yours");
     expect(
-      await within(await detail()).findByText("On your roster"),
+      await within(await detail()).findByText("On your team"),
     ).toBeInTheDocument();
     first.unmount();
 
@@ -347,7 +300,7 @@ describe("Players: 'Yours' follows Viewing as", () => {
     await columnSays("Taken");
     const panel = await detail();
     expect(await within(panel).findByText("Mine FC")).toBeInTheDocument();
-    expect(within(panel).queryByText("On your roster")).not.toBeInTheDocument();
+    expect(within(panel).queryByText("On your team")).not.toBeInTheDocument();
   });
 
   it("never guesses Yours when the roster fails, even if the server marks owned-by-me", async () => {
@@ -355,7 +308,9 @@ describe("Players: 'Yours' follows Viewing as", () => {
     renderPlayers("/player?q=jay&playerId=s1");
     await columnSays("Taken");
     const panel = await detail();
-    expect(await within(panel).findByText("Mine FC")).toBeInTheDocument();
-    expect(within(panel).queryByText("On your roster")).not.toBeInTheDocument();
+    expect(
+      await within(panel).findByText("Mine FC. Couldn't check if yours"),
+    ).toBeInTheDocument();
+    expect(within(panel).queryByText("On your team")).not.toBeInTheDocument();
   });
 });

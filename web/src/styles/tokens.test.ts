@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { assert, describe, expect, it } from "vitest";
+import { NFL_TEAM_COLORS } from "../lib/nflTeamColors";
+import { WASH_END, WASH_STRENGTH, WASH_TEXT_START } from "../lib/teamWash";
 
 const css = readFileSync("src/styles/tokens.css", "utf8");
 
@@ -219,4 +221,58 @@ describe("shared design tokens", () => {
     );
     expect(token(dark, "background").split(" ")[1]).not.toBe("0%");
   });
+});
+
+/** A "#rrggbb" team colour at `alpha` over a surface token. */
+function washOver(surface: string, colour: string, alpha: number): Rgb {
+  const channel = (i: number) =>
+    parseInt(colour.slice(1 + i * 2, 3 + i * 2), 16) / 255;
+  const [r, g, b] = rgb(surface);
+  const mix = (under: number, i: number) =>
+    under * (1 - alpha) + channel(i) * alpha;
+  return [mix(r, 0), mix(g, 1), mix(b, 2)];
+}
+
+// The team wash behind a player's card: its strength where the text starts, at most.
+describe.each([":root", ".dark"])("team wash (%s)", (selector) => {
+  const tokens = block(selector);
+  const alpha = WASH_STRENGTH * (1 - WASH_TEXT_START / WASH_END);
+
+  it.each(Object.entries(NFL_TEAM_COLORS))(
+    "keeps a card's text at 4.5:1 over %s",
+    (_, colour) => {
+      const wash = washOver(token(tokens, "card"), colour, alpha);
+      for (const name of [
+        "heading",
+        "muted-foreground",
+        "cant-play",
+        "wait",
+        "being-dropped",
+      ]) {
+        expect(
+          contrast(token(tokens, name), wash),
+          name,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    },
+  );
+});
+
+// The player page's header washes the NFL team's colour over the page (48% at its strongest, a
+// desktop card sits on --raised). The way back is written on it.
+describe.each([":root", ".dark"])("player header wash (%s)", (selector) => {
+  const tokens = block(selector);
+
+  it.each(Object.entries(NFL_TEAM_COLORS))(
+    "keeps the heading at 4.5:1 over %s",
+    (_, colour) => {
+      for (const surface of ["background", "raised"]) {
+        const wash = washOver(token(tokens, surface), colour, 0.48);
+        expect(
+          contrast(token(tokens, "heading"), wash),
+          surface,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    },
+  );
 });

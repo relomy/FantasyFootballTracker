@@ -1,10 +1,11 @@
 // Each Expert panel's own rank of one player, never merged or averaged.
 import { panelOf } from "@/lib/expertPanels";
 import { useWaiverRanks } from "@/queries/waiverRanks";
-import type { ExpertPanel, WaiverRanks } from "@/types/dtos";
+import type { ExpertPanel, WaiverRankEntry, WaiverRanks } from "@/types/dtos";
 
 export type ExpertRank =
-  | { state: "ranked"; rank: string }
+  // `entry` is what the panel sent: its rank, note, FAAB range and page.
+  | { state: "ranked"; rank: string; entry: WaiverRankEntry }
   // "unranked": the panel was read and has no rank, or has none to give.
   | { state: "unranked" | "unchecked" | "pending" };
 
@@ -26,7 +27,7 @@ function rankInRead(
   for (const r of data.positions) {
     if (r.state !== "ready") continue;
     const found = r.entries.find((e) => e.player?.playerId === playerId);
-    if (found) return { state: "ranked", rank: found.waiverRank };
+    if (found) return { state: "ranked", rank: found.waiverRank, entry: found };
   }
   const missed = data.positions.some(
     (r) => r.state === "unavailable" && r.position === listOf(position),

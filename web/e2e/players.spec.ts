@@ -1,11 +1,8 @@
-import {
-  expect,
-  expectLayout,
-  expectWaiverTag,
-  isPhone,
-  test,
-} from "./support";
+import type { Locator } from "@playwright/test";
+import { expect, expectLayout, isPhone, test } from "./support";
 import { configuredLeagues } from "../src/mock/fixtures/leagues.ts";
+
+const xOf = async (locator: Locator) => (await locator.boundingBox())?.x;
 
 test.describe("Players", () => {
   test("searches, shows each league's state per result, and clears", async ({
@@ -86,11 +83,11 @@ test.describe("Players", () => {
     // The names stay put while the columns, headings included, move under them.
     const name = list.getByText("Jalen Brooks");
     const heading = page.getByText("GG", { exact: true });
-    const before = [await name.boundingBox(), await heading.boundingBox()];
+    const before = [await xOf(name), await xOf(heading)];
     await heading.evaluate((el) => el.scrollIntoView({ inline: "end" }));
     await expect(heading).toBeInViewport({ ratio: 1 });
-    expect((await name.boundingBox())?.x).toBe(before[0]?.x);
-    expect((await heading.boundingBox())?.x).toBeLessThan(before[1]?.x ?? 0);
+    expect(await xOf(name)).toBe(before[0]);
+    expect(await xOf(heading)).toBeLessThan(before[1] ?? 0);
   });
 });
 
@@ -112,27 +109,24 @@ test.describe("Player detail", () => {
     await expect(
       page.getByRole("heading", { level: 2, name: "Jalen Brooks" }),
     ).toBeVisible();
-    await expect(page.getByRole("definition").first()).toHaveText(
-      "Questionable",
-    );
-    await expect(page.getByText("Available in 2 of 3")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 2 }).locator("+ p"),
+    ).toHaveText("WR LAR, Questionable");
     const rows = page
-      .locator("section", { hasText: "In your leagues" })
-      .last()
+      .getByRole("region", { name: "In your leagues" })
       .getByRole("listitem");
     const maple = rows.filter({ hasText: "Maple Street Dynasty" });
-    await expectWaiverTag(maple, "W · Thu");
+    await expect(maple).toContainText("On waivers until Thu");
     await expect(rows.filter({ hasText: "Harbor League" })).toContainText(
       "Harbor Hawks",
     );
-    await expect(rows.filter({ hasText: "Office Gridiron" })).toContainText(
-      "Free agent",
-    );
+    const office = rows.filter({ hasText: "Office Gridiron" });
+    await expect(office).toContainText("Free agent, add now");
+    await expect(office.getByRole("link")).toHaveAttribute("href", /players/);
+    await expect(
+      page.getByRole("region", { name: "Across Sleeper" }),
+    ).toContainText("+18k");
     await expectLayout(page, theme);
-
-    // An available league links to that league.
-    await maple.getByRole("link").click();
-    await expect(page).toHaveURL(/\/league\/sleeper\/mock-sl-1$/);
   });
 
   test("names owned, unknown and no-roster-slot leagues", async ({
@@ -144,21 +138,17 @@ test.describe("Player detail", () => {
     await expect(
       page.getByRole("heading", { level: 2, name: "Theo Vance" }),
     ).toBeVisible();
-    await expect(
-      page.getByText("On your roster in 1 · Not available in any league"),
-    ).toBeVisible();
     const rows = page
-      .locator("section", { hasText: "In your leagues" })
-      .last()
+      .getByRole("region", { name: "In your leagues" })
       .getByRole("listitem");
     await expect(
       rows.filter({ hasText: "Maple Street Dynasty" }),
-    ).toContainText("On your roster");
+    ).toContainText("On your team");
     await expect(rows.filter({ hasText: "Harbor League" })).toContainText(
-      "Unknown · incomplete roster",
+      "Couldn't check: incomplete roster",
     );
     await expect(rows.filter({ hasText: "Office Gridiron" })).toContainText(
-      "No roster slot",
+      "No slot for running backs",
     );
     await expectLayout(page, theme);
   });
@@ -174,7 +164,7 @@ test.describe("Player detail", () => {
 
     if (isPhone(page)) {
       await expect(results).not.toBeVisible();
-      await page.getByRole("button", { name: "Back to search" }).click();
+      await page.getByRole("link", { name: "‹ Players" }).click();
       await expect(page).not.toHaveURL(/playerId=/);
       await expect(results).toBeVisible();
     } else {

@@ -88,6 +88,13 @@ spots and unknown lineup spots have their own lines. The stripe colours are data
 the team code is always written beside them. No NFL team gets a neutral stripe and "no NFL team".
 Add and drop counts are 24 hours, else 7 days marked "wk".
 
+What needs you comes before the team: "Fix your lineup" (a starter can't play or is on a bye),
+"Check your lineup" (questionable, doubtful or not checked) or "No injuries in your lineup", then
+"Others are dropping". `lib/lineupAttention.ts` holds the rule. A player who needs a decision gets a
+photo card. Behind the photo is a wash of the NFL team colour (`lib/teamWash.ts`), decoration that
+fades out so the text stays at 4.5:1; no team means a plain card. A card with something that couldn't
+be read has the dashed outline. Mock-data mode shows initials and asks Sleeper for no image.
+
 ## Type
 
 Archivo variable, self-hosted from `@fontsource-variable/archivo` with its width axis; nothing is
@@ -187,6 +194,21 @@ Search results and recent players on Players are one row per player with one col
 day isn't known), **Yours** (only with a Viewing-as team), **Taken**, **No slot**, or **Unknown**
 with the `unchecked` outline. While loading it is a blank placeholder. Columns are 50px; past three
 leagues they scroll sideways together with their headings, and the names stay put.
+
+## Player page
+
+`features/player-search/PlayerPage.tsx`. Below 1024px it is the whole screen under "‹ Players", and
+going back keeps the search text and scroll place; from 1024px it is a `raised` card beside the list.
+
+- **Header**: the photo on a wash of the NFL team's colour that ends above the name. With no photo or
+  no NFL team it is shorter and plain `card`.
+- **In your leagues**: every configured league by full name, its status in the state's colour, one
+  button (the add page when addable, your team's page when yours), the drop hint under an addable
+  one, and "Try again" with the dashed style when it couldn't be checked. Rows load separately.
+- **Across Sleeper**: 4 hours, 24 hours and 7 days from the top 100. Adds and drops are shown apart;
+  outside the list reads "Not in the top 100", a failed read "Couldn't load".
+- **Waiver ranks**: both panels' ranks, then each one's FAAB, note and page, named.
+- **Moves**: the last 4 weeks, one line each; a league that couldn't be read is named.
 
 ## Accessibility (practical, not a full audit)
 
