@@ -259,11 +259,12 @@ scope and ` (#N)` suffix. PRs are squash-merged, so the title lands on `main`. T
 allowed types are ts-standard's; see
 [Commit subjects](https://github.com/relomy/ts-standard/blob/v0.9.0/README.md#commit-subjects).
 
-The `.githooks/commit-msg` hook checks each commit with the copy installed in `web/`, and fails
-until you run `npm ci --prefix web` (a fresh worktree, or a .NET-only change). The PR title workflow
-fetches the same file at the commit `web/package-lock.json` pins. On Dependabot's own PRs it also
-accepts `chore: Bump ...`, which its NuGet updater hardcodes; squash merging puts that subject on
-`main`. `web/scripts/commit-msg-hook.test.mjs` tests the hook.
+The `.githooks/commit-msg` hook checks each commit with the copy installed in `web/`. Without that
+copy (a fresh worktree, a .NET-only change, the software factory's hook replay) it warns that the
+subject was not checked and lets the commit through; run `npm ci --prefix web` to check locally. The
+PR title workflow, a required check, fetches the same file at the commit `web/package-lock.json`
+pins. On Dependabot's own PRs it also accepts `chore: Bump ...`, which its NuGet updater hardcodes;
+squash merging puts that subject on `main`. `web/scripts/commit-msg-hook.test.mjs` tests the hook.
 
 ## Token budget
 
