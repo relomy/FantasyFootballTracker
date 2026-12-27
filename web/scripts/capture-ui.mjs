@@ -150,7 +150,7 @@ try {
           await page.goto(`${BASE}/player`);
           await settle(page);
           await searchbox(page).fill("zzzzqqxx");
-          await page.getByText(/No players match/).waitFor();
+          await page.getByText(/No player matches/).waitFor();
           await shot(page, vp, "player-search-no-results");
         });
       }

@@ -15,7 +15,7 @@ import type {
   ConfiguredLeague,
   PlayerDetail as Detail,
 } from "@/types/dtos";
-import { DeltaTag, type Delta } from "./StateChip";
+import { DeltaTag, type Delta } from "./DeltaTag";
 import { LeagueRows } from "./LeagueRows";
 import { RecentMoves } from "./RecentMoves";
 import { useViewingAsTeams } from "./useViewingAsTeams";

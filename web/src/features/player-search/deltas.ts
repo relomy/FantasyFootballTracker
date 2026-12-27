@@ -1,5 +1,5 @@
 import type { TrendingPlayers } from "@/types/dtos";
-import type { Delta } from "./StateChip";
+import type { Delta } from "./DeltaTag";
 
 /** playerId -> trending add/drop count; an add wins if a player is somehow in both. */
 export function buildDeltas(t: TrendingPlayers | undefined) {

@@ -162,6 +162,14 @@ label.
   the selected one is `primary`. Many leagues scroll sideways.
 - Content is at most 1140px wide and centred.
 
+## Player columns
+
+Search results and recent players on Players are one row per player with one column per league
+(`features/player-search/PlayerTable.tsx`). A cell says **Add**, the waiver day (**Claim** when the
+day isn't known), **Yours** (only with a Viewing-as team), **Taken**, **No slot**, or **Unknown**
+with the `unchecked` outline. While loading it is a blank placeholder. Columns are 50px; past three
+leagues they scroll sideways together with their headings, and the names stay put.
+
 ## Accessibility (practical, not a full audit)
 
 - Every interactive control has a visible focus ring (`ring-ring` with an offset)

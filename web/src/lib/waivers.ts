@@ -7,6 +7,8 @@ export type WaiverLabel = {
   short: string;
   /** The full local clear time, for the title and screen readers. */
   full: string;
+  /** Just "Mon" or "Dec 14", for a narrow cell; absent when the clear time is unknown. */
+  day?: string;
 };
 
 export function waiverLabel(
@@ -28,5 +30,5 @@ export function waiverLabel(
     hourCycle: "h23",
     minute: "2-digit",
   });
-  return { short: `W · ${day}`, full: `On waivers until ${full}` };
+  return { short: `W · ${day}`, full: `On waivers until ${full}`, day };
 }
