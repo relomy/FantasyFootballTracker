@@ -28,6 +28,20 @@ export function injuryOf(code: string | null | undefined): Injury | null {
   return code && known ? { code, ...known } : null;
 }
 
+const LEADS: Record<string, string> = {
+  IR: "is on",
+  COV: "is on the",
+  DNR: "",
+};
+
+/** The label as the end of a sentence about a player: "is" + "out", "is on" + "injured reserve". */
+export function injurySentence({ code, label }: Injury) {
+  return {
+    lead: LEADS[code] ?? "is",
+    status: code === "COV" ? label : label.toLowerCase(),
+  };
+}
+
 /** A roster row's injury status as read: the code (null when none), or why it couldn't be. */
 export function injuryRead(
   status: InjuryInput | undefined,

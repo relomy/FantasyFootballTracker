@@ -1,11 +1,9 @@
-import { Fragment } from "react";
-import { Link } from "react-router-dom";
-import { leaguePath } from "@/lib/leaguePrefs";
 import type { LabelledLeague } from "@/lib/leagueMeta";
 import { waiverLabel } from "@/lib/waivers";
 import { CompactRows, type Note } from "./CompactRows";
 import { PlayerRows, type PlayerRow } from "@/features/player-rows/PlayerRows";
 import { LoadingState } from "@/components/LoadStates";
+import { PickTeam } from "@/components/PickTeam";
 import { Empty, Section } from "./Section";
 import {
   largestCount,
@@ -40,37 +38,6 @@ function notesFor(row: PlayerRow): Note[] {
   return [...openNotes(row), ...gapNotes(row.leagues)];
 }
 
-/** Leagues with no Viewing-as team, whose players can't be told apart from anyone's. */
-function PickTeam({ leagues }: { leagues: LabelledLeague[] }) {
-  if (leagues.length === 0) return null;
-  const names = new Intl.ListFormat("en-US").formatToParts(
-    leagues.map((l) => l.league.name),
-  );
-  return (
-    <p className="mx-4 mb-3 rounded-md border border-dashed border-unchecked p-3 text-sm text-muted-foreground">
-      Pick your team in{" "}
-      {names.map((part, i) => {
-        const league = leagues.find(
-          (l) => part.type === "element" && l.league.name === part.value,
-        )?.league;
-        return (
-          // oxlint-disable-next-line react/no-array-index-key -- a fixed list of words
-          <Fragment key={i}>
-            {league ? (
-              <Link to={leaguePath(league)} className="underline">
-                {part.value}
-              </Link>
-            ) : (
-              part.value
-            )}
-          </Fragment>
-        );
-      })}{" "}
-      to see which of these are yours.
-    </p>
-  );
-}
-
 function NoneYours({ rows, limit }: { rows: PlayerRow[]; limit: number }) {
   const gaps = rows.some((r) => r.leagues.some(unchecked));
   return (
@@ -101,7 +68,7 @@ export function FallingView(
   return (
     <>
       <Section title="On your teams" bleed>
-        <PickTeam leagues={noTeam} />
+        <PickTeam leagues={noTeam} to="to see which of these are yours." />
         {mine.length > 0 && (
           <PlayerRows
             rows={mine}
