@@ -51,17 +51,46 @@ public static class QualifiedNameResolver
     private static string? MemberName(SyntaxNode node) =>
         node switch
         {
-            LocalFunctionStatementSyntax lf => lf.Identifier.Text,
-            MethodDeclarationSyntax m => m.Identifier.Text,
-            ConstructorDeclarationSyntax c => $"{c.Identifier.Text}()",
+            LocalFunctionStatementSyntax lf => lf.Identifier.Text + Signature(lf.ParameterList),
+            MethodDeclarationSyntax m => m.Identifier.Text + Signature(m.ParameterList),
+            ConstructorDeclarationSyntax c => c.Identifier.Text + Signature(c.ParameterList),
             DestructorDeclarationSyntax d => $"~{d.Identifier.Text}()",
             OperatorDeclarationSyntax op => $"operator {op.OperatorToken.Text}",
             ConversionOperatorDeclarationSyntax conv => $"operator {conv.Type}",
-            IndexerDeclarationSyntax => "this[]",
+            IndexerDeclarationSyntax ix => "this["
+                + ParameterTypes(ix.ParameterList.Parameters)
+                + "]",
             PropertyDeclarationSyntax p => p.Identifier.Text,
             AccessorDeclarationSyntax acc => acc.Keyword.Text,
             _ => null,
         };
+
+    // Overloads share an identifier, so the parameter types are part of the name. Parameter
+    // names and defaults are left out: renaming a parameter keeps the key, changing a type
+    // or the number of parameters makes a new key (which the comparer reads as a removal
+    // plus an addition, so the new signature faces the new-block and rename rules).
+    private static string Signature(BaseParameterListSyntax list) =>
+        "(" + ParameterTypes(list.Parameters) + ")";
+
+    private static string ParameterTypes(SeparatedSyntaxList<ParameterSyntax> parameters) =>
+        string.Join(
+            ",",
+            parameters.Select(p =>
+            {
+                var modifiers = p
+                    .Modifiers.Where(m =>
+                        m.IsKind(SyntaxKind.RefKeyword)
+                        || m.IsKind(SyntaxKind.OutKeyword)
+                        || m.IsKind(SyntaxKind.InKeyword)
+                        || m.IsKind(SyntaxKind.ParamsKeyword)
+                    )
+                    .Select(m => m.Text + " ");
+                var type = p.Type is null
+                    ? "?"
+                    : string.Concat(p.Type.ToString().Where(ch => !char.IsWhiteSpace(ch)));
+                return string.Concat(modifiers) + type;
+            })
+        );
 
     private static string NameOf(SyntaxNode? start, string fileName)
     {

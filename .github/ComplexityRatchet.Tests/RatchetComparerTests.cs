@@ -223,4 +223,47 @@ public class RatchetComparerTests
         var violation = Assert.Single(violations);
         Assert.Null(violation.BaseComplexity);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RaisedOverloadFailsAndNamesItWhicheverIsReportedLast(bool reverse)
+    {
+        const string a = "Foo.cs::Ns.Foo.Map(string)";
+        const string b = "Foo.cs::Ns.Foo.Map(string,int)";
+        var baseline = MeasurementCheck.Combine(Order([new(a, 6), new(b, 4)], reverse));
+        var head = MeasurementCheck.Combine(Order([new(a, 6), new(b, 5)], reverse));
+
+        var violation = Assert.Single(RatchetComparer.Evaluate(baseline, head));
+
+        Assert.Equal(b, violation.QualifiedName);
+        Assert.Equal("complexity increased from 4 to 5", violation.Reason);
+    }
+
+    [Fact]
+    public void SameKeyWarningsCombineToTheHighestScoreInEitherOrder()
+    {
+        KeyValuePair<string, int>[] warnings = [new("F.cs::A.M()", 3), new("F.cs::A.M()", 7)];
+
+        Assert.Equal(7, MeasurementCheck.Combine(warnings)["F.cs::A.M()"]);
+        Assert.Equal(7, MeasurementCheck.Combine(warnings.Reverse())["F.cs::A.M()"]);
+    }
+
+    [Fact]
+    public void ChangingParametersOfAGrownMethodStillFails()
+    {
+        // The signature change makes a new key, read as a rename: it may not grow.
+        var baseline = new Dictionary<string, int> { ["Foo.cs::Ns.Foo.Map(string)"] = 4 };
+        var head = new Dictionary<string, int> { ["Foo.cs::Ns.Foo.Map(string,int)"] = 9 };
+
+        var violation = Assert.Single(RatchetComparer.Evaluate(baseline, head));
+
+        Assert.Equal("Foo.cs::Ns.Foo.Map(string,int)", violation.QualifiedName);
+        Assert.Equal(4, violation.BaseComplexity);
+    }
+
+    private static IEnumerable<KeyValuePair<string, int>> Order(
+        KeyValuePair<string, int>[] items,
+        bool reverse
+    ) => reverse ? items.Reverse() : items;
 }

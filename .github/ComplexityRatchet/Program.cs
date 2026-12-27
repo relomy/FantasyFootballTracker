@@ -119,7 +119,7 @@ static (Dictionary<string, int> Complexities, HashSet<string> Declared) Measure(
     var allWarnings = SonarWarningParser.Parse(build.Stdout.Split('\n')).ToList();
     MeasurementCheck.EnsureAnalyzerRan(allWarnings.Count, label);
 
-    var complexities = new Dictionary<string, int>(StringComparer.Ordinal);
+    var measured = new List<KeyValuePair<string, int>>();
     foreach (var warning in allWarnings)
     {
         var absolutePath = Path.IsPathRooted(warning.FilePath)
@@ -140,8 +140,10 @@ static (Dictionary<string, int> Complexities, HashSet<string> Declared) Measure(
 
         // Prefix with the relative file path so identically-named members in different
         // files (e.g. two "IsSuffix" local functions) never collide.
-        complexities[$"{relativePath}::{qualifiedName}"] = warning.Complexity;
+        measured.Add(new($"{relativePath}::{qualifiedName}", warning.Complexity));
     }
+
+    var complexities = MeasurementCheck.Combine(measured);
 
     Console.WriteLine($"[{label}] {complexities.Count} symbol(s) measured in changed files.");
     foreach (var file in MeasurementCheck.UnmeasuredFiles(changedFiles, complexities.Keys))

@@ -39,7 +39,7 @@ public class QualifiedNameResolverTests
 
         var result = QualifiedNameResolver.Resolve(Source, "Outer.cs", line, column);
 
-        Assert.Equal("My.App.Outer.TopMethod", result);
+        Assert.Equal("My.App.Outer.TopMethod()", result);
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public class QualifiedNameResolverTests
 
         var result = QualifiedNameResolver.Resolve(Source, "Outer.cs", line, column);
 
-        Assert.Equal("My.App.Outer.Inner.InnerMethod", result);
+        Assert.Equal("My.App.Outer.Inner.InnerMethod()", result);
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public class QualifiedNameResolverTests
 
         var result = QualifiedNameResolver.Resolve(Source, "Outer.cs", line, column);
 
-        Assert.Equal("My.App.Outer.MethodWithLocalFunction.LocalHelper", result);
+        Assert.Equal("My.App.Outer.MethodWithLocalFunction().LocalHelper()", result);
     }
 
     [Fact]
@@ -100,12 +100,60 @@ public class QualifiedNameResolverTests
 
         Assert.Equal(
             [
-                "My.App.Outer.Inner.InnerMethod",
-                "My.App.Outer.MethodWithLocalFunction",
-                "My.App.Outer.MethodWithLocalFunction.LocalHelper",
-                "My.App.Outer.TopMethod",
+                "My.App.Outer.Inner.InnerMethod()",
+                "My.App.Outer.MethodWithLocalFunction()",
+                "My.App.Outer.MethodWithLocalFunction().LocalHelper()",
+                "My.App.Outer.TopMethod()",
             ],
             declared.Order(StringComparer.Ordinal)
+        );
+    }
+
+    private const string Overloads = """
+        namespace My.App;
+
+        public class Mapper
+        {
+            public Mapper() { }
+            public Mapper(int size) { }
+            public string Map(string id) => id;
+            public string Map(string id, int count) => id;
+            public string Map(ref string id, params int[] rest) => id;
+            public string this[int i] => "";
+        }
+        """;
+
+    [Fact]
+    public void OverloadsGetDistinctNamesThatDeclaredNamesShare()
+    {
+        var (l1, c1) = FindIdentifier(Overloads, "Map(string id)");
+        var (l2, c2) = FindIdentifier(Overloads, "Map(string id, int");
+        var first = QualifiedNameResolver.Resolve(Overloads, "Mapper.cs", l1, c1);
+        var second = QualifiedNameResolver.Resolve(Overloads, "Mapper.cs", l2, c2);
+
+        Assert.Equal("My.App.Mapper.Map(string)", first);
+        Assert.Equal("My.App.Mapper.Map(string,int)", second);
+        var declared = QualifiedNameResolver.DeclaredNames(Overloads, "Mapper.cs");
+        Assert.Contains(first, declared);
+        Assert.Contains(second, declared);
+        Assert.Contains("My.App.Mapper.Mapper()", declared);
+        Assert.Contains("My.App.Mapper.Mapper(int)", declared);
+        Assert.Contains("My.App.Mapper.Map(ref string,params int[])", declared);
+        Assert.Contains("My.App.Mapper.this[int]", declared);
+    }
+
+    [Fact]
+    public void RenamingAParameterKeepsTheName()
+    {
+        var renamed = Overloads.Replace(
+            "string id) =>",
+            "string key) =>",
+            StringComparison.Ordinal
+        );
+
+        Assert.Equal(
+            QualifiedNameResolver.DeclaredNames(Overloads, "Mapper.cs"),
+            QualifiedNameResolver.DeclaredNames(renamed, "Mapper.cs")
         );
     }
 
