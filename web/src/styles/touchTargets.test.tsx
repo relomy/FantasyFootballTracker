@@ -7,14 +7,11 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { assert, beforeEach, describe, expect, it, vi } from "vitest";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Select, SelectTrigger, SelectValue } from "@/components/ui/select";
 import ThemeToggle from "@/components/ThemeToggle";
 import PrimaryNav from "@/components/shell/PrimaryNav";
 import LeagueSwitcher from "@/features/my-team/LeagueSwitcher";
 import { SegmentedControl } from "@/features/market/SegmentedControl";
 import { LeagueChips } from "@/components/LeagueChips";
-import { TeamPicker } from "@/features/my-team/TeamPicker";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
 vi.mock("@/queries/leagues", () => ({
@@ -67,7 +64,7 @@ const hitBox = ruleWith("&::after");
 const field = ruleWith("min-height: 44px;");
 
 // A class that clips the element's own overflow, and with it the ::after hit box. Variants that
-// target children, such as SelectTrigger's `[&>span]:line-clamp-1`, are not the element's own.
+// target children, such as `[&>span]:line-clamp-1`, are not the element's own.
 const CLIPPING =
   /(?:^|\s)(?:[\w-]+:)*(truncate|overflow-(?!visible\b)[\w-]+|line-clamp-[\w-]+)(?=\s|$)/;
 
@@ -186,25 +183,12 @@ describe("shared primitives are reached by the touch-target rule", () => {
     expectHitBox(screen.getByRole("link"));
   });
 
-  it("Input", () => {
-    render(<Input aria-label="Find" />);
-    expect(screen.getByRole("textbox").matches(field.selector)).toBe(true);
-  });
-
-  it("SelectTrigger", () => {
-    render(
-      <Select value="a">
-        <SelectTrigger aria-label="Pick">
-          <SelectValue />
-        </SelectTrigger>
-      </Select>,
-    );
-    expectHitBox(screen.getByRole("combobox"));
-  });
-
-  it("TeamPicker's native select", () => {
-    render(<TeamPicker teams={[]} value={null} onChange={() => {}} />);
-    expect(screen.getByRole("combobox").matches(field.selector)).toBe(true);
+  it.each([
+    ["input", <input key="i" aria-label="Find" />],
+    ["select", <select key="s" aria-label="Pick" />],
+  ])("a native %s", (_, field_) => {
+    const { container } = render(field_);
+    expect(container.firstElementChild?.matches(field.selector)).toBe(true);
   });
 
   it("ThemeToggle options", () => {

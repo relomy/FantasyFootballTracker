@@ -1,6 +1,5 @@
 /** @type {import('tailwindcss').Config} */
 import { fontFamily } from "tailwindcss/defaultTheme";
-import tailwindcssAnimate from "tailwindcss-animate";
 
 // Semantic colours are backed by the design tokens in src/styles/tokens.css.
 // Each is an HSL channel triplet so utilities can apply alpha, e.g. bg-primary/80.
@@ -19,7 +18,6 @@ export default {
         raised: withOpacity("--raised"),
         heading: withOpacity("--heading"),
         foreground: withOpacity("--foreground"),
-        scrim: withOpacity("--scrim"),
         unchecked: withOpacity("--unchecked"),
         "cant-play": withOpacity("--cant-play"),
         "being-added": withOpacity("--being-added"),
@@ -66,7 +64,6 @@ export default {
         },
       },
       borderRadius: {
-        card: "var(--radius-card)",
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
@@ -81,10 +78,6 @@ export default {
         lg: "var(--text-lg)",
         xl: "var(--text-xl)",
       },
-      spacing: {
-        card: "var(--space-card)",
-      },
     },
   },
-  plugins: [tailwindcssAnimate],
 };

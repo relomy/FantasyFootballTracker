@@ -1,12 +1,7 @@
 // Shared setup for the specs: every page runs in the project's theme with the clock pinned to
 // the fixtures' instant, and fails the test on an uncaught page error or an /api response of 400
 // or more (see browser.ts, which the scripts share).
-import {
-  test as base,
-  expect,
-  type Locator,
-  type Page,
-} from "@playwright/test";
+import { test as base, expect, type Page } from "@playwright/test";
 import { preparePage, type Theme } from "./browser.ts";
 
 export type { Theme };
@@ -72,16 +67,6 @@ export async function expectTheme(page: Page, theme: Theme): Promise<void> {
 export async function expectLayout(page: Page, theme: Theme): Promise<void> {
   await expectTheme(page, theme);
   await expectNoHorizontalOverflow(page);
-}
-
-/** A waiver tag: the visible "W · {day}", with the full clear time as its title. */
-export async function expectWaiverTag(
-  scope: Locator,
-  short: string,
-): Promise<void> {
-  const tag = scope.getByTitle(/^On waivers until /);
-  await expect(tag).toBeVisible();
-  await expect(tag.locator('[aria-hidden="true"]')).toHaveText(short);
 }
 
 /** True for the phone projects, where the layout stacks and some controls differ. */

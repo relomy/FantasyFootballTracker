@@ -1,6 +1,6 @@
 /*
  * Fantasy Football Tracker design tokens — the single canonical source of colour,
- * radius, spacing, and type values. What each one means: docs/design-system.md.
+ * radius and type values. What each one means: docs/design-system.md.
  *
  * Light lives on `:root`, dark on `.dark`, which lib/theme.ts toggles on <html>.
  * Both are contrast-checked by tokens.test.ts.
@@ -49,20 +49,8 @@
     --yours-cell-foreground: 234.8 52% 35.1%;
     --unchecked: 231 16% 51%;
 
-    /* Modal backdrop behind dialogs; used at partial alpha (bg-scrim/50) */
-    --scrim: 0 0% 0%;
-
     /* Radius */
     --radius: 0.625rem;
-    --radius-card: 0.875rem;
-
-    /* Spacing scale (4px base) */
-    --space-1: 0.25rem;
-    --space-2: 0.5rem;
-    --space-3: 0.75rem;
-    --space-4: 1rem;
-    --space-6: 1.5rem;
-    --space-card: 1rem;
 
     /* Type scale and family */
     --text-xs: 0.75rem;
@@ -111,8 +99,5 @@
     --yours-cell: 233.1 28.6% 35.7%;
     --yours-cell-foreground: 232.5 100% 93.7%;
     --unchecked: 229.8 19.1% 57.8%;
-
-    /* Modal backdrop behind dialogs; used at partial alpha (bg-scrim/50) */
-    --scrim: 0 0% 0%;
   }
 }

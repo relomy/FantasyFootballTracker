@@ -1,12 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  availableCount,
   availableState,
-  countedCount,
   isAvailable,
   LEAGUE_STATE,
   leagueState,
-  leagueStates,
   ownedByViewingAsTeam,
   textOf,
   type ViewingAsTeams,
@@ -56,7 +53,13 @@ const NONE = viewingAs({});
 const stateIn = (e: PlayerOwnershipEntry, teams: ViewingAsTeams = NONE) =>
   leagueState(ref(e.leagueId), ownership([e]), teams);
 
-describe("leagueStates", () => {
+const leagueStates = (
+  refs: ReturnType<typeof ref>[],
+  owned: PlayerOwnership | undefined,
+  teams: ViewingAsTeams,
+) => refs.map((r) => leagueState(r, owned, teams));
+
+describe("leagueState", () => {
   it("carries the owning slot into an owned league's state", () => {
     expect(stateIn(ownedBy("a", "t1", { slot: "reserve" })).slot).toBe(
       "reserve",
@@ -188,36 +191,6 @@ describe("ownedByViewingAsTeam", () => {
       leagueAvailability: { state: "unknown", reason: "incompleteRoster" },
     });
     expect(ownedByViewingAsTeam(e, viewingAs({ a: "t1" }))).toBe(false);
-  });
-});
-
-describe("availableCount", () => {
-  it("counts free agent and waiver leagues, never owned, unknown or no slot", () => {
-    const states = leagueStates(
-      [ref("a"), ref("b"), ref("c"), ref("d"), ref("e")],
-      ownership([
-        ownedBy("a", "t"),
-        entry("b"),
-        entry("c", { leagueAvailability: { state: "onWaivers" } }),
-        entry("d", { leagueAvailability: { state: "noRosterSlot" } }),
-      ]),
-      NONE,
-    );
-    expect(availableCount(states)).toBe(2);
-  });
-});
-
-describe("countedCount", () => {
-  it("counts every league that can use the player, leaving out no roster slot", () => {
-    const states = leagueStates(
-      [ref("a"), ref("b"), ref("c")],
-      ownership([
-        ownedBy("a", "t"),
-        entry("b", { leagueAvailability: { state: "noRosterSlot" } }),
-      ]),
-      NONE,
-    );
-    expect(countedCount(states)).toBe(2);
   });
 });
 

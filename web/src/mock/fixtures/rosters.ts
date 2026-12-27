@@ -1,11 +1,5 @@
-// GET /api/leagues/{provider}/{leagueId}/roster and .../waivers. Synthetic teams and owners.
-import type {
-  Roster,
-  RosterSlot,
-  Team,
-  TeamWithPlayers,
-  WaiverEntry,
-} from "@/types/dtos";
+// GET /api/leagues/{provider}/{leagueId}/roster. Synthetic teams and owners.
+import type { Roster, RosterSlot, Team, TeamWithPlayers } from "@/types/dtos";
 import type { MockLeagueId } from "./leagues.ts";
 import {
   byeThisWeekOf,
@@ -125,39 +119,4 @@ const isMockLeague = (id: string): id is MockLeagueId => id in rosters;
 /** The roster response for a configured league id; null when it is not one. */
 export function rosterFor(leagueId: string): Roster | null {
   return isMockLeague(leagueId) ? { leagueId, teams: rosters[leagueId] } : null;
-}
-
-const claim = (
-  added: string,
-  dropped: string | null,
-  by: { teamId: string; name: string },
-  status: WaiverEntry["status"],
-  bidAmount: number | null = null,
-): WaiverEntry => ({
-  playerAdded: lite(fixturePlayer(added)),
-  playerDropped: dropped ? lite(fixturePlayer(dropped)) : null,
-  status,
-  addedByTeamId: by.teamId,
-  addedByTeamName: by.name,
-  bidAmount,
-});
-
-const prophets = { teamId: "t1", name: "Pigskin Prophets" };
-const rebels = { teamId: "t3", name: "Red Zone Rebels" };
-
-/** Recent waiver moves per league; Harbor League has none. */
-export const waivers: Record<MockLeagueId, WaiverEntry[]> = {
-  "mock-sl-1": [
-    claim("m-302", "m-306", prophets, "claimed", 12),
-    claim("m-304", null, rebels, "claimed", 4),
-    claim("m-204", "m-307", rebels, "pending"),
-  ],
-  "mock-sl-2": [],
-  "mock-espn-1": [
-    claim("m-402", null, { teamId: "e1", name: "Cubicle Kings" }, "claimed"),
-  ],
-};
-
-export function waiversFor(leagueId: string): WaiverEntry[] | null {
-  return isMockLeague(leagueId) ? waivers[leagueId] : null;
 }

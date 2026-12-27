@@ -101,17 +101,6 @@ export type Matchup = {
   starters: Player[];
 };
 
-// Waivers (for later steps)
-export type WaiverEntry = {
-  playerAdded: Player | null;
-  playerDropped: Player | null;
-  status: "claimed" | "pending";
-  addedByTeamId: string | null;
-  addedByTeamName?: string | null;
-  addedByOwnerId?: string | null; // new!
-  bidAmount?: number | null;
-};
-
 // One transaction of a league's Recent activity (GET .../activity), newest first. `at` is ISO 8601.
 export type ActivityType =
   "waiverClaim" | "freeAgentAdd" | "drop" | "trade" | "commissioner";

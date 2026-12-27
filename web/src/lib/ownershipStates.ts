@@ -68,8 +68,6 @@ type Verdict = Exclude<LeagueAvailability["state"], "owned">;
 export type StateLook = {
   /** The player can be got there: a free agent or on waivers. */
   available: boolean;
-  /** The league can use the player, so it joins "Available in X of Y"; No roster slot cannot. */
-  counted: boolean;
   /** Fixed text, the waiver tag with its clear time, or the owning team's name. */
   shows: "text" | "waivers" | "team";
   /** Compact chip text; for a team, the text when the team has no name. */
@@ -92,7 +90,6 @@ const UNCHECKED = "border border-dashed border-unchecked text-muted-foreground";
 export const LEAGUE_STATE: Record<StateKey, StateLook> = {
   freeAgent: {
     available: true,
-    counted: true,
     shows: "text",
     chip: "Free agent",
     row: "Free agent",
@@ -102,7 +99,6 @@ export const LEAGUE_STATE: Record<StateKey, StateLook> = {
   },
   waivers: {
     available: true,
-    counted: true,
     shows: "waivers",
     chip: "On waivers",
     row: "On waivers",
@@ -112,7 +108,6 @@ export const LEAGUE_STATE: Record<StateKey, StateLook> = {
   },
   mine: {
     available: false,
-    counted: true,
     shows: "text",
     chip: "You",
     row: "On your roster",
@@ -121,7 +116,6 @@ export const LEAGUE_STATE: Record<StateKey, StateLook> = {
   },
   owned: {
     available: false,
-    counted: true,
     shows: "team",
     chip: "Rostered",
     row: "Rostered",
@@ -130,7 +124,6 @@ export const LEAGUE_STATE: Record<StateKey, StateLook> = {
   },
   unknown: {
     available: false,
-    counted: true,
     shows: "text",
     chip: "?",
     row: "Unknown",
@@ -146,7 +139,6 @@ export const LEAGUE_STATE: Record<StateKey, StateLook> = {
   },
   noRosterSlot: {
     available: false,
-    counted: false,
     shows: "text",
     chip: "No slot",
     row: "No roster slot",
@@ -235,20 +227,3 @@ export function leagueState(
   );
   return stateOf(ref, entry, viewingAs);
 }
-
-/** One state per requested league; every league is "unknown" until ownership loads. */
-export function leagueStates(
-  refs: Ref[],
-  ownership: PlayerOwnership | undefined,
-  viewingAs: ViewingAsTeams,
-): LeagueState[] {
-  return refs.map((ref) => leagueState(ref, ownership, viewingAs));
-}
-
-/** Leagues where the player can be got: a free agent or on waivers. */
-export const availableCount = (states: LeagueState[]): number =>
-  states.filter((s) => isAvailable(s.state)).length;
-
-/** Leagues that can use the player: the "of Y" in "Available in X of Y". */
-export const countedCount = (states: LeagueState[]): number =>
-  states.filter((s) => LEAGUE_STATE[s.state].counted).length;

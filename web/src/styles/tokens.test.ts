@@ -186,11 +186,6 @@ describe("shared design tokens", () => {
 
   it.each([
     "radius",
-    "radius-card",
-    "space-1",
-    "space-2",
-    "space-4",
-    "space-card",
     "text-xs",
     "text-sm",
     "text-base",
@@ -202,7 +197,7 @@ describe("shared design tokens", () => {
   });
 
   it("dark defines every colour token light does", () => {
-    const shared = /^(radius|space-|text-|font-)/;
+    const shared = /^(radius|text-|font-)/;
     expect(Object.keys(block(".dark")).toSorted()).toEqual(
       Object.keys(root)
         .filter((name) => !shared.test(name))
