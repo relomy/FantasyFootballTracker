@@ -103,8 +103,10 @@ test.describe("My team", () => {
     test.skip(isPhone(page), "phones have one column");
     await page.goto("/league/sleeper/mock-sl-1");
 
-    const name = await leftEdge(page.getByRole("heading", { level: 1 }));
     const lineup = page.getByRole("region", { name: "Fix your lineup" });
+    // The heading is replaced when the team arrives, so measure once it has.
+    await expect(lineup.getByRole("link").first()).toBeVisible();
+    const name = await leftEdge(page.getByRole("heading", { level: 1 }));
     expect(await leftEdge(lineup.getByRole("heading"))).toBe(name);
     expect(await leftEdge(lineup.getByRole("link").first())).toBe(name);
   });
