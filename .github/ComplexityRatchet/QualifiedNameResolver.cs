@@ -81,8 +81,8 @@ public static class QualifiedNameResolver
 
     // Overloads share an identifier, so the parameter types are part of the name. Parameter
     // names and defaults are left out: renaming a parameter keeps the key, changing a type
-    // or the number of parameters makes a new key (which the comparer reads as a removal
-    // plus an addition, so the new signature faces the new-block and rename rules).
+    // or the number of parameters makes a new key, which the comparer matches by name to the
+    // blocks that left the file and holds to their highest score, not to the new-block limit.
     // Generic overloads such as Map(int) and Map<T>(int) differ only in their type parameters,
     // so the type parameter count joins the name, written like the CLR does: Map`1(int).
     private static string Arity(TypeParameterListSyntax? typeParameters) =>
