@@ -73,24 +73,17 @@ public static class QualifiedNameResolver
         "(" + ParameterTypes(list.Parameters) + ")";
 
     private static string ParameterTypes(SeparatedSyntaxList<ParameterSyntax> parameters) =>
-        string.Join(
-            ",",
-            parameters.Select(p =>
-            {
-                var modifiers = p
-                    .Modifiers.Where(m =>
-                        m.IsKind(SyntaxKind.RefKeyword)
-                        || m.IsKind(SyntaxKind.OutKeyword)
-                        || m.IsKind(SyntaxKind.InKeyword)
-                        || m.IsKind(SyntaxKind.ParamsKeyword)
-                    )
-                    .Select(m => m.Text + " ");
-                var type = string.Concat(
-                    (p.Type?.ToString() ?? "").Where(ch => !char.IsWhiteSpace(ch))
-                );
-                return string.Concat(modifiers) + type;
-            })
-        );
+        string.Join(",", parameters.Select(ParameterType));
+
+    private static string ParameterType(ParameterSyntax parameter) =>
+        string.Concat(parameter.Modifiers.Where(IsSignatureModifier).Select(m => m.Text + " "))
+        + string.Concat((parameter.Type?.ToString() ?? "").Where(ch => !char.IsWhiteSpace(ch)));
+
+    private static bool IsSignatureModifier(SyntaxToken modifier) =>
+        modifier.IsKind(SyntaxKind.RefKeyword)
+        || modifier.IsKind(SyntaxKind.OutKeyword)
+        || modifier.IsKind(SyntaxKind.InKeyword)
+        || modifier.IsKind(SyntaxKind.ParamsKeyword);
 
     private static string NameOf(SyntaxNode? start, string fileName)
     {
