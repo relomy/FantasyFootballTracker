@@ -53,6 +53,47 @@ public sealed class RatchetCanaryTests : IDisposable
     [Fact]
     public void AMethodThatGrowsUnderASourceRoot_FailsTheRatchet()
     {
+        var (baseCommit, headCommit) = CommitCanary(Source(ifCount: 1), Source(ifCount: 2));
+
+        var (exitCode, output) = RunRatchet(baseCommit, headCommit);
+
+        Assert.True(exitCode != 0, output);
+        Assert.Contains(
+            "Complexity ratchet FAILED (1 violation(s))",
+            output,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("FantasyFootball.Api/Canary.cs::", output, StringComparison.Ordinal);
+    }
+
+    // The overload that grows is declared first and the more complex one last, so a ratchet
+    // that kept one score per method name would read 5 at base and at head and pass.
+    [Fact]
+    public void AnOverloadThatGrowsBesideAMoreComplexOne_FailsTheRatchetNamingIt()
+    {
+        var (baseCommit, headCommit) = CommitCanary(
+            Overloads(growingIfCount: 1),
+            Overloads(growingIfCount: 2)
+        );
+
+        var (exitCode, output) = RunRatchet(baseCommit, headCommit);
+
+        Assert.True(exitCode != 0, output);
+        Assert.Contains(
+            "Complexity ratchet FAILED (1 violation(s))",
+            output,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("Grower.Pick(int)", output, StringComparison.Ordinal);
+        Assert.Contains("complexity increased from 2 to 3", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("Grower.Pick(long)", output, StringComparison.Ordinal);
+    }
+
+    private (string BaseCommit, string HeadCommit) CommitCanary(
+        string baseSource,
+        string headSource
+    )
+    {
         var realRoot = ProcessRunner
             .Git(AppContext.BaseDirectory, "rev-parse", "--show-toplevel")
             .Trim();
@@ -63,26 +104,21 @@ public sealed class RatchetCanaryTests : IDisposable
 
         _repo.Write("Canary.sln", Solution);
         _repo.Write("FantasyFootball.Api/Canary.csproj", Project);
-        _repo.Write("FantasyFootball.Api/Canary.cs", Source(ifCount: 1));
+        _repo.Write("FantasyFootball.Api/Canary.cs", baseSource);
         var baseCommit = _repo.Commit("base");
-        _repo.Write("FantasyFootball.Api/Canary.cs", Source(ifCount: 2));
-        var headCommit = _repo.Commit("head");
+        _repo.Write("FantasyFootball.Api/Canary.cs", headSource);
+        return (baseCommit, _repo.Commit("head"));
+    }
 
+    private (int ExitCode, string Output) RunRatchet(string baseCommit, string headCommit)
+    {
         var ratchet = Path.Combine(AppContext.BaseDirectory, "ComplexityRatchet.dll");
         var result = ProcessRunner.Run(
             _repo.Root,
             "dotnet",
             [ratchet, "--base", baseCommit, "--head", headCommit]
         );
-        var output = result.Stdout + result.Stderr;
-
-        Assert.True(result.ExitCode != 0, output);
-        Assert.Contains(
-            "Complexity ratchet FAILED (1 violation(s))",
-            output,
-            StringComparison.Ordinal
-        );
-        Assert.Contains("FantasyFootball.Api/Canary.cs::", output, StringComparison.Ordinal);
+        return (result.ExitCode, result.Stdout + result.Stderr);
     }
 
     /// <summary>One method of complexity ifCount + 1.</summary>
@@ -94,6 +130,22 @@ public sealed class RatchetCanaryTests : IDisposable
         return "namespace Canary;\n\npublic static class Grower\n{\n"
             + "    public static int Pick(int n)\n    {\n"
             + ifs
+            + "        return 0;\n    }\n}\n";
+    }
+
+    /// <summary>Pick(int) of complexity growingIfCount + 1, then Pick(long) of complexity 5.</summary>
+    private static string Overloads(int growingIfCount)
+    {
+        var ifs = (int count) =>
+            string.Concat(
+                Enumerable.Range(1, count).Select(i => $"        if (n == {i}) return {i};\n")
+            );
+        return "namespace Canary;\n\npublic static class Grower\n{\n"
+            + "    public static int Pick(int n)\n    {\n"
+            + ifs(growingIfCount)
+            + "        return 0;\n    }\n\n"
+            + "    public static int Pick(long n)\n    {\n"
+            + ifs(4)
             + "        return 0;\n    }\n}\n";
     }
 }
