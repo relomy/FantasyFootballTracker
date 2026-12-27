@@ -38,6 +38,9 @@ const COLORS: Record<string, string> = {
 // ESPN's spellings of the same teams.
 const ALIASES: Record<string, string> = { WSH: "WAS", JAC: "JAX" };
 
+/** The team code in one spelling, whichever provider sent it. */
+export const canonicalNflTeam = (code: string): string => ALIASES[code] ?? code;
+
 /** The stripe colour for an NFL team code; null (a neutral stripe) for none or an unknown code. */
 export const nflTeamColor = (code: string): string | null =>
-  COLORS[ALIASES[code] ?? code] ?? null;
+  COLORS[canonicalNflTeam(code)] ?? null;
