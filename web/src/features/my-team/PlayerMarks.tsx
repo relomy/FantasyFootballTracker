@@ -2,7 +2,7 @@
 import { Fragment } from "react";
 import { BYE_REASON_LABEL } from "@/lib/byeReasons";
 import { compact } from "@/lib/format";
-import { injuryOf } from "@/lib/injury";
+import { injuryOf, injuryRead } from "@/lib/injury";
 import { INJURY_REASON_LABEL } from "@/lib/injuryReasons";
 import type { SleeperCount } from "@/lib/sleeperCounts";
 import { cn } from "@/lib/utils";
@@ -35,14 +35,9 @@ function NotKnown({ noun, reason }: { noun: string; reason: string }) {
 
 type Status = RosterPlayer["injuryStatus"];
 
-/** The injury a status reports; null when none, or when it couldn't be checked. */
-function reportedInjury(status: Status) {
-  if (typeof status !== "object" || !status) return injuryOf(status);
-  return status.state === "known" ? injuryOf(status.value) : null;
-}
-
 function KnownInjury({ status, parens }: { status: Status; parens: boolean }) {
-  const injury = reportedInjury(status);
+  const read = injuryRead(status);
+  const injury = read.known ? injuryOf(read.code) : null;
   if (!injury) return null;
   const word = INJURY_WORD[injury.code] ?? injury.code;
   return (

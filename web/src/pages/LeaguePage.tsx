@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import { writeLastLeague } from "@/lib/leaguePrefs";
 import { useLeagueQuery } from "@/queries/league";
@@ -30,18 +30,32 @@ export default function LeaguePage() {
   const league = useLeagueQuery(provider, leagueId);
   const name = useLeagueName(provider, leagueId, league.data?.name);
 
+  const header = (action: ReactNode) => (
+    <>
+      <div className="flex items-center justify-between gap-3">
+        <LeagueSwitcher />
+        {action}
+      </div>
+      <h1 className="type-title wrap-break-word md:text-[2.125rem]">{name}</h1>
+    </>
+  );
+
   return (
     <section className="space-y-4">
-      <LeagueSwitcher />
-      <h1 className="type-title wrap-break-word md:text-[2.125rem]">{name}</h1>
-
       {league.error ? (
-        <LeagueDown provider={provider} onRetry={() => void league.refetch()} />
+        <>
+          {header(null)}
+          <LeagueDown
+            provider={provider}
+            onRetry={() => void league.refetch()}
+          />
+        </>
       ) : (
         <MyTeam
           key={`${provider}:${leagueId}`}
           provider={provider}
           leagueId={leagueId}
+          header={header}
         />
       )}
     </section>

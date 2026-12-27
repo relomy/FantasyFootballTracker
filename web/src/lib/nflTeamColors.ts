@@ -1,6 +1,6 @@
 /* oxlint-disable local/no-raw-colour -- NFL team colours are data about the teams, not theme
    tokens. They are decoration only: the team code is always written beside the stripe. */
-const COLORS: Record<string, string> = {
+export const NFL_TEAM_COLORS: Record<string, string> = {
   ARI: "#c83a5a",
   ATL: "#d8304a",
   BAL: "#6a55c8",
@@ -43,4 +43,4 @@ export const canonicalNflTeam = (code: string): string => ALIASES[code] ?? code;
 
 /** The stripe colour for an NFL team code; null (a neutral stripe) for none or an unknown code. */
 export const nflTeamColor = (code: string): string | null =>
-  COLORS[canonicalNflTeam(code)] ?? null;
+  NFL_TEAM_COLORS[canonicalNflTeam(code)] ?? null;

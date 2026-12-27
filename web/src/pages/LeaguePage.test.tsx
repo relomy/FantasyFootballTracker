@@ -16,6 +16,12 @@ vi.mock("@/queries/league", () => ({ useLeagueQuery: () => league() }));
 vi.mock("@/queries/roster", () => ({ useRostersQuery: () => rosters() }));
 vi.mock("@/queries/leagues", () => ({ useLeaguesQuery: () => ({ data: [] }) }));
 vi.mock("@/queries/trending", () => ({ useTrendingPlayers: () => trending() }));
+vi.mock("@/queries/waiverRanks", () => ({
+  useWaiverRanks: () => ({ data: undefined, isError: false }),
+}));
+vi.mock("@/queries/playerSearch", () => ({
+  useGetPlayer: () => ({ data: { age: 27 } }),
+}));
 
 const player = (
   id: string,

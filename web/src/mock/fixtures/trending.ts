@@ -6,14 +6,14 @@ import type {
   TrendingSection,
 } from "@/types/dtos";
 import { summaryFor } from "./ownership.ts";
-import { MOCK_NOW, fixturePlayer, lite } from "./players.ts";
+import { MOCK_NOW, fixturePlayer } from "./players.ts";
 
 const item = (
   playerId: string,
   activityCount: number,
   withOwnership = true,
 ): TrendingPlayer => ({
-  player: lite(fixturePlayer(playerId)),
+  player: fixturePlayer(playerId),
   activityCount,
   ownership: withOwnership ? summaryFor(playerId) : null,
 });

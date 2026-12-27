@@ -1,16 +1,20 @@
 import { sectionHeading } from "./sectionHeading";
 
 const Block = ({ className }: { className: string }) => (
-  <div className={`rounded-lg bg-card ${className}`} />
+  <div aria-hidden="true" className={`rounded-lg bg-card ${className}`} />
 );
 
 /** The team list's shape while the rosters are read. */
 export function TeamSkeleton() {
   return (
-    <div className="-mx-4 md:mx-0">
+    <div className="-mx-4 grid items-start gap-6 md:mx-0 lg:grid-cols-2 lg:gap-x-12">
       <p role="status" className="sr-only">
         Loading your team
       </p>
+      <div>
+        <p className={`px-4 pb-2.5 ${sectionHeading}`}>Checking your lineup…</p>
+        <Block className="mx-3 h-[104px] rounded-2xl md:mx-0" />
+      </div>
       <div aria-hidden="true">
         <p className={`px-4 pb-2.5 ${sectionHeading}`}>Your team</p>
         {["QB", "RB", "WR", "TE"].map((position) => (
