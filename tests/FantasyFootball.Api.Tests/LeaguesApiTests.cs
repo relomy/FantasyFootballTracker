@@ -106,4 +106,20 @@ public class LeaguesApiTests
         Assert.Equal("E1", espn.Name); // falls back to the id
         Assert.Null(espn.Season); // no season available
     }
+
+    [Fact]
+    public async Task GetLeagues_keeps_a_league_whose_enabled_provider_fails()
+    {
+        var (baseFactory, factory) = FactoryWithLeagues();
+        using var ownedBaseFactory = baseFactory;
+        using var ownedFactory = factory;
+        baseFactory.SleeperProvider.FailingLeagueReads.Add("L1");
+        var client = factory.CreateClient();
+
+        var leagues = await client.GetFromJsonAsync<List<ConfiguredLeagueDto>>("/api/leagues");
+
+        Assert.NotNull(leagues);
+        var failing = Assert.Single(leagues, l => l.LeagueId == "L1");
+        Assert.Null(failing.Season);
+    }
 }

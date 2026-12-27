@@ -59,6 +59,9 @@ public sealed partial class ApiTestFactory : WebApplicationFactory<Program>
     /// </summary>
     public bool EspnEnabled { get; init; }
 
+    /// <summary>Keeps the real resolver.</summary>
+    public bool UseRealResolver { get; init; }
+
     /// <summary>
     /// The ESPN league pool the stubbed "espn" client serves to kona_player_info reads, filtered by
     /// the X-Fantasy-Filter's status and paged by its limit and offset.
@@ -141,10 +144,14 @@ public sealed partial class ApiTestFactory : WebApplicationFactory<Program>
             services.AddSingleton(Clock);
 
             // Replace the provider resolver so "sleeper" resolves to a fake provider
-            services.RemoveAll<IProviderResolver>();
-            services.AddSingleton<IProviderResolver>(sp => new FakeResolver(SleeperProvider, () =>
-                EspnRosters is null ? null : CreateEspnProvider(sp, this)
-            ));
+            if (!UseRealResolver)
+            {
+                services.RemoveAll<IProviderResolver>();
+                services.AddSingleton<IProviderResolver>(sp => new FakeResolver(
+                    SleeperProvider,
+                    () => EspnRosters is null ? null : CreateEspnProvider(sp, this)
+                ));
+            }
             services.RemoveAll<ITrendingPlayersService>();
             services.AddSingleton<ITrendingPlayersService>(TrendingService);
 
@@ -294,17 +301,6 @@ public sealed partial class ApiTestFactory : WebApplicationFactory<Program>
         /// <summary>Leagues whose lineup positions are known; any other league's are unknown.</summary>
         public Dictionary<string, IReadOnlySet<string>> LineupPositions { get; } =
             new(StringComparer.Ordinal);
-
-        public Task<LeagueDto?> GetLeagueAsync(string leagueId, CancellationToken ct = default) =>
-            Task.FromResult<LeagueDto?>(
-                new LeagueDto(
-                    LeagueId: leagueId,
-                    Name: "Test League",
-                    Season: 2025,
-                    Platform: "sleeper",
-                    Sport: "nfl"
-                )
-            );
 
         public Task<IReadOnlySet<string>?> GetLineupPositionsAsync(
             string leagueId,

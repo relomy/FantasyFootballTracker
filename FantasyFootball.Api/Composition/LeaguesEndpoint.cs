@@ -1,6 +1,7 @@
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Configuration;
 using FantasyFootball.Application.Dtos;
+using FantasyFootball.Application.Errors;
 using FantasyFootball.Application.Ownership;
 using FantasyFootball.Application.Players;
 using FantasyFootball.Application.Services;
@@ -47,6 +48,11 @@ public static class LeaguesEndpoint
                                 name = details.Name;
                                 season = details.Season;
                             }
+                        }
+                        catch (ProviderNotEnabledException)
+                        {
+                            // A disabled provider is skipped entirely, like the ownership readers do.
+                            continue;
                         }
                         catch (Exception ex) when (ex is not OperationCanceledException)
                         {

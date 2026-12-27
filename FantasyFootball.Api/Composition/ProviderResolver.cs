@@ -1,4 +1,5 @@
 using FantasyFootball.Application.Abstractions;
+using FantasyFootball.Application.Errors;
 using FantasyFootball.Infrastructure.Providers.Espn;
 using FantasyFootball.Infrastructure.Providers.Sleeper;
 
@@ -21,11 +22,15 @@ public sealed class ProviderResolver(IServiceProvider sp) : IProviderResolver
 
         return provider.Trim().ToLowerInvariant() switch
         {
-            // GetRequiredService will throw if misconfigured; that's OK (mapped to 400).
+            // Sleeper is always registered. A missing registration is a wiring bug: GetRequiredService
+            // throws InvalidOperationException, which ExceptionMapping leaves unmapped (→ 500).
             "sleeper" => _sp.GetRequiredService<SleeperProvider>(),
-            // ESPN is feature-flagged: if not registered, GetRequiredService throws.
-            "espn" => _sp.GetRequiredService<EspnProvider>(),
+            // ESPN is feature-flagged: when it is not registered the provider is not enabled (→ 400).
+            "espn" => RequireEnabled<EspnProvider>("espn"),
             _ => throw new ArgumentException($"Unknown provider '{provider}'.", nameof(provider)),
         };
     }
+
+    private T RequireEnabled<T>(string provider)
+        where T : class => _sp.GetService<T>() ?? throw new ProviderNotEnabledException(provider);
 }
