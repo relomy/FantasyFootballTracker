@@ -122,10 +122,10 @@ verification is explicit; the pre-commit hook remains the fast staged token-budg
 
 `global.json` declares the SDK baseline used locally and installed by CI's .NET setup step. It
 allows newer stable patches within the same feature band, but excludes previews and newer feature
-bands. Update the baseline there when upgrading; keep CI reading that file, not declaring
+bands. Update the baseline there when upgrading; keep CI reading that file rather than declaring
 another version.
-Dependabot checks it weekly: install the new SDK on the live host before merging such a PR, or
-the deploy there fails.
+Dependabot checks weekly for SDK updates to it: install the new SDK on the live host before
+merging such a PR, because the deploy there fails without it.
 
 `Directory.Build.props` applies nullable analysis, the .NET 11.0 analysis wave
 (`AnalysisMode=Recommended`), and the pinned
@@ -149,11 +149,12 @@ Recommended mode warns on the rest of the SDK's recommended rules, and CA2016 (f
 `CancellationToken`) is set to warning explicitly. Five noisy rules are off in `.editorconfig`, each
 with its reason there: CA1707 (underscores; test names and Sleeper DTO members), CA1848 and CA1873
 (logging performance), CA1861 (constant arrays) and CA1859 (concrete return types vs interface-first
-seams). Fix any other finding at its root; add no `#pragma`, `SuppressMessage` or `NoWarn`.
+seams). Fix any other finding at its root; do not add `#pragma`, `SuppressMessage` or `NoWarn`.
+A rule that is wrong for this codebase is switched off in `.editorconfig` with a reason.
 
-Other diagnostics keep their severities; naming and style findings are advisory.
-Fix resource ownership at the test or fixture lifetime, not by suppressing disposal checks. No
-project category is exempt.
+Other enabled diagnostics retain their existing severities; naming and style findings are advisory.
+Fix resource ownership at the test or fixture lifetime rather than suppressing disposal checks.
+No project category is exempt from the shared policy.
 
 S1541 stays a warning in `.editorconfig` because the touched-code ratchet parses its warning output.
 The ratchet's measurement builds pass `-p:TreatWarningsAsErrors=false`, since they lower S1541's
@@ -167,17 +168,14 @@ ratchet. CSharpier remains the formatter: run `dotnet tool restore` and `dotnet 
 The ratchet compares the working tree, uncommitted and untracked files included, with its
 merge-base with `origin/main`; no commit is needed first. In changed production files it fails
 when a block's complexity rises or a new block exceeds 10. Keys carry parameter types and generic
-arity, so overloads are measured apart; a parameter rename keeps its key. A block whose parameters
-changed is matched by name to the blocks it replaced and fails if it exceeds the highest of their
-scores. Symbols still sharing a key take the highest score. When exactly one other block
-disappeared from a file and exactly one appeared, it reads them as a rename and fails if the new
-one is more complex. A block that fell
-to complexity 1 still counts as present. Any other mix uses only the new-block limit. It also fails
-when either build fails or reports no S1541 warning. `ComplexityFloorCanaryTests` builds a
-method of complexity 21 under the repo's analyzer settings and fails unless the floor build rejects
-it. `RatchetCanaryTests` runs the built ratchet on a temp repo where a commit grows a method, or an
-overload beside a more complex one, under `FantasyFootball.Api/`, and fails unless the ratchet does,
-so a filter that matches nothing cannot pass silently.
+arity, so overloads are measured apart; symbols still sharing a key take the highest score. A block
+whose parameters changed fails if it exceeds the highest score of the blocks it replaced. When
+exactly one other block disappeared from a file and exactly one appeared, it reads them as a rename
+and fails if the new one is more complex. A block that fell to complexity 1 still counts as present.
+Any other mix uses only the new-block limit. It also fails when either build fails or reports no
+S1541 warning. `ComplexityFloorCanaryTests` builds a method of complexity 21 and fails unless the
+floor build rejects it. `RatchetCanaryTests` runs the built ratchet on a temp repo where a commit
+grows a method, or an overload beside a more complex one, and fails unless the ratchet does.
 
 To verify enforcement after changing this policy, temporarily introduce a nullable dereference and
 a caught-exception `throw exception;` in each project category. Each build must fail with CS8602
