@@ -1,10 +1,4 @@
-import {
-  expect,
-  expectInjuryBadge,
-  expectLayout,
-  expectWaiverTag,
-  test,
-} from "./support";
+import { expect, expectLayout, test } from "./support";
 import type { Page } from "@playwright/test";
 import { waiverRanks } from "../src/mock/fixtures/waiverRanks";
 import type { WaiverRanks } from "../src/types/dtos";
@@ -48,7 +42,7 @@ function oldRanksWithLongNames() {
 }
 
 test.describe("Market", () => {
-  test("splits trending adds into worth a look, on the move and rostered", async ({
+  test("Rising shows who you could add as heat rows, the rest compactly", async ({
     page,
     theme,
   }) => {
@@ -57,83 +51,53 @@ test.describe("Market", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Market" }),
     ).toBeVisible();
-    const worth = page.getByRole("region", { name: "Worth a look" });
-    await expect(worth.getByRole("heading")).toHaveText("Worth a look · 3");
-    const brooks = worth
-      .getByRole("listitem")
-      .filter({ hasText: "Jalen Brooks" });
-    await expectInjuryBadge(brooks, "Questionable", "Q");
-    await expectWaiverTag(brooks, "W · Thu");
+    const could = page.getByRole("region", { name: "You could add" });
+    const brooks = could.getByRole("button", { name: /Jalen Brooks/ });
+    await expect(brooks).toContainText("Questionable");
     await expect(brooks).toContainText("+18k");
-    // Rostered by my team in one league: the chip says so; another team's does not.
-    const cole = worth.getByRole("listitem").filter({ hasText: "Darius Cole" });
-    await expect(cole.getByText("Yours: on your team")).toHaveCount(1);
-    await expect(brooks.getByText("Yours: on your team")).toHaveCount(0);
-    await expect(
-      page.getByRole("region", { name: "On the move" }).getByRole("listitem"),
-    ).toHaveText([/Theo Vance/, /Kai Mercer/]);
+    await expect(brooks).toContainText(/MSD Thu/);
     await expectLayout(page, theme);
 
-    const rostered = page.getByRole("button", {
-      name: "Rostered in every league (1)",
-    });
-    await rostered.click();
-    await expect(rostered).toHaveAttribute("aria-expanded", "true");
-    await expectInjuryBadge(
-      page.getByRole("region", { name: "Rostered in every league" }),
-      "Out",
-      "O",
-    );
+    await brooks.click();
+    const details = page.getByRole("group", { name: "Jalen Brooks" });
+    await expect(details).toBeVisible();
+    await expect(brooks).toBeFocused();
     await expectLayout(page, theme);
+    await page.keyboard.press("Escape");
+    await expect(details).toBeHidden();
+
+    await page
+      .getByRole("region", { name: /not open in any of your leagues/ })
+      .getByRole("link", { name: /Kai Mercer/ })
+      .click();
+    await expect(page).toHaveURL(/\/player\?playerId=/);
   });
 
-  test("direction, lookback, league chips and filters change the list", async ({
+  test("lookback and league chips carry from Rising to Falling", async ({
     page,
     theme,
   }) => {
     await openRising(page);
-    const worth = page.getByRole("region", { name: "Worth a look" });
-
-    await page.getByRole("button", { name: "7d" }).click();
-    await expect(page.getByRole("button", { name: "7d" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await expect(page.getByText(/over the last 7 days/)).toBeVisible();
-
-    await page.getByRole("textbox", { name: "Find a player" }).fill("cole");
-    await expect(worth.getByRole("listitem")).toHaveText([/Darius Cole/]);
-    await page.getByRole("textbox", { name: "Find a player" }).fill("");
-
-    await page.getByRole("combobox", { name: "Position" }).click();
-    await page.getByRole("option", { name: "RB" }).click();
-    await expect(worth).toContainText("Nothing worth a look right now.");
-    await page.getByRole("combobox", { name: "Position" }).click();
-    await page.getByRole("option", { name: "All positions" }).click();
-
-    // A league chip shows its code and is named in full.
-    await page.getByRole("button", { name: "Maple Street Dynasty" }).click();
+    const week = page.getByRole("button", { name: "7d" });
+    await week.click();
+    const league = page.getByRole("button", {
+      name: "Maple Street Dynasty",
+      exact: true,
+    });
+    await league.click();
     await expect(
-      page.getByText("Trending up and available in Maple Street Dynasty."),
+      page.getByRole("region", { name: /not open in MSD/ }),
     ).toBeVisible();
-    await expect(worth.getByRole("listitem")).toHaveText([
-      /Jalen Brooks/,
-      /Nolan Price/,
-    ]);
 
     await page.getByRole("button", { name: "Falling" }).click();
-    const onRoster = page.getByRole("region", { name: "On your roster" });
-    await expectInjuryBadge(onRoster, "Injured reserve", "IR");
-    await expect(onRoster.getByRole("listitem")).toHaveText([
+    await expect(week).toHaveAttribute("aria-pressed", "true");
+    await expect(league).toHaveAttribute("aria-pressed", "true");
+    const mine = page.getByRole("region", { name: "On your teams" });
+    await expect(mine.getByRole("button")).toHaveText([
       /Owen Fischer/,
       /Calvin Hart/,
     ]);
     await expectLayout(page, theme);
-
-    await page.getByRole("button", { name: "All leagues" }).click();
-    await expect(
-      page.getByRole("region", { name: "Being dropped" }).getByRole("listitem"),
-    ).toHaveText([/Owen Fischer/, /Dante Morrow/, /Calvin Hart/]);
   });
 
   test("opens on Waiver ranks, a grid coloured by what you can do", async ({
@@ -232,7 +196,7 @@ test.describe("Market", () => {
     ).toBeVisible();
     await page.getByRole("button", { name: "See Rising" }).click();
     await expect(
-      page.getByRole("region", { name: "Worth a look" }),
+      page.getByRole("region", { name: "You could add" }),
     ).toBeVisible();
   });
 });

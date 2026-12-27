@@ -2,12 +2,18 @@
 // checked, and for when it couldn't be.
 import { leagueKey } from "@/lib/leagueMeta";
 import {
+  availableState,
   leagueState,
+  ownedRefIsMine,
   verdictState,
   type LeagueState,
 } from "@/lib/ownershipStates";
 import { useOwnershipFor } from "@/queries/playerSearch";
-import type { ConfiguredLeague, WaiverRankEntry } from "@/types/dtos";
+import type {
+  ConfiguredLeague,
+  TrendingPlayer,
+  WaiverRankEntry,
+} from "@/types/dtos";
 import { useViewingAsTeams } from "./useViewingAsTeams";
 
 export type Standing = {
@@ -81,5 +87,41 @@ export function useVerdictStandings(
     const state = verdictState(league, verdict?.leagueAvailability);
     if (!player) return { state, mineUnchecked: false };
     return settle(league, state, onMyTeam(league, player.playerId));
+  };
+}
+
+// A league the summary doesn't list is one it only counted.
+function unlisted(
+  league: ConfiguredLeague,
+  ownership: TrendingPlayer["ownership"],
+): Standing {
+  const state =
+    ownership?.unavailableLeagues === 0 ? "noRosterSlot" : "unknown";
+  const { provider, leagueId } = league;
+  return { state: { provider, leagueId, state }, mineUnchecked: false };
+}
+
+/**
+ * Standings read from the ownership summary a trending item carries, so nothing is read per
+ * player. The summary lists where the player is rostered or available and only counts the other
+ * leagues: those read "No roster slot" when none was unavailable, and "Unknown" otherwise.
+ */
+export function useTrendingStandings(
+  leagues: ConfiguredLeague[],
+): StandingOf<TrendingPlayer> {
+  const { teams, settle } = useMine(leagues);
+  return ({ ownership }, league) => {
+    const here = (ref: { provider: string; leagueId: string }) =>
+      leagueKey(ref.provider, ref.leagueId) === keyOf(league);
+    const open = ownership?.availableIn.find(here);
+    if (open) return { state: availableState(open), mineUnchecked: false };
+    const owned = ownership?.ownedIn.find(here);
+    if (!owned) return unlisted(league, ownership);
+    const { provider, leagueId } = league;
+    const team = owned.teamName ?? undefined;
+    const state = { provider, leagueId, state: "owned" as const, team };
+    const settled = settle(league, state, ownedRefIsMine(owned, teams));
+    const noTeam = owned.teamId === null && settled.state?.state === "owned";
+    return noTeam ? { ...settled, mineUnchecked: true } : settled;
   };
 }

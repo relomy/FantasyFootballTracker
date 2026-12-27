@@ -21,10 +21,9 @@ export function SignalNotices({ section }: { section: TrendingSection }) {
         <Notice message={section.message ?? "Showing stale data."} />
       )}
       {section.isPartial && (
-        <p className="mt-3 text-xs text-muted-foreground">
-          {section.omittedCount} result(s) omitted because canonical details
-          were unavailable.
-        </p>
+        <Notice
+          message={`${section.omittedCount} result(s) omitted because canonical details were unavailable.`}
+        />
       )}
     </>
   );
