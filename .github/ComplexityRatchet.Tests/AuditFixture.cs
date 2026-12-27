@@ -20,9 +20,27 @@ public sealed class AuditFixture : IDisposable
 
     public AuditFixture()
     {
-        baseUrl = $"http://localhost:{FreePort()}/";
-        listener.Prefixes.Add(baseUrl);
-        listener.Start();
+        // A port freed by FreePort can be taken by a parallel fixture before Start, so retry.
+        baseUrl = "";
+        var attempt = 0;
+        var started = false;
+        while (!started)
+        {
+            attempt++;
+            var url = $"http://localhost:{FreePort()}/";
+            baseUrl = url;
+            listener.Prefixes.Clear();
+            listener.Prefixes.Add(url);
+            try
+            {
+                listener.Start();
+                started = true;
+            }
+            catch (HttpListenerException) when (attempt < 5)
+            {
+                listener.Prefixes.Clear();
+            }
+        }
         _ = Task.Run(ServeAsync);
         Directory.CreateDirectory(Feed);
     }
