@@ -1,3 +1,6 @@
+using System.Text;
+using System.Text.RegularExpressions;
+
 namespace ComplexityRatchet;
 
 /// <summary>
@@ -19,6 +22,9 @@ public sealed record RatchetViolation(
 ///     and the new one is more complex than the old. Keys carry no history, so a rename looks
 ///     like a removal plus an addition. Any other mix of removals and additions is ambiguous
 ///     and falls back to rule (1), so a rename alongside an unrelated removal is not caught.
+/// A symbol whose parameters or generic arity changed has a new key. It is matched by name to
+/// the symbols of the same file that disappeared, and may not exceed the highest of them,
+/// whatever else changed in the file; the new-block limit and rule (3) do not apply to it.
 ///
 /// A symbol at complexity 1 draws no S1541 warning, so it is missing from the maps; passing
 /// every symbol declared at head keeps one that fell to 1 from counting as disappeared.
@@ -80,6 +86,58 @@ public static class RatchetComparer
         IReadOnlySet<string>? declaredAtHead
     )
     {
+        var file = FileOf(qualifiedName);
+        var removed = baseComplexities
+            .Where(entry =>
+                FileOf(entry.Key) == file
+                && !headComplexities.ContainsKey(entry.Key)
+                && declaredAtHead?.Contains(entry.Key) != true
+            )
+            .ToList();
+        var stem = StemOf(qualifiedName);
+        var replaced = removed.Where(entry => StemOf(entry.Key) == stem).ToList();
+        if (replaced.Count > 0)
+        {
+            return CheckChangedSignature(qualifiedName, headComplexity, replaced);
+        }
+
+        var added = headComplexities.Keys.Where(key =>
+            FileOf(key) == file && !baseComplexities.ContainsKey(key)
+        );
+        return CheckAdded(qualifiedName, headComplexity, removed, added.ToList());
+    }
+
+    // A block whose signature changed shows up as a removal plus an addition, but it is the same
+    // block: it is held to the highest score of the signatures it replaced, whatever else was
+    // added or removed in the file, so editing the parameters cannot raise its ceiling.
+    private static RatchetViolation? CheckChangedSignature(
+        string qualifiedName,
+        int headComplexity,
+        List<KeyValuePair<string, int>> replaced
+    )
+    {
+        var (oldName, oldComplexity) = replaced
+            .OrderByDescending(entry => entry.Value)
+            .ThenBy(entry => entry.Key, StringComparer.Ordinal)
+            .First();
+        return headComplexity > oldComplexity
+            ? new RatchetViolation(
+                qualifiedName,
+                headComplexity,
+                oldComplexity,
+                Reason: $"complexity {headComplexity}, above {oldComplexity} of {oldName}, the "
+                    + "signature it replaced; a block whose parameters changed may not grow"
+            )
+            : null;
+    }
+
+    private static RatchetViolation? CheckAdded(
+        string qualifiedName,
+        int headComplexity,
+        List<KeyValuePair<string, int>> removed,
+        List<string> added
+    )
+    {
         if (headComplexity > NewBlockComplexityCeiling)
         {
             return new RatchetViolation(
@@ -91,17 +149,13 @@ public static class RatchetComparer
             );
         }
 
-        var file = FileOf(qualifiedName);
-        var appeared = headComplexities.Keys.Count(key =>
-            FileOf(key) == file && !baseComplexities.ContainsKey(key)
-        );
-        var disappeared = baseComplexities
-            .Where(entry =>
-                FileOf(entry.Key) == file
-                && !headComplexities.ContainsKey(entry.Key)
-                && declaredAtHead?.Contains(entry.Key) != true
-            )
-            .ToList();
+        // Blocks that only changed signature are paired off above; they do not count here.
+        var addedStems = added.Select(StemOf).ToHashSet(StringComparer.Ordinal);
+        var removedStems = removed
+            .Select(entry => StemOf(entry.Key))
+            .ToHashSet(StringComparer.Ordinal);
+        var disappeared = removed.Where(entry => !addedStems.Contains(StemOf(entry.Key))).ToList();
+        var appeared = added.Count(key => !removedStems.Contains(StemOf(key)));
 
         // Only a one-for-one swap is read as a rename; anything else is plain new code.
         if (appeared != 1 || disappeared.Count != 1 || headComplexity <= disappeared[0].Value)
@@ -117,6 +171,39 @@ public static class RatchetComparer
             Reason: $"new block has complexity {headComplexity}, above {oldComplexity} of "
                 + $"{oldName}, the only block that disappeared from the same file; a renamed "
                 + "block may not grow"
+        );
+    }
+
+    /// <summary>
+    /// The key without its parameter lists, indexer brackets and generic arity, so the old and
+    /// new signature of one block share a stem.
+    /// </summary>
+    private static string StemOf(string key)
+    {
+        var stem = new StringBuilder();
+        var depth = 0;
+        foreach (var ch in key)
+        {
+            if (ch is '(' or '[')
+            {
+                depth++;
+            }
+            else if (ch is ')' or ']')
+            {
+                depth--;
+            }
+            else if (depth == 0)
+            {
+                stem.Append(ch);
+            }
+        }
+
+        return Regex.Replace(
+            stem.ToString(),
+            @"`\d+",
+            "",
+            RegexOptions.CultureInvariant,
+            TimeSpan.FromSeconds(1)
         );
     }
 

@@ -39,7 +39,7 @@ public class QualifiedNameResolverTests
 
         var result = QualifiedNameResolver.Resolve(Source, "Outer.cs", line, column);
 
-        Assert.Equal("My.App.Outer.TopMethod", result);
+        Assert.Equal("My.App.Outer.TopMethod()", result);
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public class QualifiedNameResolverTests
 
         var result = QualifiedNameResolver.Resolve(Source, "Outer.cs", line, column);
 
-        Assert.Equal("My.App.Outer.Inner.InnerMethod", result);
+        Assert.Equal("My.App.Outer.Inner.InnerMethod()", result);
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public class QualifiedNameResolverTests
 
         var result = QualifiedNameResolver.Resolve(Source, "Outer.cs", line, column);
 
-        Assert.Equal("My.App.Outer.MethodWithLocalFunction.LocalHelper", result);
+        Assert.Equal("My.App.Outer.MethodWithLocalFunction().LocalHelper()", result);
     }
 
     [Fact]
@@ -100,12 +100,127 @@ public class QualifiedNameResolverTests
 
         Assert.Equal(
             [
-                "My.App.Outer.Inner.InnerMethod",
-                "My.App.Outer.MethodWithLocalFunction",
-                "My.App.Outer.MethodWithLocalFunction.LocalHelper",
-                "My.App.Outer.TopMethod",
+                "My.App.Outer.Inner.InnerMethod()",
+                "My.App.Outer.MethodWithLocalFunction()",
+                "My.App.Outer.MethodWithLocalFunction().LocalHelper()",
+                "My.App.Outer.TopMethod()",
             ],
             declared.Order(StringComparer.Ordinal)
+        );
+    }
+
+    private const string Overloads = """
+        namespace My.App;
+
+        public class Mapper
+        {
+            public Mapper() { }
+            public Mapper(int size) { }
+            public string Map(string id) => id;
+            public string Map(string id, int count) => id;
+            public string Map(ref string id, params int[] rest) => id;
+            public string this[int i] => "";
+        }
+        """;
+
+    [Fact]
+    public void OverloadsGetDistinctNamesThatDeclaredNamesShare()
+    {
+        var (l1, c1) = FindIdentifier(Overloads, "Map(string id)");
+        var (l2, c2) = FindIdentifier(Overloads, "Map(string id, int");
+        var first = QualifiedNameResolver.Resolve(Overloads, "Mapper.cs", l1, c1);
+        var second = QualifiedNameResolver.Resolve(Overloads, "Mapper.cs", l2, c2);
+
+        Assert.Equal("My.App.Mapper.Map(string)", first);
+        Assert.Equal("My.App.Mapper.Map(string,int)", second);
+        var declared = QualifiedNameResolver.DeclaredNames(Overloads, "Mapper.cs");
+        Assert.Contains(first, declared);
+        Assert.Contains(second, declared);
+        Assert.Contains("My.App.Mapper.Mapper()", declared);
+        Assert.Contains("My.App.Mapper.Mapper(int)", declared);
+        Assert.Contains("My.App.Mapper.Map(ref string,params int[])", declared);
+        Assert.Contains("My.App.Mapper.this[int]", declared);
+    }
+
+    [Fact]
+    public void OverloadsThatDifferOnlyInGenericArityGetDistinctNames()
+    {
+        const string source = """
+            namespace My.App;
+
+            public class Mapper
+            {
+                public int Map(int id) => id;
+                public int Map<T>(int id) => id;
+                public int Map<T, U>(int id) => id;
+            }
+            """;
+
+        var declared = QualifiedNameResolver.DeclaredNames(source, "Mapper.cs");
+
+        Assert.Equal(
+            ["My.App.Mapper.Map(int)", "My.App.Mapper.Map`1(int)", "My.App.Mapper.Map`2(int)"],
+            declared.Order(StringComparer.Ordinal)
+        );
+    }
+
+    [Fact]
+    public void RenamingAParameterKeepsTheName()
+    {
+        var renamed = Overloads.Replace(
+            "string id) =>",
+            "string key) =>",
+            StringComparison.Ordinal
+        );
+
+        Assert.Equal(
+            QualifiedNameResolver.DeclaredNames(Overloads, "Mapper.cs"),
+            QualifiedNameResolver.DeclaredNames(renamed, "Mapper.cs")
+        );
+    }
+
+    [Fact]
+    public void MembersThatCouldShareAKeyGetDistinctNames()
+    {
+        const string source = """
+            namespace My.App;
+
+            public interface IA { int Get(int id); int this[int i] { get; } }
+            public interface IB { int Get(int id); }
+
+            public class Money : IA, IB
+            {
+                static Money() { }
+                public Money() { }
+                public static Money operator +(Money a, Money b) => a;
+                public static Money operator +(Money a, int b) => a;
+                public static implicit operator int(Money m) => 1;
+                public static explicit operator int(Money m) => 1;
+                int IA.Get(int id) => id;
+                int IB.Get(int id) => id;
+                int IA.this[int i] => i;
+            }
+            """;
+
+        var declared = QualifiedNameResolver
+            .DeclaredNames(source, "Money.cs")
+            .Where(name => name.StartsWith("My.App.Money.", StringComparison.Ordinal))
+            .Where(name => !name.EndsWith(".get", StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal);
+
+        Assert.Equal(
+            [
+                "My.App.Money.IA.Get(int)",
+                "My.App.Money.IA.this[int]",
+                "My.App.Money.IB.Get(int)",
+                "My.App.Money.Money()",
+                "My.App.Money.explicit operator int(Money)",
+                "My.App.Money.implicit operator int(Money)",
+                "My.App.Money.operator +(Money,Money)",
+                "My.App.Money.operator +(Money,int)",
+                "My.App.Money.static Money()",
+            ],
+            declared
         );
     }
 

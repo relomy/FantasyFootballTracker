@@ -54,6 +54,24 @@ public static class MeasurementCheck
     }
 
     /// <summary>
+    /// One score per key. Symbols that still resolve to the same key (for example explicit
+    /// interface implementations of the same method name and parameters) keep the highest
+    /// score, so the result never depends on the order of the analyzer's warnings.
+    /// </summary>
+    public static Dictionary<string, int> Combine(IEnumerable<KeyValuePair<string, int>> measured)
+    {
+        var result = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var (key, complexity) in measured)
+        {
+            result[key] = result.TryGetValue(key, out var existing)
+                ? Math.Max(existing, complexity)
+                : complexity;
+        }
+
+        return result;
+    }
+
+    /// <summary>
     /// Changed files with no measured symbol, so the log names what the ratchet could not see:
     /// files of complexity-1 members only, interfaces, records, or deleted files.
     /// </summary>

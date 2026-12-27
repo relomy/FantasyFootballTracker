@@ -167,15 +167,15 @@ ratchet. CSharpier remains the formatter: run `dotnet tool restore` and `dotnet 
 
 The ratchet compares the working tree, uncommitted and untracked files included, with its
 merge-base with `origin/main`; no commit is needed first. In changed production files it fails
-when a block's complexity rises or a new block exceeds 10. When exactly one block disappeared from
-a file and exactly one appeared, it reads them as a rename and fails if the new one is more
-complex. A block that fell to complexity 1 still counts as present. Any other mix uses only the
-new-block limit, so a rename alongside an unrelated removal in the same file is not caught. It
-also fails when either build fails or reports no S1541 warning at all. `ComplexityFloorCanaryTests`
-builds a method of complexity 21 under the repo's analyzer settings and fails unless the floor
-build rejects it. `RatchetCanaryTests` runs the built ratchet on a temp repo where a commit grows
-a method under `FantasyFootball.Api/`, and fails unless the ratchet does, so a diff or source-root
-filter that matches nothing cannot pass silently.
+when a block's complexity rises or a new block exceeds 10. Keys carry parameter types and generic
+arity, so overloads are measured apart; symbols still sharing a key take the highest score. A block
+whose parameters changed fails if it exceeds the highest score of the blocks it replaced. When
+exactly one other block disappeared from a file and exactly one appeared, it reads them as a rename
+and fails if the new one is more complex. A block that fell to complexity 1 still counts as present.
+Any other mix uses only the new-block limit. It also fails when either build fails or reports no
+S1541 warning. `ComplexityFloorCanaryTests` builds a method of complexity 21 and fails unless the
+floor build rejects it. `RatchetCanaryTests` runs the built ratchet on a temp repo where a commit
+grows a method, or an overload beside a more complex one, and fails unless the ratchet does.
 
 To verify enforcement after changing this policy, temporarily introduce a nullable dereference and
 a caught-exception `throw exception;` in each project category. Each build must fail with CS8602
