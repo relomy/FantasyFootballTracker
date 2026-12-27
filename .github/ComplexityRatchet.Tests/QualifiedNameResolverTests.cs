@@ -180,6 +180,51 @@ public class QualifiedNameResolverTests
     }
 
     [Fact]
+    public void MembersThatCouldShareAKeyGetDistinctNames()
+    {
+        const string source = """
+            namespace My.App;
+
+            public interface IA { int Get(int id); int this[int i] { get; } }
+            public interface IB { int Get(int id); }
+
+            public class Money : IA, IB
+            {
+                static Money() { }
+                public Money() { }
+                public static Money operator +(Money a, Money b) => a;
+                public static Money operator +(Money a, int b) => a;
+                public static implicit operator int(Money m) => 1;
+                public static explicit operator int(Money m) => 1;
+                int IA.Get(int id) => id;
+                int IB.Get(int id) => id;
+                int IA.this[int i] => i;
+            }
+            """;
+
+        var declared = QualifiedNameResolver
+            .DeclaredNames(source, "Money.cs")
+            .Where(name => name.StartsWith("My.App.Money.", StringComparison.Ordinal))
+            .Where(name => !name.EndsWith(".get", StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal);
+
+        Assert.Equal(
+            [
+                "My.App.Money.IA.Get(int)",
+                "My.App.Money.IA.this[int]",
+                "My.App.Money.IB.Get(int)",
+                "My.App.Money.Money()",
+                "My.App.Money.explicit operator int(Money)",
+                "My.App.Money.implicit operator int(Money)",
+                "My.App.Money.operator +(Money,Money)",
+                "My.App.Money.operator +(Money,int)",
+                "My.App.Money.static Money()",
+            ],
+            declared
+        );
+    }
+
+    [Fact]
     public void DeclaredNamesIncludeTopLevelStatementsSentinel()
     {
         var declared = QualifiedNameResolver.DeclaredNames("var x = 1;", "Program.cs");

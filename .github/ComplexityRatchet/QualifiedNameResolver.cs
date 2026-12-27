@@ -54,17 +54,27 @@ public static class QualifiedNameResolver
             LocalFunctionStatementSyntax lf => lf.Identifier.Text
                 + Arity(lf.TypeParameterList)
                 + Signature(lf.ParameterList),
-            MethodDeclarationSyntax m => m.Identifier.Text
+            MethodDeclarationSyntax m => Interface(m.ExplicitInterfaceSpecifier)
+                + m.Identifier.Text
                 + Arity(m.TypeParameterList)
                 + Signature(m.ParameterList),
-            ConstructorDeclarationSyntax c => c.Identifier.Text + Signature(c.ParameterList),
+            ConstructorDeclarationSyntax c => (
+                c.Modifiers.Any(SyntaxKind.StaticKeyword) ? "static " : ""
+            )
+                + c.Identifier.Text
+                + Signature(c.ParameterList),
             DestructorDeclarationSyntax d => $"~{d.Identifier.Text}()",
-            OperatorDeclarationSyntax op => $"operator {op.OperatorToken.Text}",
-            ConversionOperatorDeclarationSyntax conv => $"operator {conv.Type}",
-            IndexerDeclarationSyntax ix => "this["
+            OperatorDeclarationSyntax op => $"operator {op.OperatorToken.Text}"
+                + Signature(op.ParameterList),
+            ConversionOperatorDeclarationSyntax conv => $"{conv.ImplicitOrExplicitKeyword.Text} "
+                + $"operator {conv.Type}"
+                + Signature(conv.ParameterList),
+            IndexerDeclarationSyntax ix => Interface(ix.ExplicitInterfaceSpecifier)
+                + "this["
                 + ParameterTypes(ix.ParameterList.Parameters)
                 + "]",
-            PropertyDeclarationSyntax p => p.Identifier.Text,
+            PropertyDeclarationSyntax p => Interface(p.ExplicitInterfaceSpecifier)
+                + p.Identifier.Text,
             AccessorDeclarationSyntax acc => acc.Keyword.Text,
             _ => null,
         };
@@ -77,6 +87,11 @@ public static class QualifiedNameResolver
     // so the type parameter count joins the name, written like the CLR does: Map`1(int).
     private static string Arity(TypeParameterListSyntax? typeParameters) =>
         typeParameters is null ? "" : $"`{typeParameters.Parameters.Count}";
+
+    // An explicit interface implementation shares its name and parameters with the class's own
+    // member or another interface's, so the interface joins the name: IA.Get(int).
+    private static string Interface(ExplicitInterfaceSpecifierSyntax? specifier) =>
+        specifier is null ? "" : specifier.Name.ToString() + ".";
 
     private static string Signature(BaseParameterListSyntax list) =>
         "(" + ParameterTypes(list.Parameters) + ")";
