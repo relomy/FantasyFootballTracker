@@ -1,4 +1,4 @@
-/** Small pill-style single choice control; buttons carry aria-pressed. */
+/** A row of pills, one of them chosen; buttons carry aria-pressed. */
 export function SegmentedControl<T extends string | number>({
   options,
   value,
@@ -11,20 +11,16 @@ export function SegmentedControl<T extends string | number>({
   label: string;
 }) {
   return (
-    <div
-      role="group"
-      aria-label={label}
-      className="flex rounded-lg bg-muted p-1"
-    >
+    <div role="group" aria-label={label} className="flex">
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
-          className={`rounded-md px-3 py-1.5 text-sm pointer-coarse:min-w-11 ${
+          className={`min-h-11 min-w-9 rounded-full px-2.5 text-[14.5px] font-semibold ${
             o.value === value
-              ? "bg-card font-medium shadow-sm"
+              ? "bg-secondary text-secondary-foreground"
               : "text-muted-foreground"
           }`}
         >

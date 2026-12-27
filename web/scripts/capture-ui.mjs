@@ -105,13 +105,21 @@ try {
       await step("home", async () => {
         await page.goto(`${BASE}/`);
         await settle(page);
-        await shot(page, vp, "home-redirect", theme);
+        await shot(page, vp, "home", theme);
       });
-      await step("market", async () => {
+      await step("market waiver ranks", async () => {
         await page.goto(`${BASE}/trending`);
         await settle(page);
-        await shot(page, vp, "market", theme);
+        await shot(page, vp, "market-waiver-ranks", theme);
       });
+      for (const view of ["Rising", "Falling"]) {
+        await step(`market ${view}`, async () => {
+          await page.goto(`${BASE}/trending`);
+          await page.getByRole("button", { name: view }).click();
+          await settle(page);
+          await shot(page, vp, `market-${view.toLowerCase()}`, theme);
+        });
+      }
       await step("players", async () => {
         await page.goto(`${BASE}/player`);
         await settle(page);
@@ -119,19 +127,6 @@ try {
       });
 
       if (full) {
-        await step("market position open", async () => {
-          await page.goto(`${BASE}/trending`);
-          await settle(page);
-          await page.getByRole("combobox", { name: "Position" }).click();
-          await page.getByRole("option", { name: "All positions" }).waitFor();
-          await shot(page, vp, "market-position-open");
-          await page.keyboard.press("Escape");
-        });
-        await step("market filtered", async () => {
-          await page.getByLabel("Find a player").fill("zzzzqq");
-          await page.getByText("Nothing worth a look right now.").waitFor();
-          await shot(page, vp, "market-filter-no-match");
-        });
         await step("player search results and detail", async () => {
           await page.goto(`${BASE}/player`);
           await settle(page);
@@ -149,7 +144,7 @@ try {
           await page.goto(`${BASE}/player`);
           await settle(page);
           await searchbox(page).fill("zzzzqqxx");
-          await page.getByText(/No players match/).waitFor();
+          await page.getByText(/No player matches/).waitFor();
           await shot(page, vp, "player-search-no-results");
         });
       }
@@ -169,6 +164,7 @@ try {
       }),
     );
     for (const [route, name] of [
+      ["/", "home"],
       ["/league", "league"],
       ["/trending", "market"],
     ]) {

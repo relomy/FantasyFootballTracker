@@ -3,6 +3,7 @@ import { useLeaguesQuery } from "@/queries/leagues";
 import { leaguePath, resolveDefaultLeague } from "@/lib/leaguePrefs";
 import { Card } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { CouldntCheck } from "@/components/CouldntCheck";
 import { Skeleton } from "@/components/ui/skeleton";
 
 // Resolves the default league — last-selected (localStorage) else first
@@ -24,12 +25,12 @@ export default function DefaultLeagueRedirect() {
 
   if (error) {
     return (
-      <Alert variant="destructive">
-        <AlertTitle>Couldn’t load leagues</AlertTitle>
+      <CouldntCheck role="alert" className="px-4 py-3 text-sm text-foreground">
+        <AlertTitle>Couldn't load leagues</AlertTitle>
         <AlertDescription>
           {error.message ?? "Failed to load configured leagues."}
         </AlertDescription>
-      </Alert>
+      </CouldntCheck>
     );
   }
 

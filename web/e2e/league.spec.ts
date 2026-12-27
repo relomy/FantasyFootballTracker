@@ -1,31 +1,48 @@
 import type { Page } from "@playwright/test";
 import { expect, expectLayout, isPhone, test } from "./support";
 
-/** Phones keep the theme controls behind a settings button. */
-async function openThemeSettings(page: Page): Promise<void> {
-  if (isPhone(page)) {
-    await page.getByRole("button", { name: "Theme settings" }).click();
-  }
+async function boxOf(
+  page: Page,
+  role: "banner" | "main",
+): Promise<{ y: number; height: number }> {
+  const box = await page.getByRole(role).boundingBox();
+  if (!box) throw new Error(`No ${role}`);
+  return box;
+}
+
+/** The phone bar is at the bottom of the screen, and scrolled to the end it covers nothing. */
+async function expectBottomBar(page: Page): Promise<void> {
+  const bar = await boxOf(page, "banner");
+  expect(bar.y + bar.height).toBeCloseTo(page.viewportSize()?.height ?? 0, 0);
+
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const end = await boxOf(page, "main");
+  const stuck = await boxOf(page, "banner");
+  expect(end.y + end.height).toBeLessThanOrEqual(stuck.y + 0.5);
+}
+
+async function expectTopBar(page: Page): Promise<void> {
+  expect((await boxOf(page, "banner")).y).toBe(0);
 }
 
 test.describe("League page", () => {
-  test("switches leagues from the league nav", async ({ page, theme }) => {
+  test("switches leagues from the league chips", async ({ page, theme }) => {
     await page.goto("/league/sleeper/mock-sl-1");
     const leagues = page.getByRole("navigation", { name: "Leagues" });
 
-    await leagues.getByTitle("Office Gridiron").click();
+    await leagues.getByRole("link", { name: "Office Gridiron" }).click();
     await expect(page).toHaveURL(/\/league\/espn\/mock-espn-1$/);
     await expect(
-      page.getByRole("heading", { name: "Office Gridiron · 2026 season" }),
+      page.getByRole("heading", { name: "Office Gridiron" }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("heading", { level: 2, name: "Cubicle Kings" }),
-    ).toBeVisible();
+    await expect(page.getByRole("region", { name: "Your team" })).toBeVisible();
     await expectLayout(page, theme);
 
-    await leagues.getByTitle("Harbor League").click();
+    await leagues.getByRole("link", { name: "Harbor League" }).click();
     await expect(page).toHaveURL(/\/league\/sleeper\/mock-sl-2$/);
-    await expect(page.getByText(/Pick your team above/)).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Which team is yours?" }),
+    ).toBeVisible();
   });
 
   test("never guesses a team, and remembers the one the user picks", async ({
@@ -34,29 +51,30 @@ test.describe("League page", () => {
   }) => {
     await page.goto("/league/sleeper/mock-sl-2");
 
-    await expect(page.getByLabel("Viewing as")).toHaveValue("");
+    const chooser = page.getByRole("region", { name: "Which team is yours?" });
+    const mine = page.getByRole("region", { name: "Your team" });
+    await expect(chooser).toBeVisible();
+    await expect(mine).not.toBeVisible();
     await expect(
-      page.getByRole("region", { name: "Your roster" }),
-    ).not.toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: "Teams · 3" }),
-    ).toBeVisible();
-    await expect(
-      page.getByText("No moves in the last two weeks."),
-    ).toBeVisible();
+      page.getByRole("region", { name: "Around the league" }),
+    ).toContainText("No record yet");
     await expectLayout(page, theme);
 
-    // selectOption skips the hit test; a trial click proves the picker can be clicked.
-    await page.getByLabel("Viewing as").click({ trial: true });
-    await page.getByLabel("Viewing as").selectOption("h2");
-    await expect(
-      page.getByRole("heading", { level: 2, name: "Dockside Dogs" }),
-    ).toBeVisible();
+    await chooser.getByRole("button", { name: /Dockside Dogs/ }).click();
+    await expect(mine).toContainText("Morrow");
     await page.reload();
-    await expect(page.getByLabel("Viewing as")).toHaveValue("h2");
+    await expect(mine).toContainText("Morrow");
+    await expect(chooser).not.toBeVisible();
+  });
+
+  test("keeps the bar at the screen's edge and clear of the page's end", async ({
+    page,
+  }) => {
+    await page.goto("/league/sleeper/mock-sl-1");
     await expect(
-      page.getByRole("region", { name: "Your roster" }),
+      page.getByRole("region", { name: "Around the league" }),
     ).toBeVisible();
+    await (isPhone(page) ? expectBottomBar(page) : expectTopBar(page));
   });
 
   test("primary nav and theme toggle work from the league page", async ({
@@ -72,15 +90,18 @@ test.describe("League page", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Players" }),
     ).toBeVisible();
-    await primary.getByRole("link", { name: "My team" }).click();
-    // My team returns to the last league visited.
+    await primary.getByRole("link", { name: "Teams" }).click();
+    // Teams returns to the last league visited.
     await expect(page).toHaveURL(/\/league\/espn\/mock-espn-1$/);
 
     const other = theme === "dark" ? "light" : "dark";
-    await openThemeSettings(page);
+    // Phones have the theme menu on Home; desktop has it in the bar on every page.
+    if (isPhone(page))
+      await primary.getByRole("link", { name: "Home" }).click();
+    await page.getByRole("button", { name: "Theme" }).click();
     await page
-      .getByRole("radiogroup", { name: "Theme" })
-      .getByRole("radio", { name: other === "dark" ? "Dark" : "Light" })
+      .getByRole("group", { name: "Theme" })
+      .getByRole("button", { name: other === "dark" ? "Dark" : "Light" })
       .click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", other);
     await expectLayout(page, other);
@@ -103,10 +124,12 @@ test.describe("League page when the API fails", () => {
     );
     await page.goto("/league/sleeper/mock-sl-1");
 
-    await expect(page.getByText("Request failed")).toBeVisible();
-    await expect(page.getByText("Provider down — Try later")).toBeVisible();
+    await expect(page.getByRole("alert")).toContainText(
+      "Couldn't load this league from Sleeper",
+    );
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
     await expect(
-      page.getByRole("region", { name: "Your roster" }),
+      page.getByRole("region", { name: "Your team" }),
     ).not.toBeVisible();
     await expectLayout(page, theme);
   });

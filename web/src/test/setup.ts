@@ -40,3 +40,5 @@ if (!Element.prototype.setPointerCapture) {
 if (!Element.prototype.scrollIntoView) {
   Element.prototype.scrollIntoView = () => {};
 }
+// jsdom logs rather than scrolls; tests that care about the place replace this.
+window.scrollTo = () => {};

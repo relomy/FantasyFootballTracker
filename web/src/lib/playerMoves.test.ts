@@ -68,7 +68,7 @@ describe("moveSummary and moveDetail", () => {
           moves: [mv("add", "p1", "t1", "One")],
         }),
       ),
-    ).toBe("Added by One · waiver ($12)");
+    ).toBe("Added by One · $12 bid");
   });
   it("reads a waiver claim with no bid", () => {
     expect(

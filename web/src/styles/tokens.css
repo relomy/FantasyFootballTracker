@@ -1,13 +1,9 @@
 /*
  * Fantasy Football Tracker design tokens — the single canonical source of colour,
- * radius, spacing, and type values. See docs/design-system.md.
+ * radius and type values. What each one means: docs/design-system.md.
  *
- * Direction D: a green-tinted palette designed separately for light and dark
- * (values from prototype D `.proto-d`; dark is its own palette with a brighter
- * accent and lifted status hues, not an inversion). Light lives on `:root`, dark
- * on `.dark`, which lib/theme.ts toggles on <html>. Both pairs are contrast-
- * checked by tokens.test.ts (WCAG AA). `.theme-mocha` is an alternative dark
- * palette (Catppuccin Mocha); lib/theme.ts adds it next to `.dark`, never alone.
+ * Light lives on `:root`, dark on `.dark`, which lib/theme.ts toggles on <html>.
+ * Both are contrast-checked by tokens.test.ts.
  *
  * Colours are HSL channel triplets ("H S% L%") so Tailwind can compose alpha via
  * `hsl(var(--token) / <alpha>)`. tailwind.config.js maps them to semantic colours.
@@ -15,62 +11,46 @@
 
 @layer base {
   :root {
-    /* Surfaces & text */
-    --background: 84 22% 95%;
-    --foreground: 147 16% 11%;
-    --card: 0 0% 100%;
-    --card-foreground: 147 16% 11%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 147 16% 11%;
+    /* Surfaces and text */
+    --background: 228 45.5% 97.8%;
+    --raised: 228 35.7% 94.5%;
+    --card: 230 37.5% 93.7%;
+    --card-foreground: 234.7 27% 24.7%;
+    --popover: 230 37.5% 93.7%;
+    --popover-foreground: 234.7 27% 24.7%;
+    --heading: 234.8 36.5% 12.4%;
+    --foreground: 234.7 27% 24.7%;
+    --muted-foreground: 230 17.6% 40%;
 
-    /* Brand — forest green */
-    --primary: 143 64% 24%;
-    --primary-foreground: 0 0% 100%;
+    /* Controls are neutral: selected uses the text colours, resting fills are grey */
+    --primary: 234.7 27% 24.7%;
+    --primary-foreground: 228 45.5% 97.8%;
+    --secondary: 228.6 38.2% 89.2%;
+    --secondary-foreground: 234.8 36.5% 12.4%;
+    --muted: 228.6 38.2% 89.2%;
+    --accent: 228.6 38.2% 89.2%;
+    --accent-foreground: 234.8 36.5% 12.4%;
+    --border: 227.4 29.2% 87.3%;
+    --input: 229.1 20.2% 68%;
+    --ring: 234.7 27% 24.7%;
 
-    /* Soft accent fill */
-    --secondary: 139 42% 90%;
-    --secondary-foreground: 144 61% 20%;
-
-    /* Sunken fills / hover */
-    --muted: 82 21% 93%;
-    --muted-foreground: 143 6% 41%;
-    --accent: 82 21% 93%;
-    --accent-foreground: 147 16% 11%;
-
-    /* Structure */
-    --border: 96 15% 87%;
-    --input: 96 12% 78%;
-    --ring: 143 64% 24%;
-
-    /* Danger (system-level errors, not the Drops product state) */
-    --destructive: 345 83% 41%;
-    --destructive-foreground: 0 0% 100%;
-
-    /* Modal backdrop behind dialogs; used at partial alpha (bg-scrim/50) */
-    --scrim: 0 0% 0%;
-
-    /* Product status: Adds / Drops / Attention */
-    --positive: 142 72% 29%;
-    --positive-foreground: 0 0% 100%;
-    --negative: 345 83% 41%;
-    --negative-foreground: 0 0% 100%;
-    --attention: 29 92% 33%;
-    --attention-foreground: 0 0% 100%;
-    /* Serious: a player who won't play (Out, IR, ...); distinct from Drops */
-    --serious: 0 74% 40%;
-    --serious-foreground: 0 0% 100%;
+    /* Signals: one meaning each, always paired with text */
+    --cant-play: 343.5 73.6% 41.6%;
+    --add-now: 136.6 55.1% 27.1%;
+    --add-now-cell: 133 44.6% 83.7%;
+    --add-now-cell-foreground: 139.3 60.9% 18%;
+    --wait: 39.3 100% 23.9%;
+    --wait-cell: 44.1 79.8% 80.6%;
+    --wait-cell-foreground: 40 100% 17.6%;
+    --being-added: 22.1 90.9% 34.5%;
+    --being-dropped: 199.2 85.3% 29.4%;
+    --yours: 233.6 45.4% 48.8%;
+    --yours-cell: 232.2 85.2% 89.4%;
+    --yours-cell-foreground: 234.8 52% 35.1%;
+    --unchecked: 231 16% 51%;
 
     /* Radius */
     --radius: 0.625rem;
-    --radius-card: 0.875rem;
-
-    /* Spacing scale (4px base) */
-    --space-1: 0.25rem;
-    --space-2: 0.5rem;
-    --space-3: 0.75rem;
-    --space-4: 1rem;
-    --space-6: 1.5rem;
-    --space-card: 1rem;
 
     /* Type scale and family */
     --text-xs: 0.75rem;
@@ -78,90 +58,46 @@
     --text-base: 1rem;
     --text-lg: 1.125rem;
     --text-xl: 1.25rem;
-    --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+    --font-sans: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
   }
 
   .dark {
-    --background: 144 19% 5%;
-    --foreground: 135 17% 91%;
-    --card: 137 16% 9%;
-    --card-foreground: 135 17% 91%;
-    --popover: 137 16% 9%;
-    --popover-foreground: 135 17% 91%;
+    /* Surfaces and text */
+    --background: 240 21.1% 14.9%;
+    --raised: 240 21.3% 12%;
+    --card: 234.5 21.2% 20.4%;
+    --card-foreground: 226.2 63.9% 88%;
+    --popover: 234.5 21.2% 20.4%;
+    --popover-foreground: 226.2 63.9% 88%;
+    --heading: 0 0% 100%;
+    --foreground: 226.2 63.9% 88%;
+    --muted-foreground: 227.6 31.5% 78.8%;
 
-    --primary: 144 53% 55%;
-    --primary-foreground: 140 69% 8%;
+    /* Controls are neutral: selected uses the text colours, resting fills are grey */
+    --primary: 226.2 63.9% 88%;
+    --primary-foreground: 240 21.1% 14.9%;
+    --secondary: 235.2 17.5% 28%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 235.2 17.5% 28%;
+    --accent: 235.2 17.5% 28%;
+    --accent-foreground: 0 0% 100%;
+    --border: 230.4 18.8% 26.1%;
+    --input: 232 16.9% 34.9%;
+    --ring: 226.2 63.9% 88%;
 
-    --secondary: 139 35% 14%;
-    --secondary-foreground: 143 58% 71%;
-
-    --muted: 140 14% 12%;
-    --muted-foreground: 141 8% 58%;
-    --accent: 140 14% 14%;
-    --accent-foreground: 135 17% 91%;
-
-    --border: 140 14% 16%;
-    --input: 140 14% 22%;
-    --ring: 144 53% 55%;
-
-    --destructive: 347 79% 73%;
-    --destructive-foreground: 144 19% 5%;
-
-    --scrim: 0 0% 0%;
-
-    --positive: 145 61% 59%;
-    --positive-foreground: 144 19% 5%;
-    --negative: 347 79% 73%;
-    --negative-foreground: 144 19% 5%;
-    --attention: 40 75% 59%;
-    --attention-foreground: 144 19% 5%;
-    --serious: 4 90% 70%;
-    --serious-foreground: 144 19% 5%;
-  }
-
-  /*
-   * Alternative dark palette: Catppuccin Mocha (https://github.com/catppuccin/palette,
-   * MIT, (c) Catppuccin). Applied together with `.dark` when the user picks Mocha, so it
-   * must stay after `.dark` and overrides every token `.dark` sets. Mapping: Base
-   * background, Mantle card, Surface0 popover/muted, Surface1 border/accent, Surface2
-   * input, Text foreground, Subtext0 muted text, Green primary, Teal positive, Maroon
-   * negative, Yellow attention, Red serious/destructive, Crust on filled colours.
-   */
-  .theme-mocha {
-    --background: 240 21% 15%;
-    --foreground: 226 64% 88%;
-    --card: 240 21% 12%;
-    --card-foreground: 226 64% 88%;
-    --popover: 237 16% 23%;
-    --popover-foreground: 226 64% 88%;
-
-    --primary: 115 54% 76%;
-    --primary-foreground: 240 23% 9%;
-
-    --secondary: 234 13% 31%;
-    --secondary-foreground: 115 54% 76%;
-
-    --muted: 237 16% 23%;
-    --muted-foreground: 228 24% 72%;
-    --accent: 234 13% 31%;
-    --accent-foreground: 226 64% 88%;
-
-    --border: 234 13% 31%;
-    --input: 233 12% 39%;
-    --ring: 115 54% 76%;
-
-    --destructive: 343 81% 75%;
-    --destructive-foreground: 240 23% 9%;
-
-    --scrim: 0 0% 0%;
-
-    --positive: 170 57% 73%;
-    --positive-foreground: 240 23% 9%;
-    --negative: 350 65% 77%;
-    --negative-foreground: 240 23% 9%;
-    --attention: 41 86% 83%;
-    --attention-foreground: 240 23% 9%;
-    --serious: 343 81% 75%;
-    --serious-foreground: 240 23% 9%;
+    /* Signals: one meaning each, always paired with text */
+    --cant-play: 343.3 81.2% 74.9%;
+    --add-now: 115.5 54.1% 76.1%;
+    --add-now-cell: 156 24.5% 28%;
+    --add-now-cell-foreground: 114.7 63% 89.4%;
+    --wait: 41.4 86% 83.1%;
+    --wait-cell: 39.2 16.9% 30.2%;
+    --wait-cell-foreground: 42 86.2% 88.6%;
+    --being-added: 23 92% 75.5%;
+    --being-dropped: 198.5 75.9% 69%;
+    --yours: 231.9 97.4% 85.1%;
+    --yours-cell: 233.1 28.6% 35.7%;
+    --yours-cell-foreground: 232.5 100% 93.7%;
+    --unchecked: 229.8 19.1% 57.8%;
   }
 }

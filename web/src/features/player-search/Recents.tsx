@@ -1,56 +1,48 @@
-import { Link } from "react-router-dom";
-import { Clock } from "lucide-react";
-import { NameWithBadges } from "@/components/NameWithBadges";
-import { PositionPill } from "@/components/PositionPill";
 import type { Recent } from "@/lib/recents";
 import { usePlayersFor } from "@/queries/playerSearch";
-import { playersUrl } from "./playersUrl";
+import type { ConfiguredLeague } from "@/types/dtos";
+import { PlayerTable } from "./PlayerTable";
 
-export function Recents({
-  recents,
-  onClear,
-}: {
+const HINT = "Search any NFL player to see where you can get them.";
+
+type Props = {
   recents: Recent[];
+  leagues: ConfiguredLeague[];
+  selectedId: string | null;
+  query: string;
   onClear: () => void;
-}) {
-  // Injury comes from the current catalog, never the stored copy, so it stays fresh.
-  const injuries = usePlayersFor(recents.map((r) => r.playerId)).map(
-    (q) => q.data?.injuryStatus,
-  );
-  if (recents.length === 0) return null;
+};
+
+const Hint = () => (
+  <p className="pt-4 leading-normal text-muted-foreground">{HINT}</p>
+);
+
+function RecentList({ recents, leagues, selectedId, query, onClear }: Props) {
+  // Team and injury come from the current catalog, never only the stored copy, so they stay fresh.
+  const current = usePlayersFor(recents.map((r) => r.playerId));
+  const players = recents.map((r, i) => ({ ...r, ...current[i]?.data }));
   return (
-    <section className="rounded-xl border border-border bg-card p-5">
-      <div className="mb-2 flex items-center justify-between">
-        <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          <Clock size={12} /> Recent
-        </h2>
-        <button
-          className="text-xs text-muted-foreground hover:underline"
-          onClick={onClear}
-        >
-          Clear
-        </button>
-      </div>
-      <ul>
-        {recents.map((r, i) => (
-          <li
-            key={r.playerId}
-            className="flex items-center gap-2 border-b border-border py-2 text-sm last:border-0 pointer-coarse:py-3"
-          >
-            {r.position && <PositionPill position={r.position} />}
-            <NameWithBadges injuryStatus={injuries[i]}>
-              <Link
-                to={playersUrl("", r.playerId)}
-                className="flex min-w-0 font-medium hover:underline"
-              >
-                {/* Truncate inside the link: overflow on the link would clip its touch hit box. */}
-                <span className="truncate">{r.fullName}</span>
-              </Link>
-            </NameWithBadges>
-            <span className="text-xs text-muted-foreground">{r.nflTeam}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <>
+      <PlayerTable
+        title="Recent"
+        label="Recent players"
+        players={players}
+        leagues={leagues}
+        query={query}
+        selectedId={selectedId}
+      />
+      <Hint />
+      <button
+        onClick={onClear}
+        className="mt-3 text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground"
+      >
+        Clear recent players
+      </button>
+    </>
   );
+}
+
+/** Under an empty search box: recently opened players and the one-line hint. */
+export function Recents(props: Props) {
+  return props.recents.length > 0 ? <RecentList {...props} /> : <Hint />;
 }

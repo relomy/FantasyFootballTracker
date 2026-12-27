@@ -1,54 +1,78 @@
+import { CouldntCheck } from "@/components/CouldntCheck";
+import { Button } from "@/components/ui/button";
 import type { Recent } from "@/lib/recents";
-import type { LeagueMetaMap } from "@/lib/leagueMeta";
-import type { ConfiguredLeague, Player, TrendingPlayers } from "@/types/dtos";
-import { EmptyState } from "./EmptyState";
-import { NoResults } from "./NoResults";
-import { ResultsList } from "./ResultsList";
-import type { Delta } from "./StateChip";
+import type { ConfiguredLeague, Player } from "@/types/dtos";
+import { PlayerTable } from "./PlayerTable";
+import { Recents } from "./Recents";
+
+/** The most the suggest endpoint is asked for. */
+const LIMIT = 10;
 
 type Props = {
   text: string;
   searching: boolean;
   hits: Player[];
+  failed: boolean;
   noResults: boolean;
+  onRetry: () => void;
   selectedId: string | null;
   leagues: ConfiguredLeague[];
-  meta: LeagueMetaMap;
-  deltas: Map<string, Delta>;
-  trending: TrendingPlayers | undefined;
   recents: Recent[];
   onOpen: (p: Player) => void;
-  onClearText: () => void;
   onClearRecents: () => void;
 };
 
-/** What sits under the search box: empty state, results, searching or no-results. */
+const matches = (n: number) => {
+  if (n === LIMIT) return `First ${LIMIT} matches`;
+  return n === 1 ? "1 match" : `${n} matches`;
+};
+
+type NoHitsProps = Pick<Props, "text" | "failed" | "noResults" | "onRetry">;
+
+// A failed search says so; it is never "no match".
+function NoHits({ text, failed, noResults, onRetry }: NoHitsProps) {
+  if (failed)
+    return (
+      <CouldntCheck
+        role="alert"
+        className="mt-4 px-4 py-3 text-sm text-foreground"
+      >
+        <p>Couldn't search players.</p>
+        <Button variant="outline" size="sm" className="mt-2" onClick={onRetry}>
+          Try again
+        </Button>
+      </CouldntCheck>
+    );
+  return (
+    <p className="pt-4 leading-normal text-muted-foreground">
+      {noResults
+        ? `No player matches “${text}”. Check the spelling, or try just the last name.`
+        : "Searching…"}
+    </p>
+  );
+}
+
+/** What sits under the search box: recents, results, searching, no match or a failed search. */
 export function SearchBody(p: Props) {
   if (!p.searching)
     return (
-      <EmptyState
-        trending={p.trending}
-        meta={p.meta}
-        leagues={p.leagues}
+      <Recents
         recents={p.recents}
-        onClearRecents={p.onClearRecents}
+        leagues={p.leagues}
+        selectedId={p.selectedId}
+        query={p.text}
+        onClear={p.onClearRecents}
       />
     );
-  if (p.noResults) return <NoResults query={p.text} onClear={p.onClearText} />;
-  if (p.hits.length === 0)
-    return (
-      <p className="py-6 text-center text-sm text-muted-foreground">
-        Searching…
-      </p>
-    );
+  if (p.hits.length === 0) return <NoHits {...p} />;
   return (
-    <ResultsList
-      hits={p.hits}
+    <PlayerTable
+      title={matches(p.hits.length)}
+      label="Search results"
+      players={p.hits}
+      leagues={p.leagues}
       query={p.text}
       selectedId={p.selectedId}
-      leagues={p.leagues}
-      meta={p.meta}
-      deltas={p.deltas}
       onOpen={p.onOpen}
     />
   );

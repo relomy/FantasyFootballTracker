@@ -5,8 +5,8 @@
 // Usage: npm run pr:screens -- <pr-number> [/extra/route ...] [--edit] [--dry-run]   (from web/)
 //   --edit     also put the section into the PR body with `gh pr edit` (replacing any earlier one)
 //   --dry-run  capture only: print the files and the Markdown, push nothing
-// Standard set: My team, Market, Players (a search), Player detail; 390px phone and 1440px
-// desktop; light and dark. Extra routes get the same four views (ready once the network is idle
+// Standard set: Home, Teams, Market (Waiver ranks, Rising, Falling), Players (a search), Player
+// detail; 390px phone and 1440px desktop; light and dark. Extra routes get the same four views (ready once the network is idle
 // and no loading state shows). Synthetic mock data only; pages come from the mock fixtures.
 // Needs `npx playwright install chromium` once, and `gh` for --edit. Never force-pushes.
 import { execFileSync } from "node:child_process";
@@ -24,7 +24,6 @@ import {
   settle,
 } from "../e2e/browser.ts";
 import { defaultLeague } from "../src/mock/fixtures/leagues.ts";
-import { ownershipFor } from "../src/mock/fixtures/ownership.ts";
 import { featuredPlayer } from "../src/mock/fixtures/players.ts";
 import { startMockServer } from "./mock-server.mjs";
 import {
@@ -42,40 +41,69 @@ const THEMES = ["light", "dark"];
 
 // The pages come from the mock fixtures, so renaming one fails here. Each `ready` waits for
 // content that only renders once the page's data has loaded.
-const rosteringTeam = ownershipFor(featuredPlayer.playerId)?.ownerships.find(
-  (o) => o.leagueAvailability.state === "owned",
-)?.teamName;
-if (!rosteringTeam)
-  throw new Error("the featured player must be rostered in a mock league");
 const searchTerm = featuredPlayer.fullName.split(" ").at(-1)?.toLowerCase();
 const STANDARD_PAGES = [
   {
-    name: "my-team",
-    group: "My team",
+    name: "home",
+    group: "Home",
+    route: "/",
+    ready: async (page) => {
+      await Promise.all(
+        ["Worth adding", /quiet on Sleeper/].map((name) =>
+          expect(
+            page.getByRole("region", { name }).getByRole("listitem").first(),
+          ).toBeVisible(),
+        ),
+      );
+    },
+  },
+  {
+    name: "teams",
+    group: "Teams",
     route: `/league/${defaultLeague.provider}/${defaultLeague.leagueId}`,
     ready: async (page) => {
       await expect(
-        page.getByRole("region", { name: "Your roster" }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("region", { name: "Worth a look" }),
+        page.getByRole("region", { name: "Your team" }),
       ).toBeVisible();
       await expect(
         page
-          .getByRole("region", { name: "Recent activity" })
+          .getByRole("region", { name: "Around the league" })
           .getByRole("listitem")
           .first(),
       ).toBeVisible();
     },
   },
   {
-    name: "market",
-    group: "Market",
+    name: "market-waiver-ranks",
+    group: "Market, Waiver ranks",
     route: "/trending",
     ready: async (page) => {
+      await expect(page.getByRole("region", { name: "RB" })).toBeVisible();
+      await settle(page);
+    },
+  },
+  {
+    name: "market-rising",
+    group: "Market, Rising",
+    route: "/trending",
+    ready: async (page) => {
+      await page.getByRole("button", { name: "Rising" }).click();
       await expect(
-        page.getByRole("region", { name: "Worth a look" }),
+        page.getByRole("region", { name: "You could add" }),
       ).toBeVisible();
+      await settle(page);
+    },
+  },
+  {
+    name: "market-falling",
+    group: "Market, Falling",
+    route: "/trending",
+    ready: async (page) => {
+      await page.getByRole("button", { name: "Falling" }).click();
+      await expect(
+        page.getByRole("region", { name: "On your teams" }),
+      ).toBeVisible();
+      await settle(page);
     },
   },
   {
@@ -85,8 +113,8 @@ const STANDARD_PAGES = [
     ready: async (page) => {
       const results = page.getByRole("list", { name: "Search results" });
       await expect(results).toContainText(featuredPlayer.fullName);
-      // League states show once ownership has loaded: here, the team that rosters the player.
-      await expect(results).toContainText(rosteringTeam);
+      // League columns hold a "Checking" placeholder until ownership and rosters have loaded.
+      await expect(results).not.toContainText("Checking");
     },
   },
   {
@@ -97,11 +125,13 @@ const STANDARD_PAGES = [
       await expect(
         page.getByRole("heading", { level: 2, name: featuredPlayer.fullName }),
       ).toBeVisible();
-      // The summary sits beside the "In your leagues" heading, once ownership has loaded.
-      const header = page
-        .getByRole("heading", { name: "In your leagues" })
-        .locator("xpath=..");
-      await expect(header).toContainText(/Available in \d+ of \d+/);
+      // Each league row holds "Checking" until ownership and rosters have loaded.
+      const leagues = page.getByRole("region", {
+        name: "In your leagues",
+        exact: true,
+      });
+      await expect(leagues.getByRole("listitem").first()).toBeVisible();
+      await expect(leagues).not.toContainText("Checking");
     },
   },
 ];

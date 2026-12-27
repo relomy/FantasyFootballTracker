@@ -1,139 +1,230 @@
 # Fantasy Football Tracker — Design System
 
-The canonical reference for the Fantasy Football Tracker (FFT) visual system. It
-describes the product's own design language directly. Where an earlier
-Beehiiv-inspired reference was internally inconsistent, this document is the
-resolution: the values here win.
+The canonical reference for the Fantasy Football Tracker (FFT) visual system.
 
 ## Principles
 
-- **Direction D palette.** Green-tinted neutrals with a forest-green (light) /
-  mint (dark) accent, ported from prototype D as token values.
-- **Dark is designed, not inverted.** It has its own tinted surfaces, a brighter
-  accent and lifted status hues. Light, Forest dark and Mocha dark are
-  contrast-checked against WCAG AA (4.5:1) by `src/styles/tokens.test.ts`. The app follows the OS theme (System)
-  unless the user chose otherwise.
+- **One meaning per colour**, always paired with text, so meaning survives for colour-blind and
+  low-vision users. Controls are neutral: they never use a signal colour.
+- **Dark is designed, not inverted.** Light and Dark each have their own values, both
+  contrast-checked by `src/styles/tokens.test.ts` (text 4.5:1, outlines 3:1). The app follows the
+  OS theme (System) unless the user chose otherwise.
 - **Semantic over palette.** Components consume semantic tokens (`bg-card`,
-  `text-muted-foreground`, `text-positive`) rather than hardcoded palette
-  utilities (`bg-zinc-900`, `text-emerald-600`). Palette values live in exactly
-  one place.
-- **Colour is never the only signal.** Product states (Adds, Drops, Attention)
-  pair colour with text and structure so meaning survives for colour-blind and
-  low-vision users.
+  `text-muted-foreground`, `text-being-added`), never hex or palette shades.
+- **Unknown, empty, zero and failed never look alike.** A failed read says so.
 
 ## Architecture
 
 - **Tokens** — `web/src/styles/tokens.css` is the single source of truth. Colours
   are HSL channel triplets (`"H S% L%"`) so Tailwind can apply alpha via
   `hsl(var(--token) / <alpha>)`. Light values live on `:root`; dark values
-  override on `.dark`; an alternative dark palette overrides again on `.theme-mocha`.
-- **Tailwind integration** — `web/tailwind.config.js` maps each token to a
+  override on `.dark`.
+- **Tailwind integration** — `web/tailwind.config.js` maps each colour token to a
   semantic Tailwind colour (`background`, `foreground`, `card`, `primary`,
-  `positive`, …). Existing utility-based components migrate incrementally; no
-  component references a raw hex or palette shade for a themed surface.
+  `add-now`, …). `local/no-raw-colour` rejects raw hex and palette classes
+  (`docs/TESTING.md`, "Frontend lint rules"). Add or change a colour only in
+  `tokens.css`, then expose it through the config.
+- **Primitives** — `components/ui` holds `Button`, `Card`, `Alert` and `Skeleton`.
+  Don't start a second local component language.
 - **Theme switching** — `ThemeToggle` (logic in `src/lib/theme.ts`) toggles the
   `.dark` class, `data-theme` and `color-scheme` on `<html>`, and persists the
   choice under the `fft-theme` localStorage key (`dark` | `light` | `system`,
-  default `system` when unset; invalid values fall back to `system`, and nothing is
-  written until the user explicitly picks a mode). In `system` mode it follows
-  live OS preference changes. An inline bootstrap in `index.html` duplicates the
-  read/resolve/apply logic to set the theme before first paint (no flash); keep
-  the two in sync (`themeBootstrap.test.ts` fails when they drift).
-- **Dark palettes** — a second, independent setting picks which palette dark
-  uses: **Forest** (default, the `.dark` block) or **Mocha** (Catppuccin Mocha,
-  MIT). It lives under the `fft-dark-palette` key (`forest` | `mocha`; unset or
-  invalid reads as Forest). A palette is a CSS class that sits *with* `.dark`,
-  never instead of it: Mocha sets `.dark` and `.theme-mocha`, so every `dark:`
-  utility still applies, and `.theme-mocha` (declared after `.dark` in
-  `tokens.css`) overrides the same semantic tokens. Light ignores the palette,
-  and system mode uses it whenever the OS is dark. `THEME_COLORS` and the
-  bootstrap carry each palette's `theme-color` (the `--background` value).
-  The second radio group in `ThemeToggle` picks the palette.
+  default `system` when unset or invalid; nothing is written until the user picks a
+  mode). In `system` mode it follows live OS preference changes. An inline bootstrap
+  in `index.html` repeats the logic to set the theme before first paint; keep the
+  two in sync (`themeBootstrap.test.ts` fails when they drift). `THEME_COLORS` and
+  the bootstrap carry each theme's `theme-color` (the `--background` value).
 
-  To add a palette: define a `.theme-<name>` block in `tokens.css` after `.dark`
-  with every token `.dark` defines; add the name to `DarkPalette`, a class and a
-  `THEME_COLORS` entry in `theme.ts`, mirror them in the `index.html` bootstrap,
-  add an option to `ThemeToggle`, and add its selector to the palette list in
-  `tokens.test.ts` so it gets the same contrast checks (including the tinted
-  Attention/Serious badges).
-- **No starter styles.** The Vite starter globals (default body layout, link and
-  button colours, automatic `color-scheme`) have been removed. `index.css` is
-  gone; `color-scheme` is set deliberately per theme.
+## Signal tokens
 
-## Semantic tokens
+Each has exactly one meaning. A `-cell` pair is the filled form (grid cells, pills):
+`bg-<name>-cell text-<name>-cell-foreground`. The plain token is coloured text.
 
-| Token | Role |
-| --- | --- |
-| `background` / `foreground` | App surface and primary text |
-| `card` / `card-foreground` | Raised surfaces (player cards, panels) |
-| `popover` / `popover-foreground` | Menus, selects, dialogs |
-| `primary` / `primary-foreground` | Brand emphasis — green |
-| `secondary` / `secondary-foreground` | Soft accent fill (selected, pills) |
-| `muted` / `muted-foreground` | Subtle fills and secondary text |
-| `accent` / `accent-foreground` | Hover/active surfaces |
-| `border` / `input` / `ring` | Structure and focus ring |
-| `destructive` | System-level errors (not a product state) |
-| `scrim` | Modal backdrop behind dialogs, used at partial alpha (`bg-scrim/50`) |
-| `positive` | **Adds** — a positive Sleeper market signal |
-| `negative` | **Drops** — a negative Sleeper market signal |
-| `attention` | **Attention** — stale/degraded data, warnings, *warn* injuries, a bye this week |
-| `serious` | **Serious** — a *serious* injury: the player won't play |
+| Token                     | Its one meaning                                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `cant-play`               | A player can't play (Out, IR, suspended, ...)                                                           |
+| `add-now`, `add-now-cell` | A free agent: add now. The only green                                                                   |
+| `wait`, `wait-cell`       | On waivers, questionable, doubtful or on bye; a pending claim                                           |
+| `being-added`             | Being added on Sleeper (market counts and league moves)                                                 |
+| `being-dropped`           | Being dropped on Sleeper (market counts and league moves)                                               |
+| `yours`, `yours-cell`     | On your Viewing-as team                                                                                 |
+| `unchecked`               | Couldn't be checked, failed or stale: a dashed outline (`border-dashed border-unchecked`), never a fill |
 
-`positive`, `negative`, `attention`, and `serious` are product-status colours and are
-deliberately distinct from the brand palette. They exist to communicate distinct
-Sleeper-market, data-quality and injury states and must remain readable on both themes.
-`destructive` is reserved for system failures (a failed request), not for the
-Drops product state.
+Failed requests have no red of their own: they use the `unchecked` outline and say what failed
+(`CouldntCheck`). The one tint is the Can't play pill, `bg-cant-play/10 text-cant-play`.
+League marks and positions carry no colour; their text identifies them.
 
-Compact status badges share `components/badgeTone.ts`: `BADGE_BASE` (size and shape) and
-`BADGE_TONE`, keyed by tone (`attention`, `serious`), not by injury severity.
-`InjuryBadge` maps a *warn* severity to `attention` and a *serious* one to `serious`
-through `SEVERITY_TONE`. `ByeBadge` shows "BYE" in the `attention` tone for a roster
-player on a bye this week: a lineup warning, not an injury. `NameWithBadges` renders a
-name followed by both badges. `ByeBadge` and `InjuryBadge` render an undeterminable value
-through the shared `UnknownBadge`.
+## Surface, text and control tokens
+
+| Token                                                    | Its one meaning                                                                |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `background`                                             | The page                                                                       |
+| `raised`                                                 | The navigation bar                                                             |
+| `card` / `card-foreground`                               | Cards and panels                                                               |
+| `popover` / `popover-foreground`                         | Menus                                                                          |
+| `heading`                                                | Headings (applied to `h1`-`h3`)                                                |
+| `foreground`                                             | Text                                                                           |
+| `muted-foreground`                                       | Quiet text                                                                     |
+| `primary` / `primary-foreground`                         | A selected chip, tab or segment, and the main button: the text colour inverted |
+| `secondary`, `muted`, `accent` (and their `-foreground`) | Neutral control fill (the shadcn primitives' three names for it)               |
+| `border` / `input` / `ring`                              | Dividers, field edges, focus ring                                              |
+
+## Your team
+
+Starters are names with a 4px NFL team colour stripe, the bench is one line per position, and IR
+spots and unknown lineup spots have their own lines. The stripe colours are data about the teams
+(`lib/nflTeamColors.ts`, exempt from `local/no-raw-colour`), never theme tokens. They are decoration:
+the team code is always written beside them. No NFL team gets a neutral stripe and "no NFL team".
+Add and drop counts are 24 hours, else 7 days marked "wk".
+
+What needs you comes before the team: "Fix your lineup" (a starter can't play or is on a bye),
+"Check your lineup" (questionable, doubtful or not checked) or "No injuries in your lineup", then
+"Others are dropping". `lib/lineupAttention.ts` holds the rule. A player who needs a decision gets a
+photo card. Behind the photo is a wash of the NFL team colour (`lib/teamWash.ts`), decoration that
+fades out so the text stays at 4.5:1; no team means a plain card. A card with something that couldn't
+be read has the dashed outline. Mock-data mode shows initials and asks Sleeper for no image.
+
+Below it, **Around the league** has underlined tabs: Standings (records, with a points bar behind
+each name and yours in `yours-cell`), This week (your matchup) and Moves. A standings row opens that
+team.
+
+## Type
+
+Archivo variable, self-hosted from `@fontsource-variable/archivo` with its width axis; nothing is
+loaded from another site. Body is 15px/1.4 with tabular figures. Use these styles:
+
+| Style                           | Use                                            |
+| ------------------------------- | ---------------------------------------------- |
+| `type-title`                    | Screen and section headings (condensed)        |
+| `type-name`                     | A player or team name that leads a row or card |
+| `type-number`                   | A headline count (condensed)                   |
+| `type-cell`                     | A name in a tight grid cell (most condensed)   |
+| (body)                          | Everything else                                |
+| `text-sm text-muted-foreground` | Quiet supporting text                          |
+
+Don't use `font-mono`; figures already line up.
 
 ## Foundations
 
-- **Typography** — `Inter`, falling back to the system sans stack. Page titles
-  `text-3xl font-bold tracking-tight`; section titles `font-semibold`; supporting
-  copy `text-sm`/`text-xs text-muted-foreground`. Numeric counts use
-  `tabular-nums` so figures align.
-- **Radii** — `--radius` (`0.625rem`) drives `rounded-sm/md/lg`; `--radius-card`
-  (`0.875rem`) backs `rounded-card`.
-- **Spacing** — 4px base scale: `--space-1..6` and `--space-card` (`p-card`) in
-  `tokens.css`. Page sections stack with `space-y-6`.
+- **Radii** — `--radius` (`0.625rem`) drives `rounded-sm/md/lg`.
 - **Type tokens** — `--text-xs..xl` back Tailwind's `text-*` sizes and
   `--font-sans` backs `font-sans`.
-- **Shadows** — restrained. Cards rely on border + surface contrast; elevation is
-  reserved for popovers and dialogs.
-- **Motion** — short `transition-colors` on interactive elements only. No
-  decorative animation.
+- **Shadows** — restrained. Cards rely on border and surface contrast; elevation is
+  for menus.
+- **Motion** — short `transition-colors` on controls and a pulse on loading
+  placeholders. No decorative animation.
+- **Width** — content is at most 1140px and centred. Phone layouts stack; Home, the
+  player page and Market's side panel split from 1024px.
 
-## Responsive behaviour
+## Market
 
-Breakpoint contract from the reference widths: 640, 768, 800, 890, 1024, 1086,
-1280, 1284, 1512, 1535, 1536px. Verify composition at these representative
-checkpoints:
+- **Tabs**: Waiver ranks, Rising, Falling, underlined; Market opens on Waiver ranks. League chips
+  ("All" and short codes, each named in full for screen readers) apply to every tab.
+- **Waiver ranks grid**: one Expert panel at a time, one column per position. A cell is filled
+  `add-now-cell`, `wait-cell` or `yours-cell`, dashed `unchecked` when a league couldn't be checked
+  or the player wasn't matched, and muted when taken or with no slot. With every league in view it
+  takes the first of: add now, on waivers, yours, couldn't check, taken, no slot. A key names each
+  colour. The second line is rank, injury code and waiver day; the accessible name says the full
+  name, rank and state.
+- **Player details** (`PlayerDetailsCard`): choosing a cell opens them, choosing it again or Escape
+  closes them; one is open and its cell is outlined `heading`. Below 1024px they sit full width under
+  the cell's row, from 1024px in a panel beside the grid that stays in view. Rows: each league in view
+  as status words, FAAB (0–0 reads "bidding nothing"), the other panel's own rank, the drop hint
+  ("To fit"), then add-page buttons for leagues where the player can be added, the expert's note and
+  the panel's page. A row with nothing to say is left out; a failed read says it couldn't be checked.
+- **Drop hint**: at most one per league, a bench player on the Viewing-as team in Sleeper's most
+  dropped, ranked by the 7d count, then anyone only in the 24h list; never a starter or anyone in an IR spot or with IR status.
+- **One open row**: a screen shows one row's or cell's details at a time. Escape closes them and
+  returns focus; with the theme menu open it closes only the menu.
+- **No team picked**: a league in view is named above the grid with a link to pick one.
+- **Long names** wrap or use a narrower face; they are never cut off.
+- **Player rows** (`PlayerRows`; Rising, Falling and Home): name, position and NFL team, injury
+  word, `ExpertRanksLine` and league chips. A list with heat adds the count and a bar. A bar in `being-added` (from the left) or
+  `being-dropped` (from the right) with a faint glow is decoration, scaled to the largest count on
+  the tab across both lists. Chips say where the player can be got (`add-now`, or `wait` with the
+  waiver day) on Rising and Home and where they are yours (neutral) on Falling and Your players on
+  the move. Light fills an `add-now` or `wait` chip with its `-cell` pair, Dark with a 15% tint; a league that couldn't be
+  checked is dashed. Choosing a row opens player details under it, as in the grid.
+- **Rising** splits into "You could add" and the rest; **Falling** into "On your teams" and the
+  rest. The rest is a two-column list of links, eight then "Show all N". It says "Couldn't check"
+  or "No slot in your leagues" rather than leaving a player unexplained. The 4h, 24h and 7d
+  lookback sits with the league chips; both choices survive switching tabs.
+- **Missing ranks** say why: "Didn't load" (dashed), "Not out yet", "None ranked". Old ranks sit
+  under a dashed notice with "Try again".
+- From 1024px the grid leaves 400px at its right for player details.
 
-- **~390px (mobile)** — filters and controls stack and wrap; player cards remain
-  readable; activity counts and ownership summaries stay visible.
-- **~768px (tablet)** — the Adds/Drops columns may share a row; controls remain
-  reachable.
-- **~1024px (desktop/tablet)** — Adds and Drops sit side by side (`lg:grid-cols-2`).
-- **~1440px (wide desktop)** — content is centred at `max-w-6xl`; space is used
-  deliberately rather than stretched.
+## Home
+
+The first screen, across every configured league. A top line gives the NFL week (left out when no
+read names it) and today's date; on phones both sit at its left and the theme menu at its right.
+
+- **Injury line**, under the date: injuries to your starters that are new, or worse, since this
+  device last saw them (`lib/injuryNews.ts`). It covers every league with a picked team, whatever
+  the league chip says. One row per player links to that team, three at most, then "and N more",
+  which shows the rest; the status word takes the injury's colour. With nothing new it is one
+  line. Injured starters with nothing to compare with (a first visit) are counted instead. A league that couldn't be checked is named, dashed, and never
+  counted as having no news.
+- **Worth adding**: players open in a league in view, most added on Sleeper in 24h first, six at
+  most, as player rows with heat. A cut list ends "Top 6 of N". League chips ("All" and short codes) narrow every list, and a
+  league whose team couldn't be read has a dashed chip. A key names the two chip colours.
+- **Ranked by both experts, quiet on Sleeper**: open in a league in view, ranked by both Expert
+  panels and not among today's adds, five at most ("Top 5 of N" when cut), as player rows without heat. The default panel's
+  position rank orders them, and a line under the heading says so; ranks are never combined. A
+  source that failed or isn't published replaces the list with one dashed line naming it. Without
+  today's adds, neither list claims anything. "See everyone in Market" follows.
+- **Your players on the move**: your players in Sleeper's top 100 over 24h, drops then adds, never
+  netted, biggest first, on one bar scale, with age. Five of each, then "Show all N". It only says
+  none are moving when everything was checked.
+- A league with no picked team is named with a link to pick one. When no league has one, that
+  sentence replaces the injury line and the moves section is left out.
+- From 1024px Worth adding is on the left, the other two on the right.
+
+## Navigation
+
+One `header` (`app/App.tsx`) holds the destinations: Home, Teams, Market, Players, each an icon and a
+label. The app opens on Home.
+
+- **Below 768px** it is a bar stuck to the bottom of the screen, on `raised`, padded for the home
+  indicator. It is sticky, so it never covers the end of a page. The current destination is in
+  `heading`.
+- **From 768px** it is a bar at the top, content-wide, with the theme menu at its right. The current
+  destination sits on `card`.
+- **The theme menu** is one icon button that opens Light, Dark, System. On phones it sits at the
+  right of Home's top line.
+- **League switcher** (Teams page): short-code chips; each is named in full for screen readers, and
+  the selected one is `primary`. Many leagues scroll sideways.
+
+## Player columns
+
+Search results and recent players on Players are one row per player with one column per league
+(`features/player-search/PlayerTable.tsx`). A cell says **Add**, the waiver day (**Claim** when the
+day isn't known), **Yours** (only with a Viewing-as team), **Taken**, **No slot**, or **Unknown**
+with the `unchecked` outline. While loading it is a blank placeholder. Columns are 50px; past three
+leagues they scroll sideways together with their headings, and the names stay put.
+
+## Player page
+
+`features/player-search/PlayerPage.tsx`. Below 1024px it is the whole screen under "‹ Players", and
+going back keeps the search text and scroll place; from 1024px it is a `raised` card beside the list.
+
+- **Header**: the photo on a wash of the NFL team's colour that ends above the name. With no photo or
+  no NFL team it is shorter and plain `card`.
+- **In your leagues**: every configured league by full name, its status in the state's colour, one
+  button (the add page when addable, your team's page when yours), the drop hint under an addable
+  one, and "Try again" with the dashed style when it couldn't be checked. Rows load separately.
+- **Across Sleeper**: 4 hours, 24 hours and 7 days from the top 100. Adds and drops are shown apart;
+  outside the list reads "Not in the top 100", a failed read "Couldn't load".
+- **Waiver ranks**: both panels' ranks, then each one's FAAB, note and page, named.
+- **Moves**: the last 4 weeks, one line each; a league that couldn't be read is named.
 
 ## Accessibility (practical, not a full audit)
 
-- Every interactive control has a visible focus ring (`ring-ring` with an offset)
-  via a global `:focus-visible` rule and per-component rings.
-- Filters are labelled controls (`<Label htmlFor>` bound to each Select/Input) so
-  they expose accessible names.
-- Status is never colour-only: Adds/Drops carry `ADD`/`DROP` text, availability
-  carries its label, and degraded data carries an explicit message and icon.
-- Text and controls target practical contrast against both dark and light
-  surfaces. Touch targets follow "Touch targets" below.
+- Every control has a visible focus ring from one global `:focus-visible` rule.
+- Every control and control group has an accessible name.
+- Status is never colour-only: words, a sign or a position say it too, and a failed
+  or missing read says so.
+- Text and outlines keep their contrast in both themes. Touch targets follow
+  "Touch targets" below.
 
 ## Touch targets
 
@@ -155,7 +246,8 @@ Keep the rule working:
   an inner `<span>` instead; `touchTargets.test.tsx` fails when a link or button
   in `src/` carries one of these classes.
 - A scroll container (`overflow-x-auto`) clips the hit boxes of its children.
-  Give it enough padding on touch, as `LeaguePills` does.
+  Make each child at least 44px both ways, as `LeagueSwitcher` does, or give the container
+  enough padding on touch.
 - Where neighbours sit closer than 44px, add `pointer-coarse:` spacing (e.g.
   `pointer-coarse:py-3` on list rows). Otherwise the later neighbour wins the
   overlap.
@@ -163,14 +255,3 @@ Keep the rule working:
 `src/styles/touchTargets.test.tsx` pins the rule and checks that each shared
 primitive renders an element it reaches. jsdom has no layout, so rendered sizes
 are checked in a browser with touch emulation (#162).
-
-## Migration guidance
-
-- New pages consume semantic tokens and shared primitives (`Button`, `Card`,
-  `Input`, `Badge`, `Select`, `Dialog`, `Table`). Do not introduce a second local
-  component language.
-- `local/no-raw-colour` rejects raw hex and Tailwind palette classes (`docs/TESTING.md`, "Frontend lint rules").
-- Reach for `positive`/`negative`/`attention`/`serious` for product state; reach for
-  `primary` for brand emphasis; reach for `destructive` only for system errors.
-- Add or change a colour only in `tokens.css`, then expose it through
-  `tailwind.config.js`. Never hardcode a themed colour in a component.

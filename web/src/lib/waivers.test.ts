@@ -11,24 +11,23 @@ describe("waiverLabel", () => {
   it("names the local day when the player clears within 7 days", () => {
     // 08:00 UTC Monday is 12:00 AM Monday Pacific.
     const l = waiverLabel("2026-12-07T08:00:00+00:00", NOW);
-    expect(l.short).toBe("W · Mon");
+    expect(l.day).toBe("Mon");
     expect(l.full).toBe("On waivers until Mon, Dec 7, 00:00");
   });
 
   it("uses the local day, not the UTC day", () => {
     // 05:00 UTC Sunday is still Saturday evening in Pacific time.
-    expect(waiverLabel("2026-12-06T05:00:00Z", NOW).short).toBe("W · Sat");
+    expect(waiverLabel("2026-12-06T05:00:00Z", NOW).day).toBe("Sat");
   });
 
   it("uses the date when the clear time is 7 or more days away", () => {
     const l = waiverLabel("2026-12-14T20:00:00Z", NOW);
-    expect(l.short).toBe("W · Dec 14");
+    expect(l.day).toBe("Dec 14");
     expect(l.full).toBe("On waivers until Mon, Dec 14, 12:00");
   });
 
   it("says the clear time is unknown when the server sends none", () => {
     expect(waiverLabel(undefined, NOW)).toEqual({
-      short: "W",
       full: "On waivers, clear time unknown",
     });
   });

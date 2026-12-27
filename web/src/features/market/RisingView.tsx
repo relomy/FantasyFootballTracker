@@ -1,52 +1,59 @@
-import { MarketList } from "./MarketList";
-import { RosteredEverywhere } from "./RosteredEverywhere";
-import { splitAdds } from "@/lib/crossReference";
-import type { MarketLens } from "./marketLens";
-import type { ConfiguredLeague, TrendingPlayer } from "@/types/dtos";
+import { CompactRows, type Note } from "./CompactRows";
+import { PlayerRows, type PlayerRow } from "@/features/player-rows/PlayerRows";
+import { Empty, Section } from "./Section";
+import {
+  largestCount,
+  openToYou,
+  trendingRows,
+} from "@/features/player-rows/trendingRows";
+import { gapNotes, type TrendingViewProps } from "./trendingLeagues";
 
-/** Trending adds cross-referenced to the leagues: worth a look, on the move (ownership unconfirmed), rostered. */
-export function RisingView({
-  adds,
-  lens,
-  league,
-}: {
-  adds: TrendingPlayer[];
-  lens: MarketLens;
-  league: ConfiguredLeague | null;
-}) {
-  const split = splitAdds(adds, league?.leagueId);
-  const moveStart = split.worthALook.length + 1;
+function notesFor({ leagues }: PlayerRow): Note[] {
+  const mine = leagues.filter((l) => l.state?.state === "mine");
+  const yours: Note[] = mine.length
+    ? [
+        {
+          text: `Yours in ${mine.map((l) => l.meta.code).join(", ")}`,
+          tone: "yours",
+        },
+      ]
+    : [];
+  return [...yours, ...gapNotes(leagues)];
+}
+
+/** Trending adds: those you could add as heat rows, the rest compactly. */
+export function RisingView(props: TrendingViewProps & { where: string }) {
+  const { section, where } = props;
+  const rows = trendingRows(section, props.leagues, props.standingOf);
+  const could = rows.filter(openToYou);
+  const rest = rows
+    .filter((r) => !openToYou(r))
+    .map((r) => ({ player: r.player, count: r.count, notes: notesFor(r) }));
+  const gaps = rows.some((r) =>
+    r.leagues.some((l) => l.state?.state === "unknown"),
+  );
   return (
     <>
-      <MarketList
-        title="Worth a look"
-        hint={
-          league
-            ? `Trending up and available in ${league.name}.`
-            : "Trending up and available in at least one of your leagues."
-        }
-        items={split.worthALook}
-        kind="add"
-        lens={lens}
-        empty="Nothing worth a look right now."
-      />
-      {split.onTheMove.length > 0 && (
-        <MarketList
-          title="On the move"
-          hint="Trending up, but we could not confirm whether they are available or rostered."
-          items={split.onTheMove}
-          kind="add"
-          lens={lens}
-          empty=""
-          startRank={moveStart}
-        />
+      <Section title="You could add" bleed>
+        {could.length > 0 ? (
+          <PlayerRows
+            rows={could}
+            heat={{ direction: "add", max: largestCount(section) }}
+            chips="open"
+          />
+        ) : (
+          <Empty>
+            {gaps
+              ? `We found none open in ${where}, but couldn't check every league.`
+              : `None of Sleeper's top ${section.limit} are open in ${where}.`}
+          </Empty>
+        )}
+      </Section>
+      {rest.length > 0 && (
+        <Section title="Everyone else rising">
+          <CompactRows rows={rest} direction="add" />
+        </Section>
       )}
-      <RosteredEverywhere
-        items={split.rostered}
-        lens={lens}
-        startRank={moveStart + split.onTheMove.length}
-        scope={league?.name ?? "every league"}
-      />
     </>
   );
 }

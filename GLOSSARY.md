@@ -24,9 +24,9 @@ codes joined as the **Crosswalk** joins them. It is unknown, with a reason, when
 determined: the schedule read failed or the team is unmatched. A player with no team has no bye
 week, and neither does any player in the offseason. Unknown is never shown as "no bye", and never
 fails the request. Player detail shows it as "Bye N". A roster player is *on a bye this week* only
-in the regular season, when their team's bye week is Sleeper's current NFL week; My Team marks
-them with a BYE badge, shown as a warning (a bye is not an injury severity), or with a neutral "?"
-when that cannot be determined.
+in the regular season, when their team's bye week is Sleeper's current NFL week; Teams marks
+them with the word "Bye" in the warning colour (a bye is not an injury severity), or "Bye not
+known" in the dashed style when that cannot be determined.
 
 **Injury status** — a player's reported availability, as a short code normalized once on the
 backend from Sleeper's raw `injury_status`. Healthy, blank or unrecognised values have
@@ -94,15 +94,16 @@ left out whole. Sleeper keeps a trade of picks alone, since its trades carry pic
 transactions show no pick data (none observed), so an ESPN trade with no player moves is left out.
 
 **Recent activity** — the feed of a league's **Activity entry**s from the current NFL week and the
-one before, newest first, shown on My Team. The Player page reads the same entries over the last 4 weeks
-across the configured leagues, filtered to that player's moves. A provider read that fails leaves it
-unavailable, never empty. ESPN counts its weeks as scoring periods back from the league's latest.
+one before, newest first, shown on the Teams page as the Moves tab of **Around the league**. The
+Player page reads the same entries over the last 4 weeks across the configured leagues, filtered to
+that player's moves. A provider read that fails leaves it unavailable, never empty. ESPN counts its
+weeks as scoring periods back from the league's latest.
 
-**Matchup** — the pairing of the viewed team with its opponent for the provider's current matchup
-week, shown as a card on My Team with the opponent's team name, owner and starters. Sleeper's week
-is the NFL state's week; ESPN's is the league's current matchup period. When the provider has no
-pairing (no schedule yet, a bye, outside the season) the card says so; that is neutral, not an
-error. A failed read leaves the card unavailable, never empty.
+**Matchup** — the pairing of the **Viewing as** team with its opponent for the provider's current
+matchup week, shown in the This week tab of **Around the league** as both teams' starters by
+position. Sleeper's week is the NFL state's week; ESPN's is the league's current matchup period.
+When the provider has no pairing (no schedule yet, a bye, outside the season) the tab says so; that
+is neutral, not an error. A failed read leaves it unavailable, never empty.
 
 ## Trending and ownership
 
@@ -147,6 +148,10 @@ across leagues. It takes one of five forms (the fifth is **No roster slot**):
 **Waiver clear time** — when an **On waivers** player stops being claim-only in a league and becomes
 a **Free agent**.
 
+**New injury** — an injury to one of your starters that is new, or worse, since this device last
+looked at that team. With nothing remembered to compare with it is not new, and a status that
+couldn't be read is never "no new injury".
+
 **Waiver day** — a day on which a league's unrostered players can only be claimed. Each one ends
 with a waiver run that processes its claims.
 
@@ -187,6 +192,10 @@ _Avoid_: Available, Available in some (they read as "can be added").
 **No roster slot** — a **League availability** for a player whose position the league's lineup does
 not use (e.g. a kicker in a league without a kicker slot). That league is left out of the player's
 **Ownership headline** and its free-player lists.
+
+**Drop hint** — the player a league suggests dropping to fit another: a bench player on the
+Viewing-as team among Sleeper's most dropped. Never a starter, anyone in an IR spot or anyone with
+IR status. When a failed read leaves that open, it is unknown rather than "nobody".
 
 **Sleeper trending signal** — a market-activity signal sourced from Sleeper and enriched with
 ownership information from the tracker's configured leagues, which may include other providers.
@@ -256,11 +265,15 @@ is never guessed.
 
 ## Standings
 
-**Record** — a team's overall wins, losses and ties as its provider reports them, shown on other
-teams' rows in My Team as "7-3", with "-1" added only when ties are above zero. It needs both wins
-and losses; without both it is left out, never shown as "0-0".
+**Around the league** — the section of the Teams page about every team: Standings (ordered by
+wins, then ties, then **Points for**; teams without a **Record** last), This week (**Matchup**) and
+Moves (**Recent activity**). Choosing a team in Standings views it in place of yours without
+changing **Viewing as**.
+
+**Record** — a team's overall wins, losses and ties as its provider reports them, shown as "7–3",
+with "–1" added only when ties are above zero. It needs both wins and losses; without both it is
+never shown as "0–0", and the standings say "No record yet".
 
 **Points for** — a team's season points as its provider reports them, shown rounded to whole points
-with a thousands separator, as "1,142 pts" (halves round up). Sleeper reports it only when whole
-points are present, even if hundredths are. When a value is missing, the row shows the other part
-alone, and with neither it shows no standings line.
+with a thousands separator, as "1,142" (halves round up). Sleeper reports it only when whole points
+are present, even if hundredths are. When a value is missing the standings say "No points yet".

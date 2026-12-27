@@ -28,12 +28,12 @@ export function moveSummary(entry: ActivityEntry, move: ActivityMove): string {
     : `Dropped by ${move.teamName}`;
 }
 
-/** "waiver ($12)", "waiver" or "commissioner"; empty for other entries. */
+/** A claim's bid: "$12 bid", "$0 bid"; "waiver" when no amount is given. */
+export const bidText = (amount: number | null | undefined): string =>
+  typeof amount === "number" ? `$${amount} bid` : "waiver";
+
+/** A claim's bid, or "commissioner"; empty for other entries. */
 export function moveDetail(entry: ActivityEntry): string {
-  if (entry.type === "waiverClaim") {
-    return typeof entry.bidAmount === "number" && entry.bidAmount > 0
-      ? `waiver ($${entry.bidAmount})`
-      : "waiver";
-  }
+  if (entry.type === "waiverClaim") return bidText(entry.bidAmount);
   return entry.type === "commissioner" ? "commissioner" : "";
 }

@@ -1,12 +1,12 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useTrendingPlayers } from "@/queries/trending";
-import { PlayerDetail } from "./PlayerDetail";
+import { CouldntCheck } from "@/components/CouldntCheck";
+import { PlayerPage } from "./PlayerPage";
 import { SearchBody } from "./SearchBody";
 import { SearchBox } from "./SearchBox";
-import { buildDeltas } from "./deltas";
 import { useLeagueContext } from "./useLeagueContext";
 import { useRecents } from "./useRecents";
+import { useReturnScroll } from "./useReturnScroll";
 import { useSuggestions } from "./useSuggestions";
 
 /** Search text mirrored to the `q` URL param; the open player lives in `playerId`. */
@@ -26,68 +26,63 @@ function useSearchText() {
     );
   };
   const selectedId = params.get("playerId");
-  const closeDetail = () =>
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        next.delete("playerId");
-        return next;
-      },
-      { replace: true },
-    );
-  return { text, change, selectedId, closeDetail };
+  return { text, change, selectedId };
 }
 
 export default function PlayerSearch() {
-  const { text, change, selectedId, closeDetail } = useSearchText();
-  const { leagues, meta } = useLeagueContext();
-  const trending = useTrendingPlayers(24).data;
-  const deltas = useMemo(() => buildDeltas(trending), [trending]);
+  const { text, change, selectedId } = useSearchText();
+  const context = useLeagueContext();
+  const { leagues, meta, failed: leaguesFailed } = context;
   const { recents, open, clear } = useRecents(selectedId);
 
   const found = useSuggestions(text);
+  const scroll = useReturnScroll(selectedId !== null);
 
+  // Phones show the list or the player; desktop shows both, side by side.
   return (
-    <section className={`mx-auto ${selectedId ? "max-w-6xl" : "max-w-3xl"}`}>
-      <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-        Players
-      </h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Look anyone up and see where they stand in each of your leagues.
-      </p>
-      <div
-        className={`mt-6 grid items-start gap-6 ${selectedId ? "lg:grid-cols-5" : ""}`}
-      >
-        <div
-          className={`space-y-4 ${selectedId ? "hidden lg:col-span-2 lg:block" : ""}`}
-        >
+    <section className="mx-auto grid max-w-[1140px] grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-12">
+      <div className={`min-w-0 ${selectedId ? "hidden lg:block" : ""}`}>
+        <h1 className="type-title">Players</h1>
+        <div onClickCapture={scroll.keep} className="mt-4">
           <SearchBox value={text} onChange={change} />
-          <SearchBody
-            text={text}
-            {...found}
-            selectedId={selectedId}
-            leagues={leagues}
-            meta={meta}
-            deltas={deltas}
-            trending={trending}
-            recents={recents}
-            onOpen={open}
-            onClearText={() => change("")}
-            onClearRecents={clear}
-          />
-        </div>
-        {selectedId && (
-          <div className="min-w-0 lg:col-span-3">
-            <PlayerDetail
-              playerId={selectedId}
-              delta={deltas.get(selectedId)}
+          {leaguesFailed && (
+            <CouldntCheck
+              role="alert"
+              className="mt-4 px-4 py-3 text-sm text-foreground"
+            >
+              Couldn't load your leagues.
+            </CouldntCheck>
+          )}
+          <div className="pt-5">
+            <SearchBody
+              text={text}
+              {...found}
+              selectedId={selectedId}
               leagues={leagues}
-              meta={meta}
-              onBack={closeDetail}
+              recents={recents}
+              onOpen={open}
+              onClearRecents={clear}
             />
           </div>
-        )}
+        </div>
       </div>
+      {selectedId ? (
+        <div className="min-w-0">
+          <PlayerPage
+            key={selectedId}
+            playerId={selectedId}
+            query={text}
+            leagues={leagues}
+            leaguesPending={context.pending}
+            leaguesFailed={leaguesFailed}
+            meta={meta}
+          />
+        </div>
+      ) : (
+        <p className="hidden pt-11 text-muted-foreground lg:block">
+          Choose a player to see them here.
+        </p>
+      )}
     </section>
   );
 }

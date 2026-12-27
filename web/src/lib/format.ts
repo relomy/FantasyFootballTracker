@@ -8,36 +8,22 @@ export function compact(n: number): string {
   return String(n);
 }
 
-/** "7-3", with "-1" appended for a positive tie count; null unless wins and losses are both present. */
+/** "7–3", with "–1" appended for a positive tie count; null unless wins and losses are both present. */
 export function formatRecord(t: {
   wins?: number | null;
   losses?: number | null;
   ties?: number | null;
 }): string | null {
   if (t.wins == null || t.losses == null) return null;
-  const base = `${t.wins}-${t.losses}`;
-  return t.ties != null && t.ties > 0 ? `${base}-${t.ties}` : base;
+  const base = `${t.wins}–${t.losses}`;
+  return t.ties != null && t.ties > 0 ? `${base}–${t.ties}` : base;
 }
 
-/** Whole, grouped season points such as "1,142 pts"; halves round up. */
-export function formatPointsFor(
-  points: number | null | undefined,
-): string | null {
+/** Whole, grouped season points such as "1,142"; halves round up. */
+export function formatPoints(points: number | null | undefined): string | null {
   if (points == null) return null;
   // `|| 0` turns the -0 that rounding a small negative produces into 0.
-  return `${(Math.round(points) || 0).toLocaleString("en-US")} pts`;
-}
-
-/** Record and points joined with " · "; null when neither is reported. */
-export function formatStandings(
-  t: Parameters<typeof formatRecord>[0] & {
-    pointsFor?: number | null;
-  },
-): string | null {
-  const parts = [formatRecord(t), formatPointsFor(t.pointsFor)].filter(
-    (p): p is string => p !== null,
-  );
-  return parts.length ? parts.join(" · ") : null;
+  return (Math.round(points) || 0).toLocaleString("en-US");
 }
 
 const byName = (a: { fullName: string }, b: { fullName: string }) =>
@@ -56,6 +42,10 @@ export function groupByPos<P extends { position: string; fullName: string }>(
   if (rest.length) out.push(["Other", rest.toSorted(byName)]);
   return out;
 }
+
+/** A player's team code, or that they have none. */
+export const teamCode = (nflTeam: string | null | undefined): string =>
+  nflTeam || "no NFL team";
 
 export const playerLink = (id: string): string =>
   `/player?playerId=${encodeURIComponent(id)}`;

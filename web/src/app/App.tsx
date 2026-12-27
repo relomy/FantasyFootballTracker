@@ -1,36 +1,20 @@
 import { Outlet } from "react-router-dom";
 import ThemeToggle from "@/components/ThemeToggle";
 import PrimaryNav from "@/components/shell/PrimaryNav";
-import LeaguePills from "@/components/shell/LeaguePills";
 
-// One responsive DOM: a top bar on mobile, a fixed sidebar from `md` up. A single
-// set of landmarks/controls avoids duplicate navs hidden by CSS; the theme control
-// sits beside the brand on mobile and drops to the bottom of the sidebar on desktop.
+// One bar for both sizes: stuck to the bottom of the screen on phones, at the top from `md` up.
+// It is sticky, not fixed, so it takes its own room and the end of a page is never under it.
 export default function App() {
   return (
-    <div className="min-h-dvh bg-background text-foreground md:pl-60">
-      <header className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b border-border bg-card px-4 py-3 md:fixed md:inset-y-0 md:left-0 md:flex md:w-60 md:flex-col md:items-stretch md:gap-1 md:overflow-y-auto md:border-b-0 md:border-r md:p-4">
-        <span className="flex min-w-0 items-center gap-2 text-base font-semibold tracking-tight md:mb-4">
-          <span
-            aria-hidden="true"
-            className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-primary text-xs text-primary-foreground"
-          >
-            F
-          </span>
-          <span className="truncate">Fantasy Tracker</span>
-        </span>
-        <div className="md:order-last md:mt-auto md:pt-4">
-          <p className="mb-1.5 hidden px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground md:block">
-            Theme
-          </p>
-          <ThemeToggle />
-        </div>
-        <div className="col-span-2 min-w-0 md:contents">
+    <div className="flex min-h-dvh flex-col bg-background text-foreground">
+      <header className="sticky bottom-0 z-20 order-last border-t border-border bg-raised pt-[9px] pb-[max(1.25rem,env(safe-area-inset-bottom))] md:static md:order-none md:mx-auto md:w-full md:max-w-[1220px] md:border-t-0 md:bg-transparent md:px-6 md:py-0">
+        <div className="md:flex md:items-center md:justify-between md:border-b md:border-border md:py-3">
           <PrimaryNav />
-          <LeaguePills />
+          {/* On phones a page places the theme menu itself. */}
+          <ThemeToggle className="hidden md:block" />
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-6 md:px-10 md:py-10">
+      <main className="mx-auto w-full max-w-[1220px] flex-1 px-4 pt-3.5 pb-6 md:px-10 md:pt-8 md:pb-12">
         <Outlet />
       </main>
     </div>

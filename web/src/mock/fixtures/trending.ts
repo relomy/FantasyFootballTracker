@@ -6,14 +6,14 @@ import type {
   TrendingSection,
 } from "@/types/dtos";
 import { summaryFor } from "./ownership.ts";
-import { MOCK_NOW, fixturePlayer, lite } from "./players.ts";
+import { MOCK_NOW, fixturePlayer } from "./players.ts";
 
 const item = (
   playerId: string,
   activityCount: number,
   withOwnership = true,
 ): TrendingPlayer => ({
-  player: lite(fixturePlayer(playerId)),
+  player: fixturePlayer(playerId),
   activityCount,
   ownership: withOwnership ? summaryFor(playerId) : null,
 });
@@ -27,7 +27,12 @@ const adds: TrendingPlayer[] = [
   item("m-307", 1_200, false),
 ];
 
-const drops: TrendingPlayer[] = [item("m-303", 12_000), item("m-102", 5_400)];
+// Calvin Hart is on the owned-by-me bench in Maple Street: the drop hint's player.
+const drops: TrendingPlayer[] = [
+  item("m-303", 12_000),
+  item("m-102", 5_400),
+  item("m-302", 4_100),
+];
 
 const section = (
   activityType: TrendingSection["activityType"],

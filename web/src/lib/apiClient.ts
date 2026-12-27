@@ -3,7 +3,6 @@ import type {
   Roster,
   League,
   ConfiguredLeague,
-  WaiverEntry,
   ActivityEntry,
   Matchup,
   ProblemDetails,
@@ -31,21 +30,6 @@ export async function getRosters(
     `/api/leagues/${encodeURIComponent(provider)}/${encodeURIComponent(
       leagueId,
     )}/roster`,
-    signal,
-  );
-}
-
-export async function getWaivers(
-  provider: string,
-  leagueId: string,
-  week?: number,
-  signal?: AbortSignal,
-): Promise<WaiverEntry[]> {
-  const q = week ? `?week=${encodeURIComponent(week)}` : "";
-  return getJson<WaiverEntry[]>(
-    `/api/leagues/${encodeURIComponent(provider)}/${encodeURIComponent(
-      leagueId,
-    )}/waivers${q}`,
     signal,
   );
 }

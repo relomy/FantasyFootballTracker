@@ -1,6 +1,5 @@
 /** @type {import('tailwindcss').Config} */
 import { fontFamily } from "tailwindcss/defaultTheme";
-import tailwindcssAnimate from "tailwindcss-animate";
 
 // Semantic colours are backed by the design tokens in src/styles/tokens.css.
 // Each is an HSL channel triplet so utilities can apply alpha, e.g. bg-primary/80.
@@ -16,28 +15,13 @@ export default {
         input: withOpacity("--input"),
         ring: withOpacity("--ring"),
         background: withOpacity("--background"),
+        raised: withOpacity("--raised"),
+        heading: withOpacity("--heading"),
         foreground: withOpacity("--foreground"),
-        primary: {
-          DEFAULT: withOpacity("--primary"),
-          foreground: withOpacity("--primary-foreground"),
-        },
-        secondary: {
-          DEFAULT: withOpacity("--secondary"),
-          foreground: withOpacity("--secondary-foreground"),
-        },
-        muted: {
-          DEFAULT: withOpacity("--muted"),
-          foreground: withOpacity("--muted-foreground"),
-        },
-        accent: {
-          DEFAULT: withOpacity("--accent"),
-          foreground: withOpacity("--accent-foreground"),
-        },
-        destructive: {
-          DEFAULT: withOpacity("--destructive"),
-          foreground: withOpacity("--destructive-foreground"),
-        },
-        scrim: withOpacity("--scrim"),
+        unchecked: withOpacity("--unchecked"),
+        "cant-play": withOpacity("--cant-play"),
+        "being-added": withOpacity("--being-added"),
+        "being-dropped": withOpacity("--being-dropped"),
         card: {
           DEFAULT: withOpacity("--card"),
           foreground: withOpacity("--card-foreground"),
@@ -46,29 +30,40 @@ export default {
           DEFAULT: withOpacity("--popover"),
           foreground: withOpacity("--popover-foreground"),
         },
-        // Product status colours — distinct from the brand palette. They
-        // communicate Adds, Drops, Attention and Serious (a player who won't
-        // play) and must stay readable on both themes and paired with
-        // text/structure, never colour alone.
-        positive: {
-          DEFAULT: withOpacity("--positive"),
-          foreground: withOpacity("--positive-foreground"),
+        primary: {
+          DEFAULT: withOpacity("--primary"),
+          foreground: withOpacity("--primary-foreground"),
         },
-        negative: {
-          DEFAULT: withOpacity("--negative"),
-          foreground: withOpacity("--negative-foreground"),
+        secondary: {
+          DEFAULT: withOpacity("--secondary"),
+          foreground: withOpacity("--secondary-foreground"),
         },
-        attention: {
-          DEFAULT: withOpacity("--attention"),
-          foreground: withOpacity("--attention-foreground"),
+        accent: {
+          DEFAULT: withOpacity("--accent"),
+          foreground: withOpacity("--accent-foreground"),
         },
-        serious: {
-          DEFAULT: withOpacity("--serious"),
-          foreground: withOpacity("--serious-foreground"),
+        muted: {
+          DEFAULT: withOpacity("--muted"),
+          foreground: withOpacity("--muted-foreground"),
+        },
+        // Signal colours, one meaning each (docs/design-system.md). `-cell` is its filled form.
+        "add-now": {
+          DEFAULT: withOpacity("--add-now"),
+          cell: withOpacity("--add-now-cell"),
+          "cell-foreground": withOpacity("--add-now-cell-foreground"),
+        },
+        wait: {
+          DEFAULT: withOpacity("--wait"),
+          cell: withOpacity("--wait-cell"),
+          "cell-foreground": withOpacity("--wait-cell-foreground"),
+        },
+        yours: {
+          DEFAULT: withOpacity("--yours"),
+          cell: withOpacity("--yours-cell"),
+          "cell-foreground": withOpacity("--yours-cell-foreground"),
         },
       },
       borderRadius: {
-        card: "var(--radius-card)",
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
@@ -83,10 +78,6 @@ export default {
         lg: "var(--text-lg)",
         xl: "var(--text-xl)",
       },
-      spacing: {
-        card: "var(--space-card)",
-      },
     },
   },
-  plugins: [tailwindcssAnimate],
 };

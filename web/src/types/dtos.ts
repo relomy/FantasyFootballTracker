@@ -1,4 +1,4 @@
-// Keep these lean; we’ll auto-generate from OpenAPI later.
+// Keep these lean; we'll auto-generate from OpenAPI later.
 
 export type ProblemDetails = {
   type?: string;
@@ -99,17 +99,6 @@ export type Matchup = {
   week: number | null;
   opponent: Team | null;
   starters: Player[];
-};
-
-// Waivers (for later steps)
-export type WaiverEntry = {
-  playerAdded: Player | null;
-  playerDropped: Player | null;
-  status: "claimed" | "pending";
-  addedByTeamId: string | null;
-  addedByTeamName?: string | null;
-  addedByOwnerId?: string | null; // new!
-  bidAmount?: number | null;
 };
 
 // One transaction of a league's Recent activity (GET .../activity), newest first. `at` is ISO 8601.

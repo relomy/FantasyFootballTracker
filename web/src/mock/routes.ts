@@ -11,7 +11,6 @@ import type {
   ProblemDetails,
   Roster,
   TrendingPlayers,
-  WaiverEntry,
   WaiverRanks,
 } from "@/types/dtos";
 import { activityFor } from "./fixtures/activity.ts";
@@ -19,7 +18,7 @@ import { configuredLeagues, leagueDetail } from "./fixtures/leagues.ts";
 import { matchupFor } from "./fixtures/matchups.ts";
 import { ownershipFor } from "./fixtures/ownership.ts";
 import { playerById, suggest } from "./fixtures/players.ts";
-import { rosterFor, waiversFor } from "./fixtures/rosters.ts";
+import { rosterFor } from "./fixtures/rosters.ts";
 import { trendingFor } from "./fixtures/trending.ts";
 import { ffbsWaiverRanks, waiverRanks } from "./fixtures/waiverRanks.ts";
 
@@ -28,7 +27,6 @@ type Wire = {
   leagues: ConfiguredLeague[];
   league: League;
   roster: Roster;
-  waivers: WaiverEntry[];
   activity: ActivityEntry[];
   matchup: Matchup;
   suggest: Player[];
@@ -104,12 +102,6 @@ const ROUTES: Route[] = [
     /^\/api\/leagues\/([^/]+)\/([^/]+)\/roster$/,
     ([, id = ""]) => `roster ${id}`,
     ([, id = ""]) => rosterFor(id),
-  ),
-  endpoint(
-    "waivers",
-    /^\/api\/leagues\/([^/]+)\/([^/]+)\/waivers$/,
-    ([, id = ""]) => `waivers ${id}`,
-    ([, id = ""]) => waiversFor(id),
   ),
   endpoint(
     "activity",
