@@ -18,7 +18,7 @@ import type {
 import { DeltaTag, type Delta } from "./DeltaTag";
 import { LeagueRows } from "./LeagueRows";
 import { RecentMoves } from "./RecentMoves";
-import { useViewingAsTeams } from "./useViewingAsTeams";
+import { useViewingAsTeams } from "@/features/standing/useViewingAsTeams";
 
 function experience(years: number | null | undefined): string {
   if (years == null) return "—";

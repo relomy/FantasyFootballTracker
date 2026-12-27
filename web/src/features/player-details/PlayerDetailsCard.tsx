@@ -3,21 +3,20 @@
 import { ExternalLink } from "lucide-react";
 import { useId, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import type { Standing } from "@/features/standing/useStandings";
+import { otherPanelOf, panelOf } from "@/lib/expertPanels";
 import { compact, playerLink } from "@/lib/format";
 import { injuryOf } from "@/lib/injury";
 import { addPlayersLink } from "@/lib/leagueLinks";
 import type { LabelledLeague } from "@/lib/leagueMeta";
-import { isAvailable, type LeagueState } from "@/lib/ownershipStates";
+import { isAvailable } from "@/lib/ownershipStates";
 import { providerName } from "@/lib/providerName";
 import { leagueStatus } from "./leagueStatus";
-import { useDropHints, type LeagueDropHint } from "./useDropHints";
+import type { ExpertPanel } from "@/types/dtos";
+import { useDropHint, type LeagueDropHint } from "./useDropHint";
+import { useExpertRanks } from "./useExpertRanks";
 
-export type DetailsLeague = LabelledLeague & {
-  /** Null while being checked. */
-  state: LeagueState | null;
-  /** The roster that says whether a taken player is yours could not be read. */
-  mineUnchecked?: boolean;
-};
+export type DetailsLeague = LabelledLeague & Standing;
 
 export type DetailsPlayer = {
   /** Absent for an Unmatched player: no league rows, links or player page. */
@@ -34,7 +33,8 @@ type Props = {
   leagues: DetailsLeague[];
   /** Rows under the leagues; one with nothing to say is left out. */
   faab?: string;
-  also?: string;
+  /** The Expert panel whose ranks are already on screen; "Also" gives the other one's. */
+  panel?: ExpertPanel;
   note?: string;
   /** The Expert panel's own page about the player. */
   page?: { href: string; label: string };
@@ -68,15 +68,28 @@ function hintText(hint: LeagueDropHint): string | null {
 }
 
 // Mounted only where the player can be added, so nothing is read for one who can't.
-function ToFit({ leagues }: { leagues: DetailsLeague[] }) {
-  const hintFor = useDropHints(leagues.map((l) => l.league));
-  return leagues.map(({ key, meta }) => {
-    const hint = hintFor(key);
-    const text = hint && hintText(hint);
-    return text ? (
-      <Row key={key} label="To fit">{`${meta.code}: ${text}`}</Row>
-    ) : null;
-  });
+function ToFit({ league: { meta, league } }: { league: DetailsLeague }) {
+  const hint = useDropHint(league);
+  const text = hint && hintText(hint);
+  return text ? <Row label="To fit">{`${meta.code}: ${text}`}</Row> : null;
+}
+
+// The other panel's own rank, never merged with the one on screen.
+function Also({
+  panel,
+  player,
+}: {
+  panel: ExpertPanel;
+  player: DetailsPlayer;
+}) {
+  const other = otherPanelOf(panel);
+  const rank = useExpertRanks(player)[other];
+  const { label } = panelOf(other);
+  if (rank.state === "ranked")
+    return <Row label="Also">{`${label} ${rank.rank}`}</Row>;
+  return rank.state === "unchecked" ? (
+    <Row label="Also">{`Couldn't check ${label}`}</Row>
+  ) : null;
 }
 
 function Buttons({ leagues }: { leagues: DetailsLeague[] }) {
@@ -129,7 +142,7 @@ function Heading({ player, id }: { player: DetailsPlayer; id: string }) {
 }
 
 export function PlayerDetailsCard(props: Props) {
-  const { player, faab, also, note, page } = props;
+  const { player, faab, panel, note, page } = props;
   const nameId = useId();
   const leagues = player.playerId ? props.leagues : [];
   const open = leagues.filter(addable);
@@ -150,8 +163,10 @@ export function PlayerDetailsCard(props: Props) {
           </Row>
         ))}
         {faab && <Row label="FAAB">{faab}</Row>}
-        {also && <Row label="Also">{also}</Row>}
-        {open.length > 0 && <ToFit leagues={open} />}
+        {panel && <Also panel={panel} player={player} />}
+        {open.map((l) => (
+          <ToFit key={l.key} league={l} />
+        ))}
       </dl>
       {open.length > 0 && <Buttons leagues={open} />}
       {note && <p className="mt-2.5 leading-normal text-foreground">{note}</p>}

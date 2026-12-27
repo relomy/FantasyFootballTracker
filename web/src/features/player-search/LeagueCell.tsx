@@ -1,4 +1,6 @@
+import { leagueStatus } from "@/features/player-details/leagueStatus";
 import { textOf, type LeagueState } from "@/lib/ownershipStates";
+import type { Standing } from "@/features/standing/useStandings";
 import { waiverLabel } from "@/lib/waivers";
 import { cn } from "@/lib/utils";
 
@@ -10,7 +12,7 @@ type Look = { text: string; full?: string; tone: string };
 
 const QUIET = "text-muted-foreground";
 
-function look(s: LeagueState): Look {
+function look(s: LeagueState, mineUnchecked: boolean): Look {
   switch (s.state) {
     case "freeAgent":
       return {
@@ -31,7 +33,11 @@ function look(s: LeagueState): Look {
         tone: "bg-yours-cell text-yours-cell-foreground",
       };
     case "owned":
-      return { text: "Taken", tone: QUIET };
+      return {
+        text: "Taken",
+        full: mineUnchecked ? leagueStatus(s, true) : undefined,
+        tone: QUIET,
+      };
     case "noRosterSlot":
       return { text: "No slot", tone: QUIET };
     case "unknown":
@@ -45,15 +51,13 @@ function look(s: LeagueState): Look {
   }
 }
 
-/** One league's column for one player; `state` is null while it is still being checked. */
+/** One league's column for one player. */
 export function LeagueCell({
   league,
   state,
-}: {
-  league: string;
-  state: LeagueState | null;
-}) {
-  const shown = state && look(state);
+  mineUnchecked,
+}: Standing & { league: string }) {
+  const shown = state && look(state, mineUnchecked);
   return (
     <span
       data-cell

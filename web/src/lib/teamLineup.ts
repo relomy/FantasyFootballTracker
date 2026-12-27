@@ -2,6 +2,7 @@
 // players whose slot is unknown set apart (GLOSSARY.md "Roster slot").
 import { groupByPos, POSITIONS } from "@/lib/format";
 import { injuryOf } from "@/lib/injury";
+import { shortName } from "@/lib/shortName";
 import type { RosterPlayer } from "@/types/dtos";
 
 export type PositionLineup = {
@@ -56,20 +57,11 @@ export function teamLineup(players: RosterPlayer[]): Lineup {
   };
 }
 
-const SUFFIX = /\s+(jr\.?|sr\.?|ii|iii|iv|v)$/i;
-
-/** A surname, or a defence's nickname. */
-function shortName({ fullName, position }: RosterPlayer): string {
-  const words = fullName.replace(SUFFIX, "").split(" ");
-  if (position === "DEF") return words.at(-1) ?? fullName;
-  return words.slice(1).join(" ") || fullName;
-}
-
 /** Each player under the short name one line shows, in full where two would read the same. */
 export function benchNames(
   players: RosterPlayer[],
 ): { player: RosterPlayer; name: string }[] {
-  const short = players.map(shortName);
+  const short = players.map((p) => shortName(p.fullName, p.position));
   return players.map((player, i) => {
     const name = short[i] ?? player.fullName;
     const shared = short.filter((s) => s === name).length > 1;

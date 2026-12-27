@@ -119,16 +119,20 @@ describe("Players: result columns", () => {
     expect(screen.getByText("1 match")).toBeInTheDocument();
   });
 
-  it("says Taken, not Yours, in a league with no picked team", async () => {
+  it("says it couldn't check if a taken player is yours", async () => {
+    mocked.getRosters.mockRejectedValue(new Error("boom"));
     mocked.getOwnership.mockImplementation(async (id) =>
-      ownership(id, { L1: owned("Somebody", true) }),
+      ownership(id, { L1: owned("Somebody") }),
     );
     renderPlayers();
     await search("jay");
     const row = await rowOf("Jaylen Waddle");
+    const said = "Taken, couldn't check if yours";
     await waitFor(() =>
-      expect(cell(row, "Alpha League")).toHaveTextContent("Taken"),
+      expect(cell(row, "Alpha League")).toHaveAttribute("title", said),
     );
+    expect(within(row).getByText(said)).toHaveClass("sr-only");
+    expect(within(row).getByText("Taken")).toHaveAttribute("aria-hidden");
   });
 
   it("says the waiver day, Claim without one, No slot, and dashed Unknown", async () => {
@@ -194,20 +198,6 @@ describe("Players: result columns", () => {
     await waitFor(() =>
       expect(cell(row, "Alpha League")).toHaveTextContent("Checking"),
     );
-  });
-
-  it("never says Taken for an owned player before the rosters load", async () => {
-    mocked.getRosters.mockReturnValue(new Promise(() => {}));
-    mocked.getOwnership.mockImplementation(async (id) =>
-      ownership(id, { L1: owned("Somebody") }),
-    );
-    renderPlayers();
-    await search("jay");
-    const row = await rowOf("Jaylen Waddle");
-    await waitFor(() =>
-      expect(cell(row, "Beta Squad")).toHaveTextContent("Add"),
-    );
-    expect(cell(row, "Alpha League")).toHaveTextContent("Checking");
   });
 
   it("says when the leagues themselves fail to load", async () => {

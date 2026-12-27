@@ -1,9 +1,9 @@
 // The Waiver ranks grid with a player to choose, and where their details go.
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import type { StandingOf } from "@/features/standing/useStandings";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { LabelledLeague } from "@/lib/leagueMeta";
-import type { ReadyWaiverRanks } from "@/types/dtos";
-import { standingIn, type MyTeams } from "./waiverCell";
+import type { ReadyWaiverRanks, WaiverRankEntry } from "@/types/dtos";
 import { WaiverDetails } from "./WaiverDetails";
 import { WaiverGrid } from "./WaiverGrid";
 
@@ -45,11 +45,11 @@ function useChosenCell() {
 export function ChoosableGrid({
   ranks,
   leagues,
-  mine,
+  standingOf,
 }: {
   ranks: ReadyWaiverRanks;
   leagues: LabelledLeague[];
-  mine: MyTeams;
+  standingOf: StandingOf<WaiverRankEntry>;
 }) {
   const [chosen, choose] = useChosenCell();
   const wide = useMediaQuery("(min-width: 1024px)");
@@ -62,7 +62,10 @@ export function ChoosableGrid({
       key={entry.waiverRank}
       panel={ranks.panel}
       entry={entry}
-      leagues={leagues.map((l) => ({ ...l, ...standingIn(entry, l, mine) }))}
+      leagues={leagues.map((l) => ({
+        ...l,
+        ...standingOf(entry, l.league),
+      }))}
     />
   );
   return (
@@ -70,7 +73,7 @@ export function ChoosableGrid({
       <WaiverGrid
         positions={ranks.positions}
         leagues={leagues}
-        mine={mine}
+        standingOf={standingOf}
         chosen={entry?.waiverRank}
         onChoose={choose}
         detailsId={detailsId}

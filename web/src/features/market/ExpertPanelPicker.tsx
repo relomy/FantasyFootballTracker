@@ -1,5 +1,5 @@
 import type { ExpertPanel } from "@/types/dtos";
-import { EXPERT_PANELS } from "./expertPanels";
+import { EXPERT_PANELS } from "@/lib/expertPanels";
 
 /** Which one Expert panel's ranks to show; panels are never merged. */
 export function ExpertPanelPicker({

@@ -17,7 +17,7 @@ import {
 } from "@/features/market/filters";
 import type { MarketKind } from "@/features/market/MarketRow";
 import { useMarketState } from "@/features/market/useMarketState";
-import { useViewingAsTeams } from "@/features/player-search/useViewingAsTeams";
+import { useViewingAsTeams } from "@/features/standing/useViewingAsTeams";
 import type { MarketLens } from "@/features/market/marketLens";
 import type { ConfiguredLeague, TrendingPlayers } from "@/types/dtos";
 

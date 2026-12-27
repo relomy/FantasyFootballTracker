@@ -1,11 +1,11 @@
 import { Link } from "react-router-dom";
+import { useOwnershipStandings } from "@/features/standing/useStandings";
 import { injuryOf } from "@/lib/injury";
 import { labelLeagues } from "@/lib/leagueMeta";
 import { cn } from "@/lib/utils";
 import type { ConfiguredLeague, Player } from "@/types/dtos";
 import { LeagueCell } from "./LeagueCell";
 import { playersUrl } from "./playersUrl";
-import { useLeagueColumns } from "./useLeagueColumns";
 
 export type PlayerRow = {
   playerId: string;
@@ -68,7 +68,7 @@ export function PlayerTable({
   selectedId,
   onOpen,
 }: Props) {
-  const stateOf = useLeagueColumns(
+  const standingOf = useOwnershipStandings(
     leagues,
     players.map((p) => p.playerId),
   );
@@ -92,7 +92,7 @@ export function PlayerTable({
           ))}
         </div>
         <ul aria-label={label}>
-          {players.map((p, i) => (
+          {players.map((p) => (
             <li key={p.playerId} className="border-t border-border">
               <Link
                 to={playersUrl(query, p.playerId)}
@@ -126,7 +126,7 @@ export function PlayerTable({
                   <LeagueCell
                     key={key}
                     league={league.name}
-                    state={stateOf(i, league)}
+                    {...standingOf(p.playerId, league)}
                   />
                 ))}
               </Link>

@@ -6,7 +6,7 @@ import type {
   WaiverRanking,
   WaiverRanks,
 } from "@/types/dtos";
-import { otherPanelOf, panelOf } from "./expertPanels";
+import { otherPanelOf, panelOf } from "@/lib/expertPanels";
 
 const ACTION =
   "min-h-11 rounded-full bg-secondary px-3.5 text-[14.5px] font-semibold text-secondary-foreground";

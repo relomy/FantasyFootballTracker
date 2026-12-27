@@ -1,7 +1,8 @@
 import { Fragment, type ReactNode } from "react";
+import type { StandingOf } from "@/features/standing/useStandings";
 import type { LabelledLeague } from "@/lib/leagueMeta";
 import type { WaiverRankEntry, WaiverRanking } from "@/types/dtos";
-import { cellOf, type CellState, type MyTeams } from "./waiverCell";
+import { cellOf, type CellState } from "./waiverCell";
 
 const MUTED = "bg-card/60 text-muted-foreground";
 const TONES: Record<CellState, string> = {
@@ -34,18 +35,18 @@ type Choosing = {
 type CellProps = Choosing & {
   entry: WaiverRankEntry;
   leagues: LabelledLeague[];
-  mine: MyTeams;
+  standingOf: StandingOf<WaiverRankEntry>;
 };
 
 function Cell({
   entry,
   leagues,
-  mine,
+  standingOf,
   chosen,
   onChoose,
   detailsId,
 }: CellProps) {
-  const { state, name, line, said } = cellOf(entry, leagues, mine);
+  const { state, name, line, said } = cellOf(entry, leagues, standingOf);
   const open = chosen === entry.waiverRank;
   return (
     <button
@@ -113,7 +114,7 @@ function Column({
   chosenRow: number;
   below?: ReactNode;
   leagues: LabelledLeague[];
-  mine: MyTeams;
+  standingOf: StandingOf<WaiverRankEntry>;
 }) {
   const entries = rowsOf(ranking);
   // Rows under the chosen one move down to make room for its details.
@@ -164,7 +165,7 @@ export function WaiverGrid({
 }: Choosing & {
   positions: WaiverRanking[];
   leagues: LabelledLeague[];
-  mine: MyTeams;
+  standingOf: StandingOf<WaiverRankEntry>;
   /** Full width under the chosen cell's row. */
   below?: ReactNode;
 }) {

@@ -1,5 +1,6 @@
-// One Expert panel's rank of one player, apart from whichever panel is on screen.
-import { panelOf } from "@/features/market/expertPanels";
+// Each Expert panel's own rank of one player, never merged or averaged.
+import { panelOf } from "@/lib/expertPanels";
+import { useWaiverRanks } from "@/queries/waiverRanks";
 import type { ExpertPanel, WaiverRanks } from "@/types/dtos";
 
 export type ExpertRank =
@@ -7,9 +8,11 @@ export type ExpertRank =
   // "unranked": the panel was read and has no rank, or has none to give.
   | { state: "unranked" | "unchecked" | "pending" };
 
+export type ExpertRanks = Record<ExpertPanel, ExpertRank>;
+
 type Read = { data?: WaiverRanks; isError: boolean };
 
-type Who = { playerId: string; position: string };
+type Who = { playerId?: string; position: string };
 
 // Waiver rankings call a defense DST; player records call it DEF.
 const listOf = (position: string) => (position === "DEF" ? "DST" : position);
@@ -31,7 +34,7 @@ function rankInRead(
   return { state: missed ? "unchecked" : "unranked" };
 }
 
-export function expertRank(
+function rankOf(
   panel: ExpertPanel,
   { data, isError }: Read,
   who: Who,
@@ -43,4 +46,20 @@ export function expertRank(
     data.state === "unavailable" ||
     (data.state === "notConfigured" && !panelOf(panel).needsKey);
   return failed ? { state: "unchecked" } : rankInRead(data, who);
+}
+
+/**
+ * Where each Expert panel ranks the player. With no player, or an Unmatched one, nothing is read
+ * and every panel stays "pending".
+ */
+export function useExpertRanks(player: Who | undefined): ExpertRanks {
+  const read = !!player?.playerId;
+  const footballers = useWaiverRanks("fantasyFootballers", read);
+  const pros = useWaiverRanks("fantasyPros", read);
+  const of = (panel: ExpertPanel, answer: Read): ExpertRank =>
+    player?.playerId ? rankOf(panel, answer, player) : { state: "pending" };
+  return {
+    fantasyFootballers: of("fantasyFootballers", footballers),
+    fantasyPros: of("fantasyPros", pros),
+  };
 }

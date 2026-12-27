@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { buildLeagueMeta, leagueKey } from "@/lib/leagueMeta";
 import { useLeaguesQuery } from "@/queries/leagues";
 import { useTrendingPlayers } from "@/queries/trending";
-import { DEFAULT_PANEL } from "./expertPanels";
+import { DEFAULT_PANEL } from "@/lib/expertPanels";
 import { NO_POSITION, positionsOf, type MarketFilter } from "./filters";
 import type { ExpertPanel } from "@/types/dtos";
 import type { MarketKind } from "./MarketRow";
