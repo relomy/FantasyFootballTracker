@@ -49,12 +49,11 @@ const STANDARD_PAGES = [
     route: `/league/${defaultLeague.provider}/${defaultLeague.leagueId}`,
     ready: async (page) => {
       await expect(
-        page.getByRole("region", { name: "Your roster" }),
+        page.getByRole("region", { name: "Your team" }),
       ).toBeVisible();
-      await expect(page.getByRole("region", { name: "RB" })).toBeVisible();
       await expect(
         page
-          .getByRole("region", { name: "Recent activity" })
+          .getByRole("region", { name: "Around the league" })
           .getByRole("listitem")
           .first(),
       ).toBeVisible();

@@ -74,17 +74,6 @@ export async function expectLayout(page: Page, theme: Theme): Promise<void> {
   await expectNoHorizontalOverflow(page);
 }
 
-/** An injury badge: the visible code, with the full status as its title. */
-export async function expectInjuryBadge(
-  scope: Locator,
-  status: string,
-  code: string,
-): Promise<void> {
-  const badge = scope.getByTitle(status, { exact: true });
-  await expect(badge).toBeVisible();
-  await expect(badge.locator('[aria-hidden="true"]')).toHaveText(code);
-}
-
 /** A waiver tag: the visible "W · {day}", with the full clear time as its title. */
 export async function expectWaiverTag(
   scope: Locator,

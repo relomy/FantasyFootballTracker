@@ -58,7 +58,7 @@ export function DroppingSection({
   const shown = all ? dropped : dropped.slice(0, SHOWN);
   return (
     <section aria-labelledby="dropping-h" className="-mx-4 md:mx-0">
-      <h2 id="dropping-h" className={`px-4 pb-2.5 ${sectionHeading}`}>
+      <h2 id="dropping-h" className={`px-4 pb-2.5 md:px-0 ${sectionHeading}`}>
         Others are dropping
       </h2>
       {counts.failed && (
@@ -81,7 +81,7 @@ export function DroppingSection({
         <button
           type="button"
           onClick={() => setAll(true)}
-          className="mt-1 min-h-11 px-4 text-sm font-semibold text-foreground underline underline-offset-2"
+          className="mt-1 min-h-11 px-4 md:px-0 text-sm font-semibold text-foreground underline underline-offset-2"
         >
           Show all {dropped.length}
         </button>

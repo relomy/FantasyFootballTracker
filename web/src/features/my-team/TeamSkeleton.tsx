@@ -12,7 +12,9 @@ export function TeamSkeleton() {
         Loading your team
       </p>
       <div>
-        <p className={`px-4 pb-2.5 ${sectionHeading}`}>Checking your lineup…</p>
+        <p className={`px-4 pb-2.5 md:px-0 ${sectionHeading}`}>
+          Checking your lineup…
+        </p>
         <Block className="mx-3 h-[104px] rounded-2xl md:mx-0" />
       </div>
       <div aria-hidden="true">

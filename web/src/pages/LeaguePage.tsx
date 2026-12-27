@@ -36,7 +36,12 @@ export default function LeaguePage() {
         <LeagueSwitcher />
         {action}
       </div>
-      <h1 className="type-title wrap-break-word md:text-[2.125rem]">{name}</h1>
+      <h1
+        tabIndex={-1}
+        className="type-title wrap-break-word md:text-[2.125rem]"
+      >
+        {name}
+      </h1>
     </>
   );
 

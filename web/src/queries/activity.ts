@@ -17,7 +17,8 @@ function activityOptions(provider: string, leagueId: string, weeks: number) {
   };
 }
 
-const MY_TEAM_WEEKS = 2;
+/** How many NFL weeks of moves the Teams page shows. */
+export const RECENT_WEEKS = 2;
 
 export function useActivityQuery(
   provider: string,
@@ -25,7 +26,7 @@ export function useActivityQuery(
   enabled = true,
 ) {
   return useQuery<ActivityEntry[], HttpError>({
-    ...activityOptions(provider, leagueId, MY_TEAM_WEEKS),
+    ...activityOptions(provider, leagueId, RECENT_WEEKS),
     enabled: enabled && !!provider && !!leagueId,
     placeholderData: keepPreviousData,
   });

@@ -53,24 +53,39 @@ const withStandings = (
  */
 export const rosters: Record<MockLeagueId, TeamWithPlayers[]> = {
   "mock-sl-1": [
-    team(
-      "t1",
-      "Pigskin Prophets",
-      "casey_m",
-      ["m-101", "m-202", "m-203", "m-302", "m-303", "m-304", "m-401", "m-501"],
-      {
-        "m-302": "bench",
-        "m-303": "reserve",
-        "m-401": "bench",
-        "m-501": "bench",
-      },
+    withStandings(
+      team(
+        "t1",
+        "Pigskin Prophets",
+        "casey_m",
+        [
+          "m-101",
+          "m-202",
+          "m-203",
+          "m-302",
+          "m-303",
+          "m-304",
+          "m-401",
+          "m-501",
+        ],
+        {
+          "m-302": "bench",
+          "m-303": "reserve",
+          "m-401": "bench",
+          "m-501": "bench",
+        },
+      ),
+      { wins: 3, losses: 8, ties: 0, pointsFor: 987.2 },
     ),
-    team(
-      "t2",
-      "Fourth and Long",
-      "jordan_k",
-      ["m-102", "m-201", "m-305", "m-402"],
-      { "m-305": "bench" },
+    withStandings(
+      team(
+        "t2",
+        "Fourth and Long",
+        "jordan_k",
+        ["m-102", "m-201", "m-305", "m-402"],
+        { "m-305": "bench" },
+      ),
+      { wins: 8, losses: 3, ties: 0, pointsFor: 1090 },
     ),
     withStandings(team("t3", "Red Zone Rebels", "sam_t", ["m-103", "m-204"]), {
       wins: 7,

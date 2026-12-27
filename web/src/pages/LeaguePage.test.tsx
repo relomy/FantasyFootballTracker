@@ -3,15 +3,12 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import LeaguePage from "./LeaguePage";
-import { closestOrThrow } from "@/test/dom";
 import { renderWithProviders } from "@/test/renderWithProviders";
-import type { ActivityEntry, Player, TeamWithPlayers } from "@/types/dtos";
+import type { Player, TeamWithPlayers } from "@/types/dtos";
 
 const league = vi.fn<() => unknown>();
 const rosters = vi.fn<() => unknown>();
 const trending = vi.fn<() => unknown>();
-const activity = vi.fn<() => unknown>();
-vi.mock("@/queries/activity", () => ({ useActivityQuery: () => activity() }));
 vi.mock("@/queries/league", () => ({ useLeagueQuery: () => league() }));
 vi.mock("@/queries/roster", () => ({ useRostersQuery: () => rosters() }));
 vi.mock("@/queries/leagues", () => ({ useLeaguesQuery: () => ({ data: [] }) }));
@@ -44,22 +41,6 @@ const team = (
 ): TeamWithPlayers => ({
   team: { teamId: id, name, owner: `${name} owner`, ownedByMe },
   players,
-});
-
-/** A free-agent add by a team, as the activity feed lists it. */
-const moved = (teamId: string, teamName: string): ActivityEntry => ({
-  id: `a-${teamId}`,
-  at: "2026-11-03T15:42:00Z",
-  type: "freeAgentAdd",
-  status: "complete",
-  moves: [
-    {
-      kind: "add",
-      player: player(`p-${teamId}`, `Added by ${teamName}`, "WR"),
-      teamId,
-      teamName,
-    },
-  ],
 });
 
 function mockData(teams: TeamWithPlayers[]) {
@@ -115,7 +96,6 @@ const two = () => [
 beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
-  activity.mockReturnValue({ data: [] });
 });
 
 const slotted = (
@@ -255,103 +235,7 @@ describe("LeaguePage (My team)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(refetch).toHaveBeenCalledOnce();
   });
-
-  it("collapses other teams until expanded", async () => {
-    setup(two());
-    await pickTeam("Team One");
-    expect(screen.queryByText("Other Guy")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Team One/ })).toBeNull();
-    const toggle = screen.getByRole("button", { name: /Team Two/ });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await userEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText("Other Guy")).toBeInTheDocument();
-  });
-
-  it.each([
-    [{ wins: 7, losses: 3, ties: 1, pointsFor: 1141.5 }, "7-3-1 · 1,142 pts"],
-    [{ wins: 7, losses: 3, ties: 0, pointsFor: 1141.49 }, "7-3 · 1,141 pts"],
-    [{ wins: 7, losses: 3, ties: null, pointsFor: 1141.5 }, "7-3 · 1,142 pts"],
-    [{ pointsFor: 1141.5 }, "1,142 pts"],
-    [{ wins: 7, losses: 3 }, "7-3"],
-    [{ wins: 7, ties: 2, pointsFor: 10 }, "10 pts"],
-    [{ wins: 0, losses: 0, ties: 0, pointsFor: 0 }, "0-0 · 0 pts"],
-  ])("shows %j as '%s' on a collapsed rival row", async (standings, text) => {
-    const [mine, rival] = [
-      team("t1", "Team One", [player("p1", "Quarter Back", "QB")]),
-      team("t2", "Team Two", [player("p9", "Other Guy", "WR")]),
-    ];
-    rival.team = { ...rival.team, ...standings };
-    setup([mine, rival]);
-    await pickTeam("Team One");
-    const toggle = screen.getByRole("button", { name: /Team Two/ });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(toggle).toHaveTextContent(text);
-    await userEvent.click(toggle);
-    expect(toggle).toHaveTextContent(text);
-    expect(screen.getByText("Other Guy")).toBeInTheDocument();
-  });
-
-  it("renders no standings text or separator when none are reported", async () => {
-    setup(two());
-    await pickTeam("Team One");
-    const toggle = screen.getByRole("button", { name: /Team Two/ });
-    expect(toggle).not.toHaveTextContent("·");
-    expect(toggle).not.toHaveTextContent("pts");
-    expect(toggle).toHaveTextContent("1 players");
-  });
-
-  it("lists recent activity in place of League pulse, marking the Viewing as team (you)", async () => {
-    activity.mockReturnValue({
-      data: [moved("t1", "Team One"), moved("t2", "Team Two")],
-    });
-    setup(two());
-    expect(
-      screen.queryByRole("region", { name: "League pulse" }),
-    ).not.toBeInTheDocument();
-    await pickTeam("Team One");
-    const feed = screen.getByRole("region", { name: "Recent activity" });
-    const mine = closestOrThrow(
-      within(feed).getByText("Added by Team One"),
-      "li",
-    );
-    const theirs = closestOrThrow(
-      within(feed).getByText("Added by Team Two"),
-      "li",
-    );
-    expect(within(mine).getByText("(you)")).toBeInTheDocument();
-    expect(within(theirs).queryByText("(you)")).not.toBeInTheDocument();
-  });
-
-  it("shows recent activity before a team is picked, with no (you) mark", () => {
-    activity.mockReturnValue({ data: [moved("t2", "Team Two")] });
-    setup(two());
-    const feed = screen.getByRole("region", { name: "Recent activity" });
-    expect(within(feed).getByText("Added by Team Two")).toBeInTheDocument();
-    expect(within(feed).queryByText("(you)")).not.toBeInTheDocument();
-  });
-
-  it("shows the activity failure rather than an empty feed", () => {
-    activity.mockReturnValue({ error: { message: "Provider unavailable" } });
-    setup(two());
-    const feed = screen.getByRole("region", { name: "Recent activity" });
-    expect(within(feed).getByRole("alert")).toHaveTextContent(
-      "Provider unavailable",
-    );
-  });
 });
-
-const injured = () => [
-  team("t1", "Team One", [
-    player("p1", "Quarter Back", "QB", "Q"),
-    player("p2", "Walker", "RB"),
-  ]),
-  team("t2", "Team Two", [player("p9", "Other Guy", "WR", "IR")]),
-];
-const badges = (el: HTMLElement) =>
-  within(el)
-    .queryAllByText(/^Injury: /)
-    .map((b) => b.textContent);
 
 describe("LeaguePage injury badges", () => {
   it("writes injuries beside my starters and leaves healthy ones bare", async () => {
@@ -368,14 +252,6 @@ describe("LeaguePage injury badges", () => {
     const rb = within(yourTeam()).getByRole("button", { name: /Walker/ });
     expect(qb).toHaveTextContent("Questionable");
     expect(rb).not.toHaveTextContent(/Questionable|not known/);
-  });
-
-  it("badges injured players on other teams", async () => {
-    setup(injured());
-    await pickTeam("Team One");
-    await userEvent.click(screen.getByRole("button", { name: /Team Two/ }));
-    const others = screen.getByRole("region", { name: /other teams/i });
-    expect(badges(others)).toEqual(["Injury: Injured reserve"]);
   });
 });
 

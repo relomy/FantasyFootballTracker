@@ -60,11 +60,8 @@ test.describe("League page", () => {
     await expect(chooser).toBeVisible();
     await expect(mine).not.toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Teams · 3" }),
-    ).toBeVisible();
-    await expect(
-      page.getByText("No moves in the last two weeks."),
-    ).toBeVisible();
+      page.getByRole("region", { name: "Around the league" }),
+    ).toContainText("No record yet");
     await expectLayout(page, theme);
 
     await chooser.getByRole("button", { name: /Dockside Dogs/ }).click();
@@ -79,7 +76,7 @@ test.describe("League page", () => {
   }) => {
     await page.goto("/league/sleeper/mock-sl-1");
     await expect(
-      page.getByRole("region", { name: "Recent activity" }),
+      page.getByRole("region", { name: "Around the league" }),
     ).toBeVisible();
     await (isPhone(page) ? expectBottomBar(page) : expectTopBar(page));
   });

@@ -22,6 +22,8 @@ export type Flagged = {
   /** The worst thing known about them; "unchecked" when nothing bad is known but a read failed. */
   problem: Problem;
   injury: Injury | null;
+  /** Known to be on a bye this week. */
+  onBye: boolean;
   /** What couldn't be read, whatever the problem. */
   notRead: { injury?: InjuryReason; bye?: ByeReason };
   /** Bench players at their position: known healthy and playing, or not known either way. */
@@ -70,9 +72,10 @@ function flag(player: RosterPlayer, bench: RosterPlayer[]): Flagged | null {
     ...(!read.known && { injury: read.reason }),
     ...(bye?.state === "unknown" && { bye: bye.reason }),
   };
+  const onBye = bye?.state === "known" && bye.value;
   const problem = problemOf(
     injury,
-    bye?.state === "known" && bye.value,
+    onBye,
     !read.known || bye?.state === "unknown",
   );
   if (!problem) return null;
@@ -81,6 +84,7 @@ function flag(player: RosterPlayer, bench: RosterPlayer[]): Flagged | null {
     player,
     problem,
     injury,
+    onBye,
     notRead,
     cover: {
       healthy: same.filter((p) => available(p) === true),

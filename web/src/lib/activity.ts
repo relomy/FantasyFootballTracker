@@ -1,22 +1,4 @@
-import type { ActivityEntry, ActivityMove, ActivityType } from "@/types/dtos";
-
-export const ACTIVITY_TYPE_LABEL: Record<ActivityType, string> = {
-  waiverClaim: "Waiver",
-  freeAgentAdd: "Free agent",
-  drop: "Drop",
-  trade: "Trade",
-  commissioner: "Commissioner",
-};
-
-/** "15:42" in the viewer's time zone (or `timeZone`, for tests). */
-export function formatActivityTime(at: string, timeZone?: string): string {
-  return new Intl.DateTimeFormat("en-US", {
-    hour: "2-digit",
-    hourCycle: "h23",
-    minute: "2-digit",
-    timeZone,
-  }).format(new Date(at));
-}
+import type { ActivityEntry, ActivityMove } from "@/types/dtos";
 
 /** The calendar day of `at` in `timeZone`, comparable ("2026-11-03"). */
 function dayKey(at: Date, timeZone?: string): string {
@@ -28,22 +10,15 @@ function dayKey(at: Date, timeZone?: string): string {
   }).format(at);
 }
 
-/** The day before a "YYYY-MM-DD" key; calendar arithmetic, so DST day lengths don't matter. */
-function previousDayKey(key: string): string {
-  const utcMidnight = Date.parse(`${key}T00:00:00Z`);
-  return new Date(utcMidnight - 24 * 3_600_000).toISOString().slice(0, 10);
-}
-
-/** "Tue Oct 27". */
+/** "Fri 25": the two weeks shown never hold the same one twice. */
 function dayLabel(at: Date, timeZone?: string): string {
   const parts = new Intl.DateTimeFormat("en-US", {
     weekday: "short",
-    month: "short",
     day: "numeric",
     timeZone,
   }).formatToParts(at);
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
-  return `${get("weekday")} ${get("month")} ${get("day")}`;
+  return `${get("weekday")} ${get("day")}`;
 }
 
 export type ActivityDay = {
@@ -52,33 +27,18 @@ export type ActivityDay = {
   entries: ActivityEntry[];
 };
 
-/**
- * Splits entries (already newest first) into consecutive calendar days in `timeZone`, labelled
- * "Today", "Yesterday" or "Tue Oct 27" relative to `now`.
- */
+/** Splits entries (already newest first) into consecutive calendar days in `timeZone`. */
 export function groupActivityByDay(
   entries: ActivityEntry[],
-  now: Date,
   timeZone?: string,
 ): ActivityDay[] {
-  const today = dayKey(now, timeZone);
-  const yesterday = previousDayKey(today);
   const days: ActivityDay[] = [];
   for (const e of entries) {
     const at = new Date(e.at);
     const key = dayKey(at, timeZone);
     const last = days[days.length - 1];
-    if (last && last.key === key) {
-      last.entries.push(e);
-      continue;
-    }
-    const label =
-      key === today
-        ? "Today"
-        : key === yesterday
-          ? "Yesterday"
-          : dayLabel(at, timeZone);
-    days.push({ key, label, entries: [e] });
+    if (last && last.key === key) last.entries.push(e);
+    else days.push({ key, label: dayLabel(at, timeZone), entries: [e] });
   }
   return days;
 }

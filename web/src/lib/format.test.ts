@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compact, formatPointsFor, groupByPos } from "./format";
+import { compact, formatPoints, groupByPos } from "./format";
 
 const p = (playerId: string, fullName: string, position: string) => ({
   playerId,
@@ -35,8 +35,8 @@ describe("groupByPos", () => {
   });
 });
 
-describe("formatPointsFor", () => {
+describe("formatPoints", () => {
   it("shows a small negative total as 0, never -0", () => {
-    expect(formatPointsFor(-0.3)).toBe("0 pts");
+    expect(formatPoints(-0.3)).toBe("0");
   });
 });

@@ -235,7 +235,7 @@ function ApartLine({
   );
 }
 
-/** The Viewing-as team by position: starters by name, the bench as one line each. */
+/** A team by position: starters by name, the bench as one line each. */
 export function YourTeam({
   players,
   countsOf,
@@ -245,7 +245,8 @@ export function YourTeam({
   players: RosterPlayer[];
   countsOf: CountsOf;
   countsFailed: boolean;
-  onChangeTeam: () => void;
+  /** Absent for a team that isn't yours. */
+  onChangeTeam?: () => void;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const toggle = (key: string) => setOpen((was) => (was === key ? null : key));
@@ -254,15 +255,17 @@ export function YourTeam({
     <section aria-labelledby="your-team-h" className="-mx-4 md:mx-0">
       <div className="px-4 pb-2.5">
         <h2 id="your-team-h" className={sectionHeading}>
-          Your team
+          {onChangeTeam ? "Your team" : "Their team"}
         </h2>
-        <button
-          type="button"
-          onClick={onChangeTeam}
-          className="text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground"
-        >
-          Not your team?
-        </button>
+        {onChangeTeam && (
+          <button
+            type="button"
+            onClick={onChangeTeam}
+            className="text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground"
+          >
+            Not your team?
+          </button>
+        )}
         {countsFailed && (
           <p className="mt-2 rounded-lg border border-dashed border-unchecked px-3 py-2 text-sm text-muted-foreground">
             Sleeper add and drop counts couldn’t be loaded.

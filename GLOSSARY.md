@@ -94,15 +94,16 @@ left out whole. Sleeper keeps a trade of picks alone, since its trades carry pic
 transactions show no pick data (none observed), so an ESPN trade with no player moves is left out.
 
 **Recent activity** — the feed of a league's **Activity entry**s from the current NFL week and the
-one before, newest first, shown on My Team. The Player page reads the same entries over the last 4 weeks
-across the configured leagues, filtered to that player's moves. A provider read that fails leaves it
-unavailable, never empty. ESPN counts its weeks as scoring periods back from the league's latest.
+one before, newest first, shown on the Teams page as the Moves tab of **Around the league**. The
+Player page reads the same entries over the last 4 weeks across the configured leagues, filtered to
+that player's moves. A provider read that fails leaves it unavailable, never empty. ESPN counts its
+weeks as scoring periods back from the league's latest.
 
-**Matchup** — the pairing of the viewed team with its opponent for the provider's current matchup
-week, shown as a card on My Team with the opponent's team name, owner and starters. Sleeper's week
-is the NFL state's week; ESPN's is the league's current matchup period. When the provider has no
-pairing (no schedule yet, a bye, outside the season) the card says so; that is neutral, not an
-error. A failed read leaves the card unavailable, never empty.
+**Matchup** — the pairing of the **Viewing as** team with its opponent for the provider's current
+matchup week, shown in the This week tab of **Around the league** as both teams' starters by
+position. Sleeper's week is the NFL state's week; ESPN's is the league's current matchup period.
+When the provider has no pairing (no schedule yet, a bye, outside the season) the tab says so; that
+is neutral, not an error. A failed read leaves it unavailable, never empty.
 
 ## Trending and ownership
 
@@ -256,11 +257,15 @@ is never guessed.
 
 ## Standings
 
-**Record** — a team's overall wins, losses and ties as its provider reports them, shown on other
-teams' rows in My Team as "7-3", with "-1" added only when ties are above zero. It needs both wins
-and losses; without both it is left out, never shown as "0-0".
+**Around the league** — the section of the Teams page about every team: Standings (ordered by
+wins, then ties, then **Points for**; teams without a **Record** last), This week (**Matchup**) and
+Moves (**Recent activity**). Choosing a team in Standings views it in place of yours without
+changing **Viewing as**.
+
+**Record** — a team's overall wins, losses and ties as its provider reports them, shown as "7–3",
+with "–1" added only when ties are above zero. It needs both wins and losses; without both it is
+never shown as "0–0", and the standings say "No record yet".
 
 **Points for** — a team's season points as its provider reports them, shown rounded to whole points
-with a thousands separator, as "1,142 pts" (halves round up). Sleeper reports it only when whole
-points are present, even if hundredths are. When a value is missing, the row shows the other part
-alone, and with neither it shows no standings line.
+with a thousands separator, as "1,142" (halves round up). Sleeper reports it only when whole points
+are present, even if hundredths are. When a value is missing the standings say "No points yet".
