@@ -24,13 +24,14 @@ const primaryLink = (name: string) =>
   within(primary()).getByRole("link", { name });
 
 describe("App shell", () => {
-  it("offers Teams, Market and Players, and no brand or league list", () => {
+  it("offers Home, Teams, Market and Players, and no brand or league list", () => {
     renderApp("/trending");
     expect(
       within(primary())
         .getAllByRole("link")
         .map((a) => [a.textContent, a.getAttribute("href")]),
     ).toEqual([
+      ["Home", "/"],
       ["Teams", "/league"],
       ["Market", "/trending"],
       ["Players", "/player"],
@@ -53,6 +54,12 @@ describe("App shell", () => {
     renderApp("/player");
     expect(primaryLink("Players")).toHaveAttribute("aria-current", "page");
     expect(primaryLink("Market")).not.toHaveAttribute("aria-current");
+  });
+
+  it("marks Home only on the first screen", () => {
+    renderApp("/");
+    expect(primaryLink("Home")).toHaveAttribute("aria-current", "page");
+    expect(primaryLink("Teams")).not.toHaveAttribute("aria-current");
   });
 
   it("treats a league route as Teams", () => {

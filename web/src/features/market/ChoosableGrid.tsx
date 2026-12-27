@@ -5,7 +5,7 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { LabelledLeague } from "@/lib/leagueMeta";
 import type { ReadyWaiverRanks, WaiverRankEntry } from "@/types/dtos";
 import { WaiverDetails } from "./WaiverDetails";
-import { useChosenRow } from "./useChosenRow";
+import { useChosenRow } from "@/hooks/useChosenRow";
 import { WaiverGrid } from "./WaiverGrid";
 
 /** From 1024px the details sit beside the grid and stay in view; below it, under the chosen row. */

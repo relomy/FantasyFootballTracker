@@ -1,6 +1,5 @@
 import { ExpertPanelPicker } from "@/features/market/ExpertPanelPicker";
-import ThemeToggle from "@/components/ThemeToggle";
-import { LeagueChips } from "@/features/market/LeagueChips";
+import { LeagueChips } from "@/components/LeagueChips";
 import { MarketTabs } from "@/features/market/MarketTabs";
 import { SegmentedControl } from "@/features/market/SegmentedControl";
 import { TrendingView } from "@/features/market/TrendingView";
@@ -50,11 +49,7 @@ export default function TrendingPlayersPage() {
   const { tab } = state;
   return (
     <div className="mx-auto max-w-[1140px] pb-12">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="type-title">Market</h1>
-        {/* Phones have no theme menu in the bar; it sits here until Home takes it. */}
-        <ThemeToggle className="md:hidden" />
-      </div>
+      <h1 className="type-title">Market</h1>
       <MarketTabs value={tab} onChange={state.setTabForgettingPanel} />
       {tab === "waiverRanks" ? (
         // The right-hand space on a wide screen is for the chosen player's details.

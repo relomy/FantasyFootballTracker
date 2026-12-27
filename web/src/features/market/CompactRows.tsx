@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { compact, playerLink } from "@/lib/format";
 import { injuryOf } from "@/lib/injury";
 import type { PlayerDetail } from "@/types/dtos";
-import type { Direction } from "./HeatRows";
+import type { Direction } from "@/features/player-rows/PlayerRows";
 
 /** One thing a compact row says about the leagues. */
 export type Note = {

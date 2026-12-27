@@ -4,21 +4,20 @@ import { leaguePath } from "@/lib/leaguePrefs";
 import type { LabelledLeague } from "@/lib/leagueMeta";
 import { waiverLabel } from "@/lib/waivers";
 import { CompactRows, type Note } from "./CompactRows";
-import { HeatRows, type HeatRow } from "./HeatRows";
-import { LoadingState } from "./LoadStates";
+import { PlayerRows, type PlayerRow } from "@/features/player-rows/PlayerRows";
+import { LoadingState } from "@/components/LoadStates";
 import { Empty, Section } from "./Section";
 import {
-  gapNotes,
   largestCount,
-  rowsOf,
+  trendingRows,
   unchecked,
-  type TrendingViewProps,
-} from "./trendingLeagues";
+} from "@/features/player-rows/trendingRows";
+import { gapNotes, type TrendingViewProps } from "./trendingLeagues";
 
-const yours = ({ leagues }: HeatRow) =>
+const yours = ({ leagues }: PlayerRow) =>
   leagues.some((l) => l.state?.state === "mine");
 
-function openNotes({ leagues }: HeatRow): Note[] {
+function openNotes({ leagues }: PlayerRow): Note[] {
   const free = leagues.filter((l) => l.state?.state === "freeAgent");
   const waiting = leagues.flatMap((l): Note[] => {
     if (l.state?.state !== "waivers") return [];
@@ -37,7 +36,7 @@ function openNotes({ leagues }: HeatRow): Note[] {
   return [...now, ...waiting];
 }
 
-function notesFor(row: HeatRow): Note[] {
+function notesFor(row: PlayerRow): Note[] {
   return [...openNotes(row), ...gapNotes(row.leagues)];
 }
 
@@ -67,12 +66,12 @@ function PickTeam({ leagues }: { leagues: LabelledLeague[] }) {
           </Fragment>
         );
       })}{" "}
-      to see which of these are yours
+      to see which of these are yours.
     </p>
   );
 }
 
-function NoneYours({ rows, limit }: { rows: HeatRow[]; limit: number }) {
+function NoneYours({ rows, limit }: { rows: PlayerRow[]; limit: number }) {
   const gaps = rows.some((r) => r.leagues.some(unchecked));
   return (
     <Empty>
@@ -91,7 +90,7 @@ export function FallingView(
   },
 ) {
   const { section, leagues, noTeam } = props;
-  const rows = rowsOf(props);
+  const rows = trendingRows(section, leagues, props.standingOf);
   // A player could move between the lists until every roster is read.
   if (rows.some((r) => r.leagues.some((l) => !l.state)))
     return <LoadingState label="Checking your teams…" />;
@@ -104,10 +103,9 @@ export function FallingView(
       <Section title="On your teams" bleed>
         <PickTeam leagues={noTeam} />
         {mine.length > 0 && (
-          <HeatRows
+          <PlayerRows
             rows={mine}
-            direction="drop"
-            max={largestCount(section)}
+            heat={{ direction: "drop", max: largestCount(section) }}
             chips="yours"
           />
         )}
