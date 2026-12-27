@@ -1,12 +1,4 @@
-import {
-  afterEach,
-  assert,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -95,20 +87,6 @@ describe("TrendingPlayersPage states", () => {
     );
   });
 
-  it("explains the top 25 over the lookback window", () => {
-    mockTrending({ data: makeData(makeSection("add", []), noDrops()) });
-    renderPage();
-    expect(screen.getByText(/top 25 players/i)).toHaveTextContent(
-      /last 24 hours/i,
-    );
-  });
-
-  it("shows an empty state when nothing is worth a look", () => {
-    mockTrending({ data: makeData(makeSection("add", []), noDrops()) });
-    renderPage();
-    expect(screen.getByText(/nothing worth a look/i)).toBeInTheDocument();
-  });
-
   it("surfaces stale, unavailable and partial signal notices", () => {
     const adds = makeSection("add", [makeTrendingPlayer()], {
       isStale: true,
@@ -148,404 +126,270 @@ const risingAdds = () =>
       player: makePlayer({ playerId: "a1", fullName: "Free Guy" }),
       activityCount: 4200,
       ownership: makeOwnership({
-        headline: "ownedInSome",
         availableIn: [freeIn("L1", "Alpha League")],
-        ownedIn: [ownedIn("L2", "Beta Bros")],
+        ownedIn: [ownedIn("L2", "Beta Bros", "t9")],
       }),
     }),
     makeTrendingPlayer({
       player: makePlayer({ playerId: "a2", fullName: "Taken Guy" }),
+      activityCount: 8400,
       ownership: makeOwnership({
-        headline: "owned",
-        ownedIn: [ownedIn("L1", "Alpha League"), ownedIn("L2", "Beta Bros")],
+        ownedIn: [
+          ownedIn("L1", "Alpha League", "t9"),
+          ownedIn("L2", "Beta Bros", "t9"),
+        ],
       }),
     }),
     makeTrendingPlayer({
       player: makePlayer({ playerId: "a3", fullName: "Mystery Guy" }),
       ownership: null,
     }),
+    makeTrendingPlayer({
+      player: makePlayer({ playerId: "a4", fullName: "Slotless Guy" }),
+      ownership: makeOwnership({ checkedLeagues: 0 }),
+    }),
   ]);
 
+const section = (name: RegExp) => screen.getByRole("region", { name });
+const rowOf = (name: string) => closestOrThrow(screen.getByText(name), "li");
+const rowButton = (name: RegExp) => screen.getByRole("button", { name });
+
+const showRising = (adds = risingAdds()) => {
+  mockTrending({ data: makeData(adds, noDrops()) });
+  renderPage();
+};
+
 describe("TrendingPlayersPage rising", () => {
-  it("lists free players under Worth a look with league tags and counts", () => {
-    mockTrending({ data: makeData(risingAdds(), noDrops()) });
-    renderPage();
-    const worth = screen.getByRole("region", { name: /worth a look/i });
-    expect(within(worth).getByText("Free Guy")).toBeInTheDocument();
-    expect(within(worth).getByText("+4k")).toBeInTheDocument();
-    expect(within(worth).getByText("AL")).toBeInTheDocument();
-    expect(within(worth).queryByText("Taken Guy")).not.toBeInTheDocument();
+  it("shows players you could add as rows with a count and a chip per open league", () => {
+    showRising();
+    const could = section(/you could add/i);
+    expect(within(could).getByText("Free Guy")).toBeInTheDocument();
+    expect(within(could).getByText("+4k")).toBeInTheDocument();
+    expect(
+      within(could).getByText(", open in Alpha League"),
+    ).toBeInTheDocument();
+    expect(within(could).queryByText("BB")).not.toBeInTheDocument();
+    expect(within(could).queryByText("Taken Guy")).not.toBeInTheDocument();
   });
 
-  it("labels each player's leagues Available in, marking waiver leagues W · day", () => {
-    vi.stubEnv("TZ", "America/Los_Angeles");
+  it("scales the bar to the largest count in either list", () => {
+    showRising();
+    expect(within(rowOf("Free Guy")).getByTestId("heat")).toHaveStyle({
+      width: "50%",
+    });
+  });
+
+  it("puts the waiver day on a waiver league's chip", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-05T18:00:00Z"));
     try {
-      mockTrending({
-        data: makeData(
-          makeSection("add", [
-            makeTrendingPlayer({
-              player: makePlayer({ playerId: "w1", fullName: "Claim Carl" }),
-              ownership: makeOwnership({
-                availableIn: [
-                  freeIn("L1", "Alpha League"),
-                  onWaiversIn("L2", "Beta Bros", "2026-12-07T08:00:00Z"),
-                ],
-              }),
+      showRising(
+        makeSection("add", [
+          makeTrendingPlayer({
+            ownership: makeOwnership({
+              availableIn: [
+                onWaiversIn("L1", "Alpha League", "2026-12-07T12:00:00Z"),
+              ],
+              ownedIn: [ownedIn("L2", "Beta Bros", "t9")],
             }),
-          ]),
-          noDrops(),
-        ),
-      });
-      renderPage();
-      const row = closestOrThrow(screen.getByText("Claim Carl"), "li");
-      expect(within(row).getByText("Available in")).toBeVisible();
-      expect(within(row).queryByText("Free in")).not.toBeInTheDocument();
-      expect(within(row).getByText("W · Mon")).toBeVisible();
-      expect(
-        within(row).getByText("On waivers until Mon, Dec 7, 00:00"),
-      ).toHaveClass("sr-only");
+          }),
+        ]),
+      );
+      expect(screen.getByText("AL Mon")).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
-      vi.unstubAllEnvs();
     }
   });
 
-  it("keeps players with unknown ownership under On the move", () => {
-    mockTrending({ data: makeData(risingAdds(), noDrops()) });
-    renderPage();
-    const move = screen.getByRole("region", { name: /on the move/i });
-    expect(within(move).getByText("Mystery Guy")).toBeInTheDocument();
-  });
-
-  it("collapses Rostered in every league by default and expands on click", async () => {
-    mockTrending({ data: makeData(risingAdds(), noDrops()) });
-    renderPage();
-    expect(screen.queryByText("Taken Guy")).not.toBeInTheDocument();
-    const toggle = screen.getByRole("button", {
-      name: /rostered in every league \(1\)/i,
-    });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await userEvent.click(toggle);
-    expect(screen.getByText("Taken Guy")).toBeInTheDocument();
-  });
-
-  it("links each player to its detail view", () => {
-    mockTrending({ data: makeData(risingAdds(), noDrops()) });
-    renderPage();
-    expect(screen.getByRole("link", { name: "Free Guy" })).toHaveAttribute(
-      "href",
-      "/player?playerId=a1",
-    );
-  });
-
-  it("scopes to a league: free there only", async () => {
-    mockTrending({ data: makeData(risingAdds(), noDrops()) });
-    renderPage();
-    await userEvent.click(screen.getByRole("button", { name: /beta bros/i }));
-    expect(screen.queryByText("Free Guy")).not.toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole("button", { name: /alpha league/i }),
-    );
-    expect(screen.getByText("Free Guy")).toBeInTheDocument();
-  });
-
-  it("filters by player name and position", async () => {
-    mockTrending({
-      data: makeData(
-        makeSection("add", [
-          makeTrendingPlayer({
-            player: makePlayer({ playerId: "x", fullName: "Josh Jacobs" }),
-            ownership: makeOwnership({ availableIn: [freeIn("L1", "A")] }),
-          }),
-          makeTrendingPlayer({
-            player: makePlayer({
-              playerId: "y",
-              fullName: "Bijan Robinson",
-              position: "WR",
-            }),
-            ownership: makeOwnership({ availableIn: [freeIn("L1", "A")] }),
-          }),
-        ]),
-        noDrops(),
-      ),
-    });
-    renderPage();
-    await userEvent.type(
-      screen.getByPlaceholderText(/find a player/i),
-      "bijan",
-    );
-    expect(screen.getByText("Bijan Robinson")).toBeInTheDocument();
-    expect(screen.queryByText("Josh Jacobs")).not.toBeInTheDocument();
-  });
-});
-
-const fallingDrops = () =>
-  makeSection("drop", [
-    makeTrendingPlayer({
-      player: makePlayer({ playerId: "d1", fullName: "Mine Guy" }),
-      activityCount: 1500,
-    }),
-    makeTrendingPlayer({
-      player: makePlayer({ playerId: "d2", fullName: "Other Guy" }),
-    }),
-  ]);
-
-describe("TrendingPlayersPage falling", () => {
-  const roster: { data: Roster } = {
-    data: {
-      leagueId: "L1",
-      teams: [
-        {
-          team: {
-            teamId: "t1",
-            name: "First Team",
-            owner: "A",
-            ownedByMe: false,
-          },
-          players: [makePlayer({ playerId: "d2", fullName: "Other Guy" })],
-        },
-        {
-          team: {
-            teamId: "t2",
-            name: "Second Team",
-            owner: "B",
-            ownedByMe: false,
-          },
-          players: [makePlayer({ playerId: "d1", fullName: "Mine Guy" })],
-        },
-      ],
-    },
-  };
-
-  async function openFalling(leagueName?: RegExp) {
-    mockTrending({ data: makeData(makeSection("add", []), fallingDrops()) });
-    rostersQuery.mockReturnValue(roster);
-    renderPage();
-    if (leagueName) {
-      await userEvent.click(screen.getByRole("button", { name: leagueName }));
-    }
-    await userEvent.click(screen.getByRole("button", { name: /falling/i }));
-  }
-
-  it("lists all drops across leagues with counts", async () => {
-    await openFalling();
-    expect(screen.getByText("Mine Guy")).toBeInTheDocument();
-    expect(screen.getByText("Other Guy")).toBeInTheDocument();
-    expect(screen.getByText("−2k")).toBeInTheDocument();
-  });
-
-  it("asks to pick a team in a league and never assumes the first team", async () => {
-    await openFalling(/alpha league/i);
-    expect(screen.getByLabelText(/viewing as/i)).toHaveValue("");
-    expect(screen.getByText(/pick your team in alpha/i)).toBeInTheDocument();
-    expect(screen.queryByText("On your roster")).not.toBeInTheDocument();
-  });
-
-  it("shows the market-wide list under the roster section in a league", async () => {
-    await openFalling(/alpha league/i);
-    expect(screen.getByText("Being dropped")).toBeInTheDocument();
-    expect(screen.getByText("Other Guy")).toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByLabelText(/viewing as/i), "t2");
-    const mineHeading = screen.getByText("On your roster");
-    const market = screen.getByText("Being dropped");
+  it("lists the rest compactly, saying why where it can", () => {
+    showRising();
+    const rest = section(/not open in any of your leagues/i);
     expect(
-      mineHeading.compareDocumentPosition(market) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(screen.getAllByText("Mine Guy")).toHaveLength(2);
-    expect(screen.getAllByText("Other Guy")).toHaveLength(1);
+      within(rest).getByRole("link", { name: /taken guy/i }),
+    ).toHaveAttribute("href", "/player?playerId=a2");
+    expect(rowOf("Mystery Guy")).toHaveTextContent("Couldn't check");
+    expect(rowOf("Slotless Guy")).toHaveTextContent("No slot in your leagues");
+    expect(rowOf("Taken Guy")).not.toHaveTextContent(/check|slot/i);
   });
 
-  it("filters drops to the explicitly selected team's roster", async () => {
-    await openFalling(/alpha league/i);
-    await userEvent.selectOptions(screen.getByLabelText(/viewing as/i), "t2");
-    expect(screen.getAllByText("Mine Guy")).toHaveLength(2);
-    expect(screen.getAllByText("Other Guy")).toHaveLength(1);
-  });
-
-  it("uses the team flagged ownedByMe without asking", async () => {
-    const flagged = structuredClone(roster);
-    const second = flagged.data.teams[1];
-    assert.isDefined(second, "roster fixture needs a second team");
-    second.team = { ...second.team, ownedByMe: true };
-    mockTrending({ data: makeData(makeSection("add", []), fallingDrops()) });
-    rostersQuery.mockReturnValue(flagged);
-    renderPage();
-    await userEvent.click(
-      screen.getByRole("button", { name: /alpha league/i }),
-    );
-    await userEvent.click(screen.getByRole("button", { name: /falling/i }));
-    expect(screen.getByLabelText(/viewing as/i)).toHaveValue("t2");
-    expect(screen.getAllByText("Mine Guy")).toHaveLength(2);
-    expect(screen.getAllByText("Other Guy")).toHaveLength(1);
-  });
-
-  it("does not guess when two teams are flagged ownedByMe", async () => {
-    const both = structuredClone(roster);
-    both.data.teams.forEach((t) => (t.team = { ...t.team, ownedByMe: true }));
-    mockTrending({ data: makeData(makeSection("add", []), fallingDrops()) });
-    rostersQuery.mockReturnValue(both);
-    renderPage();
-    await userEvent.click(
-      screen.getByRole("button", { name: /alpha league/i }),
-    );
-    await userEvent.click(screen.getByRole("button", { name: /falling/i }));
-    expect(screen.getByLabelText(/viewing as/i)).toHaveValue("");
-  });
-
-  it("says nothing is trending down on the chosen roster", async () => {
-    mockTrending({
-      data: makeData(
-        makeSection("add", []),
-        makeSection("drop", [
+  it("shows the first eight of the rest until asked for all", async () => {
+    showRising(
+      makeSection(
+        "add",
+        Array.from({ length: 10 }, (_, i) =>
           makeTrendingPlayer({
-            player: makePlayer({ playerId: "d1", fullName: "Mine Guy" }),
-          }),
-        ]),
-      ),
-    });
-    rostersQuery.mockReturnValue(roster);
-    renderPage();
-    await userEvent.click(
-      screen.getByRole("button", { name: /alpha league/i }),
-    );
-    await userEvent.click(screen.getByRole("button", { name: /falling/i }));
-    await userEvent.selectOptions(screen.getByLabelText(/viewing as/i), "t1");
-    expect(
-      screen.getByText(/none of your players are trending down/i),
-    ).toBeInTheDocument();
-  });
-});
-
-describe("TrendingPlayersPage on the move", () => {
-  it("describes the group as ownership we could not confirm", () => {
-    mockTrending({
-      data: makeData(
-        makeSection("add", [
-          makeTrendingPlayer({
-            player: makePlayer({ fullName: "Mystery" }),
+            player: makePlayer({ playerId: `r${i}`, fullName: `Rest ${i}` }),
             ownership: null,
           }),
-        ]),
-        noDrops(),
+        ),
       ),
-    });
-    renderPage();
+    );
+    expect(screen.queryByText("Rest 8")).not.toBeInTheDocument();
+    await userEvent.click(rowButton(/show all 10/i));
+    expect(screen.getByText("Rest 9")).toBeInTheDocument();
+    await userEvent.click(rowButton(/show fewer/i));
+    expect(screen.queryByText("Rest 8")).not.toBeInTheDocument();
+  });
+
+  it("names the chosen league and keeps it and the lookback across tabs", async () => {
+    showRising();
+    await userEvent.click(rowButton(/beta bros/i));
+    await userEvent.click(rowButton(/^7d$/));
+    expect(section(/not open in BB/i)).toHaveTextContent("Free Guy");
     expect(
-      screen.getByText(
-        /could not confirm whether they are available or rostered/i,
-      ),
+      screen.getByText(/couldn't check every league/i),
+    ).toBeInTheDocument();
+    await userEvent.click(rowButton(/falling/i));
+    await userEvent.click(rowButton(/rising/i));
+    expect(rowButton(/beta bros/i)).toHaveAttribute("aria-pressed", "true");
+    expect(useTrendingPlayers).toHaveBeenLastCalledWith(168);
+  });
+
+  it("says none are open when every league was checked", () => {
+    showRising(makeSection("add", []));
+    expect(
+      screen.getByText(/top 25 are open in any of your leagues/i),
     ).toBeInTheDocument();
   });
-});
 
-const injuryBadges = (name: string) =>
-  within(closestOrThrow(screen.getByText(name), "li"))
-    .queryAllByText(/^Injury: /)
-    .map((b) => b.textContent);
+  it("opens one player's details under the row and closes them with Escape", async () => {
+    showRising();
+    const row = rowButton(/free guy/i);
+    await userEvent.click(row);
+    expect(row).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("group", { name: "Free Guy" })).toHaveTextContent(
+      "Free agent",
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(
+      screen.queryByRole("group", { name: "Free Guy" }),
+    ).not.toBeInTheDocument();
+    expect(row).toHaveFocus();
+  });
 
-describe("TrendingPlayersPage injury badges", () => {
-  it("badges injured players in market rows and leaves healthy ones bare", () => {
-    const free = makeOwnership({ availableIn: [freeIn("L1", "Alpha League")] });
-    const row = (id: string, fullName: string, injuryStatus?: string) =>
-      makeTrendingPlayer({
-        player: makePlayer({ playerId: id, fullName, injuryStatus }),
-        ownership: free,
-      });
-    mockTrending({
-      data: makeData(
-        makeSection("add", [row("h1", "Hurt Hal", "D"), row("f1", "Fit Fred")]),
-        noDrops(),
-      ),
-    });
-    renderPage();
-    expect(injuryBadges("Hurt Hal")).toEqual(["Injury: Doubtful"]);
-    expect(injuryBadges("Fit Fred")).toEqual([]);
+  it("marks a player's injury", () => {
+    showRising(
+      makeSection("add", [
+        makeTrendingPlayer({
+          player: makePlayer({ injuryStatus: "D" }),
+          ownership: makeOwnership({ availableIn: [freeIn("L1", "A")] }),
+        }),
+      ]),
+    );
+    expect(screen.getByText("Doubtful")).toBeInTheDocument();
+  });
+
+  it("says when the leagues could not be read", () => {
+    useLeaguesQuery.mockReturnValue({ data: undefined, isError: true });
+    showRising();
+    expect(screen.getByRole("alert")).toHaveTextContent(/your leagues/i);
+  });
+
+  it("says nothing about the list when the signal is unavailable", () => {
+    showRising(makeSection("add", [], { isUnavailable: true }));
+    expect(screen.getByText(/signal unavailable/i)).toBeInTheDocument();
+    expect(screen.queryByText(/top 25/i)).not.toBeInTheDocument();
   });
 });
+
+const drop = (
+  id: string,
+  fullName: string,
+  ownership: Parameters<typeof makeOwnership>[0],
+) =>
+  makeTrendingPlayer({
+    player: makePlayer({ playerId: id, fullName }),
+    activityCount: 1500,
+    ownership: makeOwnership(ownership),
+  });
 
 const team = (teamId: string, ownedByMe: boolean) => ({
   team: { teamId, name: `Team ${teamId}`, owner: "Owner", ownedByMe },
   players: [],
 });
-const rosterWith = (mineId: string | null): { data: Roster } => ({
-  data: {
-    leagueId: "L1",
-    teams: [team("t1", mineId === "t1"), team("t2", mineId === "t2")],
-  },
+// "t2" is mine in every league, unless `mine` is false.
+const rosters = (mine = true): { data: Roster } => ({
+  data: { leagueId: "L1", teams: [team("t1", false), team("t2", mine)] },
 });
 
-// A player rostered in Alpha League by `ownerTeamId` and free in Beta Bros.
-const renderRostered = (ownerTeamId: string, roster: { data: Roster }) => {
-  rostersQuery.mockReturnValue(roster);
-  mockTrending({
-    data: makeData(
-      makeSection("add", [
-        makeTrendingPlayer({
-          player: makePlayer({ fullName: "Kept Kyle" }),
-          ownership: makeOwnership({
-            ownedIn: [ownedIn("L1", "Alpha League", ownerTeamId)],
-            availableIn: [freeIn("L2", "Beta Bros")],
-          }),
-        }),
-      ]),
-      noDrops(),
-    ),
-  });
+async function showFalling(
+  drops = makeSection("drop", [
+    drop("d1", "Mine Guy", {
+      ownedIn: [ownedIn("L1", "Alpha League", "t2")],
+      availableIn: [freeIn("L2", "Beta Bros")],
+    }),
+    drop("d2", "Other Guy", {
+      ownedIn: [ownedIn("L1", "Alpha League", "t1")],
+      availableIn: [freeIn("L2", "Beta Bros")],
+    }),
+  ]),
+) {
+  mockTrending({ data: makeData(makeSection("add", []), drops) });
   renderPage();
-  return closestOrThrow(screen.getByText("Kept Kyle"), "li");
-};
+  await userEvent.click(screen.getByRole("button", { name: /falling/i }));
+}
 
-describe("TrendingPlayersPage yours marker", () => {
-  it("marks the league chip when the owning team is the Viewing-as team", () => {
-    const row = renderRostered("t2", rosterWith("t2"));
-    expect(within(row).getByText("Rostered in")).toBeVisible();
-    expect(within(row).getByText("Yours: on your team")).toBeInTheDocument();
-    expect(within(row).getByText("Yours")).toBeVisible();
-  });
-
-  it("does not mark it when another team owns the player", () => {
-    const row = renderRostered("t1", rosterWith("t2"));
-    expect(within(row).getByText("Rostered in")).toBeVisible();
+describe("TrendingPlayersPage falling", () => {
+  it("puts your players first with a chip per league that has them", async () => {
+    rostersQuery.mockReturnValue(rosters());
+    await showFalling();
+    const mine = section(/on your teams/i);
+    expect(within(mine).getByText("Mine Guy")).toBeInTheDocument();
+    expect(within(mine).getByText("−2k")).toBeInTheDocument();
     expect(
-      within(row).queryByText("Yours: on your team"),
-    ).not.toBeInTheDocument();
+      within(mine).getByText(", yours in Alpha League"),
+    ).toBeInTheDocument();
+    expect(within(mine).queryByText("Other Guy")).not.toBeInTheDocument();
+    const rest = section(/everyone else falling/i);
+    expect(within(rest).getByText("Open in BB")).toBeInTheDocument();
   });
 
-  it("does not mark it when no Viewing-as team applies", () => {
-    const row = renderRostered("t2", rosterWith(null));
-    expect(within(row).getByText("Rostered in")).toBeVisible();
+  it("asks for a team in every league without one, never assuming the first", async () => {
+    rostersQuery.mockReturnValue(rosters(false));
+    await showFalling();
+    const ask = screen.getByText(/pick your team in/i);
+    expect(ask).toHaveTextContent(
+      "Pick your team in Alpha League and Beta Bros to see which of these are yours",
+    );
     expect(
-      within(row).queryByText("Yours: on your team"),
-    ).not.toBeInTheDocument();
+      within(ask).getByRole("link", { name: "Beta Bros" }),
+    ).toHaveAttribute("href", "/league/sleeper/L2");
+    expect(screen.queryByText(/none of your players/i)).not.toBeInTheDocument();
   });
 
-  it("lets a stored pick override the identity default", () => {
-    localStorage.setItem("fft-viewing-as:sleeper:L1", "t1");
-    const picked = renderRostered("t1", rosterWith("t2"));
-    expect(within(picked).getByText("Yours: on your team")).toBeInTheDocument();
+  it("says none of your players are falling", async () => {
+    rostersQuery.mockReturnValue(rosters());
+    await showFalling(
+      makeSection("drop", [drop("d2", "Other Guy", { unavailableLeagues: 0 })]),
+    );
+    expect(
+      screen.getByText(/none of your players are in sleeper's 25/i),
+    ).toBeInTheDocument();
   });
 
-  it("marks Falling rows on the picked team too", async () => {
-    rostersQuery.mockReturnValue(rosterWith("t2"));
-    mockTrending({
-      data: makeData(
-        makeSection("add", []),
-        makeSection("drop", [
-          makeTrendingPlayer({
-            player: makePlayer({ fullName: "Cut Carl" }),
-            ownership: makeOwnership({
-              ownedIn: [ownedIn("L1", "Alpha League", "t2")],
-            }),
-          }),
-        ]),
-      ),
-    });
-    renderPage();
-    await userEvent.click(screen.getByRole("button", { name: /falling/i }));
-    const row = closestOrThrow(screen.getByText("Cut Carl"), "li");
-    expect(within(row).getByText("Yours: on your team")).toBeInTheDocument();
+  it("does not claim none are yours when a league couldn't be checked", async () => {
+    rostersQuery.mockReturnValue(rosters());
+    await showFalling(
+      makeSection("drop", [drop("d2", "Other Guy", { unavailableLeagues: 2 })]),
+    );
+    expect(screen.getByText(/some of these may be yours/i)).toBeInTheDocument();
+    expect(rowOf("Other Guy")).toHaveTextContent("Couldn't check");
+  });
+
+  it("waits for the rosters before splitting the list", async () => {
+    rostersQuery.mockReturnValue({ data: undefined, isPending: true });
+    await showFalling();
+    expect(screen.getByText(/checking your teams/i)).toBeInTheDocument();
+  });
+
+  it("surfaces an unavailable message", async () => {
+    await showFalling(
+      makeSection("drop", [], {
+        isUnavailable: true,
+        message: "Drops signal unavailable.",
+      }),
+    );
+    expect(screen.getByText(/drops signal unavailable/i)).toBeInTheDocument();
+    expect(screen.queryByText(/none of your players/i)).not.toBeInTheDocument();
   });
 });

@@ -2,6 +2,7 @@
 // picked by the Viewing-as team. The verdict is never re-derived here.
 import { leagueKey } from "@/lib/leagueMeta";
 import type {
+  AvailableLeagueRef,
   LeagueAvailability,
   OwnedLeagueRef,
   PlayerOwnership,
@@ -158,7 +159,7 @@ export const LEAGUE_STATE: Record<StateKey, StateLook> = {
 const isStateKey = (k: string): k is StateKey => k in LEAGUE_STATE;
 const STATE_KEYS: StateKey[] = Object.keys(LEAGUE_STATE).filter(isStateKey);
 
-/** The state a server verdict maps to. */
+/** The state a server verdict (or an Available in entry's state) maps to. */
 const fromVerdict = (
   base: Ref,
   v: { state: Verdict; waiverClearsAt?: string; reason?: UnknownReason },
@@ -217,6 +218,10 @@ function ownedState(
     slot: entry.slot,
   };
 }
+
+/** The state of a trending summary's Available in entry. */
+export const availableState = (a: AvailableLeagueRef): LeagueState =>
+  fromVerdict({ provider: a.provider, leagueId: a.leagueId }, a);
 
 /** The player's state in one league; "unknown" until ownership loads. */
 export function leagueState(
