@@ -141,8 +141,20 @@ describe("standings", () => {
   });
 });
 
+const inLeague = (leagueId: string) => ({
+  provider: "sleeper",
+  leagueId,
+  name: leagueId,
+  season: 2026,
+});
+
 describe("standings from a trending item's ownership summary", () => {
-  const three = ["L1", "L2", "L3"].map((leagueId) => ({ ...league, leagueId }));
+  const [first, second, third] = ["L1", "L2", "L3"].map(inLeague) as [
+    typeof league,
+    typeof league,
+    typeof league,
+  ];
+  const three = [first, second, third];
   const states = (item: ReturnType<typeof trendingItem>) => {
     const result = render(() => useTrendingStandings(three));
     return three.map((l) => result.current(item, l).state?.state);
@@ -157,8 +169,8 @@ describe("standings from a trending item's ownership summary", () => {
       ],
     });
     const result = render(() => useTrendingStandings(three));
-    expect(result.current(item, three[0]!).state?.state).toBe("freeAgent");
-    expect(result.current(item, three[1]!).state).toMatchObject({
+    expect(result.current(item, first).state?.state).toBe("freeAgent");
+    expect(result.current(item, second).state).toMatchObject({
       state: "waivers",
       clearsAt: "2026-12-30T08:00:00Z",
     });
@@ -169,11 +181,7 @@ describe("standings from a trending item's ownership summary", () => {
       checkedLeagues: 1,
       availableIn: [freeIn("L1", "A")],
     });
-    expect(states(item)).toEqual([
-      "freeAgent",
-      "noRosterSlot",
-      "noRosterSlot",
-    ]);
+    expect(states(item)).toEqual(["freeAgent", "noRosterSlot", "noRosterSlot"]);
   });
 
   // The summary only counts them, so it cannot say which is which.

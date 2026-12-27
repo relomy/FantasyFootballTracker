@@ -150,6 +150,16 @@ checkpoints:
 - **Drop hint**: at most one per league, a bench player on the Viewing-as team in Sleeper's most
   dropped, ranked by the 7d count, then anyone only in the 24h list; never a starter or anyone in an IR spot or with IR status.
 - **Long names** wrap or use a narrower face; they are never cut off.
+- **Heat rows** (`HeatRows`, Rising and Falling): name, position and NFL team, injury word,
+  `ExpertRanksLine`, the count, and league chips. A bar in `being-added` (from the left) or
+  `being-dropped` (from the right) with a faint glow is decoration, scaled to the largest count on
+  the tab across both lists. Chips say where the player can be got (`add-now`, or `wait` with the
+  waiver day) on Rising and where they are yours (neutral) on Falling; a league that couldn't be
+  checked is dashed. Choosing a row opens player details under it, as in the grid.
+- **Rising** splits into "You could add" and the rest; **Falling** into "On your teams" and the
+  rest. The rest is a two-column list of links, eight then "Show all N". It says "Couldn't check"
+  or "No slot in your leagues" rather than leaving a player unexplained. The 4h, 24h and 7d
+  lookback sits with the league chips; both choices survive switching tabs.
 - **Missing ranks** say why: "Didn't load" (dashed), "Not out yet", "None ranked". Old ranks sit
   under a dashed notice with "Try again".
 - From 1024px the grid leaves 400px at its right for player details.

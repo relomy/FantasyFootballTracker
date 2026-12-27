@@ -90,6 +90,17 @@ export function useVerdictStandings(
   };
 }
 
+// A league the summary doesn't list is one it only counted.
+function unlisted(
+  league: ConfiguredLeague,
+  ownership: TrendingPlayer["ownership"],
+): Standing {
+  const state =
+    ownership?.unavailableLeagues === 0 ? "noRosterSlot" : "unknown";
+  const { provider, leagueId } = league;
+  return { state: { provider, leagueId, state }, mineUnchecked: false };
+}
+
 /**
  * Standings read from the ownership summary a trending item carries, so nothing is read per
  * player. The summary lists where the player is rostered or available and only counts the other
@@ -100,20 +111,16 @@ export function useTrendingStandings(
 ): StandingOf<TrendingPlayer> {
   const { teams, settle } = useMine(leagues);
   return ({ ownership }, league) => {
-    const base = { provider: league.provider, leagueId: league.leagueId };
     const here = (ref: { provider: string; leagueId: string }) =>
       leagueKey(ref.provider, ref.leagueId) === keyOf(league);
     const open = ownership?.availableIn.find(here);
     if (open) return { state: availableState(open), mineUnchecked: false };
     const owned = ownership?.ownedIn.find(here);
-    if (!owned) {
-      const state =
-        ownership?.unavailableLeagues === 0 ? "noRosterSlot" : "unknown";
-      return { state: { ...base, state }, mineUnchecked: false };
-    }
-    const mine = ownedRefIsMine(owned, teams);
+    if (!owned) return unlisted(league, ownership);
+    const { provider, leagueId } = league;
     const team = owned.teamName ?? undefined;
-    const settled = settle(league, { ...base, state: "owned", team }, mine);
+    const state = { provider, leagueId, state: "owned" as const, team };
+    const settled = settle(league, state, ownedRefIsMine(owned, teams));
     const noTeam = owned.teamId === null && settled.state?.state === "owned";
     return noTeam ? { ...settled, mineUnchecked: true } : settled;
   };
