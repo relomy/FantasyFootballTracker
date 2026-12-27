@@ -207,7 +207,6 @@ function Position({
   );
 }
 
-/** The players set apart from the lineup, named on one line. */
 // Each space comes with what follows it, so none is left before the next comma.
 function ApartPlayer({
   player,
@@ -250,6 +249,7 @@ function ApartPlayer({
   );
 }
 
+/** The players set apart from the lineup, named on one line. */
 function ApartLine({
   label,
   players,
