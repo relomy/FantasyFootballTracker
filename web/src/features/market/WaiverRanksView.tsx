@@ -145,7 +145,7 @@ function Row({
     <li className={`px-4 py-3 ${dim ? "text-muted-foreground" : ""}`}>
       <div className="flex items-baseline gap-2">
         <RankLabel panel={panel} entry={entry} />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">
+        <span className="min-w-0 flex-1 text-sm font-medium">
           {fullName}
         </span>
         {entry.unmatched && (
