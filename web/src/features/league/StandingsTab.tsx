@@ -33,8 +33,10 @@ function Row({
               aria-hidden="true"
               data-testid="points-bar"
               className={cn(
-                "absolute inset-y-0 left-0 rounded-md",
-                mine ? "bg-yours-cell" : "bg-muted",
+                "absolute inset-y-0 left-0 rounded-md bg-linear-to-r",
+                mine
+                  ? "from-yours-cell/80 to-yours-cell"
+                  : "from-muted/55 to-muted",
               )}
               style={{ width: `${share * 100}%` }}
             />

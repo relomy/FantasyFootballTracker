@@ -177,7 +177,7 @@ function Days({
     <section key={day.key} aria-labelledby={`moves-day-${day.key}`}>
       <h3
         id={`moves-day-${day.key}`}
-        className="pt-1 pb-1.5 text-[0.84375rem] font-semibold text-muted-foreground"
+        className="pt-3 pb-1.5 text-[0.84375rem] font-semibold text-muted-foreground"
       >
         {day.label}
       </h3>
