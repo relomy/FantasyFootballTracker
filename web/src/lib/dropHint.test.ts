@@ -39,22 +39,37 @@ const drops = (
 const none = drops({});
 
 describe("dropHint", () => {
-  it("names the most dropped bench player, by 24h count", () => {
+  it("names the bench player dropped most over 7d", () => {
     const team = [player("a"), player("b"), player("c")];
-    expect(
-      dropHint(team, drops({ a: 10, b: 30 }), drops({ c: 900 })),
-    ).toMatchObject({
+    expect(dropHint(team, none, drops({ a: 10, b: 30, c: 20 }))).toMatchObject({
       state: "candidate",
       player: { playerId: "b" },
       count: 30,
-      week: false,
+      week: true,
     });
   });
 
-  it("falls back to the 7d list", () => {
-    expect(dropHint([player("c")], none, drops({ c: 900 }))).toMatchObject({
-      count: 900,
-      week: true,
+  it("ranks a 7d count over a player's or anyone's 24h one", () => {
+    const team = [player("a"), player("c")];
+    expect(
+      dropHint(team, drops({ a: 3_000 }), drops({ c: 289_000 })),
+    ).toMatchObject({ player: { playerId: "c" }, count: 289_000, week: true });
+    expect(
+      dropHint([player("a")], drops({ a: 3 }), drops({ a: 9 })),
+    ).toMatchObject({ count: 9, week: true });
+  });
+
+  it("names a player only in the 24h list after those in the 7d one", () => {
+    expect(
+      dropHint([player("a"), player("b")], drops({ a: 10, b: 30 }), none),
+    ).toMatchObject({ player: { playerId: "b" }, count: 30, week: false });
+  });
+
+  it("still names a 24h candidate when the 7d read failed", () => {
+    expect(dropHint([player("a")], drops({ a: 10 }), undefined)).toMatchObject({
+      state: "candidate",
+      count: 10,
+      week: false,
     });
   });
 

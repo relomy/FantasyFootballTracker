@@ -148,7 +148,7 @@ checkpoints:
   ("To fit"), then add-page buttons for leagues where the player can be added, the expert's note and
   the panel's page. A row with nothing to say is left out; a failed read says it couldn't be checked.
 - **Drop hint**: at most one per league, a bench player on the Viewing-as team in Sleeper's most
-  dropped (24h, else 7d); never a starter or anyone in an IR spot or with IR status.
+  dropped, ranked by the 7d count, then anyone only in the 24h list; never a starter or anyone in an IR spot or with IR status.
 - **Long names** wrap or use a narrower face; they are never cut off.
 - **Missing ranks** say why: "Didn't load" (dashed), "Not out yet", "None ranked". Old ranks sit
   under a dashed notice with "Try again".

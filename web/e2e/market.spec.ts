@@ -124,13 +124,16 @@ test.describe("Market", () => {
     await page.getByRole("button", { name: "Falling" }).click();
     const onRoster = page.getByRole("region", { name: "On your roster" });
     await expectInjuryBadge(onRoster, "Injured reserve", "IR");
-    await expect(onRoster.getByRole("listitem")).toHaveText([/Owen Fischer/]);
+    await expect(onRoster.getByRole("listitem")).toHaveText([
+      /Owen Fischer/,
+      /Calvin Hart/,
+    ]);
     await expectLayout(page, theme);
 
     await page.getByRole("button", { name: "All leagues" }).click();
     await expect(
       page.getByRole("region", { name: "Being dropped" }).getByRole("listitem"),
-    ).toHaveText([/Owen Fischer/, /Dante Morrow/]);
+    ).toHaveText([/Owen Fischer/, /Dante Morrow/, /Calvin Hart/]);
   });
 
   test("opens on Waiver ranks, a grid coloured by what you can do", async ({
@@ -184,6 +187,20 @@ test.describe("Market", () => {
     await expectLayout(page, theme);
     await details.getByRole("link", { name: "Jonah Pike" }).click();
     await expect(page).toHaveURL(/\/player\?playerId=m-203/);
+  });
+
+  test("Waiver ranks details say who to drop to fit the player", async ({
+    page,
+    theme,
+  }) => {
+    await page.goto("/trending");
+    await page.getByRole("button", { name: "FantasyPros" }).click();
+    await page.getByRole("button", { name: /^Nolan Price, WR1/ }).click();
+
+    await expect(
+      page.getByRole("group", { name: "Nolan Price" }),
+    ).toContainText("MSD: could drop Calvin Hart (dropped 4k this week)");
+    await expectLayout(page, theme);
   });
 
   // The mock answers "ready"; these answers are swapped in at the network.

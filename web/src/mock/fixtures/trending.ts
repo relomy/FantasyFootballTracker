@@ -27,7 +27,12 @@ const adds: TrendingPlayer[] = [
   item("m-307", 1_200, false),
 ];
 
-const drops: TrendingPlayer[] = [item("m-303", 12_000), item("m-102", 5_400)];
+// Calvin Hart is on the owned-by-me bench in Maple Street: the drop hint's player.
+const drops: TrendingPlayer[] = [
+  item("m-303", 12_000),
+  item("m-102", 5_400),
+  item("m-302", 4_100),
+];
 
 const section = (
   activityType: TrendingSection["activityType"],

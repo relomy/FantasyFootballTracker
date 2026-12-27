@@ -4,7 +4,7 @@ import { sleeperCounts } from "@/lib/sleeperCounts";
 import { cn } from "@/lib/utils";
 import { useMatchupQuery } from "@/queries/matchup";
 import { useRostersQuery } from "@/queries/roster";
-import { useTrendingPlayers } from "@/queries/trending";
+import { useRosterTrending } from "@/queries/rosterTrending";
 import type { TeamWithPlayers } from "@/types/dtos";
 import { ActivityFeed } from "./ActivityFeed";
 import { LeagueDown } from "./LeagueDown";
@@ -16,13 +16,9 @@ import { YourTeam } from "./YourTeam";
 
 type Props = { provider: string; leagueId: string };
 
-// The most the API returns, so as many rostered players as possible show their counts.
-const COUNTS_LIMIT = 100;
-
 /** Add and drop counts for rostered players, from the last day and the last week. */
 function useSleeperCounts() {
-  const day = useTrendingPlayers(24, COUNTS_LIMIT);
-  const week = useTrendingPlayers(168, COUNTS_LIMIT);
+  const { day, week } = useRosterTrending();
   const counts = sleeperCounts(day.data, week.data);
   return {
     of: counts.of,

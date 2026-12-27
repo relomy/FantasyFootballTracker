@@ -1,7 +1,7 @@
 import { useViewingAsTeams } from "@/features/player-search/useViewingAsTeams";
 import { dropHint, type DropHint } from "@/lib/dropHint";
 import { leagueKey } from "@/lib/leagueMeta";
-import { useTrendingPlayers } from "@/queries/trending";
+import { useRosterTrending } from "@/queries/rosterTrending";
 import { useWaiverRanks } from "@/queries/waiverRanks";
 import type { ConfiguredLeague } from "@/types/dtos";
 import { expertRank } from "./expertRank";
@@ -19,8 +19,7 @@ export type LeagueDropHint =
  */
 export function useDropHints(leagues: ConfiguredLeague[]) {
   const { teams, rosters } = useViewingAsTeams(leagues);
-  const day = useTrendingPlayers(24);
-  const week = useTrendingPlayers(168);
+  const { day, week } = useRosterTrending();
   const footballers = useWaiverRanks("fantasyFootballers");
   const pros = useWaiverRanks("fantasyPros");
 
