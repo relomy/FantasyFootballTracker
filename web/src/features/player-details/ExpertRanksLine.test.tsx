@@ -14,6 +14,18 @@ const none = () => ready([ranking("WR", [])]);
 const down = () => Promise.reject(new Error("down"));
 const never = () => new Promise<WaiverRanks>(() => {});
 
+const early = (): WaiverRanks => ({
+  panel: "fantasyPros",
+  state: "notPublished",
+  week: 1,
+});
+const off = (): WaiverRanks => ({ panel: "fantasyPros", state: "offseason" });
+const noKey = (): WaiverRanks => ({
+  panel: "fantasyPros",
+  state: "notConfigured",
+});
+const listNotOut = () => ready([{ position: "WR", state: "notPublished" }]);
+
 type Answer = () => WaiverRanks | Promise<WaiverRanks>;
 
 function line(pros: Answer, footballers: Answer) {
@@ -47,6 +59,38 @@ describe("ExpertRanksLine", () => {
     ["neither ranks", none, none, "Not ranked by experts"],
     ["one failed, one has no rank", down, none, "Couldn't check FantasyPros"],
     ["both failed", down, down, "Couldn't check FantasyPros or Footballers"],
+    ["neither is out", early, listNotOut, "Expert ranks not out yet"],
+    ["it is the offseason", off, off, "No expert ranks in the offseason"],
+    [
+      "one is not out",
+      early,
+      () => ranked("WR7"),
+      "Footballers WR7, FantasyPros not out yet",
+    ],
+    [
+      "one has no key",
+      noKey,
+      () => ranked("WR7"),
+      "Footballers WR7, FantasyPros not set up",
+    ],
+    [
+      "one is in its offseason",
+      off,
+      () => ranked("WR7"),
+      "Footballers WR7, No FantasyPros ranks in the offseason",
+    ],
+    [
+      "one has no rank, one is not out",
+      early,
+      none,
+      "Not ranked by the Footballers, FantasyPros not out yet",
+    ],
+    [
+      "one is not out, one failed",
+      early,
+      down,
+      "FantasyPros not out yet, couldn't check Footballers",
+    ],
     ["one still loading", () => ranked("WR9"), never, "FantasyPros WR9"],
   ])("when %s", async (_, pros, footballers, text) => {
     const container = line(pros, footballers);

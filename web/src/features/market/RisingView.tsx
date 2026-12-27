@@ -50,7 +50,7 @@ export function RisingView(props: TrendingViewProps & { where: string }) {
         )}
       </Section>
       {rest.length > 0 && (
-        <Section title={`Rising, but not open in ${where}`}>
+        <Section title="Everyone else rising">
           <CompactRows rows={rest} direction="add" />
         </Section>
       )}

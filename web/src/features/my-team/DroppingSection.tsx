@@ -1,7 +1,8 @@
 import { CouldntCheck } from "@/components/CouldntCheck";
 import { useState } from "react";
-import { ExpertRanksLine } from "@/features/player-details/ExpertRanksLine";
+import { ExpertRanksText } from "@/features/player-details/ExpertRanksLine";
 import { useExpertRanks } from "@/features/player-details/useExpertRanks";
+import { teamCode } from "@/lib/format";
 import { beingDropped, type Dropped } from "@/lib/lineupAttention";
 import type { RosterPlayer } from "@/types/dtos";
 import { CardList, PlayerCard } from "./PlayerCard";
@@ -11,13 +12,16 @@ import type { SleeperCounts } from "./useSleeperCounts";
 
 const SHOWN = 3;
 
-/** Only where a panel does rank them; otherwise there is no line. */
+/** Where a panel does rank them, or one couldn't be checked; otherwise there is no line. */
 function StillRanked({ player }: { player: RosterPlayer }) {
-  const ranks = Object.values(useExpertRanks(player));
-  if (!ranks.some((r) => r.state === "ranked")) return null;
+  const read = useExpertRanks(player);
+  const ranks = Object.values(read);
+  const failed = ranks.some((r) => r.state === "unchecked");
+  if (!failed && !ranks.some((r) => r.state === "ranked")) return null;
   return (
     <span className="block">
-      Still ranked: <ExpertRanksLine player={player} />
+      {!failed && "Still ranked: "}
+      <ExpertRanksText ranks={read} />
     </span>
   );
 }
@@ -33,7 +37,7 @@ function DropCard({
     <PlayerCard player={player} aside={<Counts counts={[drop]} />}>
       <span className="flex flex-wrap gap-x-1">
         <span>
-          {player.position} {player.nflTeam || "no NFL team"}
+          {player.position} {teamCode(player.nflTeam)}
           {age ? `, age ${age}` : ""}
         </span>
         <InjuryNote status={player.injuryStatus} />

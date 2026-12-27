@@ -1,13 +1,27 @@
 // Each Expert panel's own rank of one player, never merged or averaged.
 import { panelOf } from "@/lib/expertPanels";
 import { useWaiverRanks } from "@/queries/waiverRanks";
-import type { ExpertPanel, WaiverRankEntry, WaiverRanks } from "@/types/dtos";
+import type {
+  ExpertPanel,
+  ReadyWaiverRanks,
+  WaiverRankEntry,
+  WaiverRanks,
+} from "@/types/dtos";
 
 export type ExpertRank =
   // `entry` is what the panel sent: its rank, note, FAAB range and page.
   | { state: "ranked"; rank: string; entry: WaiverRankEntry }
-  // "unranked": the panel was read and has no rank, or has none to give.
-  | { state: "unranked" | "unchecked" | "pending" };
+  // "unranked": the panel was read and doesn't rank the player.
+  // "notOut", "offseason", "notSetUp": the panel has no ranks to read.
+  | {
+      state:
+        | "unranked"
+        | "notOut"
+        | "offseason"
+        | "notSetUp"
+        | "unchecked"
+        | "pending";
+    };
 
 export type ExpertRanks = Record<ExpertPanel, ExpertRank>;
 
@@ -20,19 +34,17 @@ const listOf = (position: string) => (position === "DEF" ? "DST" : position);
 
 // Only the player's own position list could have ranked them.
 function rankInRead(
-  data: WaiverRanks,
+  data: ReadyWaiverRanks,
   { playerId, position }: Who,
 ): ExpertRank {
-  if (data.state !== "ready") return { state: "unranked" };
   for (const r of data.positions) {
     if (r.state !== "ready") continue;
     const found = r.entries.find((e) => e.player?.playerId === playerId);
     if (found) return { state: "ranked", rank: found.waiverRank, entry: found };
   }
-  const missed = data.positions.some(
-    (r) => r.state === "unavailable" && r.position === listOf(position),
-  );
-  return { state: missed ? "unchecked" : "unranked" };
+  const own = data.positions.find((r) => r.position === listOf(position));
+  if (own?.state === "unavailable") return { state: "unchecked" };
+  return { state: own?.state === "notPublished" ? "notOut" : "unranked" };
 }
 
 function rankOf(
@@ -42,11 +54,19 @@ function rankOf(
 ): ExpertRank {
   if (isError) return { state: "unchecked" };
   if (!data) return { state: "pending" };
-  // Only a panel with a key can be not configured; for any other it can't be told why.
-  const failed =
-    data.state === "unavailable" ||
-    (data.state === "notConfigured" && !panelOf(panel).needsKey);
-  return failed ? { state: "unchecked" } : rankInRead(data, who);
+  switch (data.state) {
+    case "ready":
+      return rankInRead(data, who);
+    case "notPublished":
+      return { state: "notOut" };
+    case "offseason":
+      return { state: "offseason" };
+    case "notConfigured":
+      // Only a panel with a key can be not set up; for any other it can't be told why.
+      return { state: panelOf(panel).needsKey ? "notSetUp" : "unchecked" };
+    default:
+      return { state: "unchecked" };
+  }
 }
 
 /**

@@ -93,6 +93,13 @@ describe("the sentence above standings", () => {
     );
   });
 
+  it("treats both teams level on the best record as leading", () => {
+    const level = [team("a", 9, 1, 999), team("me", 9, 1, 500)];
+    expect(said(level, "me")).toBe(
+      "Team a leads on record and points. You're 2nd by points.",
+    );
+  });
+
   it("leaves out a part that is tied for the lead or missing", () => {
     const tied = [team("a", 9, 1, 999), team("b", 8, 2, 999)];
     expect(said(tied)).toBeNull();

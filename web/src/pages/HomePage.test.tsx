@@ -403,6 +403,16 @@ describe("Home quiet on Sleeper", () => {
     expect(quiet()).toHaveTextContent("Couldn't check FantasyPros DST ranks.");
   });
 
+  it("does not claim there is nothing when a position didn't load", () => {
+    useWaiverRanks.mockImplementation((panel) =>
+      panelRead(panel, [], [{ position: "DST", state: "unavailable" }]),
+    );
+    renderHome();
+    expect(quiet()).toHaveTextContent(
+      "We found no one, but couldn't check everything.",
+    );
+  });
+
   it("does not claim there is nothing when a league couldn't be checked", () => {
     ranks([
       ranked("Both", "RB1", [

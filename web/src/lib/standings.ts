@@ -67,15 +67,19 @@ function scorerPart(
   );
 }
 
-/** Whether another team has the same wins and ties as the leader. */
-const sharesLead = (row: StandingRow, rows: StandingRow[]) =>
-  row.position === 1 &&
-  rows.some(
-    ({ team }) =>
-      team !== row.team &&
-      team.wins === row.team.wins &&
-      (team.ties ?? 0) === (row.team.ties ?? 0),
+const sameRecord = (a: Team, b: Team) =>
+  a.wins === b.wins && (a.ties ?? 0) === (b.ties ?? 0);
+
+/** Whether the team is one of several level on the best record. */
+function sharesLead(row: StandingRow, rows: StandingRow[]) {
+  const best = rows[0]?.team;
+  if (!best || row.position === null || !sameRecord(row.team, best))
+    return false;
+  const level = rows.filter(
+    (r) => r.position !== null && sameRecord(r.team, best),
   );
+  return level.length > 1;
+}
 
 /** Where a team stands on points; null with none, or when everyone level on them leads. */
 function pointsPlace(row: StandingRow, rows: StandingRow[]): number | null {

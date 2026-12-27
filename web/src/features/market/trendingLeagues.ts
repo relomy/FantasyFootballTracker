@@ -17,7 +17,8 @@ export type TrendingViewProps = {
 export function gapNotes(leagues: DetailsLeague[]): Note[] {
   if (leagues.some(unchecked))
     return [{ text: "Couldn't check", tone: "quiet" }];
-  return leagues.every((l) => l.state?.state === "noRosterSlot")
-    ? [{ text: "No slot in your leagues", tone: "quiet" }]
-    : [];
+  if (!leagues.every((l) => l.state?.state === "noRosterSlot")) return [];
+  const [only, ...others] = leagues;
+  const where = only && others.length === 0 ? only.meta.code : "your leagues";
+  return [{ text: `No slot in ${where}`, tone: "quiet" }];
 }

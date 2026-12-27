@@ -43,5 +43,9 @@ export function groupByPos<P extends { position: string; fullName: string }>(
   return out;
 }
 
+/** A player's team code, or that they have none. */
+export const teamCode = (nflTeam: string | null | undefined): string =>
+  nflTeam || "no NFL team";
+
 export const playerLink = (id: string): string =>
   `/player?playerId=${encodeURIComponent(id)}`;

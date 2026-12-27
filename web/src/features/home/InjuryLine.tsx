@@ -1,4 +1,5 @@
 // The line under the date: injuries to your starters that are new since you last looked.
+import { useCallback, useState } from "react";
 import { CouldntCheck } from "@/components/CouldntCheck";
 import { Link } from "react-router-dom";
 import { injurySentence, SEVERITY_TONE } from "@/lib/injury";
@@ -13,22 +14,38 @@ const LINE =
 
 const list = (codes: string[]) => new Intl.ListFormat("en-US").format(codes);
 
-function Line({ to, children }: { to: string; children: React.ReactNode }) {
+function Line({
+  to,
+  linkRef,
+  children,
+}: {
+  to: string;
+  linkRef?: React.Ref<HTMLAnchorElement>;
+  children: React.ReactNode;
+}) {
   return (
-    <Link to={to} className={LINE}>
+    <Link ref={linkRef} to={to} className={LINE}>
       <span className="min-w-0 flex-1">{children}</span>
       <span aria-hidden="true">›</span>
     </Link>
   );
 }
 
-function Row({ row, leagues }: { row: NewInjury; leagues: LabelledLeague[] }) {
+function Row({
+  row,
+  leagues,
+  linkRef,
+}: {
+  row: NewInjury;
+  leagues: LabelledLeague[];
+  linkRef?: React.Ref<HTMLAnchorElement>;
+}) {
   const hurt = leagues.filter((l) => row.leagues.includes(l.key));
   const { lead, status } = injurySentence(row.injury);
   const tone = SEVERITY_TONE[row.injury.severity];
   const first = hurt[0];
   return (
-    <Line to={first ? leaguePath(first.league) : "/league"}>
+    <Line to={first ? leaguePath(first.league) : "/league"} linkRef={linkRef}>
       <span className="text-base font-[620] text-foreground">
         {`${row.player.fullName} ${lead ? `${lead} ` : ""}`}
         <span className={tone}>{status}</span>
@@ -40,22 +57,64 @@ function Row({ row, leagues }: { row: NewInjury; leagues: LabelledLeague[] }) {
   );
 }
 
-function injuredStarters(count: number, clear: string[] | null): string {
-  if (count === 1) return "1 of your starters is injured";
-  if (count > 1) return `${count} of your starters are injured`;
-  const where = clear ? ` in ${list(clear)}` : "";
-  return `None of your starters${where} are injured`;
+/** Injured starters with nothing to compare with; null when there are none. */
+function uncomparedText(
+  { uncompared, clear, unchecked }: InjuryNews,
+  codes: (keys: string[]) => string[],
+) {
+  const { count, leagues } = uncompared;
+  if (count === 0) return null;
+  const everywhere = leagues.length === clear.length + unchecked.length;
+  const where = everywhere ? "" : ` in ${list(codes(leagues))}`;
+  return `${count} of your starters${where} ${count === 1 ? "is" : "are"} injured`;
 }
 
 /** The one line when nothing is new; null when there is nothing that can be said. */
 function quietText(news: InjuryNews, codes: (keys: string[]) => string[]) {
-  const gaps = news.unchecked.length > 0;
-  const clear = codes(news.clear);
-  if (news.first !== null && news.first > 0)
-    return injuredStarters(news.first, null);
+  const { count, leagues } = news.uncompared;
+  if (news.rows.length > 0 || (!news.compared && count > 0)) return null;
+  const clear = codes(news.clear.filter((key) => !leagues.includes(key)));
   if (clear.length === 0) return null;
-  if (news.first === 0) return injuredStarters(0, gaps ? clear : null);
-  return `No new injuries in ${gaps ? list(clear) : "your lineups"}`;
+  const partial = news.unchecked.length > 0 || count > 0;
+  if (news.compared)
+    return `No new injuries in ${partial ? list(clear) : "your lineups"}`;
+  return `None of your starters${partial ? ` in ${list(clear)}` : ""} are injured`;
+}
+
+/** The new injuries, three until the rest are asked for. */
+function Rows({
+  rows,
+  leagues,
+}: {
+  rows: NewInjury[];
+  leagues: LabelledLeague[];
+}) {
+  const [all, setAll] = useState(false);
+  const more = rows.length - SHOWN;
+  // The button goes away, so the first row it revealed takes focus.
+  const revealed = useCallback((row: HTMLAnchorElement | null) => {
+    row?.focus();
+  }, []);
+  return (
+    <>
+      {(all ? rows : rows.slice(0, SHOWN)).map((row, i) => (
+        <Row
+          key={row.player.playerId}
+          row={row}
+          leagues={leagues}
+          linkRef={all && i === SHOWN ? revealed : undefined}
+        />
+      ))}
+      {!all && more > 0 && (
+        <button
+          type="button"
+          aria-expanded={false}
+          onClick={() => setAll(true)}
+          className={`${LINE} w-full text-left`}
+        >{`and ${more} more`}</button>
+      )}
+    </>
+  );
 }
 
 function News({
@@ -67,14 +126,12 @@ function News({
 }) {
   const codes = (keys: string[]) =>
     leagues.filter((l) => keys.includes(l.key)).map((l) => l.meta.code);
-  const more = news.rows.length - SHOWN;
-  const quiet = news.rows.length === 0 ? quietText(news, codes) : null;
+  const uncompared = uncomparedText(news, codes);
+  const quiet = quietText(news, codes);
   return (
     <>
-      {news.rows.slice(0, SHOWN).map((row) => (
-        <Row key={row.player.playerId} row={row} leagues={leagues} />
-      ))}
-      {more > 0 && <Line to="/league">{`and ${more} more`}</Line>}
+      <Rows rows={news.rows} leagues={leagues} />
+      {uncompared && <Line to="/league">{uncompared}</Line>}
       {quiet && <Line to="/league">{quiet}</Line>}
       {news.unchecked.length > 0 && (
         <CouldntCheck

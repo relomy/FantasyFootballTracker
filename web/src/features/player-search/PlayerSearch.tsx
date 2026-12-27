@@ -31,7 +31,8 @@ function useSearchText() {
 
 export default function PlayerSearch() {
   const { text, change, selectedId } = useSearchText();
-  const { leagues, meta, failed: leaguesFailed } = useLeagueContext();
+  const context = useLeagueContext();
+  const { leagues, meta, failed: leaguesFailed } = context;
   const { recents, open, clear } = useRecents(selectedId);
 
   const found = useSuggestions(text);
@@ -72,6 +73,7 @@ export default function PlayerSearch() {
             playerId={selectedId}
             query={text}
             leagues={leagues}
+            leaguesPending={context.pending}
             leaguesFailed={leaguesFailed}
             meta={meta}
           />

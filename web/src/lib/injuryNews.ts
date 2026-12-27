@@ -25,8 +25,10 @@ export type NewInjury = {
 export type InjuryNews = {
   /** New to your starters, worst first. */
   rows: NewInjury[];
-  /** With nothing to compare with: how many of your starters are injured. Otherwise null. */
-  first: number | null;
+  /** Injured starters with nothing to compare with, and the keys of the leagues they start in. */
+  uncompared: { count: number; leagues: string[] };
+  /** Whether any league had something remembered for your team. */
+  compared: boolean;
   /** Keys of the leagues read in full. */
   clear: string[];
   /** Keys of the leagues with something that couldn't be read. */
@@ -42,7 +44,13 @@ const WORSE: Record<string, number> = { Q: 1, D: 2, IR: 4, PUP: 4, SUS: 4 };
 const rank = (code: string | undefined) =>
   injuryOf(code) ? (WORSE[code ?? ""] ?? 3) : 0;
 
-type Hurt = { player: RosterPlayer; injury: Injury; fresh: boolean };
+type Hurt = {
+  player: RosterPlayer;
+  injury: Injury;
+  fresh: boolean;
+  /** Nothing was remembered to compare this player with. */
+  uncompared: boolean;
+};
 
 /** `was` is what is remembered for this player; `baseline` whether anything is for the team. */
 function readPlayer(
@@ -55,8 +63,12 @@ function readPlayer(
     return { gap: true, remember: was ?? (baseline ? "" : UNREAD) };
   const injury = injuryOf(read.code);
   if (!injury) return {};
-  const fresh = baseline && was !== UNREAD && rank(injury.code) > rank(was);
-  return { remember: injury.code, hurt: { player, injury, fresh } };
+  const uncompared = !baseline || was === UNREAD;
+  const fresh = !uncompared && rank(injury.code) > rank(was);
+  return {
+    remember: injury.code,
+    hurt: { player, injury, fresh, uncompared },
+  };
 }
 
 function readTeam(
@@ -71,7 +83,8 @@ function readTeam(
   const hurt = reads.flatMap((r) => r.hurt ?? []);
   // A player the provider can't place may or may not be starting.
   const unplaced = hurt.some(
-    ({ player, fresh }) => !isPlaced(player) && (fresh || !baseline),
+    ({ player, fresh, uncompared }) =>
+      !isPlaced(player) && (fresh || uncompared),
   );
   return {
     compared: !!baseline,
@@ -121,11 +134,14 @@ export function injuryNews(before: Seen | null, reads: TeamRead[]): InjuryNews {
     starters.push(...read.starters.map((s) => ({ ...s, key })));
     (read.gap ? unchecked : clear).push(key);
   }
+  const uncompared = starters.filter((s) => s.uncompared);
   return {
     rows: newRows(starters),
-    first: compared
-      ? null
-      : new Set(starters.map((s) => s.player.playerId)).size,
+    uncompared: {
+      count: new Set(uncompared.map((s) => s.player.playerId)).size,
+      leagues: [...new Set(uncompared.map((s) => s.key))],
+    },
+    compared,
     clear,
     unchecked,
     next,

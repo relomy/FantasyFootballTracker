@@ -5,7 +5,7 @@ import { useId, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { Standing } from "@/features/standing/useStandings";
 import { otherPanelOf, panelOf } from "@/lib/expertPanels";
-import { playerLink } from "@/lib/format";
+import { playerLink, teamCode } from "@/lib/format";
 import { injuryOf, SEVERITY_TONE } from "@/lib/injury";
 import { addPlayersLink } from "@/lib/leagueLinks";
 import type { LabelledLeague } from "@/lib/leagueMeta";
@@ -72,6 +72,8 @@ function Also({
   const { label } = panelOf(other);
   if (rank.state === "ranked")
     return <Row label="Also">{`${label} ${rank.rank}`}</Row>;
+  if (rank.state === "pending" && player.playerId)
+    return <Row label="Also">Checking…</Row>;
   return rank.state === "unchecked" ? (
     <Row label="Also">{`Couldn't check ${label}`}</Row>
   ) : null;
@@ -110,7 +112,7 @@ function Heading({ player, id }: { player: DetailsPlayer; id: string }) {
           )}
         </span>
         <span className="text-sm font-medium text-muted-foreground">
-          {`${position} ${nflTeam}${age ? `, age ${age}` : ""}`}
+          {`${position} ${teamCode(nflTeam)}${age ? `, age ${age}` : ""}`}
         </span>
       </h3>
       {injury && (

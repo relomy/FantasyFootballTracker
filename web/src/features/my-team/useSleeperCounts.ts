@@ -7,6 +7,7 @@ export function useSleeperCounts() {
   const counts = sleeperCounts(day.data, week.data);
   return {
     of: counts.of,
+    stale: counts.stale,
     failed: counts.failed || !!day.error || !!week.error,
     pending: (!day.data && !day.error) || (!week.data && !week.error),
     /** Known only for a player in one of the drop lists. */

@@ -100,6 +100,27 @@ function List({
 
 const WORDS = { drop: "drops", add: "adds" };
 
+// Whether the list is Sleeper's whole current one, so that absence from it means something.
+const whole = (list: TodaysList) =>
+  list.state === "ready" &&
+  !list.section.isStale &&
+  !list.section.isPartial &&
+  !list.section.isUnavailable;
+
+/** What to say when no player of yours is in either list. */
+function noneText(
+  lists: { list: TodaysList }[],
+  teams: LeagueTeam[],
+  view: InView,
+) {
+  const read = view.leagues.every((l) =>
+    teams.some((t) => t.key === l.key && t.team.state === "picked"),
+  );
+  return read && lists.every((l) => whole(l.list))
+    ? "None of your players are among Sleeper's 100 most added or dropped today."
+    : "We found none of your players on the move, but couldn't check everything.";
+}
+
 function Lists({
   lists,
   leagues,
@@ -126,10 +147,7 @@ function Lists({
     1,
     ...shown.flatMap((l) => l.rows.map((r) => r.count ?? 0)),
   );
-  const none =
-    failed.length === 0 &&
-    down.length === 0 &&
-    shown.every((l) => l.rows.length === 0);
+  const none = shown.every((l) => l.rows.length === 0);
   return (
     <>
       {failed.length > 0 && (
@@ -157,7 +175,7 @@ function Lists({
       ))}
       {none && (
         <p className="border-t border-border px-4 py-[18px] text-muted-foreground">
-          None of your players are on the move today.
+          {noneText(lists, teams, view)}
         </p>
       )}
     </>

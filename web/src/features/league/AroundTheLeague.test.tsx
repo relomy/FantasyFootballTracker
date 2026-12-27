@@ -272,7 +272,7 @@ describe("moves", () => {
       moved("Ben", { type: "commissioner" }),
     ]);
     const [claim, fix] = await within(section).findAllByRole("listitem");
-    expect(claim).toHaveTextContent("Mine (you)PendingBid 0+ AnnNo drop");
+    expect(claim).toHaveTextContent("Mine (you)Pending$0 bid+ AnnNo drop");
     expect(fix).toHaveTextContent("Mine (you)Commissioner+ BenNo drop");
   });
 

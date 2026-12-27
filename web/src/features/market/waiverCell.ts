@@ -74,7 +74,13 @@ export function cellOf(
   standingOf: StandingOf<WaiverRankEntry>,
 ) {
   const { fullName, position } = entry.player ?? entry.unmatched;
-  const states = leagues.map((l) => standingOf(entry, l.league).state);
+  const states = leagues.map((l): LeagueState | null => {
+    const { state, mineUnchecked } = standingOf(entry, l.league);
+    // Taken, but possibly by you: that is not yet known.
+    return mineUnchecked && state?.state === "owned"
+      ? { ...state, state: "unknown" }
+      : state;
+  });
   const state = bestState(states);
   const known = states.filter((s) => s !== null);
   const day = state === "waivers" ? waiverDay(known) : undefined;

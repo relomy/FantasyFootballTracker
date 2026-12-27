@@ -48,10 +48,10 @@ function teamIn(league: ConfiguredLeague, read: Read): TeamInLeague {
 
 export function useMyTeams(configured: ConfiguredLeague[]): MyTeams {
   const reads = useRostersFor(configured);
-  const leagues = labelLeagues(configured).map((l, i) => ({
-    ...l,
-    team: teamIn(l.league, reads[i]),
-  }));
+  // The labelled leagues are made fresh here, so each can be given its team.
+  const leagues = labelLeagues(configured).map((l, i) =>
+    Object.assign(l, { team: teamIn(l.league, reads[i]) }),
+  );
   const inState = (state: TeamInLeague["state"]) =>
     leagues.filter((l) => l.team.state === state);
   const noTeam = inState("none");

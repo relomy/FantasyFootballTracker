@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { compact, playerLink } from "@/lib/format";
+import { compact, playerLink, teamCode } from "@/lib/format";
 import { injuryOf } from "@/lib/injury";
 import type { PlayerDetail } from "@/types/dtos";
 import type { Direction } from "@/features/player-rows/PlayerRows";
@@ -38,7 +38,7 @@ function Row({ row, direction }: { row: CompactRow; direction: Direction }) {
         <span className="min-w-0 leading-tight font-[560] break-words [font-stretch:88%]">
           {player.fullName}
           <span className="block text-[13px] font-[450] text-muted-foreground">
-            {`${player.position} ${player.nflTeam}${injury ? `, ${injury.label}` : ""}`}
+            {`${player.position} ${teamCode(player.nflTeam)}${injury ? `, ${injury.label}` : ""}`}
           </span>
           {notes.map((n) => (
             <span

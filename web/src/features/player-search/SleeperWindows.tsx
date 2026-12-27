@@ -1,3 +1,4 @@
+import { Notice } from "@/components/SignalNotices";
 import { compact } from "@/lib/format";
 import { PageSection } from "./PageSection";
 import { useSleeperWindows, type SleeperWindow } from "./useSleeperWindows";
@@ -43,6 +44,9 @@ function Said({ w }: { w: SleeperWindow }) {
 
 export function SleeperWindows({ playerId }: { playerId: string }) {
   const windows = useSleeperWindows(playerId);
+  const stale = new Set(
+    windows.flatMap((w) => (w.state === "read" ? w.stale : [])),
+  );
   return (
     <PageSection title="Across Sleeper">
       <ul className="grid grid-cols-3 gap-2">
@@ -58,6 +62,9 @@ export function SleeperWindows({ playerId }: { playerId: string }) {
           </li>
         ))}
       </ul>
+      {[...stale].map((message) => (
+        <Notice key={message} message={message} />
+      ))}
     </PageSection>
   );
 }

@@ -6,6 +6,7 @@ import {
   type ActivitySide,
 } from "@/lib/activity";
 import { movesSummary } from "@/lib/leagueMoves";
+import { bidText } from "@/lib/playerMoves";
 import { cn } from "@/lib/utils";
 import { RECENT_WEEKS, useActivityQuery } from "@/queries/activity";
 import type { ActivityEntry, ActivityMove, Team } from "@/types/dtos";
@@ -71,7 +72,8 @@ function AddDrop({
   entry: ActivityEntry;
   side: ActivitySide;
   mine: boolean;
-  bid: number | null | undefined;
+  /** A claim's bid, as said; null on any other move. */
+  bid: string | null;
 }) {
   return (
     <div className="grid grid-cols-2 gap-[3px]">
@@ -79,7 +81,7 @@ function AddDrop({
         <TeamName side={side} mine={mine} />
         <Pending entry={entry} />
         {entry.type === "commissioner" && <span>Commissioner</span>}
-        {typeof bid === "number" && <span className="ml-auto">Bid {bid}</span>}
+        {bid && <span className="ml-auto">{bid}</span>}
       </p>
       <Column moves={side.moves} kind="add" />
       <Column moves={side.moves} kind="drop" />
@@ -156,7 +158,11 @@ function Entry({
             entry={entry}
             side={s}
             mine={s.teamId === mineId}
-            bid={i === 0 ? entry.bidAmount : null}
+            bid={
+              i === 0 && entry.type === "waiverClaim"
+                ? bidText(entry.bidAmount)
+                : null
+            }
           />
         ))
       )}

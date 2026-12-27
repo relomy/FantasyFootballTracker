@@ -1,5 +1,6 @@
 import { CouldntCheck } from "@/components/CouldntCheck";
 import { BYE_REASON_LABEL } from "@/lib/byeReasons";
+import { teamCode } from "@/lib/format";
 import { INJURY_REASON_LABEL } from "@/lib/injuryReasons";
 import {
   lineupAttention,
@@ -74,7 +75,7 @@ function StarterCard({ flagged, whose }: { flagged: Flagged; whose: Whose }) {
       aside={<span className={cn(TONE[problem])}>{word(flagged)}</span>}
     >
       <span className="block">
-        {player.position} {player.nflTeam || "no NFL team"}
+        {player.position} {teamCode(player.nflTeam)}
       </span>
       {failed.length > 0 && <span className="block">{failed.join(". ")}</span>}
       <span className="block">{coverText(flagged, whose)}</span>

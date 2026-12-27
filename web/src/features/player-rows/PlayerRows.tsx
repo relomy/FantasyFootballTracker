@@ -8,7 +8,7 @@ import {
   type DetailsLeague,
   type DetailsPlayer,
 } from "@/features/player-details/PlayerDetailsCard";
-import { compact } from "@/lib/format";
+import { compact, teamCode } from "@/lib/format";
 import { injuryOf, SEVERITY_TONE } from "@/lib/injury";
 import { waiverLabel } from "@/lib/waivers";
 import { useChosenRow } from "@/hooks/useChosenRow";
@@ -117,7 +117,7 @@ function Name({ player, age }: { player: PlayerRow["player"]; age?: boolean }) {
       {player.fullName}
       {/* The spaces let the details wrap before the name does. */}{" "}
       <span className="ml-0.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground">
-        {`${player.position} ${player.nflTeam}`}
+        {`${player.position} ${teamCode(player.nflTeam)}`}
         {age && player.age != null && `, age ${player.age}`}
       </span>{" "}
       {injury && (

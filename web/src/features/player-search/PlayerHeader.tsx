@@ -5,6 +5,7 @@ import {
   type ReactNode,
 } from "react";
 import { PlayerPhoto } from "@/components/PlayerPhoto";
+import { teamCode } from "@/lib/format";
 import { injuryOf, SEVERITY_TONE } from "@/lib/injury";
 import { nflTeamColor } from "@/lib/nflTeamColors";
 import { isDefense } from "@/lib/playerImage";
@@ -29,7 +30,7 @@ function Name({ player }: { player?: PlayerDetail }) {
         {player.fullName}
       </h2>
       <p className="text-[15px] font-[560] text-foreground">
-        {`${player.position} ${player.nflTeam || "no NFL team"}`}
+        {`${player.position} ${teamCode(player.nflTeam)}`}
         {injury && (
           <>
             {", "}
@@ -65,13 +66,16 @@ function usePicture(player: PlayerDetail | undefined) {
  */
 export function PlayerHeader({
   player,
+  failed,
   back,
 }: {
   player?: PlayerDetail;
+  /** The player couldn't be read, so there is nothing to hold room for. */
+  failed?: boolean;
   back: ReactNode;
 }) {
   const { colour, pictured, onMissing } = usePicture(player);
-  const short = !!player && !pictured;
+  const short = failed || (!!player && !pictured);
   return (
     <header
       data-pictured={pictured || undefined}
@@ -104,7 +108,7 @@ export function PlayerHeader({
           pictured ? "w-[52%]" : "w-full pt-2",
         )}
       >
-        <Name player={player} />
+        {!failed && <Name player={player} />}
       </div>
     </header>
   );

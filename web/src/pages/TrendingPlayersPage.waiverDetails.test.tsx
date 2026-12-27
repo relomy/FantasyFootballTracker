@@ -147,6 +147,15 @@ describe("Waiver ranks player details", () => {
     ).toHaveAttribute("href", "/player?playerId=Ada%20Addable");
   });
 
+  it("say the other panel is being checked while it loads", async () => {
+    getWaiverRanks.mockImplementation((panel: ExpertPanel) =>
+      panel === "fantasyPros" ? new Promise(() => {}) : Promise.resolve(RANKS),
+    );
+    renderMarket();
+    await choose("Ada Addable");
+    expect(rows("Ada Addable")).toContainEqual(["Also", "Checking…"]);
+  });
+
   it("link to the leagues where the player can be added, in a new tab", async () => {
     renderMarket();
     await choose("Ada Addable");

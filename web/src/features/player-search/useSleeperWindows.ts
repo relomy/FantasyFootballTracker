@@ -1,3 +1,4 @@
+import { staleNotes } from "@/lib/sleeperCounts";
 import { useTrendingPlayers } from "@/queries/trending";
 import type { TrendingPlayers } from "@/types/dtos";
 
@@ -9,7 +10,13 @@ export type SleeperWindow = { label: string } & (
   | { state: "pending" }
   | { state: "failed" }
   // A count is absent when the player is outside that list, never zero.
-  | { state: "read"; added?: number; dropped?: number; missed: string[] }
+  | {
+      state: "read";
+      added?: number;
+      dropped?: number;
+      missed: string[];
+      stale: string[];
+    }
 );
 
 type Read = { data?: TrendingPlayers; isError: boolean };
@@ -32,7 +39,14 @@ function windowOf(
   // With nothing found and a list unread, "not in the top 100" can't be said.
   return missed.length > 0 && added === undefined && dropped === undefined
     ? { label, state: "failed" }
-    : { label, state: "read", added, dropped, missed };
+    : {
+        label,
+        state: "read",
+        added,
+        dropped,
+        missed,
+        stale: staleNotes([data.adds, data.drops]),
+      };
 }
 
 /** Sleeper's add and drop counts for one player over 4 hours, 24 hours and 7 days. */

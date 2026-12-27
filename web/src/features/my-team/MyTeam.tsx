@@ -113,6 +113,7 @@ function Loaded({
               players={shown.entry.players}
               countsOf={counts.of}
               countsFailed={counts.failed}
+              countsStale={counts.stale}
               whose={shown.whose}
               onChangeTeam={change}
             />

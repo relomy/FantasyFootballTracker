@@ -120,12 +120,20 @@ function teams(
 const open = () => renderHome().unmount;
 
 describe("Home new injuries", () => {
-  it("counts injured starters the first time", () => {
+  it("counts injured starters the first time, naming where they start", () => {
     teams([starter("Ann", "O"), starter("Bo", "Q", "bench")]);
     renderHome();
     expect(
-      screen.getByRole("link", { name: "1 of your starters is injured" }),
+      screen.getByRole("link", { name: "1 of your starters in AL is injured" }),
     ).toHaveAttribute("href", "/league");
+  });
+
+  it("names no league when the injured start in all of them", () => {
+    teams([starter("Ann", "O")], [starter("Bo", "Q")]);
+    renderHome();
+    expect(
+      screen.getByRole("link", { name: "2 of your starters are injured" }),
+    ).toBeInTheDocument();
   });
 
   it("says a new injury until Home is opened again", () => {
@@ -159,7 +167,7 @@ describe("Home new injuries", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows three at most", () => {
+  it("shows three until asked for the rest", async () => {
     const five = ["Ann", "Bo", "Cal", "Di", "Ed"];
     teams(five.map((n) => starter(n)));
     open()();
@@ -168,10 +176,26 @@ describe("Home new injuries", () => {
     expect(
       screen.getAllByRole("link", { name: /injured reserve/ }),
     ).toHaveLength(3);
-    expect(screen.getByRole("link", { name: "and 2 more" })).toHaveAttribute(
-      "href",
-      "/league",
-    );
+    const more = screen.getByRole("button", { name: "and 2 more" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(more);
+    const rows = screen.getAllByRole("link", { name: /injured reserve/ });
+    expect(rows).toHaveLength(5);
+    expect(rows[3]).toHaveFocus();
+    expect(screen.queryByRole("button", { name: /more/ })).toBeNull();
+  });
+
+  it("counts a newly read league apart, and claims no news only for the rest", () => {
+    teams([starter("Ann")], { isError: true });
+    open()();
+    teams([starter("Ann")], [starter("Bo", "Q"), starter("Cy", "O")]);
+    renderHome();
+    expect(
+      screen.getByRole("link", {
+        name: "2 of your starters in BB are injured",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("No new injuries in AL")).toBeInTheDocument();
   });
 
   it("names the leagues it couldn't check, and claims only the rest", () => {
@@ -291,7 +315,20 @@ describe("Home your players on the move", () => {
     today([moved("Zed", 10)], []);
     renderHome();
     expect(moving()).toHaveTextContent(
-      "None of your players are on the move today.",
+      "None of your players are among Sleeper's 100 most added or dropped today.",
+    );
+  });
+
+  it.each<[string, Partial<TrendingSection>, boolean]>([
+    ["a list is stale", { isStale: true }, true],
+    ["a list is partial", { isPartial: true }, true],
+    ["a league has no team picked", {}, false],
+  ])("only says it found none when %s", (_, drop, picked) => {
+    teams([starter("Ann")], picked ? [] : rosterOf([], false));
+    today([moved("Zed", 10)], [], drop);
+    renderHome();
+    expect(moving()).toHaveTextContent(
+      "We found none of your players on the move, but couldn't check everything.",
     );
   });
 

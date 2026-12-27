@@ -10,5 +10,5 @@ export function useLeagueContext() {
   const read = useLeaguesQuery();
   const leagues = read.data ?? NONE;
   const meta = useMemo(() => buildLeagueMeta(leagues), [leagues]);
-  return { leagues, meta, failed: read.isError };
+  return { leagues, meta, pending: read.isPending, failed: read.isError };
 }

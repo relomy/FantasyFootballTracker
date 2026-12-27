@@ -106,7 +106,13 @@ export type QuietPlayers =
   | { state: "loading" }
   /** `said`: a sentence per missing source. */
   | { state: "missing"; said: string[] }
-  | { state: "ready"; entries: WaiverRankEntry[]; notes: string[] };
+  | {
+      state: "ready";
+      entries: WaiverRankEntry[];
+      notes: string[];
+      /** A position's ranks didn't load, so someone could be missing. */
+      unread: boolean;
+    };
 
 /** `added` is null when today's adds could not be read. */
 export function quietPlayers(
@@ -139,6 +145,9 @@ export function quietPlayers(
   return {
     state: "ready",
     entries: inBoth(first.ranks, second.ranks, added),
+    unread: [first, second].some((p) =>
+      p.ranks.positions.some((r) => r.state === "unavailable"),
+    ),
     notes: [
       ...gapsIn(first.panel, first.ranks),
       ...gapsIn(second.panel, second.ranks),

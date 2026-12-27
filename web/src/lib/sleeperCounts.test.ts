@@ -51,6 +51,14 @@ describe("sleeperCounts", () => {
     ]);
   });
 
+  it("says when counts are stale, each message once", () => {
+    const old = trending({}, {});
+    old.adds.isStale = true;
+    old.drops.isStale = true;
+    expect(sleeperCounts(old, old).stale).toEqual(["Showing stale data."]);
+    expect(sleeperCounts(trending({}, {}), undefined).stale).toEqual([]);
+  });
+
   it("says when a read is unavailable", () => {
     expect(sleeperCounts(trending({}, {}, true), undefined).failed).toBe(true);
     expect(sleeperCounts(trending({}, {}), undefined).failed).toBe(false);

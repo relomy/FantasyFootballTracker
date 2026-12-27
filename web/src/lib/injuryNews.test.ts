@@ -39,7 +39,8 @@ describe("injuryNews", () => {
       team("A", player("p1", "O"), player("p2"), player("p3", "Q", "bench")),
       team("B", player("p1", "O")),
     ]);
-    expect(news.first).toBe(1);
+    expect(news.uncompared).toEqual({ count: 1, leagues: ["A", "B"] });
+    expect(news.compared).toBe(false);
     expect(news.rows).toEqual([]);
     expect(news.clear).toEqual(["A", "B"]);
   });
@@ -55,7 +56,8 @@ describe("injuryNews", () => {
       ["p2", "O", ["A"]],
       ["p1", "Q", ["A"]],
     ]);
-    expect(injuryNews(before, now).first).toBeNull();
+    expect(injuryNews(before, now).compared).toBe(true);
+    expect(injuryNews(before, now).uncompared.count).toBe(0);
     expect(rows(after(now, before), now)).toEqual([]);
   });
 
@@ -112,7 +114,26 @@ describe("injuryNews", () => {
     };
     const news = injuryNews(before, [other]);
     expect(news.rows).toEqual([]);
-    expect(news.first).toBe(1);
+    expect(news.uncompared).toEqual({ count: 1, leagues: ["A"] });
+  });
+
+  it("counts, per league, injured starters it has nothing to compare with", () => {
+    const before = after([team("A", player("p1"))]);
+    const news = injuryNews(before, [
+      team("A", player("p1", "O")),
+      team("B", player("p2", "Q"), player("p3")),
+    ]);
+    expect(news.compared).toBe(true);
+    expect(news.rows.map((r) => r.player.playerId)).toEqual(["p1"]);
+    expect(news.uncompared).toEqual({ count: 1, leagues: ["B"] });
+  });
+
+  it("counts an injured starter whose status was never read before", () => {
+    const before = after([team("A", player("p1", UNREAD), player("p2"))]);
+    const news = injuryNews(before, [
+      team("A", player("p1", "O"), player("p2")),
+    ]);
+    expect(news.uncompared).toEqual({ count: 1, leagues: ["A"] });
   });
 
   it("is not clear when a player it can't place got hurt", () => {

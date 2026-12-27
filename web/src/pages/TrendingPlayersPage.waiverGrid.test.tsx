@@ -21,14 +21,15 @@ import type * as apiClient from "@/lib/apiClient";
 import type { ExpertPanel } from "@/types/dtos";
 
 const getWaiverRanks = vi.fn<typeof apiClient.getWaiverRanks>();
+const getRosters = vi.fn<typeof apiClient.getRosters>();
 vi.mock("@/lib/apiClient", () => ({
   getWaiverRanks: (...a: Parameters<typeof apiClient.getWaiverRanks>) =>
     getWaiverRanks(...a),
   getLeagues: () => Promise.resolve(LEAGUES),
   getTrendingPlayers: () =>
     Promise.resolve(makeData(makeSection("add", []), makeSection("drop", []))),
-  getRosters: (_: string, leagueId: string) =>
-    Promise.resolve(rosterWith(leagueId, leagueId === "L1" ? ["Mo Mine"] : [])),
+  getRosters: (...a: Parameters<typeof apiClient.getRosters>) =>
+    getRosters(...a),
 }));
 
 const RANKS = ready([
@@ -51,6 +52,13 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-05T20:00:00Z") });
   localStorage.clear();
   window.scrollTo = vi.fn();
+  getRosters
+    .mockReset()
+    .mockImplementation((_, leagueId) =>
+      Promise.resolve(
+        rosterWith(leagueId, leagueId === "L1" ? ["Mo Mine"] : []),
+      ),
+    );
   getWaiverRanks
     .mockReset()
     .mockImplementation((panel: ExpertPanel) =>
@@ -150,6 +158,17 @@ describe("Waiver ranks grid cells", () => {
       "noRosterSlot",
       "unknown",
     ]);
+  });
+
+  it("don't say taken when it couldn't check whether the player is yours", async () => {
+    getRosters.mockRejectedValue(new Error("down"));
+    renderMarket();
+    expect(
+      await screen.findByRole("button", {
+        name: /Mo Mine, RB3, couldn't check/,
+      }),
+    ).toBeInTheDocument();
+    expect(key()).toContain("Couldn't check");
   });
 
   it("take one league's own state when it is chosen", async () => {

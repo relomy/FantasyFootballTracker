@@ -46,7 +46,7 @@ const byLeague = (feeds: Record<string, ActivityEntry[] | Error>): void => {
   });
 };
 
-function renderMoves() {
+function renderMoves(props: Partial<Parameters<typeof LeagueMoves>[0]> = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -57,6 +57,7 @@ function renderMoves() {
         leagues={LEAGUES}
         meta={buildLeagueMeta(LEAGUES)}
         timeZone="UTC"
+        {...props}
       />
     </QueryClientProvider>,
   );
@@ -70,6 +71,18 @@ beforeEach(() => {
 });
 
 describe("LeagueMoves", () => {
+  it.each([
+    ["leaguesPending", "Loading…"],
+    [
+      "leaguesFailed",
+      "Couldn't load your leagues, so we couldn't check for moves.",
+    ],
+  ])("never says there are no moves when %s", async (flag, text) => {
+    renderMoves({ leagues: [], [flag]: true });
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.queryByText(/No moves/)).not.toBeInTheDocument();
+  });
+
   it("asks each configured league for four weeks of activity", async () => {
     byLeague({});
     renderMoves();

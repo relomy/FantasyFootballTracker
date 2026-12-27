@@ -37,6 +37,7 @@ type Props = {
   /** The search text, which the way back keeps. */
   query: string;
   leagues: ConfiguredLeague[];
+  leaguesPending: boolean;
   leaguesFailed: boolean;
   meta: LeagueMetaMap;
 };
@@ -49,6 +50,7 @@ export function PlayerPage({
   playerId,
   query,
   leagues,
+  leaguesPending,
   leaguesFailed,
   meta,
 }: Props) {
@@ -56,7 +58,11 @@ export function PlayerPage({
   const player = read.data;
   return (
     <article className={PAGE}>
-      <PlayerHeader player={player} back={<BackLink query={query} />} />
+      <PlayerHeader
+        player={player}
+        failed={read.isError && !player}
+        back={<BackLink query={query} />}
+      />
       {read.isPending && (
         <div role="status" className="space-y-3 px-4 pt-4">
           <span className="sr-only">Loading player</span>
@@ -104,7 +110,13 @@ export function PlayerPage({
           )}
           <SleeperWindows playerId={playerId} />
           <PlayerWaiverRanks player={player} />
-          <LeagueMoves playerId={playerId} leagues={leagues} meta={meta} />
+          <LeagueMoves
+            playerId={playerId}
+            leagues={leagues}
+            leaguesPending={leaguesPending}
+            leaguesFailed={leaguesFailed}
+            meta={meta}
+          />
         </>
       )}
     </article>

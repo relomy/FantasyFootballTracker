@@ -205,7 +205,7 @@ describe("TrendingPlayersPage rising", () => {
 
   it("lists the rest compactly, saying why where it can", () => {
     showRising();
-    const rest = section(/not open in any of your leagues/i);
+    const rest = section(/everyone else rising/i);
     expect(
       within(rest).getByRole("link", { name: /taken guy/i }),
     ).toHaveAttribute("href", "/player?playerId=a2");
@@ -237,7 +237,7 @@ describe("TrendingPlayersPage rising", () => {
     showRising();
     await userEvent.click(rowButton(/beta bros/i));
     await userEvent.click(rowButton(/^7d$/));
-    expect(section(/not open in BB/i)).toHaveTextContent("Free Guy");
+    expect(section(/everyone else rising/i)).toHaveTextContent("Free Guy");
     expect(
       screen.getByText(/couldn't check every league/i),
     ).toBeInTheDocument();

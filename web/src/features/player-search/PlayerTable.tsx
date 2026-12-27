@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { useOwnershipStandings } from "@/features/standing/useStandings";
+import { teamCode } from "@/lib/format";
 import { injuryOf, SEVERITY_TONE } from "@/lib/injury";
 import { labelLeagues } from "@/lib/leagueMeta";
 import { cn } from "@/lib/utils";
@@ -42,7 +43,7 @@ function Subtitle({ p }: { p: PlayerRow }) {
   const injury = injuryOf(p.injuryStatus);
   return (
     <span className="block text-[13.5px] text-muted-foreground">
-      {p.position} {p.nflTeam || "no NFL team"}
+      {p.position} {teamCode(p.nflTeam)}
       {injury && (
         <>
           ,{" "}

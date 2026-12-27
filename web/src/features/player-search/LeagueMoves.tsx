@@ -1,7 +1,7 @@
 import { moveDetail, moveSummary, playerMoves } from "@/lib/playerMoves";
 import type { LeagueMetaMap } from "@/lib/leagueMeta";
 import { leagueKey, useActivityForLeagues } from "@/queries/activity";
-import type { ActivityEntry, ConfiguredLeague } from "@/types/dtos";
+import type { ConfiguredLeague } from "@/types/dtos";
 import { PageSection } from "./PageSection";
 
 const WEEKS = 4;
@@ -15,25 +15,29 @@ const shortDate = (at: string, timeZone?: string) =>
 
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
-// A claim's bid says more than "waiver".
-const detailOf = (entry: ActivityEntry) =>
-  entry.type === "waiverClaim" && entry.bidAmount
-    ? `$${entry.bidAmount} bid`
-    : moveDetail(entry);
-
 type Props = {
   playerId: string;
   leagues: ConfiguredLeague[];
+  /** The list of leagues itself; with it unread, no move can be ruled out. */
+  leaguesPending?: boolean;
+  leaguesFailed?: boolean;
   meta: LeagueMetaMap;
   /** Defaults to the viewer's own zone; tests pin one. */
   timeZone?: string;
 };
 
 /** The player's moves across the configured leagues, newest first. */
-export function LeagueMoves({ playerId, leagues, meta, timeZone }: Props) {
+export function LeagueMoves({
+  playerId,
+  leagues,
+  leaguesPending,
+  leaguesFailed,
+  meta,
+  timeZone,
+}: Props) {
   const results = useActivityForLeagues(leagues, WEEKS);
   const failed = leagues.filter((_, i) => results[i]?.isError);
-  const loading = results.some((r) => r.isPending);
+  const loading = leaguesPending || results.some((r) => r.isPending);
   const rows = leagues
     .flatMap((league, i) =>
       playerMoves(results[i]?.data ?? [], playerId).map(({ entry, move }) => ({
@@ -43,14 +47,15 @@ export function LeagueMoves({ playerId, leagues, meta, timeZone }: Props) {
       })),
     )
     .toSorted((a, b) => Date.parse(b.entry.at) - Date.parse(a.entry.at));
-  const empty = !loading && failed.length === 0 && rows.length === 0;
+  const empty =
+    !loading && !leaguesFailed && failed.length === 0 && rows.length === 0;
   return (
     <PageSection title={`Moves in your leagues, last ${WEEKS} weeks`}>
       <div className="text-[14.5px] leading-snug text-muted-foreground">
         {rows.length > 0 && (
           <ul>
             {rows.map(({ league, entry, move }) => {
-              const detail = detailOf(entry);
+              const detail = moveDetail(entry);
               return (
                 <li
                   key={`${leagueKey(league)}:${entry.id}`}
@@ -74,6 +79,11 @@ export function LeagueMoves({ playerId, leagues, meta, timeZone }: Props) {
               );
             })}
           </ul>
+        )}
+        {leaguesFailed && (
+          <p className="py-1">
+            Couldn't load your leagues, so we couldn't check for moves.
+          </p>
         )}
         {failed.map((l) => (
           <p key={leagueKey(l)} role="alert" className="py-1">

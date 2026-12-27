@@ -11,6 +11,17 @@ export type SleeperCount = {
 const countIn = (section: TrendingSection | undefined, playerId: string) =>
   section?.items.find((t) => t.player.playerId === playerId)?.activityCount;
 
+/** What to say of counts whose refresh failed (ADR 0003); each message once. */
+export const staleNotes = (
+  sections: (TrendingSection | undefined)[],
+): string[] => [
+  ...new Set(
+    sections.flatMap((s) =>
+      s?.isStale ? [s.message ?? "Showing stale data."] : [],
+    ),
+  ),
+];
+
 export function sleeperCounts(
   day: TrendingPlayers | undefined,
   week: TrendingPlayers | undefined,
@@ -33,5 +44,6 @@ export function sleeperCounts(
       ...one("drop", playerId),
     ],
     failed: sections.some((s) => s?.isUnavailable),
+    stale: staleNotes(sections),
   };
 }

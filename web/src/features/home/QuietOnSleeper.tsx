@@ -28,10 +28,12 @@ function Rows({
   entries,
   leagues,
   view,
+  unread,
 }: {
   entries: WaiverRankEntry[];
   leagues: ConfiguredLeague[];
   view: InView;
+  unread: boolean;
 }) {
   const standingOf = useVerdictStandings(leagues);
   const rows = entries.flatMap((entry) =>
@@ -52,11 +54,14 @@ function Rows({
   const gaps = rows.some((r) =>
     r.leagues.some((l) => l.state?.state === "unknown"),
   );
+  const none = `No one ranked by both experts is open and quiet in ${view.code ?? "your leagues"}.`;
   return (
     <p className="border-t border-border px-4 py-[18px] text-muted-foreground">
-      {gaps
-        ? "We found no one, but couldn't check every league."
-        : `No one ranked by both experts is open and quiet in ${view.code ?? "your leagues"}.`}
+      {unread
+        ? "We found no one, but couldn't check everything."
+        : gaps
+          ? "We found no one, but couldn't check every league."
+          : none}
     </p>
   );
 }
@@ -98,7 +103,12 @@ export function QuietOnSleeper({
           {quiet.notes.join(" ")}
         </CouldntCheck>
       )}
-      <Rows entries={quiet.entries} leagues={leagues} view={view} />
+      <Rows
+        entries={quiet.entries}
+        leagues={leagues}
+        view={view}
+        unread={quiet.unread}
+      />
     </>
   );
 }

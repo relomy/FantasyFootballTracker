@@ -155,6 +155,20 @@ describe("what needs you", () => {
     expect(cards()).toHaveLength(4);
   });
 
+  it("shows a panel it couldn't check, without calling the player still ranked", async () => {
+    show([player("d1", "Player d1", { slot: "bench" })], [["d1", 100]]);
+    vi.mocked(api.getWaiverRanks).mockRejectedValue(new Error("down"));
+    const card = within(await region("Others are dropping")).getByRole("link");
+    await vi.waitFor(
+      () =>
+        expect(card).toHaveTextContent(
+          "Couldn't check FantasyPros or Footballers",
+        ),
+      { timeout: 3000 },
+    );
+    expect(card).not.toHaveTextContent("Still ranked");
+  });
+
   it("says when the drop counts couldn't be read", async () => {
     show([player("a", "Al Fine")]);
     vi.mocked(api.getTrendingPlayers).mockRejectedValue(new Error("down"));

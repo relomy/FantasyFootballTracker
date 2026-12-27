@@ -1,8 +1,9 @@
 import { CouldntCheck } from "@/components/CouldntCheck";
+import { Notice } from "@/components/SignalNotices";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ExpertRanksLine } from "@/features/player-details/ExpertRanksLine";
-import { playerLink } from "@/lib/format";
+import { playerLink, teamCode } from "@/lib/format";
 import { nflTeamColor } from "@/lib/nflTeamColors";
 import type { SleeperCount } from "@/lib/sleeperCounts";
 import { benchNames, teamLineup, type PositionLineup } from "@/lib/teamLineup";
@@ -14,8 +15,6 @@ import { sectionHeading } from "./sectionHeading";
 import type { Whose } from "./whose";
 
 type CountsOf = (playerId: string) => SleeperCount[];
-
-const teamCode = (p: RosterPlayer): string => p.nflTeam || "no NFL team";
 
 /** Team colour is decoration only: the team code is written beside it. */
 function Stripe({ team }: { team: string }) {
@@ -60,7 +59,7 @@ function Starter({
           {player.fullName}
         </span>
         <span className="mt-px flex flex-wrap gap-x-1 text-[0.84375rem] leading-tight text-muted-foreground [font-stretch:92%]">
-          <span>{teamCode(player)}</span>
+          <span>{teamCode(player.nflTeam)}</span>
           <InjuryNote status={player.injuryStatus} />
           <ByeNote bye={player.byeThisWeek} />
           <Counts counts={countsOf(player.playerId)} />
@@ -106,7 +105,7 @@ function Detail({
         </Link>
         <span className="flex flex-wrap gap-x-1.5 text-[0.84375rem] text-muted-foreground">
           <span>
-            {p.position} {teamCode(p)}
+            {p.position} {teamCode(p.nflTeam)}
             {age ? `, age ${age}` : ""}
           </span>
           <InjuryNote status={p.injuryStatus} />
@@ -212,10 +211,13 @@ function ApartLine({
   label,
   players,
   countsOf,
+  marks,
 }: {
   label: string;
   players: RosterPlayer[];
   countsOf: CountsOf;
+  /** Show injury and bye: these players may be starting. */
+  marks?: boolean;
 }) {
   if (players.length === 0) return null;
   return (
@@ -230,6 +232,12 @@ function ApartLine({
           >
             {name}
           </Link>{" "}
+          {marks && (
+            <>
+              <InjuryNote status={player.injuryStatus} parens />{" "}
+              <ByeNote bye={player.byeThisWeek} />{" "}
+            </>
+          )}
           <Counts counts={countsOf(player.playerId)} />
         </span>
       ))}
@@ -242,12 +250,14 @@ export function YourTeam({
   players,
   countsOf,
   countsFailed,
+  countsStale,
   whose,
   onChangeTeam,
 }: {
   players: RosterPlayer[];
   countsOf: CountsOf;
   countsFailed: boolean;
+  countsStale: string[];
   whose: Whose;
   /** Offered only on your own team. */
   onChangeTeam: () => void;
@@ -278,6 +288,9 @@ export function YourTeam({
             Sleeper add and drop counts couldn't be loaded.
           </CouldntCheck>
         )}
+        {countsStale.map((message) => (
+          <Notice key={message} message={message} />
+        ))}
       </div>
       {positions.map((lineup) => (
         <Position
@@ -293,6 +306,7 @@ export function YourTeam({
         label="Lineup spot unknown"
         players={unknown}
         countsOf={countsOf}
+        marks
       />
     </section>
   );
