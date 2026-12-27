@@ -83,7 +83,7 @@ describe("TrendingPlayersPage states", () => {
     mockTrending({ isError: true });
     renderPage();
     expect(screen.getByRole("alert")).toHaveTextContent(
-      /could not load the market/i,
+      /couldn.t load the market/i,
     );
   });
 
@@ -97,7 +97,9 @@ describe("TrendingPlayersPage states", () => {
     mockTrending({ data: makeData(adds, noDrops()) });
     renderPage();
     expect(screen.getByText(/showing stale data/i)).toBeInTheDocument();
-    expect(screen.getByText(/3 result/i)).toHaveTextContent(/omitted/i);
+    expect(
+      screen.getByText("Left out 3 players we couldn't identify."),
+    ).toBeInTheDocument();
   });
 
   it("surfaces an unavailable message on the Falling tab", async () => {

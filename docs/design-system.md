@@ -157,8 +157,8 @@ checkpoints:
 - **Drop hint**: at most one per league, a bench player on the Viewing-as team in Sleeper's most
   dropped, ranked by the 7d count, then anyone only in the 24h list; never a starter or anyone in an IR spot or with IR status.
 - **Long names** wrap or use a narrower face; they are never cut off.
-- **Heat rows** (`HeatRows`, Rising and Falling): name, position and NFL team, injury word,
-  `ExpertRanksLine`, the count, and league chips. A bar in `being-added` (from the left) or
+- **Player rows** (`PlayerRows`; Rising, Falling and Home): name, position and NFL team, injury
+  word, `ExpertRanksLine` and league chips. A list with heat adds the count and a bar. A bar in `being-added` (from the left) or
   `being-dropped` (from the right) with a faint glow is decoration, scaled to the largest count on
   the tab across both lists. Chips say where the player can be got (`add-now`, or `wait` with the
   waiver day) on Rising and where they are yours (neutral) on Falling; a league that couldn't be
@@ -171,10 +171,25 @@ checkpoints:
   under a dashed notice with "Try again".
 - From 1024px the grid leaves 400px at its right for player details.
 
+## Home
+
+The first screen, across every configured league. A top line gives the NFL week (left out when no
+read names it) and today's date; on phones both sit at its left and the theme menu at its right.
+
+- **Worth adding**: players open in a league in view, most added on Sleeper in 24h first, six at
+  most, as player rows with heat. League chips ("All" and short codes) narrow both lists, and a
+  league that couldn't be read has a dashed chip. A key names the two chip colours.
+- **Ranked by both experts, quiet on Sleeper**: open in a league in view, ranked by both Expert
+  panels and not among today's adds, five at most, as player rows without heat. The default panel's
+  position rank orders them, and a line under the heading says so; ranks are never combined.
+- A source that failed or isn't published replaces the quiet list with one dashed line naming it.
+  Without today's adds, neither list claims anything. "See everyone in Market" ends the column.
+- From 1024px the two lists sit side by side.
+
 ## Navigation
 
-One `header` (`app/App.tsx`) holds the destinations: Teams, Market, Players, each an icon and a
-label.
+One `header` (`app/App.tsx`) holds the destinations: Home, Teams, Market, Players, each an icon and a
+label. The app opens on Home.
 
 - **Below 768px** it is a bar stuck to the bottom of the screen, on `raised`, padded for the home
   indicator. It is sticky, so it never covers the end of a page. The current destination is in
@@ -182,7 +197,7 @@ label.
 - **From 768px** it is a bar at the top, content-wide, with the theme menu at its right. The current
   destination sits on `card`.
 - **The theme menu** is one icon button that opens Light, Dark, System. On phones it sits at the
-  right of Market's title row.
+  right of Home's top line.
 - **League switcher** (Teams page): short-code chips; each is named in full for screen readers, and
   the selected one is `primary`. Many leagues scroll sideways.
 - Content is at most 1140px wide and centred.

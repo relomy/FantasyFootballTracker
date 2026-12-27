@@ -105,7 +105,7 @@ try {
       await step("home", async () => {
         await page.goto(`${BASE}/`);
         await settle(page);
-        await shot(page, vp, "home-redirect", theme);
+        await shot(page, vp, "home", theme);
       });
       await step("market", async () => {
         await page.goto(`${BASE}/trending`);

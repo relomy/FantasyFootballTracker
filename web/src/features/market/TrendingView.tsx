@@ -13,10 +13,10 @@ import type {
   TrendingPlayers,
 } from "@/types/dtos";
 import { FallingView } from "./FallingView";
-import { ErrorState, LoadingState } from "./LoadStates";
+import { ErrorState, LoadingState } from "@/components/LoadStates";
 import { RisingView } from "./RisingView";
-import { SignalNotices } from "./SignalNotices";
-import type { Direction } from "./HeatRows";
+import { SignalNotices } from "@/components/SignalNotices";
+import type { Direction } from "@/features/player-rows/PlayerRows";
 
 type Props = {
   direction: Direction;
@@ -65,12 +65,10 @@ export function TrendingView({ hours, ...view }: Props) {
   const trending = useTrendingPlayers(hours);
   const leagues = useLeaguesQuery();
   if (trending.isError)
-    return (
-      <ErrorState message="Could not load the market. Please try again." />
-    );
+    return <ErrorState message="Couldn't load the market. Please try again." />;
   if (leagues.isError)
     return (
-      <ErrorState message="Could not load your leagues. Please try again." />
+      <ErrorState message="Couldn't load your leagues. Please try again." />
     );
   if (trending.isPending || leagues.isPending)
     return <LoadingState label="Loading the market…" />;

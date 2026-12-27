@@ -1,18 +1,14 @@
-import { isAvailable } from "@/lib/ownershipStates";
 import { CompactRows, type Note } from "./CompactRows";
-import { HeatRows, type HeatRow } from "./HeatRows";
+import { PlayerRows, type PlayerRow } from "@/features/player-rows/PlayerRows";
 import { Empty, Section } from "./Section";
 import {
-  gapNotes,
   largestCount,
-  rowsOf,
-  type TrendingViewProps,
-} from "./trendingLeagues";
+  openToYou,
+  trendingRows,
+} from "@/features/player-rows/trendingRows";
+import { gapNotes, type TrendingViewProps } from "./trendingLeagues";
 
-const open = ({ leagues }: HeatRow) =>
-  leagues.some((l) => l.state && isAvailable(l.state.state));
-
-function notesFor({ leagues }: HeatRow): Note[] {
+function notesFor({ leagues }: PlayerRow): Note[] {
   const mine = leagues.filter((l) => l.state?.state === "mine");
   const yours: Note[] = mine.length
     ? [
@@ -28,10 +24,10 @@ function notesFor({ leagues }: HeatRow): Note[] {
 /** Trending adds: those you could add as heat rows, the rest compactly. */
 export function RisingView(props: TrendingViewProps & { where: string }) {
   const { section, where } = props;
-  const rows = rowsOf(props);
-  const could = rows.filter(open);
+  const rows = trendingRows(section, props.leagues, props.standingOf);
+  const could = rows.filter(openToYou);
   const rest = rows
-    .filter((r) => !open(r))
+    .filter((r) => !openToYou(r))
     .map((r) => ({ player: r.player, count: r.count, notes: notesFor(r) }));
   const gaps = rows.some((r) =>
     r.leagues.some((l) => l.state?.state === "unknown"),
@@ -40,10 +36,9 @@ export function RisingView(props: TrendingViewProps & { where: string }) {
     <>
       <Section title="You could add" bleed>
         {could.length > 0 ? (
-          <HeatRows
+          <PlayerRows
             rows={could}
-            direction="add"
-            max={largestCount(section)}
+            heat={{ direction: "add", max: largestCount(section) }}
             chips="open"
           />
         ) : (

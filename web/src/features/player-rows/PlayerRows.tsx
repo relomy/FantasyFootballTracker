@@ -1,4 +1,5 @@
-// Players as rows with a bar scaled to a count; choosing one opens its details under it.
+// Players as rows, with or without a bar scaled to a count; choosing one opens its details
+// under it.
 // Knows nothing about the screen it is on: the caller supplies each league's standing.
 import { useId } from "react";
 import { ExpertRanksLine } from "@/features/player-details/ExpertRanksLine";
@@ -10,11 +11,12 @@ import {
 import { compact } from "@/lib/format";
 import { injuryOf } from "@/lib/injury";
 import { waiverLabel } from "@/lib/waivers";
-import { useChosenRow } from "./useChosenRow";
+import { useChosenRow } from "@/hooks/useChosenRow";
 
-export type HeatRow = {
+export type PlayerRow = {
   player: DetailsPlayer & { playerId: string };
-  count: number;
+  /** Shown only in a list with a bar. */
+  count?: number;
   /** The leagues in view. */
   leagues: DetailsLeague[];
 };
@@ -108,7 +110,7 @@ function LeagueChipsOf({
   );
 }
 
-function Name({ player }: { player: HeatRow["player"] }) {
+function Name({ player }: { player: PlayerRow["player"] }) {
   const injury = injuryOf(player.injuryStatus);
   return (
     <span className="type-name min-w-0 text-foreground">
@@ -147,17 +149,22 @@ function Heat({ direction, share }: { direction: Direction; share: number }) {
 }
 
 type RowsProps = {
-  rows: HeatRow[];
-  direction: Direction;
-  /** The count a full-width bar stands for. */
-  max: number;
+  rows: PlayerRow[];
   chips: Chips;
+  /** A bar and a count on each row; `max` is the count a full-width bar stands for. */
+  heat?: { direction: Direction; max: number };
 };
 
-export function HeatRows({ rows, direction, max, chips }: RowsProps) {
+function Count({ direction, count }: { direction: Direction; count: number }) {
+  const { sign, count: tone } = TONE[direction];
+  return (
+    <span className={`type-number ${tone}`}>{`${sign}${compact(count)}`}</span>
+  );
+}
+
+export function PlayerRows({ rows, chips, heat }: RowsProps) {
   const [chosen, choose] = useChosenRow();
   const id = useId();
-  const { sign, count: countTone } = TONE[direction];
   return (
     <ul>
       {rows.map(({ player, count, leagues }) => {
@@ -166,7 +173,9 @@ export function HeatRows({ rows, direction, max, chips }: RowsProps) {
         return (
           <li key={player.playerId} className="relative border-t border-border">
             <div className="relative">
-              <Heat direction={direction} share={count / max} />
+              {heat && count !== undefined && (
+                <Heat direction={heat.direction} share={count / heat.max} />
+              )}
               <button
                 type="button"
                 aria-expanded={open}
@@ -177,9 +186,9 @@ export function HeatRows({ rows, direction, max, chips }: RowsProps) {
                 {/* Two lines of their own, so wide chips never squeeze the name. */}
                 <span className="flex items-center justify-between gap-3">
                   <Name player={player} />
-                  <span className={`type-number ${countTone}`}>
-                    {`${sign}${compact(count)}`}
-                  </span>
+                  {heat && count !== undefined && (
+                    <Count direction={heat.direction} count={count} />
+                  )}
                 </span>
                 <span className="flex items-center justify-between gap-3">
                   <span className="min-w-0 text-sm text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground">

@@ -12,11 +12,14 @@ export function LeagueChips({
   meta,
   selected,
   onSelect,
+  failed,
 }: {
   leagues: ConfiguredLeague[];
   meta: LeagueMetaMap;
   selected: string | null;
   onSelect: (key: string | null) => void;
+  /** Keys of leagues that couldn't be read; their chips are dashed. */
+  failed?: ReadonlySet<string>;
 }) {
   return (
     <div role="group" aria-label="League" className="flex flex-wrap">
@@ -31,13 +34,14 @@ export function LeagueChips({
       </button>
       {leagues.map((l) => {
         const key = leagueKey(l.provider, l.leagueId);
+        const down = failed?.has(key);
         return (
           <button
             key={key}
             type="button"
-            aria-label={l.name}
+            aria-label={down ? `${l.name}, couldn't check` : l.name}
             aria-pressed={selected === key}
-            className={chip(selected === key)}
+            className={`${chip(selected === key)} ${down ? "border border-dashed border-unchecked" : ""}`}
             onClick={() => onSelect(key)}
             title={l.name}
           >

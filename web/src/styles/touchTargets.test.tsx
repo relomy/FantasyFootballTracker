@@ -13,7 +13,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import PrimaryNav from "@/components/shell/PrimaryNav";
 import LeagueSwitcher from "@/features/my-team/LeagueSwitcher";
 import { SegmentedControl } from "@/features/market/SegmentedControl";
-import { LeagueChips } from "@/features/market/LeagueChips";
+import { LeagueChips } from "@/components/LeagueChips";
 import { TeamPicker } from "@/features/my-team/TeamPicker";
 import { renderWithProviders } from "@/test/renderWithProviders";
 

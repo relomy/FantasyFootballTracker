@@ -3,7 +3,7 @@ import { buildLeagueMeta } from "@/lib/leagueMeta";
 import { useLeaguesQuery } from "@/queries/leagues";
 import { DEFAULT_PANEL } from "@/lib/expertPanels";
 import type { ExpertPanel } from "@/types/dtos";
-import type { Direction } from "./HeatRows";
+import type { Direction } from "@/features/player-rows/PlayerRows";
 
 /** Rising, Falling (trending adds and drops) or Waiver ranks. */
 export type MarketView = Direction | "waiverRanks";

@@ -1,0 +1,83 @@
+import { SignalNotices } from "@/components/SignalNotices";
+import { LoadingState } from "@/components/LoadStates";
+import { PlayerRows, type PlayerRow } from "@/features/player-rows/PlayerRows";
+import {
+  largestCount,
+  openToYou,
+  trendingRows,
+} from "@/features/player-rows/trendingRows";
+import { useTrendingStandings } from "@/features/standing/useStandings";
+import type { ConfiguredLeague, TrendingSection } from "@/types/dtos";
+import { Missing } from "./Missing";
+import { nothingIn, type InView } from "./inView";
+import type { TodaysAdds } from "./useTodaysAdds";
+
+const SHOWN = 6;
+
+function emptyText(rows: PlayerRow[], { code }: InView) {
+  const gaps = rows.some((r) =>
+    r.leagues.some((l) => l.state?.state === "unknown"),
+  );
+  if (!gaps) return `Nothing worth adding in ${nothingIn(code)} right now.`;
+  return code
+    ? `Couldn't check ${code}, so we can't say what's worth adding there.`
+    : "We found nothing worth adding, but couldn't check every league.";
+}
+
+function Rows({
+  section,
+  leagues,
+  view,
+}: {
+  section: TrendingSection;
+  leagues: ConfiguredLeague[];
+  view: InView;
+}) {
+  const standingOf = useTrendingStandings(leagues);
+  const rows = trendingRows(section, view.leagues, standingOf);
+  const worth = rows
+    .filter(openToYou)
+    .toSorted((a, b) => b.count - a.count)
+    .slice(0, SHOWN);
+  return (
+    <>
+      <div className="px-4">
+        <SignalNotices section={section} />
+      </div>
+      {worth.length > 0 ? (
+        <PlayerRows
+          rows={worth}
+          chips="open"
+          heat={{ direction: "add", max: largestCount(section) }}
+        />
+      ) : (
+        <p className="border-t border-border px-4 py-[18px] text-muted-foreground">
+          {emptyText(rows, view)}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Today's most added players who are open in a league in view. */
+export function WorthAdding({
+  adds,
+  ...rest
+}: {
+  adds: TodaysAdds;
+  /** Every configured league. */
+  leagues: ConfiguredLeague[];
+  view: InView;
+}) {
+  if (adds.state === "failed")
+    return (
+      <Missing said="Couldn't check Sleeper's adds, so we can't say what's worth adding." />
+    );
+  if (adds.state === "loading")
+    return (
+      <div className="px-4">
+        <LoadingState label="Loading Sleeper's adds…" />
+      </div>
+    );
+  return <Rows section={adds.section} {...rest} />;
+}

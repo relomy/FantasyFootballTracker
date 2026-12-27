@@ -1,0 +1,85 @@
+import { LoadingState } from "@/components/LoadStates";
+import { PlayerRows } from "@/features/player-rows/PlayerRows";
+import { openToYou } from "@/features/player-rows/trendingRows";
+import { useVerdictStandings } from "@/features/standing/useStandings";
+import { useWaiverRanks } from "@/queries/waiverRanks";
+import type { ConfiguredLeague, WaiverRankEntry } from "@/types/dtos";
+import { Missing } from "./Missing";
+import type { InView } from "./inView";
+import { quietPlayers } from "./quietPlayers";
+import type { TodaysAdds } from "./useTodaysAdds";
+
+const SHOWN = 5;
+
+const addedIn = (adds: TodaysAdds) => {
+  if (adds.state === "failed") return null;
+  if (adds.state === "loading") return "loading";
+  return new Set(adds.section.items.map((i) => i.player.playerId));
+};
+
+function Rows({
+  entries,
+  leagues,
+  view,
+}: {
+  entries: WaiverRankEntry[];
+  leagues: ConfiguredLeague[];
+  view: InView;
+}) {
+  const standingOf = useVerdictStandings(leagues);
+  const rows = entries.flatMap((entry) =>
+    entry.player
+      ? [
+          {
+            player: entry.player,
+            leagues: view.leagues.map((l) => ({
+              ...l,
+              ...standingOf(entry, l.league),
+            })),
+          },
+        ]
+      : [],
+  );
+  const open = rows.filter(openToYou).slice(0, SHOWN);
+  if (open.length > 0) return <PlayerRows rows={open} chips="open" />;
+  const gaps = rows.some((r) =>
+    r.leagues.some((l) => l.state?.state === "unknown"),
+  );
+  return (
+    <p className="border-t border-border px-4 py-[18px] text-muted-foreground">
+      {gaps
+        ? "We found no one, but couldn't check every league."
+        : `No one ranked by both experts is open and quiet in ${view.code ?? "your leagues"}.`}
+    </p>
+  );
+}
+
+/** Players both Expert panels rank, open in a league in view and not being added today. */
+export function QuietOnSleeper({
+  adds,
+  leagues,
+  view,
+}: {
+  adds: TodaysAdds;
+  /** Every configured league. */
+  leagues: ConfiguredLeague[];
+  view: InView;
+}) {
+  const quiet = quietPlayers(addedIn(adds), {
+    fantasyFootballers: useWaiverRanks("fantasyFootballers"),
+    fantasyPros: useWaiverRanks("fantasyPros"),
+  });
+  if (quiet.state === "missing") return <Missing said={quiet.said.join(" ")} />;
+  if (quiet.state === "loading")
+    return (
+      <div className="px-4 pb-3">
+        <LoadingState label="Loading the experts' ranks…" />
+      </div>
+    );
+  return (
+    <>
+      {quiet.notes.length > 0 && <Missing said={quiet.notes.join(" ")} />}
+      <Rows entries={quiet.entries} leagues={leagues} view={view} />
+    </>
+  );
+}

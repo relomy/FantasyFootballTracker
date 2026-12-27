@@ -2,6 +2,11 @@ import { NavLink } from "react-router-dom";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
+  {
+    to: "/",
+    label: "Home",
+    icon: <path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" />,
+  },
   { to: "/league", label: "Teams", icon: <path d="M4 6h16M4 12h16M4 18h10" /> },
   {
     to: "/trending",
@@ -29,6 +34,7 @@ export default function PrimaryNav() {
           <li key={to}>
             <NavLink
               to={to}
+              end={to === "/"}
               className={({ isActive }) =>
                 cn(
                   "flex flex-col items-center gap-1 rounded-xl text-[0.78125rem] font-medium md:flex-row md:gap-2.5 md:px-4 md:py-2.5 md:text-[0.96875rem]",

@@ -1,4 +1,4 @@
-import { LoadingState } from "@/features/market/LoadStates";
+import { LoadingState } from "@/components/LoadStates";
 import { useVerdictStandings } from "@/features/standing/useStandings";
 import { labelLeagues } from "@/lib/leagueMeta";
 import { useLeaguesQuery } from "@/queries/leagues";

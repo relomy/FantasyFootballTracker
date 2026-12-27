@@ -22,7 +22,7 @@ export function SignalNotices({ section }: { section: TrendingSection }) {
       )}
       {section.isPartial && (
         <Notice
-          message={`${section.omittedCount} result(s) omitted because canonical details were unavailable.`}
+          message={`Left out ${section.omittedCount} ${section.omittedCount === 1 ? "player" : "players"} we couldn't identify.`}
         />
       )}
     </>
