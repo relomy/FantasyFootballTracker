@@ -4,57 +4,38 @@ import { cn } from "@/lib/utils";
 import {
   applyMode,
   readMode,
-  readPalette,
   watchSystemTheme,
   writeMode,
-  writePalette,
-  type DarkPalette,
   type ThemeMode,
 } from "@/lib/theme";
 
-interface Option<T extends string> {
-  value: T;
+interface Option {
+  value: ThemeMode;
   label: string;
   icon?: ReactNode;
 }
 
-const MODES: Option<ThemeMode>[] = [
+const MODES: Option[] = [
   { value: "light", label: "Light", icon: <Sun className="size-3.5" /> },
   { value: "system", label: "System", icon: <Monitor className="size-3.5" /> },
   { value: "dark", label: "Dark", icon: <Moon className="size-3.5" /> },
 ];
 
-const PALETTES: Option<DarkPalette>[] = [
-  { value: "forest", label: "Forest" },
-  { value: "mocha", label: "Mocha" },
-];
-
-interface SegmentsProps<T extends string> {
-  label: string;
-  options: Option<T>[];
-  value: T;
-  onPick: (value: T) => void;
-  /** Icon-only on mobile, labelled from md (Theme); false keeps the label always visible. */
-  iconOnlyOnMobile: boolean;
-}
-
-/** A labelled single-choice segmented control; 44px touch targets on mobile. */
-function Segments<T extends string>({
-  label,
-  options,
+/** The labelled Light / System / Dark radio group; 44px touch targets on mobile. */
+function Segments({
   value,
   onPick,
-  iconOnlyOnMobile,
-}: SegmentsProps<T>) {
-  const sizing = iconOnlyOnMobile ? "w-11 md:w-auto" : "min-w-11 px-3";
-  const labelClass = iconOnlyOnMobile ? "hidden md:inline" : undefined;
+}: {
+  value: ThemeMode;
+  onPick: (value: ThemeMode) => void;
+}) {
   return (
     <div
       role="radiogroup"
-      aria-label={label}
+      aria-label="Theme"
       className="inline-flex rounded-lg bg-muted p-0.5 md:flex"
     >
-      {options.map((o) => (
+      {MODES.map((o) => (
         <button
           key={o.value}
           type="button"
@@ -66,8 +47,7 @@ function Segments<T extends string>({
             onPick(o.value);
           }}
           className={cn(
-            "inline-flex h-11 items-center justify-center gap-1.5 rounded-md text-xs font-medium md:h-7 md:flex-1 md:px-2",
-            sizing,
+            "inline-flex h-11 w-11 items-center justify-center gap-1.5 rounded-md text-xs font-medium md:h-7 md:w-auto md:flex-1 md:px-2",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             value === o.value
               ? "bg-card text-primary shadow-sm"
@@ -75,20 +55,16 @@ function Segments<T extends string>({
           )}
         >
           {o.icon}
-          <span className={labelClass}>{o.label}</span>
+          <span className="hidden md:inline">{o.label}</span>
         </button>
       ))}
     </div>
   );
 }
 
-/**
- * Light / System / Dark control plus the dark palette (Forest / Mocha), which applies
- * whenever the resolved theme is dark.
- */
+/** Light / System / Dark control. */
 export default function ThemeToggle() {
   const [mode, setMode] = useState<ThemeMode>(readMode);
-  const [palette, setPalette] = useState<DarkPalette>(readPalette);
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const modeRef = useRef(mode);
@@ -97,8 +73,8 @@ export default function ThemeToggle() {
 
   useEffect(() => {
     modeRef.current = mode;
-    applyMode(mode, palette);
-  }, [mode, palette]);
+    applyMode(mode);
+  }, [mode]);
 
   useEffect(() => watchSystemTheme(() => modeRef.current), []);
 
@@ -167,27 +143,10 @@ export default function ThemeToggle() {
         )}
       >
         <Segments
-          label="Theme"
-          options={MODES}
           value={mode}
-          iconOnlyOnMobile
           onPick={(next) => {
             writeMode(next);
             setMode(next);
-            closeAfterPick();
-          }}
-        />
-        <p className="hidden px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground md:block">
-          Dark palette
-        </p>
-        <Segments
-          label="Dark palette"
-          options={PALETTES}
-          value={palette}
-          iconOnlyOnMobile={false}
-          onPick={(next) => {
-            writePalette(next);
-            setPalette(next);
             closeAfterPick();
           }}
         />

@@ -7,12 +7,13 @@ resolution: the values here win.
 
 ## Principles
 
-- **Direction D palette.** Green-tinted neutrals with a forest-green (light) /
-  mint (dark) accent, ported from prototype D as token values.
+- **Direction D light, Mocha dark.** Light is green-tinted neutrals with a
+  forest-green accent, ported from prototype D as token values. Dark is
+  Catppuccin Mocha (MIT).
 - **Dark is designed, not inverted.** It has its own tinted surfaces, a brighter
-  accent and lifted status hues. Light, Forest dark and Mocha dark are
-  contrast-checked against WCAG AA (4.5:1) by `src/styles/tokens.test.ts`. The app follows the OS theme (System)
-  unless the user chose otherwise.
+  accent and lifted status hues. Light and Dark are contrast-checked against
+  WCAG AA (4.5:1) by `src/styles/tokens.test.ts`. The app follows the OS theme
+  (System) unless the user chose otherwise.
 - **Semantic over palette.** Components consume semantic tokens (`bg-card`,
   `text-muted-foreground`, `text-positive`) rather than hardcoded palette
   utilities (`bg-zinc-900`, `text-emerald-600`). Palette values live in exactly
@@ -26,7 +27,7 @@ resolution: the values here win.
 - **Tokens** — `web/src/styles/tokens.css` is the single source of truth. Colours
   are HSL channel triplets (`"H S% L%"`) so Tailwind can apply alpha via
   `hsl(var(--token) / <alpha>)`. Light values live on `:root`; dark values
-  override on `.dark`; an alternative dark palette overrides again on `.theme-mocha`.
+  override on `.dark`.
 - **Tailwind integration** — `web/tailwind.config.js` maps each token to a
   semantic Tailwind colour (`background`, `foreground`, `card`, `primary`,
   `positive`, …). Existing utility-based components migrate incrementally; no
@@ -38,24 +39,9 @@ resolution: the values here win.
   written until the user explicitly picks a mode). In `system` mode it follows
   live OS preference changes. An inline bootstrap in `index.html` duplicates the
   read/resolve/apply logic to set the theme before first paint (no flash); keep
-  the two in sync (`themeBootstrap.test.ts` fails when they drift).
-- **Dark palettes** — a second, independent setting picks which palette dark
-  uses: **Forest** (default, the `.dark` block) or **Mocha** (Catppuccin Mocha,
-  MIT). It lives under the `fft-dark-palette` key (`forest` | `mocha`; unset or
-  invalid reads as Forest). A palette is a CSS class that sits *with* `.dark`,
-  never instead of it: Mocha sets `.dark` and `.theme-mocha`, so every `dark:`
-  utility still applies, and `.theme-mocha` (declared after `.dark` in
-  `tokens.css`) overrides the same semantic tokens. Light ignores the palette,
-  and system mode uses it whenever the OS is dark. `THEME_COLORS` and the
-  bootstrap carry each palette's `theme-color` (the `--background` value).
-  The second radio group in `ThemeToggle` picks the palette.
-
-  To add a palette: define a `.theme-<name>` block in `tokens.css` after `.dark`
-  with every token `.dark` defines; add the name to `DarkPalette`, a class and a
-  `THEME_COLORS` entry in `theme.ts`, mirror them in the `index.html` bootstrap,
-  add an option to `ThemeToggle`, and add its selector to the palette list in
-  `tokens.test.ts` so it gets the same contrast checks (including the tinted
-  Attention/Serious badges).
+  the two in sync (`themeBootstrap.test.ts` fails when they drift). The bootstrap
+  also removes the retired `fft-dark-palette` key. `THEME_COLORS` and the
+  bootstrap carry each theme's `theme-color` (the `--background` value).
 - **No starter styles.** The Vite starter globals (default body layout, link and
   button colours, automatic `color-scheme`) have been removed. `index.css` is
   gone; `color-scheme` is set deliberately per theme.

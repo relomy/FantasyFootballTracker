@@ -1,14 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, assert, describe, expect, it, vi } from "vitest";
-import {
-  PALETTE_STORAGE_KEY,
-  THEME_COLORS,
-  THEME_STORAGE_KEY,
-  applyMode,
-  readMode,
-  readPalette,
-} from "./theme";
+import { THEME_COLORS, THEME_STORAGE_KEY, applyMode, readMode } from "./theme";
 
 // The inline script in index.html runs before first paint; it must leave the
 // document exactly as theme.ts would, or the app flashes the wrong theme.
@@ -30,7 +23,6 @@ function snapshot() {
   return {
     theme: root.dataset.theme,
     dark: root.classList.contains("dark"),
-    mocha: root.classList.contains("theme-mocha"),
     scheme: root.style.colorScheme,
     chrome: document
       .querySelector('meta[name="theme-color"]')
@@ -46,6 +38,9 @@ function seedStorage(entries: [string, string | null][]) {
   }
 }
 
+/** The setting the Forest/Mocha picker used to store. */
+const OLD_PALETTE_KEY = "fft-dark-palette";
+
 function reset(
   prefersDark: boolean | "unsupported",
   value: string | null,
@@ -53,10 +48,10 @@ function reset(
 ) {
   seedStorage([
     [THEME_STORAGE_KEY, value],
-    [PALETTE_STORAGE_KEY, palette],
+    [OLD_PALETTE_KEY, palette],
   ]);
   const root = document.documentElement;
-  root.classList.remove("dark", "theme-mocha");
+  root.classList.remove("dark");
   delete root.dataset.theme;
   root.style.colorScheme = "";
   document.head.innerHTML = '<meta name="theme-color" content="#000000" />';
@@ -73,41 +68,35 @@ describe("index.html theme bootstrap agrees with theme.ts", () => {
 
   const stored = ["light", "dark", "system", "purple", null] as const;
   const media = [true, false, "unsupported"] as const;
-  const palettes = ["forest", "mocha", "solarized", null] as const;
   const cases = stored.flatMap((value) =>
-    media.flatMap((prefersDark) =>
-      palettes.map((palette) => ({ value, prefersDark, palette })),
-    ),
+    media.map((prefersDark) => ({ value, prefersDark })),
   );
   it.each(cases)(
-    "stored $value, prefersDark $prefersDark, palette $palette",
-    ({ value, prefersDark, palette }) => {
-      reset(prefersDark, value, palette);
+    "stored $value, prefersDark $prefersDark",
+    ({ value, prefersDark }) => {
+      reset(prefersDark, value, null);
       runInline();
       const fromScript = snapshot();
 
-      reset(prefersDark, value, palette);
-      applyMode(readMode(), readPalette());
+      reset(prefersDark, value, null);
+      applyMode(readMode());
       expect(fromScript).toEqual(snapshot());
     },
   );
 
-  it("applies the Mocha palette and its chrome colour to a dark theme before paint", () => {
-    reset(false, "dark", "mocha");
-    runInline();
-    expect(snapshot()).toMatchObject({
-      theme: "dark",
-      dark: true,
-      mocha: true,
-      chrome: THEME_COLORS.mocha,
-    });
-  });
-
-  it("leaves Mocha off in light mode", () => {
-    reset(false, "light", "mocha");
-    runInline();
-    expect(snapshot()).toMatchObject({ theme: "light", mocha: false });
-  });
+  it.each(["forest", "mocha", null])(
+    "gives a device saved as %s Mocha when dark, before paint, and drops the setting",
+    (palette) => {
+      reset(false, "dark", palette);
+      runInline();
+      expect(snapshot()).toMatchObject({
+        theme: "dark",
+        dark: true,
+        chrome: THEME_COLORS.dark,
+      });
+      expect(localStorage.getItem(OLD_PALETTE_KEY)).toBeNull();
+    },
+  );
 
   it("follows the OS with nothing stored and writes nothing", () => {
     reset(false, null, null);
@@ -134,7 +123,7 @@ describe("index.html theme bootstrap agrees with theme.ts", () => {
       const fromScript = snapshot();
 
       reset(prefersDark, null, null);
-      applyMode(readMode(), readPalette());
+      applyMode(readMode());
       getItem.mockRestore();
       expect(fromScript).toEqual(snapshot());
     },

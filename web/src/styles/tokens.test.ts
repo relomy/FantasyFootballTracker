@@ -84,7 +84,6 @@ const PAIRS: [string, string][] = [
 describe.each([
   ["light", ":root"],
   ["dark", ".dark"],
-  ["mocha", ".theme-mocha"],
 ])("%s palette", (_name, selector) => {
   const tokens = block(selector);
 
@@ -125,9 +124,12 @@ describe("shared design tokens", () => {
     expect(root[name]).toBeTruthy();
   });
 
-  it("mocha defines every semantic token the dark palette does", () => {
-    expect(Object.keys(block(".theme-mocha")).toSorted()).toEqual(
-      Object.keys(block(".dark")).toSorted(),
+  it("dark defines every colour token light does", () => {
+    const shared = /^(radius|space-|text-|font-)/;
+    expect(Object.keys(block(".dark")).toSorted()).toEqual(
+      Object.keys(root)
+        .filter((name) => !shared.test(name))
+        .toSorted(),
     );
   });
 

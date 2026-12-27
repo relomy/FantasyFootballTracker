@@ -2,12 +2,10 @@
  * Fantasy Football Tracker design tokens — the single canonical source of colour,
  * radius, spacing, and type values. See docs/design-system.md.
  *
- * Direction D: a green-tinted palette designed separately for light and dark
- * (values from prototype D `.proto-d`; dark is its own palette with a brighter
- * accent and lifted status hues, not an inversion). Light lives on `:root`, dark
- * on `.dark`, which lib/theme.ts toggles on <html>. Both pairs are contrast-
- * checked by tokens.test.ts (WCAG AA). `.theme-mocha` is an alternative dark
- * palette (Catppuccin Mocha); lib/theme.ts adds it next to `.dark`, never alone.
+ * Light is direction D's green-tinted palette (values from prototype D `.proto-d`);
+ * dark is Catppuccin Mocha, its own palette rather than an inversion. Light lives
+ * on `:root`, dark on `.dark`, which lib/theme.ts toggles on <html>. Both are
+ * contrast-checked by tokens.test.ts (WCAG AA).
  *
  * Colours are HSL channel triplets ("H S% L%") so Tailwind can compose alpha via
  * `hsl(var(--token) / <alpha>)`. tailwind.config.js maps them to semantic colours.
@@ -81,53 +79,14 @@
     --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
   }
 
-  .dark {
-    --background: 144 19% 5%;
-    --foreground: 135 17% 91%;
-    --card: 137 16% 9%;
-    --card-foreground: 135 17% 91%;
-    --popover: 137 16% 9%;
-    --popover-foreground: 135 17% 91%;
-
-    --primary: 144 53% 55%;
-    --primary-foreground: 140 69% 8%;
-
-    --secondary: 139 35% 14%;
-    --secondary-foreground: 143 58% 71%;
-
-    --muted: 140 14% 12%;
-    --muted-foreground: 141 8% 58%;
-    --accent: 140 14% 14%;
-    --accent-foreground: 135 17% 91%;
-
-    --border: 140 14% 16%;
-    --input: 140 14% 22%;
-    --ring: 144 53% 55%;
-
-    --destructive: 347 79% 73%;
-    --destructive-foreground: 144 19% 5%;
-
-    --scrim: 0 0% 0%;
-
-    --positive: 145 61% 59%;
-    --positive-foreground: 144 19% 5%;
-    --negative: 347 79% 73%;
-    --negative-foreground: 144 19% 5%;
-    --attention: 40 75% 59%;
-    --attention-foreground: 144 19% 5%;
-    --serious: 4 90% 70%;
-    --serious-foreground: 144 19% 5%;
-  }
-
   /*
-   * Alternative dark palette: Catppuccin Mocha (https://github.com/catppuccin/palette,
-   * MIT, (c) Catppuccin). Applied together with `.dark` when the user picks Mocha, so it
-   * must stay after `.dark` and overrides every token `.dark` sets. Mapping: Base
-   * background, Mantle card, Surface0 popover/muted, Surface1 border/accent, Surface2
-   * input, Text foreground, Subtext0 muted text, Green primary, Teal positive, Maroon
-   * negative, Yellow attention, Red serious/destructive, Crust on filled colours.
+   * Dark: Catppuccin Mocha (https://github.com/catppuccin/palette, MIT, (c) Catppuccin).
+   * Mapping: Base background, Mantle card, Surface0 popover/muted, Surface1
+   * border/accent, Surface2 input, Text foreground, Subtext0 muted text, Green
+   * primary, Teal positive, Maroon negative, Yellow attention, Red
+   * serious/destructive, Crust on filled colours.
    */
-  .theme-mocha {
+  .dark {
     --background: 240 21% 15%;
     --foreground: 226 64% 88%;
     --card: 240 21% 12%;

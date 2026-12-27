@@ -4,7 +4,6 @@ import userEvent from "@testing-library/user-event";
 import ThemeToggle from "./ThemeToggle";
 
 const STORAGE_KEY = "fft-theme";
-const PALETTE_KEY = "fft-dark-palette";
 
 // Installs a controllable window.matchMedia stub. `prefersDark` decides what the
 // "(prefers-color-scheme: dark)" query reports.
@@ -22,13 +21,10 @@ function mockMatchMedia(prefersDark: boolean) {
   vi.stubGlobal("matchMedia", vi.fn().mockReturnValue(mql));
 }
 
-const hasMocha = () =>
-  document.documentElement.classList.contains("theme-mocha");
-
 describe("ThemeToggle", () => {
   beforeEach(() => {
     localStorage.clear();
-    document.documentElement.classList.remove("dark", "theme-mocha");
+    document.documentElement.classList.remove("dark");
     delete document.documentElement.dataset.theme;
     mockMatchMedia(false);
   });
@@ -162,95 +158,6 @@ describe("ThemeToggle", () => {
     expect(screen.getByRole("radio", { name: "System" })).toBeChecked();
     expect(screen.getByRole("radio", { name: "Light" })).not.toBeChecked();
   });
-
-  describe("dark palette picker", () => {
-    it("offers Forest and Mocha in a labelled group with Forest checked by default", () => {
-      render(<ThemeToggle />);
-
-      const group = screen.getByRole("radiogroup", { name: "Dark palette" });
-      expect(within(group).getAllByRole("radio")).toHaveLength(2);
-      expect(screen.getByRole("radio", { name: "Forest" })).toBeChecked();
-      expect(screen.getByRole("radio", { name: "Mocha" })).not.toBeChecked();
-      expect(localStorage.getItem(PALETTE_KEY)).toBeNull();
-    });
-
-    it("persists Mocha and re-applies it at once in dark mode", async () => {
-      localStorage.setItem(STORAGE_KEY, "dark");
-      const user = userEvent.setup();
-      render(<ThemeToggle />);
-      expect(hasMocha()).toBe(false);
-
-      await user.click(screen.getByRole("radio", { name: "Mocha" }));
-
-      expect(localStorage.getItem(PALETTE_KEY)).toBe("mocha");
-      expect(screen.getByRole("radio", { name: "Mocha" })).toBeChecked();
-      expect(document.documentElement.classList.contains("dark")).toBe(true);
-      expect(hasMocha()).toBe(true);
-    });
-
-    it("restores a stored Mocha palette on mount", () => {
-      localStorage.setItem(STORAGE_KEY, "dark");
-      localStorage.setItem(PALETTE_KEY, "mocha");
-
-      render(<ThemeToggle />);
-
-      expect(screen.getByRole("radio", { name: "Mocha" })).toBeChecked();
-      expect(hasMocha()).toBe(true);
-    });
-
-    it("keeps Mocha off in light mode and applies it when dark is chosen", async () => {
-      localStorage.setItem(STORAGE_KEY, "light");
-      localStorage.setItem(PALETTE_KEY, "mocha");
-      const user = userEvent.setup();
-      render(<ThemeToggle />);
-      expect(hasMocha()).toBe(false);
-
-      await user.click(screen.getByRole("radio", { name: "Dark" }));
-
-      expect(hasMocha()).toBe(true);
-    });
-
-    it("uses the palette in system mode when the OS is dark", () => {
-      mockMatchMedia(true);
-      localStorage.setItem(PALETTE_KEY, "mocha");
-
-      render(<ThemeToggle />);
-
-      expect(hasMocha()).toBe(true);
-    });
-
-    it("treats an invalid stored palette as Forest", () => {
-      localStorage.setItem(STORAGE_KEY, "dark");
-      localStorage.setItem(PALETTE_KEY, "bogus");
-
-      render(<ThemeToggle />);
-
-      expect(screen.getByRole("radio", { name: "Forest" })).toBeChecked();
-      expect(hasMocha()).toBe(false);
-    });
-
-    it("switches back to Forest and clears the palette class", async () => {
-      localStorage.setItem(STORAGE_KEY, "dark");
-      localStorage.setItem(PALETTE_KEY, "mocha");
-      const user = userEvent.setup();
-      render(<ThemeToggle />);
-
-      await user.click(screen.getByRole("radio", { name: "Forest" }));
-
-      expect(localStorage.getItem(PALETTE_KEY)).toBe("forest");
-      expect(hasMocha()).toBe(false);
-    });
-
-    it("gives every option a 44px mobile hit area and no clipping", () => {
-      render(<ThemeToggle />);
-
-      for (const name of ["Forest", "Mocha"]) {
-        const radio = screen.getByRole("radio", { name });
-        expect(radio).toHaveClass("h-11", "min-w-11");
-        expect(radio.className).not.toMatch(/truncate|overflow-/);
-      }
-    });
-  });
 });
 
 describe("ThemeToggle settings button (phone)", () => {
@@ -300,17 +207,13 @@ describe("ThemeToggle settings button (phone)", () => {
     expect(button).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("closes after a theme or palette is picked", async () => {
+  it("closes after a theme is picked", async () => {
     const user = userEvent.setup();
     render(<ThemeToggle />);
     const button = screen.getByRole("button", { name: "Theme settings" });
 
     await user.click(button);
     await user.click(screen.getByRole("radio", { name: "Dark" }));
-    expect(button).toHaveAttribute("aria-expanded", "false");
-
-    await user.click(button);
-    await user.click(screen.getByRole("radio", { name: "Mocha" }));
     expect(button).toHaveAttribute("aria-expanded", "false");
   });
 
@@ -337,11 +240,6 @@ describe("ThemeToggle settings button (phone)", () => {
     await user.keyboard("{Enter}");
     expect(button).toHaveAttribute("aria-expanded", "false");
     expect(button).toHaveFocus();
-
-    await user.click(button);
-    screen.getByRole("radio", { name: "Mocha" }).focus();
-    await user.keyboard("{Enter}");
-    expect(button).toHaveFocus();
   });
 
   it("closes when keyboard focus moves out of the panel", async () => {
@@ -355,7 +253,7 @@ describe("ThemeToggle settings button (phone)", () => {
     const button = screen.getByRole("button", { name: "Theme settings" });
 
     await user.click(button);
-    screen.getByRole("radio", { name: "Mocha" }).focus();
+    screen.getByRole("radio", { name: "Dark" }).focus();
     await user.tab();
 
     expect(screen.getByRole("link", { name: "next" })).toHaveFocus();
