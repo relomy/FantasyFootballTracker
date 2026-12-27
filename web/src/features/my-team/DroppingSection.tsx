@@ -1,3 +1,4 @@
+import { CouldntCheck } from "@/components/CouldntCheck";
 import { useState } from "react";
 import { ExpertRanksLine } from "@/features/player-details/ExpertRanksLine";
 import { useExpertRanks } from "@/features/player-details/useExpertRanks";
@@ -62,9 +63,12 @@ export function DroppingSection({
         Others are dropping
       </h2>
       {counts.failed && (
-        <p className="mx-3 mb-2 rounded-lg border border-dashed border-unchecked px-3 py-2 text-sm text-muted-foreground md:mx-0">
+        <CouldntCheck
+          as="p"
+          className="mx-3 mb-2 px-3 py-2 text-sm text-muted-foreground md:mx-0"
+        >
           Couldn't check everything others are dropping on Sleeper.
-        </p>
+        </CouldntCheck>
       )}
       {shown.length > 0 && (
         <CardList label="Players being dropped">

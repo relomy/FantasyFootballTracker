@@ -1,5 +1,6 @@
 // The drop hint (#357): a bench player on the Viewing-as team who is in Sleeper's most-dropped
 // list. Never a starter, a player in an IR spot or a player with an IR status.
+import { injuryRead } from "@/lib/injury";
 import type { RosterPlayer, TrendingPlayers } from "@/types/dtos";
 
 export type DropHint =
@@ -7,11 +8,6 @@ export type DropHint =
   | { state: "none" }
   // A read failed, so a candidate can be neither named nor ruled out.
   | { state: "unchecked" };
-
-const statusOf = (p: RosterPlayer) =>
-  typeof p.injuryStatus === "object" && p.injuryStatus
-    ? p.injuryStatus
-    : { state: "known" as const, value: p.injuryStatus ?? null };
 
 const droppedIn = (list: TrendingPlayers | undefined, playerId: string) =>
   list?.drops.items.find((t) => t.player.playerId === playerId)?.activityCount;
@@ -31,10 +27,10 @@ function dropsOf(
 
 // Whether a dropped player may be named; null when the roster can't tell.
 function eligible(p: RosterPlayer): boolean | null {
-  const status = statusOf(p);
+  const injury = injuryRead(p.injuryStatus);
   if (p.slot === "starter" || p.slot === "reserve") return false;
-  if (status.state === "known" && status.value === "IR") return false;
-  return p.slot === "bench" && status.state === "known" ? true : null;
+  if (injury.known && injury.code === "IR") return false;
+  return p.slot === "bench" && injury.known ? true : null;
 }
 
 /**

@@ -1,6 +1,6 @@
 import { LoadingState } from "@/components/LoadStates";
 import { useVerdictStandings } from "@/features/standing/useStandings";
-import { labelLeagues } from "@/lib/leagueMeta";
+import { labelLeagues, leaguesInView } from "@/lib/leagueMeta";
 import { useLeaguesQuery } from "@/queries/leagues";
 import { useWaiverRanks } from "@/queries/waiverRanks";
 import type {
@@ -32,10 +32,8 @@ function Ready({
   selected: string | null;
   onRetry: () => void;
 }) {
-  const labelled = labelLeagues(leagues);
   const standingOf = useVerdictStandings(leagues);
-  const chosen = labelled.filter((l) => l.key === selected);
-  const inView = chosen.length ? chosen : labelled;
+  const inView = leaguesInView(labelLeagues(leagues), selected).leagues;
   const unchecked = ranks.positions.some(
     (r) =>
       r.state === "ready" &&

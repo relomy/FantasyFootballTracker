@@ -1,10 +1,11 @@
-import { ExpertPanelPicker } from "@/features/market/ExpertPanelPicker";
 import { LeagueChips } from "@/components/LeagueChips";
 import { MarketTabs } from "@/features/market/MarketTabs";
 import { SegmentedControl } from "@/features/market/SegmentedControl";
 import { TrendingView } from "@/features/market/TrendingView";
 import { WaiverRanksView } from "@/features/market/WaiverRanksView";
 import { useMarketState } from "@/features/market/useMarketState";
+import { EXPERT_PANELS } from "@/lib/expertPanels";
+import { labelLeagues } from "@/lib/leagueMeta";
 
 const LOOKBACKS = [
   { value: 4, label: "4h" },
@@ -23,8 +24,7 @@ function MarketControls({
     <>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 md:justify-start md:gap-4">
         <LeagueChips
-          leagues={state.leagues}
-          meta={state.meta}
+          leagues={labelLeagues(state.leagues)}
           selected={state.selected}
           onSelect={state.setSelected}
         />
@@ -38,7 +38,14 @@ function MarketControls({
         )}
       </div>
       {!trending && (
-        <ExpertPanelPicker value={state.panel} onChange={state.choosePanel} />
+        <div className="my-2.5">
+          <SegmentedControl
+            label="Expert panel"
+            options={EXPERT_PANELS}
+            value={state.panel}
+            onChange={state.choosePanel}
+          />
+        </div>
       )}
     </>
   );

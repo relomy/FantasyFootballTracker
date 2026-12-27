@@ -9,7 +9,7 @@ import {
   type DetailsPlayer,
 } from "@/features/player-details/PlayerDetailsCard";
 import { compact } from "@/lib/format";
-import { injuryOf } from "@/lib/injury";
+import { injuryOf, SEVERITY_TONE } from "@/lib/injury";
 import { waiverLabel } from "@/lib/waivers";
 import { useChosenRow } from "@/hooks/useChosenRow";
 
@@ -122,9 +122,7 @@ function Name({ player, age }: { player: PlayerRow["player"]; age?: boolean }) {
       </span>{" "}
       {injury && (
         <span
-          className={`ml-0.5 text-[13px] font-medium whitespace-nowrap ${
-            injury.severity === "serious" ? "text-cant-play" : "text-wait"
-          }`}
+          className={`ml-0.5 text-[13px] font-medium whitespace-nowrap ${SEVERITY_TONE[injury.severity]}`}
         >
           {injury.label}
         </span>

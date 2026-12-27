@@ -7,7 +7,8 @@ const NONE: ConfiguredLeague[] = [];
 
 /** Configured leagues plus their display metadata (code). */
 export function useLeagueContext() {
-  const leagues = useLeaguesQuery().data ?? NONE;
+  const read = useLeaguesQuery();
+  const leagues = read.data ?? NONE;
   const meta = useMemo(() => buildLeagueMeta(leagues), [leagues]);
-  return { leagues, meta };
+  return { leagues, meta, failed: read.isError };
 }

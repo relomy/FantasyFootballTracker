@@ -224,12 +224,7 @@ describe("shared primitives are reached by the touch-target rule", () => {
             { value: "b", label: "B" },
           ]}
         />
-        <LeagueChips
-          leagues={[]}
-          meta={{}}
-          selected={null}
-          onSelect={() => {}}
-        />
+        <LeagueChips leagues={[]} selected={null} onSelect={() => {}} />
       </>,
     );
     for (const b of screen.getAllByRole("button")) expectHitBox(b);

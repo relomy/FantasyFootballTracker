@@ -1,3 +1,4 @@
+import { CouldntCheck } from "@/components/CouldntCheck";
 import { SignalNotices } from "@/components/SignalNotices";
 import { LoadingState } from "@/components/LoadStates";
 import { PlayerRows, type PlayerRow } from "@/features/player-rows/PlayerRows";
@@ -8,8 +9,8 @@ import {
 } from "@/features/player-rows/trendingRows";
 import { useTrendingStandings } from "@/features/standing/useStandings";
 import type { ConfiguredLeague, TrendingSection } from "@/types/dtos";
-import { Missing } from "./Missing";
-import { nothingIn, type InView } from "./inView";
+import { MISSING } from "./missing";
+import { nothingIn, type InView } from "@/lib/leagueMeta";
 import type { TodaysList } from "./useTodaysMoves";
 
 const SHOWN = 6;
@@ -71,7 +72,9 @@ export function WorthAdding({
 }) {
   if (adds.state === "failed")
     return (
-      <Missing said="Couldn't check Sleeper's adds, so we can't say what's worth adding." />
+      <CouldntCheck as="p" className={MISSING}>
+        Couldn't check Sleeper's adds, so we can't say what's worth adding.
+      </CouldntCheck>
     );
   if (adds.state === "loading")
     return (

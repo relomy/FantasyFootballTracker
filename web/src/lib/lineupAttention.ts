@@ -2,7 +2,7 @@
 // "Fix your lineup" and "Others are dropping". A value that couldn't be read is never taken
 // as healthy (ADR 0004).
 import { groupByPos } from "@/lib/format";
-import { injuryOf, injuryRead, type Injury } from "@/lib/injury";
+import { injuryRead, type Injury, rosterInjury } from "@/lib/injury";
 import type { SleeperCount } from "@/lib/sleeperCounts";
 import type { ByeReason, InjuryReason, RosterPlayer } from "@/types/dtos";
 
@@ -67,7 +67,7 @@ function problemOf(
 function flag(player: RosterPlayer, bench: RosterPlayer[]): Flagged | null {
   const read = injuryRead(player.injuryStatus);
   const bye = player.byeThisWeek;
-  const injury = read.known ? injuryOf(read.code) : null;
+  const injury = rosterInjury(player.injuryStatus);
   const notRead = {
     ...(!read.known && { injury: read.reason }),
     ...(bye?.state === "unknown" && { bye: bye.reason }),

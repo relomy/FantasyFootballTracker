@@ -1,3 +1,4 @@
+import { CouldntCheck } from "@/components/CouldntCheck";
 // What Waiver ranks says when there are none, or they are old or partly missing.
 import { useWaiverRanks } from "@/queries/waiverRanks";
 import type {
@@ -27,10 +28,11 @@ function Message({
   failed?: boolean;
   alert?: boolean;
 }) {
+  const Box = failed ? CouldntCheck : "div";
   return (
-    <div
+    <Box
       role={alert ? "alert" : undefined}
-      className={`my-3 max-w-xl ${failed ? "rounded-xl border border-dashed border-unchecked p-4" : ""}`}
+      className={`my-3 max-w-xl ${failed ? "rounded-xl p-4" : ""}`}
     >
       <h2 className="text-[17px] font-bold">{title}</h2>
       <p className="mt-1 text-[14.5px] text-muted-foreground">{body}</p>
@@ -46,7 +48,7 @@ function Message({
           </button>
         ))}
       </div>
-    </div>
+    </Box>
   );
 }
 

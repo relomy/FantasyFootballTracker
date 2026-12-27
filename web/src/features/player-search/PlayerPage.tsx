@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Alert } from "@/components/ui/alert";
+import { CouldntCheck } from "@/components/CouldntCheck";
 import { Button } from "@/components/ui/button";
 import type { LeagueMetaMap } from "@/lib/leagueMeta";
 import { useGetPlayer } from "@/queries/playerSearch";
@@ -70,7 +70,10 @@ export function PlayerPage({
         </div>
       )}
       {read.isError && !player && (
-        <Alert variant="failed" className="mx-4 mt-4">
+        <CouldntCheck
+          role="alert"
+          className="mx-4 mt-4 px-4 py-3 text-sm text-foreground"
+        >
           <p>Couldn't load this player.</p>
           <Button
             variant="outline"
@@ -80,15 +83,18 @@ export function PlayerPage({
           >
             Try again
           </Button>
-        </Alert>
+        </CouldntCheck>
       )}
       {player && (
         <>
           <PlayerFacts player={player} />
           {leaguesFailed ? (
-            <Alert variant="failed" className="mx-4 mt-4">
+            <CouldntCheck
+              role="alert"
+              className="mx-4 mt-4 px-4 py-3 text-sm text-foreground"
+            >
               Couldn't load your leagues.
-            </Alert>
+            </CouldntCheck>
           ) : (
             <LeagueList
               playerId={playerId}

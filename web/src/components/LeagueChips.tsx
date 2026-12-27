@@ -1,5 +1,4 @@
-import { leagueKey, type LeagueMetaMap } from "@/lib/leagueMeta";
-import type { ConfiguredLeague } from "@/types/dtos";
+import type { LabelledLeague } from "@/lib/leagueMeta";
 
 const chip = (on: boolean) =>
   `min-h-11 min-w-9 rounded-full px-2.5 text-[14.5px] font-semibold ${
@@ -9,13 +8,11 @@ const chip = (on: boolean) =>
 /** "All" plus one short-code chip per configured league; selection is a league key or null. */
 export function LeagueChips({
   leagues,
-  meta,
   selected,
   onSelect,
   failed,
 }: {
-  leagues: ConfiguredLeague[];
-  meta: LeagueMetaMap;
+  leagues: LabelledLeague[];
   selected: string | null;
   onSelect: (key: string | null) => void;
   /** Keys of leagues that couldn't be read; their chips are dashed. */
@@ -32,20 +29,19 @@ export function LeagueChips({
       >
         All
       </button>
-      {leagues.map((l) => {
-        const key = leagueKey(l.provider, l.leagueId);
+      {leagues.map(({ league, key, meta }) => {
         const down = failed?.has(key);
         return (
           <button
             key={key}
             type="button"
-            aria-label={down ? `${l.name}, couldn't check` : l.name}
+            aria-label={down ? `${league.name}, couldn't check` : league.name}
             aria-pressed={selected === key}
             className={`${chip(selected === key)} ${down ? "border border-dashed border-unchecked" : ""}`}
             onClick={() => onSelect(key)}
-            title={l.name}
+            title={league.name}
           >
-            {meta[key]?.code}
+            {meta.code}
           </button>
         );
       })}

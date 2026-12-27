@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Alert } from "@/components/ui/alert";
-import { useLeaguesQuery } from "@/queries/leagues";
+import { CouldntCheck } from "@/components/CouldntCheck";
 import { PlayerPage } from "./PlayerPage";
 import { SearchBody } from "./SearchBody";
 import { SearchBox } from "./SearchBox";
@@ -32,8 +31,7 @@ function useSearchText() {
 
 export default function PlayerSearch() {
   const { text, change, selectedId } = useSearchText();
-  const { leagues, meta } = useLeagueContext();
-  const leaguesFailed = useLeaguesQuery().isError;
+  const { leagues, meta, failed: leaguesFailed } = useLeagueContext();
   const { recents, open, clear } = useRecents(selectedId);
 
   const found = useSuggestions(text);
@@ -47,9 +45,12 @@ export default function PlayerSearch() {
         <div onClickCapture={scroll.keep} className="mt-4">
           <SearchBox value={text} onChange={change} />
           {leaguesFailed && (
-            <Alert variant="failed" className="mt-4">
+            <CouldntCheck
+              role="alert"
+              className="mt-4 px-4 py-3 text-sm text-foreground"
+            >
               Couldn't load your leagues.
-            </Alert>
+            </CouldntCheck>
           )}
           <div className="pt-5">
             <SearchBody

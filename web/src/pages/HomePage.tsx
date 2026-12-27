@@ -10,8 +10,8 @@ import { TopLine } from "@/features/home/TopLine";
 import { WorthAdding } from "@/features/home/WorthAdding";
 import { useTodaysMoves } from "@/features/home/useTodaysMoves";
 import { useInjuryNews } from "@/features/home/useInjuryNews";
-import { useMyTeams } from "@/features/home/useMyTeams";
-import { buildLeagueMeta, labelLeagues } from "@/lib/leagueMeta";
+import { useMyTeams } from "@/features/standing/useMyTeams";
+import { labelLeagues, leaguesInView } from "@/lib/leagueMeta";
 import { useLeaguesQuery } from "@/queries/leagues";
 import type { ConfiguredLeague } from "@/types/dtos";
 
@@ -34,29 +34,23 @@ function Key() {
   );
 }
 
-// Two columns on a wide screen: what's being added, then what the experts have that isn't and
-// your own players on the move.
-function Adding({ leagues }: { leagues: ConfiguredLeague[] }) {
+// Everything under the top line. Two columns on a wide screen: what's being added, then what the
+// experts have that isn't and your own players on the move.
+function HomeBody({ leagues }: { leagues: ConfiguredLeague[] }) {
   const [selected, setSelected] = useState<string | null>(null);
   const moves = useTodaysMoves();
   const { adds } = moves;
   const mine = useMyTeams(leagues);
   const news = useInjuryNews(mine);
   const labelled = labelLeagues(leagues);
-  const chosen = labelled.find((l) => l.key === selected);
-  const view = {
-    leagues: chosen ? [chosen] : labelled,
-    code: chosen?.meta.code,
-  };
-  const down = new Set(mine.teams.filter((l) => !l.team).map((l) => l.key));
-  // With no team picked anywhere there is nothing of yours to report on.
-  const nonePicked = !mine.pending && mine.noTeam.length === leagues.length;
+  const view = leaguesInView(labelled, selected);
+  const down = new Set(mine.failed.map((l) => l.key));
   const worthId = useId();
   const quietId = useId();
-  const movesId = useId();
   return (
     <>
-      {nonePicked ? (
+      {/* With no team picked anywhere there is nothing of yours to report on. */}
+      {mine.nonePicked ? (
         <div className="mt-3">
           <PickTeam
             leagues={mine.noTeam}
@@ -76,8 +70,7 @@ function Adding({ leagues }: { leagues: ConfiguredLeague[] }) {
           </p>
           <div className="px-4 pt-3.5 pb-3">
             <LeagueChips
-              leagues={leagues}
-              meta={buildLeagueMeta(leagues)}
+              leagues={labelled}
               selected={selected}
               onSelect={setSelected}
               failed={down}
@@ -103,23 +96,7 @@ function Adding({ leagues }: { leagues: ConfiguredLeague[] }) {
               <span aria-hidden="true">›</span>
             </Link>
           </section>
-          {!nonePicked && (
-            <section aria-labelledby={movesId}>
-              <h2 id={movesId} className="type-title px-4">
-                Your players on the move
-              </h2>
-              <p className="px-4 pt-1.5 pb-3.5 text-sm text-muted-foreground">
-                What other Sleeper managers did with them today. Many play in
-                one-season leagues, so weigh drops against age.
-              </p>
-              <OnTheMove
-                moves={moves}
-                mine={mine}
-                leagues={leagues}
-                view={view}
-              />
-            </section>
-          )}
+          <OnTheMove moves={moves} mine={mine} leagues={leagues} view={view} />
         </div>
       </div>
     </>
@@ -147,7 +124,7 @@ function Leagues() {
         started.
       </p>
     );
-  return <Adding leagues={data} />;
+  return <HomeBody leagues={data} />;
 }
 
 export default function HomePage() {

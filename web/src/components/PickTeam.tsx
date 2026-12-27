@@ -1,3 +1,4 @@
+import { CouldntCheck } from "@/components/CouldntCheck";
 import { Fragment } from "react";
 import { Link } from "react-router-dom";
 import type { LabelledLeague } from "@/lib/leagueMeta";
@@ -17,7 +18,10 @@ export function PickTeam({
     leagues.map((l) => l.league.name),
   );
   return (
-    <p className="mx-4 mb-3 rounded-md border border-dashed border-unchecked p-3 text-sm text-muted-foreground">
+    <CouldntCheck
+      as="p"
+      className="mx-4 mb-3 rounded-md p-3 text-sm text-muted-foreground"
+    >
       Pick your team in{" "}
       {names.map((part, i) => {
         const league = leagues.find(
@@ -37,6 +41,6 @@ export function PickTeam({
         );
       })}{" "}
       {to}
-    </p>
+    </CouldntCheck>
   );
 }

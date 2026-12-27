@@ -1,4 +1,4 @@
-import { Alert } from "@/components/ui/alert";
+import { CouldntCheck } from "@/components/CouldntCheck";
 import { Button } from "@/components/ui/button";
 import type { Recent } from "@/lib/recents";
 import type { ConfiguredLeague, Player } from "@/types/dtos";
@@ -33,12 +33,15 @@ type NoHitsProps = Pick<Props, "text" | "failed" | "noResults" | "onRetry">;
 function NoHits({ text, failed, noResults, onRetry }: NoHitsProps) {
   if (failed)
     return (
-      <Alert variant="failed" className="mt-4">
+      <CouldntCheck
+        role="alert"
+        className="mt-4 px-4 py-3 text-sm text-foreground"
+      >
         <p>Couldn't search players.</p>
         <Button variant="outline" size="sm" className="mt-2" onClick={onRetry}>
           Try again
         </Button>
-      </Alert>
+      </CouldntCheck>
     );
   return (
     <p className="pt-4 leading-normal text-muted-foreground">

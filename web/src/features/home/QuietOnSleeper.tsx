@@ -1,3 +1,4 @@
+import { CouldntCheck } from "@/components/CouldntCheck";
 import { LoadingState } from "@/components/LoadStates";
 import { PlayerRows } from "@/features/player-rows/PlayerRows";
 import { openToYou } from "@/features/player-rows/trendingRows";
@@ -5,8 +6,8 @@ import { useVerdictStandings } from "@/features/standing/useStandings";
 import { DEFAULT_PANEL, panelOf } from "@/lib/expertPanels";
 import { useWaiverRanks } from "@/queries/waiverRanks";
 import type { ConfiguredLeague, WaiverRankEntry } from "@/types/dtos";
-import { Missing } from "./Missing";
-import type { InView } from "./inView";
+import { MISSING } from "./missing";
+import type { InView } from "@/lib/leagueMeta";
 import { quietPlayers } from "./quietPlayers";
 import type { TodaysList } from "./useTodaysMoves";
 
@@ -75,7 +76,12 @@ export function QuietOnSleeper({
     fantasyFootballers: useWaiverRanks("fantasyFootballers"),
     fantasyPros: useWaiverRanks("fantasyPros"),
   });
-  if (quiet.state === "missing") return <Missing said={quiet.said.join(" ")} />;
+  if (quiet.state === "missing")
+    return (
+      <CouldntCheck as="p" className={MISSING}>
+        {quiet.said.join(" ")}
+      </CouldntCheck>
+    );
   if (quiet.state === "loading")
     return (
       <div className="px-4 pb-3">
@@ -87,7 +93,11 @@ export function QuietOnSleeper({
       <p className="px-4 pt-1 pb-2.5 text-sm text-muted-foreground">
         {order()}
       </p>
-      {quiet.notes.length > 0 && <Missing said={quiet.notes.join(" ")} />}
+      {quiet.notes.length > 0 && (
+        <CouldntCheck as="p" className={MISSING}>
+          {quiet.notes.join(" ")}
+        </CouldntCheck>
+      )}
       <Rows entries={quiet.entries} leagues={leagues} view={view} />
     </>
   );

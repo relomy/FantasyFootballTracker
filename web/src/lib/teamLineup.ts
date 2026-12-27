@@ -1,7 +1,7 @@
 // How "Your team" splits a roster: by position into starters and bench, with IR spots and
 // players whose slot is unknown set apart (GLOSSARY.md "Roster slot").
 import { groupByPos, POSITIONS } from "@/lib/format";
-import { injuryOf, injuryRead } from "@/lib/injury";
+import { rosterInjury } from "@/lib/injury";
 import { shortName } from "@/lib/shortName";
 import type { RosterPlayer } from "@/types/dtos";
 
@@ -18,10 +18,8 @@ export type Lineup = {
 };
 
 /** Whether a known injury status rules the player out; an unread status does not. */
-function cantPlay({ injuryStatus }: RosterPlayer): boolean {
-  const read = injuryRead(injuryStatus);
-  return read.known && injuryOf(read.code)?.severity === "serious";
-}
+const cantPlay = ({ injuryStatus }: RosterPlayer): boolean =>
+  rosterInjury(injuryStatus)?.severity === "serious";
 
 const ordered = (players: RosterPlayer[]): RosterPlayer[] =>
   groupByPos(players).flatMap(([, group]) => group);

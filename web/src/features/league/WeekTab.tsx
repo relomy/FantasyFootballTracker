@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { ByeNote, InjuryNote } from "@/features/my-team/PlayerMarks";
-import { injuryOf, injuryRead } from "@/lib/injury";
+import { rosterInjury, SEVERITY_TONE } from "@/lib/injury";
 import { lineupAttention } from "@/lib/lineupAttention";
 import { initialName } from "@/lib/shortName";
 import { cn } from "@/lib/utils";
@@ -15,13 +15,10 @@ const columns =
 const quiet = "pt-4 text-[0.9375rem] text-muted-foreground";
 
 function tone(player: RosterPlayer | Player): string | undefined {
-  const read = injuryRead(player.injuryStatus);
-  const severity = read.known ? injuryOf(read.code)?.severity : undefined;
-  if (severity === "serious") return "text-cant-play";
+  const injury = rosterInjury(player.injuryStatus);
+  if (injury) return SEVERITY_TONE[injury.severity];
   const bye = player.byeThisWeek;
-  return severity || (bye?.state === "known" && bye.value)
-    ? "text-wait"
-    : undefined;
+  return bye?.state === "known" && bye.value ? "text-wait" : undefined;
 }
 
 function Side({

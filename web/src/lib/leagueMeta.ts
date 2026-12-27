@@ -40,6 +40,20 @@ export function labelLeagues(leagues: ConfiguredLeague[]): LabelledLeague[] {
   });
 }
 
+/** The leagues a screen is showing: every configured one, or the chosen one and its code. */
+export type InView = { leagues: LabelledLeague[]; code: string | undefined };
+
+export function leaguesInView(
+  leagues: LabelledLeague[],
+  /** The chosen league's key; null with every league in view. */
+  selected: string | null,
+): InView {
+  const chosen = leagues.find((l) => l.key === selected);
+  return { leagues: chosen ? [chosen] : leagues, code: chosen?.meta.code };
+}
+
+export const nothingIn = (code: string | undefined) => code ?? "your leagues";
+
 export function buildLeagueMeta(leagues: ConfiguredLeague[]): LeagueMetaMap {
   return Object.fromEntries(
     labelLeagues(leagues).map(({ key, meta }) => [key, meta]),

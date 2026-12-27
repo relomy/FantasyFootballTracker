@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { buildLeagueMeta } from "@/lib/leagueMeta";
 import { useLeaguesQuery } from "@/queries/leagues";
 import { DEFAULT_PANEL } from "@/lib/expertPanels";
 import type { ExpertPanel } from "@/types/dtos";
@@ -16,7 +15,6 @@ export function useMarketState() {
   const [selected, setSelected] = useState<string | null>(null);
   const leaguesData = useLeaguesQuery().data;
   const leagues = useMemo(() => leaguesData ?? [], [leaguesData]);
-  const meta = useMemo(() => buildLeagueMeta(leagues), [leagues]);
   // Unlike setTabKeepingPanel, this also forgets the Expert panel: it is not remembered once Waiver ranks is left.
   const setTabForgettingPanel = (view: MarketView) => {
     setTabKeepingPanel(view);
@@ -36,6 +34,5 @@ export function useMarketState() {
     selected,
     setSelected,
     leagues,
-    meta,
   };
 }

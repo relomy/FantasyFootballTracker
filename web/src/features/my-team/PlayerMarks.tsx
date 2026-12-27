@@ -2,7 +2,7 @@
 import { Fragment } from "react";
 import { BYE_REASON_LABEL } from "@/lib/byeReasons";
 import { compact } from "@/lib/format";
-import { injuryOf, injuryRead } from "@/lib/injury";
+import { rosterInjury, SEVERITY_TONE } from "@/lib/injury";
 import { INJURY_REASON_LABEL } from "@/lib/injuryReasons";
 import type { SleeperCount } from "@/lib/sleeperCounts";
 import { cn } from "@/lib/utils";
@@ -16,8 +16,6 @@ const INJURY_WORD: Record<string, string> = {
   SUS: "Suspended",
   COV: "COVID",
 };
-
-const TONE = { warn: "text-wait", serious: "text-cant-play" } as const;
 
 /** A dashed note for a value that couldn't be checked, never to be read as "none". */
 function NotKnown({ noun, reason }: { noun: string; reason: string }) {
@@ -36,14 +34,13 @@ function NotKnown({ noun, reason }: { noun: string; reason: string }) {
 type Status = RosterPlayer["injuryStatus"];
 
 function KnownInjury({ status, parens }: { status: Status; parens: boolean }) {
-  const read = injuryRead(status);
-  const injury = read.known ? injuryOf(read.code) : null;
+  const injury = rosterInjury(status);
   if (!injury) return null;
   const word = INJURY_WORD[injury.code] ?? injury.code;
   return (
     <span
       title={injury.label}
-      className={parens ? undefined : TONE[injury.severity]}
+      className={parens ? undefined : SEVERITY_TONE[injury.severity]}
     >
       {parens ? `(${word})` : word}
     </span>

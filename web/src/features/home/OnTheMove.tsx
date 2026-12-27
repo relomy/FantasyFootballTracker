@@ -1,6 +1,7 @@
 // Your players, on any team you have picked, that Sleeper managers are dropping or adding today.
 // The two are listed apart and never netted.
-import { useState } from "react";
+import { CouldntCheck } from "@/components/CouldntCheck";
+import { useId, useState } from "react";
 import { LoadingState } from "@/components/LoadStates";
 import { PickTeam } from "@/components/PickTeam";
 import type { DetailsLeague } from "@/features/player-details/PlayerDetailsCard";
@@ -15,15 +16,14 @@ import {
   useTrendingStandings,
   type StandingOf,
 } from "@/features/standing/useStandings";
-import type { LabelledLeague } from "@/lib/leagueMeta";
+import type { InView, LabelledLeague } from "@/lib/leagueMeta";
+import type { LeagueTeam, MyTeams } from "@/features/standing/useMyTeams";
 import type {
   ConfiguredLeague,
   TrendingPlayer,
   TrendingSection,
 } from "@/types/dtos";
-import { Missing } from "./Missing";
-import type { InView } from "./inView";
-import type { MyTeam, MyTeams } from "./useMyTeams";
+import { MISSING } from "./missing";
 import type { TodaysList } from "./useTodaysMoves";
 
 const SHOWN = 5;
@@ -32,13 +32,16 @@ const SHOWN = 5;
 function yoursIn(
   section: TrendingSection,
   view: InView,
-  teams: MyTeam[],
+  teams: LeagueTeam[],
   standingOf: StandingOf<TrendingPlayer>,
 ): PlayerRow[] {
-  const onMyTeam = (key: string, playerId: string) =>
-    teams
-      .find((t) => t.key === key)
-      ?.team?.players.some((p) => p.playerId === playerId) ?? false;
+  const onMyTeam = (key: string, playerId: string) => {
+    const team = teams.find((t) => t.key === key)?.team;
+    return (
+      team?.state === "picked" &&
+      team.players.some((p) => p.playerId === playerId)
+    );
+  };
   return trendingRows(section, view.leagues, standingOf)
     .map(({ player, count, leagues }) => ({
       player,
@@ -105,7 +108,7 @@ function Lists({
 }: {
   lists: { direction: Direction; list: TodaysList }[];
   leagues: ConfiguredLeague[];
-  teams: MyTeam[];
+  teams: LeagueTeam[];
   view: InView;
 }) {
   const standingOf = useTrendingStandings(leagues);
@@ -118,7 +121,7 @@ function Lists({
         : [],
   }));
   const failed = lists.filter((l) => l.list.state === "failed");
-  const down = teams.filter((t) => !t.team);
+  const down = teams.filter((t) => t.team.state === "failed");
   const max = Math.max(
     1,
     ...shown.flatMap((l) => l.rows.map((r) => r.count ?? 0)),
@@ -130,14 +133,16 @@ function Lists({
   return (
     <>
       {failed.length > 0 && (
-        <Missing
-          said={`Couldn't check Sleeper's ${failed.map((l) => WORDS[l.direction]).join(" and ")}.`}
-        />
+        <CouldntCheck
+          as="p"
+          className={MISSING}
+        >{`Couldn't check Sleeper's ${failed.map((l) => WORDS[l.direction]).join(" and ")}.`}</CouldntCheck>
       )}
       {down.length > 0 && (
-        <Missing
-          said={`Couldn't check your team in ${new Intl.ListFormat("en-US").format(down.map((t) => t.meta.code))}.`}
-        />
+        <CouldntCheck
+          as="p"
+          className={MISSING}
+        >{`Couldn't check your team in ${new Intl.ListFormat("en-US").format(down.map((t) => t.meta.code))}.`}</CouldntCheck>
       )}
       {shown.map(({ direction, section, rows }) => (
         <div key={direction}>
@@ -159,21 +164,12 @@ function Lists({
   );
 }
 
-export function OnTheMove({
-  moves,
-  mine,
-  leagues,
-  view,
-}: {
-  moves: { adds: TodaysList; drops: TodaysList };
-  mine: MyTeams;
-  /** Every configured league. */
-  leagues: ConfiguredLeague[];
-  view: InView;
-}) {
+function Moves({ moves, mine, leagues, view }: Props) {
   const inView = ({ key }: LabelledLeague) =>
     view.leagues.some((l) => l.key === key);
-  const teams = mine.teams.filter(inView);
+  const teams = mine.leagues.filter(
+    (l) => inView(l) && l.team.state !== "none",
+  );
   const loading =
     mine.pending ||
     moves.adds.state === "loading" ||
@@ -202,5 +198,31 @@ export function OnTheMove({
         />
       )}
     </>
+  );
+}
+
+type Props = {
+  moves: { adds: TodaysList; drops: TodaysList };
+  mine: MyTeams;
+  /** Every configured league. */
+  leagues: ConfiguredLeague[];
+  view: InView;
+};
+
+/** Home's "Your players on the move"; left out when no team is picked anywhere. */
+export function OnTheMove(props: Props) {
+  const headingId = useId();
+  if (props.mine.nonePicked) return null;
+  return (
+    <section aria-labelledby={headingId}>
+      <h2 id={headingId} className="type-title px-4">
+        Your players on the move
+      </h2>
+      <p className="px-4 pt-1.5 pb-3.5 text-sm text-muted-foreground">
+        What other Sleeper managers did with them today. Many play in one-season
+        leagues, so weigh drops against age.
+      </p>
+      <Moves {...props} />
+    </section>
   );
 }

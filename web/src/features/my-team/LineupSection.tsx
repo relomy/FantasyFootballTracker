@@ -1,3 +1,4 @@
+import { CouldntCheck } from "@/components/CouldntCheck";
 import { BYE_REASON_LABEL } from "@/lib/byeReasons";
 import { INJURY_REASON_LABEL } from "@/lib/injuryReasons";
 import {
@@ -104,10 +105,13 @@ export function LineupSection({
         </CardList>
       )}
       {unplaced.length > 0 && (
-        <p className="mx-3 mt-2 rounded-lg border border-dashed border-unchecked px-3 py-2 text-sm text-muted-foreground md:mx-0">
+        <CouldntCheck
+          as="p"
+          className="mx-3 mt-2 px-3 py-2 text-sm text-muted-foreground md:mx-0"
+        >
           Couldn't check whether {names(unplaced)}{" "}
           {unplaced.length > 1 ? "are" : "is"} starting.
-        </p>
+        </CouldntCheck>
       )}
     </section>
   );

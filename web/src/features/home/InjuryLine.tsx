@@ -1,10 +1,11 @@
 // The line under the date: injuries to your starters that are new since you last looked.
+import { CouldntCheck } from "@/components/CouldntCheck";
 import { Link } from "react-router-dom";
-import { injurySentence } from "@/lib/injury";
+import { injurySentence, SEVERITY_TONE } from "@/lib/injury";
 import type { InjuryNews, NewInjury } from "@/lib/injuryNews";
 import type { LabelledLeague } from "@/lib/leagueMeta";
 import { leaguePath } from "@/lib/leaguePrefs";
-import { Missing } from "./Missing";
+import { MISSING } from "./missing";
 
 const SHOWN = 3;
 const LINE =
@@ -24,8 +25,7 @@ function Line({ to, children }: { to: string; children: React.ReactNode }) {
 function Row({ row, leagues }: { row: NewInjury; leagues: LabelledLeague[] }) {
   const hurt = leagues.filter((l) => row.leagues.includes(l.key));
   const { lead, status } = injurySentence(row.injury);
-  const tone =
-    row.injury.severity === "serious" ? "text-cant-play" : "text-wait";
+  const tone = SEVERITY_TONE[row.injury.severity];
   const first = hurt[0];
   return (
     <Line to={first ? leaguePath(first.league) : "/league"}>
@@ -77,9 +77,10 @@ function News({
       {more > 0 && <Line to="/league">{`and ${more} more`}</Line>}
       {quiet && <Line to="/league">{quiet}</Line>}
       {news.unchecked.length > 0 && (
-        <Missing
-          said={`Couldn't check injuries in ${list(codes(news.unchecked))}.`}
-        />
+        <CouldntCheck
+          as="p"
+          className={MISSING}
+        >{`Couldn't check injuries in ${list(codes(news.unchecked))}.`}</CouldntCheck>
       )}
     </>
   );

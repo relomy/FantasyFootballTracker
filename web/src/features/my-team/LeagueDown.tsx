@@ -1,3 +1,4 @@
+import { CouldntCheck } from "@/components/CouldntCheck";
 import { Button } from "@/components/ui/button";
 import { providerName } from "@/lib/providerName";
 
@@ -10,10 +11,7 @@ export function LeagueDown({
   onRetry: () => void;
 }) {
   return (
-    <div
-      role="alert"
-      className="rounded-2xl border border-dashed border-unchecked p-4"
-    >
+    <CouldntCheck role="alert" className="rounded-2xl p-4">
       <p className="text-[1.0625rem] font-semibold text-heading">
         Couldn't load this league from {providerName(provider)}
       </p>
@@ -27,6 +25,6 @@ export function LeagueDown({
       >
         Try again
       </Button>
-    </div>
+    </CouldntCheck>
   );
 }

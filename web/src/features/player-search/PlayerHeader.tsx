@@ -5,7 +5,7 @@ import {
   type ReactNode,
 } from "react";
 import { PlayerPhoto } from "@/components/PlayerPhoto";
-import { injuryOf } from "@/lib/injury";
+import { injuryOf, SEVERITY_TONE } from "@/lib/injury";
 import { nflTeamColor } from "@/lib/nflTeamColors";
 import { isDefense } from "@/lib/playerImage";
 import { cn } from "@/lib/utils";
@@ -33,11 +33,7 @@ function Name({ player }: { player?: PlayerDetail }) {
         {injury && (
           <>
             {", "}
-            <span
-              className={
-                injury.severity === "serious" ? "text-cant-play" : "text-wait"
-              }
-            >
+            <span className={SEVERITY_TONE[injury.severity]}>
               {injury.label}
             </span>
           </>

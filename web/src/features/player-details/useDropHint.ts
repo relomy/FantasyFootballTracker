@@ -1,6 +1,5 @@
-import { useViewingAsTeams } from "@/features/standing/useViewingAsTeams";
+import { useMyTeams } from "@/features/standing/useMyTeams";
 import { dropHint, type DropHint } from "@/lib/dropHint";
-import { leagueKey } from "@/lib/leagueMeta";
 import { useRosterTrending } from "@/queries/rosterTrending";
 import type { ConfiguredLeague } from "@/types/dtos";
 import { useExpertRanks, type ExpertRanks } from "./useExpertRanks";
@@ -22,15 +21,13 @@ function stillRanked(ranks: ExpertRanks) {
 
 // The roster's side of the hint, before the experts are asked.
 function useRosterHint(league: ConfiguredLeague): DropHint | null {
-  const { teams, rosters } = useViewingAsTeams([league]);
+  const team = useMyTeams([league]).of(league);
   const { day, week } = useRosterTrending();
-  const [roster] = rosters;
-  if (!roster || roster.isPending || day.isPending || week.isPending)
-    return null;
-  if (!roster.data) return { state: "unchecked" };
-  const id = teams.get(leagueKey(league.provider, league.leagueId));
-  const team = roster.data.teams.find((t) => t.team.teamId === id);
-  return team ? dropHint(team.players, day.data, week.data) : { state: "none" };
+  if (team.state === "loading" || day.isPending || week.isPending) return null;
+  if (team.state === "failed") return { state: "unchecked" };
+  return team.state === "picked"
+    ? dropHint(team.players, day.data, week.data)
+    : { state: "none" };
 }
 
 /**

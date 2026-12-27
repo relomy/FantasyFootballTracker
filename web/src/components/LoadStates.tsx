@@ -1,3 +1,4 @@
+import { CouldntCheck } from "@/components/CouldntCheck";
 import { AlertTriangle } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -15,12 +16,13 @@ export function LoadingState({ label }: { label: string }) {
 
 export function ErrorState({ message }: { message: string }) {
   return (
-    <p
+    <CouldntCheck
+      as="p"
       role="alert"
-      className="mt-6 flex items-center gap-2 rounded-md border border-dashed border-unchecked p-4 text-sm"
+      className="mt-6 flex items-center gap-2 rounded-md p-4 text-sm"
     >
       <AlertTriangle className="h-4 w-4" />
       {message}
-    </p>
+    </CouldntCheck>
   );
 }

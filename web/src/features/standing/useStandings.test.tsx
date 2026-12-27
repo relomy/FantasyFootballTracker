@@ -65,7 +65,9 @@ const trendingItem = (o: Parameters<typeof makeOwnership>[0]) =>
 const SOURCES = {
   ownership: (by: "me" | "them") => {
     getOwnership.mockResolvedValue(ownedBy(by === "me" ? "t1" : "t2"));
-    const result = render(() => useOwnershipStandings([league], ["p1"]));
+    const result = render(
+      () => useOwnershipStandings([league], ["p1"]).standingOf,
+    );
     return () => result.current("p1", league);
   },
   verdict: (by: "me" | "them") => {
@@ -136,7 +138,9 @@ describe("standings", () => {
 
   it("is still checking until ownership is read", () => {
     getOwnership.mockReturnValue(new Promise(() => {}));
-    const result = render(() => useOwnershipStandings([league], ["p1"]));
+    const result = render(
+      () => useOwnershipStandings([league], ["p1"]).standingOf,
+    );
     expect(result.current("p1", league).state).toBeNull();
   });
 });

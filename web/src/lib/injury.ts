@@ -54,3 +54,15 @@ export function injuryRead(
     ? { known: true, code: status.value || null }
     : { known: false, reason: status.reason };
 }
+
+/** A roster row's injury; null when healthy, unrecognised or unread. */
+export function rosterInjury(status: InjuryInput | undefined): Injury | null {
+  const read = injuryRead(status);
+  return read.known ? injuryOf(read.code) : null;
+}
+
+/** The text colour each severity is written in. */
+export const SEVERITY_TONE: Record<InjurySeverity, string> = {
+  warn: "text-wait",
+  serious: "text-cant-play",
+};

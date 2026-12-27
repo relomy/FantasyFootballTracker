@@ -1,3 +1,4 @@
+import { CouldntCheck } from "@/components/CouldntCheck";
 import { Button } from "@/components/ui/button";
 
 export function ReadFailed({
@@ -8,10 +9,7 @@ export function ReadFailed({
   onRetry: () => void;
 }) {
   return (
-    <div
-      role="alert"
-      className="mt-4 rounded-2xl border border-dashed border-unchecked p-4"
-    >
+    <CouldntCheck role="alert" className="mt-4 rounded-2xl p-4">
       <p className="text-[0.9375rem] text-muted-foreground">{message}</p>
       <Button
         variant="secondary"
@@ -20,6 +18,6 @@ export function ReadFailed({
       >
         Try again
       </Button>
-    </div>
+    </CouldntCheck>
   );
 }

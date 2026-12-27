@@ -6,7 +6,7 @@ import { Link } from "react-router-dom";
 import type { Standing } from "@/features/standing/useStandings";
 import { otherPanelOf, panelOf } from "@/lib/expertPanels";
 import { playerLink } from "@/lib/format";
-import { injuryOf } from "@/lib/injury";
+import { injuryOf, SEVERITY_TONE } from "@/lib/injury";
 import { addPlayersLink } from "@/lib/leagueLinks";
 import type { LabelledLeague } from "@/lib/leagueMeta";
 import { isAvailable } from "@/lib/ownershipStates";
@@ -114,13 +114,7 @@ function Heading({ player, id }: { player: DetailsPlayer; id: string }) {
         </span>
       </h3>
       {injury && (
-        <p
-          className={
-            injury.severity === "serious" ? "text-cant-play" : "text-wait"
-          }
-        >
-          {injury.label}
-        </p>
+        <p className={SEVERITY_TONE[injury.severity]}>{injury.label}</p>
       )}
     </>
   );

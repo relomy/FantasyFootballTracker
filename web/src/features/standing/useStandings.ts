@@ -14,7 +14,7 @@ import type {
   TrendingPlayer,
   WaiverRankEntry,
 } from "@/types/dtos";
-import { useViewingAsTeams } from "./useViewingAsTeams";
+import { useMyTeams } from "./useMyTeams";
 
 export type Standing = {
   /** Null while being checked. */
@@ -32,46 +32,51 @@ const keyOf = (l: ConfiguredLeague) => leagueKey(l.provider, l.leagueId);
 // A taken player waits for that league's roster, so they never read "Taken" and then turn out
 // to be yours.
 function useMine(leagues: ConfiguredLeague[]) {
-  const { teams, rosters } = useViewingAsTeams(leagues);
-  const reads = new Map(leagues.map((l, i) => [keyOf(l), rosters[i]]));
+  const mine = useMyTeams(leagues);
 
   function onMyTeam(league: ConfiguredLeague, playerId: string): boolean {
-    const teamId = teams.get(keyOf(league));
-    return !!reads
-      .get(keyOf(league))
-      ?.data?.teams.find((t) => t.team.teamId === teamId)
-      ?.players.some((p) => p.playerId === playerId);
+    const team = mine.of(league);
+    return (
+      team.state === "picked" &&
+      team.players.some((p) => p.playerId === playerId)
+    );
   }
 
   function settle(
     league: ConfiguredLeague,
     state: LeagueState,
-    mine: boolean,
+    isMine: boolean,
   ): Standing {
     if (state.state !== "owned" && state.state !== "mine")
       return { state, mineUnchecked: false };
-    const read = reads.get(keyOf(league));
-    if (read?.isPending) return CHECKING;
-    if (mine || state.state === "mine")
+    const read = mine.of(league).state;
+    if (read === "loading") return CHECKING;
+    if (isMine || state.state === "mine")
       return { state: { ...state, state: "mine" }, mineUnchecked: false };
-    return { state, mineUnchecked: !!read?.isError && !read.data };
+    return { state, mineUnchecked: read === "failed" };
   }
 
-  return { teams, onMyTeam, settle };
+  return { teams: mine.teamIds, onMyTeam, settle };
 }
 
 /** Standings read from each listed player's ownership. */
 export function useOwnershipStandings(
   leagues: ConfiguredLeague[],
   playerIds: string[],
-): StandingOf<string> {
+) {
   const reads = useOwnershipFor(playerIds);
   const { teams, settle } = useMine(leagues);
-  return (playerId, league) => {
+  const standingOf: StandingOf<string> = (playerId, league) => {
     const own = reads[playerIds.indexOf(playerId)];
     if (!own || own.isPending) return CHECKING;
     // An owned verdict names its team, so the roster only settles whether that team is mine.
     return settle(league, leagueState(league, own.data, teams), false);
+  };
+  return {
+    standingOf,
+    /** Reads one player's ownership again. */
+    retry: (playerId: string) =>
+      void reads[playerIds.indexOf(playerId)]?.refetch(),
   };
 }
 

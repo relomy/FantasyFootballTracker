@@ -1,3 +1,4 @@
+import { CouldntCheck } from "@/components/CouldntCheck";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ExpertRanksLine } from "@/features/player-details/ExpertRanksLine";
@@ -270,9 +271,12 @@ export function YourTeam({
           </button>
         )}
         {countsFailed && (
-          <p className="mt-2 rounded-lg border border-dashed border-unchecked px-3 py-2 text-sm text-muted-foreground">
+          <CouldntCheck
+            as="p"
+            className="mt-2 px-3 py-2 text-sm text-muted-foreground"
+          >
             Sleeper add and drop counts couldn't be loaded.
-          </p>
+          </CouldntCheck>
         )}
       </div>
       {positions.map((lineup) => (

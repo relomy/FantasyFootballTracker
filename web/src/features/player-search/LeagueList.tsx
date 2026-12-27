@@ -5,12 +5,11 @@ import {
   useOwnershipStandings,
   type Standing,
 } from "@/features/standing/useStandings";
-import { useViewingAsTeams } from "@/features/standing/useViewingAsTeams";
+import { useMyTeams } from "@/features/standing/useMyTeams";
 import { addPlayersLink, teamLink } from "@/lib/leagueLinks";
 import { leagueKey } from "@/lib/leagueMeta";
 import { isAvailable } from "@/lib/ownershipStates";
 import { providerName } from "@/lib/providerName";
-import { useGetOwnership } from "@/queries/playerSearch";
 import type { ConfiguredLeague } from "@/types/dtos";
 import { leagueRowStatus } from "./leagueRowStatus";
 import { PageSection } from "./PageSection";
@@ -118,9 +117,8 @@ export function LeagueList({
   position: string;
   leagues: ConfiguredLeague[];
 }) {
-  const standingOf = useOwnershipStandings(leagues, [playerId]);
-  const { teams } = useViewingAsTeams(leagues);
-  const { refetch } = useGetOwnership(playerId);
+  const { standingOf, retry } = useOwnershipStandings(leagues, [playerId]);
+  const { teamIds } = useMyTeams(leagues);
   return (
     <PageSection title="In your leagues">
       <ul className="border-t border-border">
@@ -131,8 +129,8 @@ export function LeagueList({
               key={key}
               league={league}
               position={position}
-              teamId={teams.get(key)}
-              onRetry={() => void refetch()}
+              teamId={teamIds.get(key)}
+              onRetry={() => retry(playerId)}
               {...standingOf(playerId, league)}
             />
           );

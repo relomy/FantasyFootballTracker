@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { useOwnershipStandings } from "@/features/standing/useStandings";
-import { injuryOf } from "@/lib/injury";
+import { injuryOf, SEVERITY_TONE } from "@/lib/injury";
 import { labelLeagues } from "@/lib/leagueMeta";
 import { cn } from "@/lib/utils";
 import type { ConfiguredLeague, Player } from "@/types/dtos";
@@ -46,13 +46,7 @@ function Subtitle({ p }: { p: PlayerRow }) {
       {injury && (
         <>
           ,{" "}
-          <span
-            className={
-              injury.severity === "serious" ? "text-cant-play" : "text-wait"
-            }
-          >
-            {injury.label}
-          </span>
+          <span className={SEVERITY_TONE[injury.severity]}>{injury.label}</span>
         </>
       )}
     </span>
@@ -69,7 +63,7 @@ export function PlayerTable({
   selectedId,
   onOpen,
 }: Props) {
-  const standingOf = useOwnershipStandings(
+  const { standingOf } = useOwnershipStandings(
     leagues,
     players.map((p) => p.playerId),
   );

@@ -1,5 +1,5 @@
 import { leagueStatus } from "@/features/player-details/leagueStatus";
-import { textOf, type LeagueState } from "@/lib/ownershipStates";
+import type { LeagueState } from "@/lib/ownershipStates";
 import type { Standing } from "@/features/standing/useStandings";
 import { waiverLabel } from "@/lib/waivers";
 import { cn } from "@/lib/utils";
@@ -43,8 +43,8 @@ function look(s: LeagueState, mineUnchecked: boolean): Look {
     case "unknown":
       return {
         text: "Unknown",
-        // The row text names why, when the server said.
-        full: textOf(s).row,
+        // Names why, when the server said.
+        full: leagueStatus(s),
         // The longest word: narrower, so it clears the outline in a 50px column.
         tone: `border border-dashed border-unchecked text-xs [font-stretch:72%] ${QUIET}`,
       };
