@@ -51,14 +51,14 @@ function openChip({ meta, league, state }: DetailsLeague): Chip | null {
     return {
       text: code,
       said: `open in ${league.name}`,
-      tone: "bg-add-now/15 text-add-now",
+      tone: "bg-add-now-cell text-add-now-cell-foreground dark:bg-add-now/15 dark:text-add-now",
     };
   if (state?.state !== "waivers") return null;
   const day = state.clearsAt && waiverLabel(state.clearsAt).day;
   return {
     text: `${code} ${day || "waivers"}`,
     said: `on waivers in ${league.name}${day ? ` until ${day}` : ""}`,
-    tone: "bg-wait/15 text-wait",
+    tone: "bg-wait-cell text-wait-cell-foreground dark:bg-wait/15 dark:text-wait",
   };
 }
 

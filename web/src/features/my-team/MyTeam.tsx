@@ -3,7 +3,7 @@ import { AroundTheLeague } from "@/features/league/AroundTheLeague";
 import { useViewingAs } from "@/hooks/useViewingAs";
 import { cn } from "@/lib/utils";
 import { useRostersQuery } from "@/queries/roster";
-import type { TeamWithPlayers } from "@/types/dtos";
+import type { Team, TeamWithPlayers } from "@/types/dtos";
 import { DroppingSection } from "./DroppingSection";
 import { LeagueDown } from "./LeagueDown";
 import { LineupSection } from "./LineupSection";
@@ -21,6 +21,27 @@ type Props = { provider: string; leagueId: string };
 /** The page's heading rows, given the button that opens your team once one is picked. */
 type Header = (action: ReactNode) => ReactNode;
 
+/** The list of teams to say which is yours, and whether it has been asked for again. */
+function useTeamChooser(teams: Team[], select: (teamId: string) => void) {
+  const [choosing, setChoosing] = useState(false);
+  const [sent, setSent] = useState(0);
+  return {
+    choosing,
+    change: () => setChoosing(true),
+    /** Sends focus to the list. */
+    send: () => setSent((n) => n + 1),
+    props: (mine: TeamWithPlayers | undefined) => ({
+      teams,
+      focusRequest: sent,
+      onPick: (teamId: string) => {
+        select(teamId);
+        setChoosing(false);
+      },
+      onCancel: mine ? () => setChoosing(false) : undefined,
+    }),
+  };
+}
+
 /**
  * Which team the page shows: a viewed one, else the Viewing-as team, else (none picked, or
  * changing it) none, which is the chooser.
@@ -33,29 +54,28 @@ function useTeamOnPage(
   const viewing = useViewingAs({ provider, leagueId }, teams);
   const mine = entries.find((e) => e.team.teamId === viewing.teamId);
   const { viewed, view, back, bar } = useViewedTeam(entries, mine?.team.teamId);
-  const [choosing, setChoosing] = useState(false);
-  const [sentToChooser, setSentToChooser] = useState(0);
-  const own = choosing ? undefined : mine;
+  const chooser = useTeamChooser(teams, viewing.select);
+  const own = chooser.choosing ? undefined : mine;
+  const whose: Whose = viewed ? "theirs" : "yours";
+  const entry = viewed ?? own;
+  /** Sends the user to the list of teams to say which is theirs. */
+  const pickTeam = () => {
+    if (viewed) back();
+    chooser.send();
+  };
   return {
-    teams,
-    mine,
-    viewed,
-    shown: viewed ?? own,
-    view,
-    back,
-    bar,
-    sentToChooser,
-    pick: (teamId: string) => {
-      viewing.select(teamId);
-      setChoosing(false);
+    /** The team whose page can be opened at the provider. */
+    opened: viewed ?? mine,
+    shown: entry && { entry, whose },
+    viewingBar: viewed && {
+      ref: bar,
+      team: viewed.team,
+      backLabel: mine ? "Your team" : "Pick your team",
+      onBack: mine ? back : pickTeam,
     },
-    change: () => setChoosing(true),
-    keep: mine ? () => setChoosing(false) : undefined,
-    /** Sends the user to the list of teams to say which is theirs. */
-    pickTeam: () => {
-      if (viewed) back();
-      setSentToChooser((n) => n + 1);
-    },
+    chooser: chooser.props(mine),
+    change: chooser.change,
+    around: { mine, onView: view, onPickTeam: pickTeam },
   };
 }
 
@@ -66,22 +86,11 @@ function Loaded({
   entries,
   header,
 }: Props & { entries: TeamWithPlayers[]; header: Header }) {
-  const {
-    teams,
-    mine,
-    viewed,
-    shown,
-    view,
-    back,
-    bar,
-    sentToChooser,
-    pick,
-    change,
-    keep,
-    pickTeam,
-  } = useTeamOnPage({ provider, leagueId }, entries);
+  const { opened, shown, viewingBar, chooser, change, around } = useTeamOnPage(
+    { provider, leagueId },
+    entries,
+  );
   const counts = useSleeperCounts();
-  const opened = viewed ?? mine;
 
   return (
     <>
@@ -94,41 +103,21 @@ function Loaded({
           />
         ),
       )}
-      {viewed && (
-        <ViewingBar
-          ref={bar}
-          team={viewed.team}
-          backLabel={mine ? "Your team" : "Pick your team"}
-          onBack={mine ? back : pickTeam}
-        />
-      )}
+      {viewingBar && <ViewingBar {...viewingBar} />}
       <Columns
-        needs={
-          shown && (
-            <Needs
-              entry={shown}
-              whose={viewed ? "theirs" : "yours"}
-              counts={counts}
-            />
-          )
-        }
+        needs={shown && <Needs {...shown} counts={counts} />}
         team={
           shown ? (
             <YourTeam
-              key={shown.team.teamId}
-              players={shown.players}
+              key={shown.entry.team.teamId}
+              players={shown.entry.players}
               countsOf={counts.of}
               countsFailed={counts.failed}
-              onChangeTeam={viewed ? undefined : change}
+              whose={shown.whose}
+              onChangeTeam={change}
             />
           ) : (
-            <TeamChooser
-              provider={provider}
-              teams={teams}
-              onPick={pick}
-              onCancel={keep}
-              focusRequest={sentToChooser}
-            />
+            <TeamChooser provider={provider} {...chooser} />
           )
         }
       >
@@ -136,9 +125,7 @@ function Loaded({
           provider={provider}
           leagueId={leagueId}
           entries={entries}
-          mine={mine}
-          onView={view}
-          onPickTeam={pickTeam}
+          {...around}
         />
       </Columns>
     </>

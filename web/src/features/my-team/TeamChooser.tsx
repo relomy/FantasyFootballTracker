@@ -42,8 +42,8 @@ export function TeamChooser({
         </h2>
         <p className="text-[0.9375rem] leading-relaxed text-muted-foreground">
           {onCancel
-            ? "Pick once and we’ll remember."
-            : `We couldn’t tell from your ${providerName(provider)} account. Pick once and we’ll remember.`}
+            ? "Pick once and we'll remember."
+            : `We couldn't tell from your ${providerName(provider)} account. Pick once and we'll remember.`}
         </p>
         {onCancel && (
           <button

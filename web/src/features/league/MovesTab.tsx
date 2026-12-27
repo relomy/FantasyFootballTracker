@@ -207,7 +207,7 @@ export function MovesTab({
   if (activity.error)
     return (
       <ReadFailed
-        message="Couldn’t load recent moves."
+        message="Couldn't load recent moves."
         onRetry={() => void activity.refetch()}
       />
     );

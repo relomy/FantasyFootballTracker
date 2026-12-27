@@ -25,7 +25,7 @@ export default function DefaultLeagueRedirect() {
   if (error) {
     return (
       <Alert variant="failed">
-        <AlertTitle>Couldn’t load leagues</AlertTitle>
+        <AlertTitle>Couldn't load leagues</AlertTitle>
         <AlertDescription>
           {error.message ?? "Failed to load configured leagues."}
         </AlertDescription>

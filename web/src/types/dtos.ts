@@ -1,4 +1,4 @@
-// Keep these lean; we’ll auto-generate from OpenAPI later.
+// Keep these lean; we'll auto-generate from OpenAPI later.
 
 export type ProblemDetails = {
   type?: string;

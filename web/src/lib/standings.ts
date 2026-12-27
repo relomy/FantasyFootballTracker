@@ -77,18 +77,25 @@ const sharesLead = (row: StandingRow, rows: StandingRow[]) =>
       (team.ties ?? 0) === (row.team.ties ?? 0),
   );
 
-function yourPart(row: StandingRow, rows: StandingRow[]): string | null {
-  const parts: string[] = [];
-  if (row.position !== null && !sharesLead(row, rows))
-    parts.push(`${ordinal(row.position)} by record`);
+/** Where a team stands on points; null with none, or when everyone level on them leads. */
+function pointsPlace(row: StandingRow, rows: StandingRow[]): number | null {
   const points = row.team.pointsFor;
-  if (points != null) {
-    const above = rows.filter((r) => (r.team.pointsFor ?? -Infinity) > points);
-    const level = rows.filter((r) => r.team.pointsFor === points);
-    if (above.length > 0 || level.length === 1)
-      parts.push(`${ordinal(above.length + 1)} by points`);
-  }
-  return parts.length ? `You’re ${parts.join(" and ")}.` : null;
+  if (points == null) return null;
+  const above = rows.filter((r) => (r.team.pointsFor ?? -Infinity) > points);
+  const level = rows.filter((r) => r.team.pointsFor === points);
+  return above.length > 0 || level.length === 1 ? above.length + 1 : null;
+}
+
+function yourPart(row: StandingRow, rows: StandingRow[]): string | null {
+  const record = sharesLead(row, rows) ? null : row.position;
+  const points = pointsPlace(row, rows);
+  if (record !== null && record === points)
+    return `You're ${ordinal(record)} by record and points.`;
+  const parts = [
+    ...(record === null ? [] : [`${ordinal(record)} by record`]),
+    ...(points === null ? [] : [`${ordinal(points)} by points`]),
+  ];
+  return parts.length ? `You're ${parts.join(" and ")}.` : null;
 }
 
 function sentence(rows: StandingRow[], mineId: string | null): Said | null {

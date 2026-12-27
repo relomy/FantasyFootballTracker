@@ -26,7 +26,7 @@ function theirTitle({ verdict, starters }: LineupAttention): string {
   const byes = starters.some((s) => s.onBye);
   if (hurt && byes) return "Injuries and byes in their lineup";
   if (hurt) return "Injuries in their lineup";
-  return byes ? "Byes in their lineup" : "Couldn’t check all of their lineup";
+  return byes ? "Byes in their lineup" : "Couldn't check all of their lineup";
 }
 
 const TONE: Record<Problem, string> = {
@@ -39,7 +39,7 @@ const TONE: Record<Problem, string> = {
 
 function word({ problem, injury }: Flagged): string {
   if (problem === "bye") return "On bye";
-  return injury?.label ?? "Couldn’t check";
+  return injury?.label ?? "Couldn't check";
 }
 
 const names = (players: RosterPlayer[]) =>
@@ -56,7 +56,7 @@ function coverText({ player, cover }: Flagged, whose: Whose): string {
   else if (unchecked.length === 0)
     said.push(`No healthy ${player.position} on ${bench}`);
   if (unchecked.length > 0)
-    said.push(`Couldn’t check ${names(unchecked)} on ${bench}`);
+    said.push(`Couldn't check ${names(unchecked)} on ${bench}`);
   return said.join(". ");
 }
 
@@ -105,7 +105,7 @@ export function LineupSection({
       )}
       {unplaced.length > 0 && (
         <p className="mx-3 mt-2 rounded-lg border border-dashed border-unchecked px-3 py-2 text-sm text-muted-foreground md:mx-0">
-          Couldn’t check whether {names(unplaced)}{" "}
+          Couldn't check whether {names(unplaced)}{" "}
           {unplaced.length > 1 ? "are" : "is"} starting.
         </p>
       )}

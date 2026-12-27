@@ -10,6 +10,7 @@ import { useGetPlayer } from "@/queries/playerSearch";
 import type { RosterPlayer } from "@/types/dtos";
 import { ByeNote, Counts, InjuryNote } from "./PlayerMarks";
 import { sectionHeading } from "./sectionHeading";
+import type { Whose } from "./whose";
 
 type CountsOf = (playerId: string) => SleeperCount[];
 
@@ -240,13 +241,15 @@ export function YourTeam({
   players,
   countsOf,
   countsFailed,
+  whose,
   onChangeTeam,
 }: {
   players: RosterPlayer[];
   countsOf: CountsOf;
   countsFailed: boolean;
-  /** Absent for a team that isn't yours. */
-  onChangeTeam?: () => void;
+  whose: Whose;
+  /** Offered only on your own team. */
+  onChangeTeam: () => void;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const toggle = (key: string) => setOpen((was) => (was === key ? null : key));
@@ -255,9 +258,9 @@ export function YourTeam({
     <section aria-labelledby="your-team-h" className="-mx-4 md:mx-0">
       <div className="px-4 pb-2.5">
         <h2 id="your-team-h" className={sectionHeading}>
-          {onChangeTeam ? "Your team" : "Their team"}
+          {whose === "yours" ? "Your team" : "Their team"}
         </h2>
-        {onChangeTeam && (
+        {whose === "yours" && (
           <button
             type="button"
             onClick={onChangeTeam}
@@ -268,7 +271,7 @@ export function YourTeam({
         )}
         {countsFailed && (
           <p className="mt-2 rounded-lg border border-dashed border-unchecked px-3 py-2 text-sm text-muted-foreground">
-            Sleeper add and drop counts couldn’t be loaded.
+            Sleeper add and drop counts couldn't be loaded.
           </p>
         )}
       </div>

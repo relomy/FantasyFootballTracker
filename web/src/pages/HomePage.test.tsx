@@ -384,6 +384,7 @@ describe("Home quiet on Sleeper", () => {
     renderHome();
     expect(quiet()).toHaveTextContent(said);
     expect(names(quiet())).toEqual([]);
+    expect(quiet()).not.toHaveTextContent("order");
     expect(names(worth())).toEqual(["Ann"]);
   });
 

@@ -63,7 +63,7 @@ export function DroppingSection({
       </h2>
       {counts.failed && (
         <p className="mx-3 mb-2 rounded-lg border border-dashed border-unchecked px-3 py-2 text-sm text-muted-foreground md:mx-0">
-          Couldn’t check everything others are dropping on Sleeper.
+          Couldn't check everything others are dropping on Sleeper.
         </p>
       )}
       {shown.length > 0 && (

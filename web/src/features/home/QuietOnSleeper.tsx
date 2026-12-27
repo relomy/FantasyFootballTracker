@@ -2,6 +2,7 @@ import { LoadingState } from "@/components/LoadStates";
 import { PlayerRows } from "@/features/player-rows/PlayerRows";
 import { openToYou } from "@/features/player-rows/trendingRows";
 import { useVerdictStandings } from "@/features/standing/useStandings";
+import { DEFAULT_PANEL, panelOf } from "@/lib/expertPanels";
 import { useWaiverRanks } from "@/queries/waiverRanks";
 import type { ConfiguredLeague, WaiverRankEntry } from "@/types/dtos";
 import { Missing } from "./Missing";
@@ -10,6 +11,11 @@ import { quietPlayers } from "./quietPlayers";
 import type { TodaysList } from "./useTodaysMoves";
 
 const SHOWN = 5;
+
+const order = () => {
+  const { label, plural } = panelOf(DEFAULT_PANEL);
+  return `In the ${label}${plural ? "'" : "'s"} order`;
+};
 
 const addedIn = (adds: TodaysList) => {
   if (adds.state === "failed") return null;
@@ -78,6 +84,9 @@ export function QuietOnSleeper({
     );
   return (
     <>
+      <p className="px-4 pt-1 pb-2.5 text-sm text-muted-foreground">
+        {order()}
+      </p>
       {quiet.notes.length > 0 && <Missing said={quiet.notes.join(" ")} />}
       <Rows entries={quiet.entries} leagues={leagues} view={view} />
     </>

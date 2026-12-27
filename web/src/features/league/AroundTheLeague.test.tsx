@@ -158,7 +158,7 @@ describe("viewing another team", () => {
     [{}, "No injuries in their lineup"],
     [
       { injuryStatus: { state: "unknown", reason: "readFailed" } },
-      "Couldn’t check all of their lineup",
+      "Couldn't check all of their lineup",
     ],
     [
       {
@@ -218,7 +218,7 @@ describe("this week", () => {
     show();
     await openTab("This week");
     const section = await around();
-    await within(section).findByText("Couldn’t load this week’s opponent.");
+    await within(section).findByText("Couldn't load this week's opponent.");
     await userEvent.click(
       within(section).getByRole("button", { name: "Try again" }),
     );
@@ -314,7 +314,7 @@ describe("moves", () => {
     show();
     await openTab("Moves");
     const section = await around();
-    await within(section).findByText("Couldn’t load recent moves.");
+    await within(section).findByText("Couldn't load recent moves.");
     expect(section).not.toHaveTextContent("No moves");
   });
 });

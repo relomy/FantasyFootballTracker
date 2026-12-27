@@ -121,7 +121,7 @@ describe("what needs you", () => {
       }),
     ]);
     const lineup = await region("Check your lineup");
-    expect(lineup).toHaveTextContent("Couldn’t check");
+    expect(lineup).toHaveTextContent("Couldn't check");
     expect(lineup).toHaveTextContent("Injury catalog couldn't be read");
     expect(lineup).toHaveTextContent("No healthy WR on your bench");
   });
@@ -159,7 +159,7 @@ describe("what needs you", () => {
     show([player("a", "Al Fine")]);
     vi.mocked(api.getTrendingPlayers).mockRejectedValue(new Error("down"));
     expect(await region("Others are dropping")).toHaveTextContent(
-      "Couldn’t check everything others are dropping",
+      "Couldn't check everything others are dropping",
     );
   });
 

@@ -11,22 +11,16 @@ import { WorthAdding } from "@/features/home/WorthAdding";
 import { useTodaysMoves } from "@/features/home/useTodaysMoves";
 import { useInjuryNews } from "@/features/home/useInjuryNews";
 import { useMyTeams } from "@/features/home/useMyTeams";
-import { DEFAULT_PANEL, panelOf } from "@/lib/expertPanels";
 import { buildLeagueMeta, labelLeagues } from "@/lib/leagueMeta";
 import { useLeaguesQuery } from "@/queries/leagues";
 import type { ConfiguredLeague } from "@/types/dtos";
-
-const order = () => {
-  const { label, plural } = panelOf(DEFAULT_PANEL);
-  return `In the ${label}${plural ? "'" : "'s"} order`;
-};
 
 function Key() {
   return (
     <p className="flex flex-wrap gap-x-4 px-4 pb-3.5 text-[13px] text-muted-foreground">
       {[
-        ["bg-add-now", "Add now"],
-        ["bg-wait", "On waivers until the day shown"],
+        ["bg-add-now-cell dark:bg-add-now", "Add now"],
+        ["bg-wait-cell dark:bg-wait", "On waivers until the day shown"],
       ].map(([tone, label]) => (
         <span key={label} className="flex items-center gap-1.5">
           <span
@@ -100,9 +94,6 @@ function Adding({ leagues }: { leagues: ConfiguredLeague[] }) {
             >
               Ranked by both experts, quiet on Sleeper
             </h2>
-            <p className="px-4 pt-1 pb-2.5 text-sm text-muted-foreground">
-              {order()}
-            </p>
             <QuietOnSleeper adds={adds} leagues={leagues} view={view} />
             <Link
               to="/trending"

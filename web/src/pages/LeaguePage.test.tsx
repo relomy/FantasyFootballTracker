@@ -211,7 +211,7 @@ describe("LeaguePage (My team)", () => {
     renderLeague();
     await pickTeam("Team One");
     expect(yourTeam()).toHaveTextContent(
-      "add and drop counts couldn’t be loaded",
+      "add and drop counts couldn't be loaded",
     );
   });
 
@@ -229,7 +229,7 @@ describe("LeaguePage (My team)", () => {
     rosters.mockReturnValue({ error: { message: "boom" }, refetch });
     renderLeague();
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Couldn’t load this league from Sleeper",
+      "Couldn't load this league from Sleeper",
     );
     expect(queryYourTeam()).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));

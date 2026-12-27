@@ -125,7 +125,7 @@ test.describe("League page when the API fails", () => {
     await page.goto("/league/sleeper/mock-sl-1");
 
     await expect(page.getByRole("alert")).toContainText(
-      "Couldn’t load this league from Sleeper",
+      "Couldn't load this league from Sleeper",
     );
     await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
     await expect(

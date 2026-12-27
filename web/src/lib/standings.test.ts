@@ -72,7 +72,7 @@ describe("the sentence above standings", () => {
 
   it("says where the top scorer and you sit", () => {
     expect(said(league, "me")).toBe(
-      "Team c scored the most but sits 3rd. You’re 4th by record and 3rd by points.",
+      "Team c scored the most but sits 3rd. You're 4th by record and 3rd by points.",
     );
   });
 
@@ -89,19 +89,19 @@ describe("the sentence above standings", () => {
     expect(said(top)).toBe("Team a leads on record and points.");
     expect(said(top, "a")).toBe("You lead on record and points.");
     expect(said(top, "me")).toBe(
-      "Team a leads on record and points. You’re 2nd by record and 2nd by points.",
+      "Team a leads on record and points. You're 2nd by record and points.",
     );
   });
 
   it("leaves out a part that is tied for the lead or missing", () => {
     const tied = [team("a", 9, 1, 999), team("b", 8, 2, 999)];
     expect(said(tied)).toBeNull();
-    expect(said(tied, "b")).toBe("You’re 2nd by record.");
+    expect(said(tied, "b")).toBe("You're 2nd by record.");
     expect(
       said([team("a", 9, 1, null), team("me", null, null, null)], "me"),
     ).toBeNull();
     expect(said([team("a", 9, 1, null), team("me", 1, 9, null)], "me")).toBe(
-      "You’re 2nd by record.",
+      "You're 2nd by record.",
     );
     expect(said([team("a", null, null, 5), team("b", 1, 1, 1)])).toBe(
       "Team a scored the most.",

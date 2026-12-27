@@ -62,7 +62,7 @@ function Pairs({
   if (matchup.error)
     return (
       <ReadFailed
-        message="Couldn’t load this week’s opponent."
+        message="Couldn't load this week's opponent."
         onRetry={() => void matchup.refetch()}
       />
     );
@@ -108,7 +108,7 @@ function Pairs({
       )}
       {unplaced.length > 0 && (
         <p className={quiet}>
-          Couldn’t check whether{" "}
+          Couldn't check whether{" "}
           {unplaced.map((p) => initialName(p.fullName, p.position)).join(", ")}{" "}
           {unplaced.length > 1 ? "are" : "is"} starting.
         </p>

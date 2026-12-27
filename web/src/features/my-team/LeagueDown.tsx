@@ -15,10 +15,10 @@ export function LeagueDown({
       className="rounded-2xl border border-dashed border-unchecked p-4"
     >
       <p className="text-[1.0625rem] font-semibold text-heading">
-        Couldn’t load this league from {providerName(provider)}
+        Couldn't load this league from {providerName(provider)}
       </p>
       <p className="mt-1 text-[0.9375rem] leading-relaxed text-muted-foreground">
-        We don’t know who’s on your team or who’s injured until this works.
+        We don't know who's on your team or who's injured until this works.
       </p>
       <Button
         variant="secondary"
