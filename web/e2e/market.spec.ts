@@ -67,7 +67,7 @@ test.describe("Market", () => {
     await expect(details).toBeHidden();
 
     await page
-      .getByRole("region", { name: /not open in any of your leagues/ })
+      .getByRole("region", { name: "Everyone else rising" })
       .getByRole("link", { name: /Kai Mercer/ })
       .click();
     await expect(page).toHaveURL(/\/player\?playerId=/);
@@ -86,7 +86,7 @@ test.describe("Market", () => {
     });
     await league.click();
     await expect(
-      page.getByRole("region", { name: /not open in MSD/ }),
+      page.getByRole("region", { name: "Everyone else rising" }),
     ).toBeVisible();
 
     await page.getByRole("button", { name: "Falling" }).click();

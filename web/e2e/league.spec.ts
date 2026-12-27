@@ -100,8 +100,8 @@ test.describe("League page", () => {
       await primary.getByRole("link", { name: "Home" }).click();
     await page.getByRole("button", { name: "Theme" }).click();
     await page
-      .getByRole("radiogroup", { name: "Theme" })
-      .getByRole("radio", { name: other === "dark" ? "Dark" : "Light" })
+      .getByRole("group", { name: "Theme" })
+      .getByRole("button", { name: other === "dark" ? "Dark" : "Light" })
       .click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", other);
     await expectLayout(page, other);
