@@ -85,9 +85,9 @@ public static class QualifiedNameResolver
                         || m.IsKind(SyntaxKind.ParamsKeyword)
                     )
                     .Select(m => m.Text + " ");
-                var type = p.Type is null
-                    ? "?"
-                    : string.Concat(p.Type.ToString().Where(ch => !char.IsWhiteSpace(ch)));
+                var type = string.Concat(
+                    (p.Type?.ToString() ?? "").Where(ch => !char.IsWhiteSpace(ch))
+                );
                 return string.Concat(modifiers) + type;
             })
         );
