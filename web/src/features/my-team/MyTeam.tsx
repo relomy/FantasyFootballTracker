@@ -1,141 +1,137 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useViewingAs } from "@/hooks/useViewingAs";
-import { buildStatusLookup, worthALook } from "@/lib/crossReference";
+import { sleeperCounts } from "@/lib/sleeperCounts";
+import { cn } from "@/lib/utils";
+import { useMatchupQuery } from "@/queries/matchup";
 import { useRostersQuery } from "@/queries/roster";
 import { useTrendingPlayers } from "@/queries/trending";
-import { useWaiversQuery } from "@/queries/waivers";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import type { TeamWithPlayers } from "@/types/dtos";
 import { ActivityFeed } from "./ActivityFeed";
+import { LeagueDown } from "./LeagueDown";
+import { MatchupCard } from "./MatchupCard";
 import { OtherTeams } from "./OtherTeams";
-import { RosterList } from "./RosterList";
-import { TeamSummary } from "./TeamSummary";
-import { TeamPicker } from "./TeamPicker";
-import { WorthALook } from "./WorthALook";
+import { TeamChooser } from "./TeamChooser";
+import { TeamSkeleton } from "./TeamSkeleton";
+import { YourTeam } from "./YourTeam";
 
 type Props = { provider: string; leagueId: string };
 
-// Display limit for the Worth a look list only; the Targets count is never capped.
-const WORTH_A_LOOK_ROWS = 5;
+// The most the API returns, so as many rostered players as possible show their counts.
+const COUNTS_LIMIT = 100;
 
-/** Without the league's Recent activity, roster statuses such as Just added are incomplete, not empty. */
-function MovesUnavailable({ failed }: { failed: boolean }) {
-  if (!failed) {
-    return null;
-  }
+/** Add and drop counts for rostered players, from the last day and the last week. */
+function useSleeperCounts() {
+  const day = useTrendingPlayers(24, COUNTS_LIMIT);
+  const week = useTrendingPlayers(168, COUNTS_LIMIT);
+  const counts = sleeperCounts(day.data, week.data);
+  return {
+    of: counts.of,
+    failed: counts.failed || !!day.error || !!week.error,
+  };
+}
+
+function Matchup({ provider, leagueId, teamId }: Props & { teamId: string }) {
+  const matchup = useMatchupQuery(provider, leagueId, teamId);
   return (
-    <Alert variant="failed">
-      <AlertDescription>
-        Recent activity is unavailable, so roster statuses such as Just added
-        are incomplete.
-      </AlertDescription>
-    </Alert>
+    <MatchupCard
+      matchup={matchup.data}
+      error={matchup.error?.message ?? null}
+    />
   );
 }
 
 /** My team body: needs an explicit "Viewing as" team; never guesses one (#46). */
-export function MyTeam({ provider, leagueId }: Props) {
-  const rosters = useRostersQuery(provider, leagueId, true);
-  const waivers = useWaiversQuery(provider, leagueId, undefined, true);
-  const trending = useTrendingPlayers(24);
-  const entries = useMemo(() => rosters.data?.teams ?? [], [rosters.data]);
+function Loaded({
+  provider,
+  leagueId,
+  entries,
+}: Props & { entries: TeamWithPlayers[] }) {
   const teams = useMemo(() => entries.map((e) => e.team), [entries]);
   const viewing = useViewingAs({ provider, leagueId }, teams);
-  const mine = entries.find((e) => e.team.teamId === viewing.teamId) ?? null;
-  const moves = useMemo(() => waivers.data ?? [], [waivers.data]);
-  const adds = useMemo(() => trending.data?.adds.items ?? [], [trending.data]);
+  const mine = entries.find((e) => e.team.teamId === viewing.teamId);
+  const counts = useSleeperCounts();
+  const [choosing, setChoosing] = useState(false);
+  const pick = (teamId: string) => {
+    viewing.select(teamId);
+    setChoosing(false);
+  };
+  const picking = !mine || choosing;
 
-  const drops = useMemo(
-    () => trending.data?.drops.items ?? [],
-    [trending.data],
-  );
-  const targets = useMemo(
-    () => worthALook(adds, { leagueId }),
-    [adds, leagueId],
+  const team = picking ? (
+    <TeamChooser
+      provider={provider}
+      teams={teams}
+      onPick={pick}
+      onCancel={mine ? () => setChoosing(false) : undefined}
+    />
+  ) : (
+    <YourTeam
+      key={mine.team.teamId}
+      players={mine.players}
+      countsOf={counts.of}
+      countsFailed={counts.failed}
+      onChangeTeam={() => setChoosing(true)}
+    />
   );
 
-  const statusOf = useMemo(
-    () =>
-      buildStatusLookup({
-        drops,
-        adds,
-        waivers: moves,
-        teamId: viewing.teamId,
-      }),
-    [drops, adds, moves, viewing.teamId],
+  // From lg the team sits on the right of the sections that follow it on phones. Choosing a
+  // team is the one thing to do, so it stays on top at every width.
+  return (
+    <div
+      className={cn(
+        "grid items-start gap-6",
+        !picking && "lg:grid-cols-2 lg:gap-x-12",
+      )}
+    >
+      <div
+        className={cn("min-w-0", !picking && "lg:col-start-2 lg:row-start-1")}
+      >
+        {team}
+      </div>
+      <div
+        className={cn(
+          "min-w-0 space-y-6",
+          !picking && "lg:col-start-1 lg:row-start-1",
+        )}
+      >
+        {mine && (
+          <Matchup
+            provider={provider}
+            leagueId={leagueId}
+            teamId={mine.team.teamId}
+          />
+        )}
+        <ActivityFeed
+          provider={provider}
+          leagueId={leagueId}
+          viewingTeamId={viewing.teamId}
+          teams={teams}
+        />
+        <OtherTeams
+          title={mine ? "Other teams" : "Teams"}
+          teams={entries.filter((e) => e.team.teamId !== viewing.teamId)}
+          onView={pick}
+        />
+      </div>
+    </div>
   );
+}
+
+export function MyTeam({ provider, leagueId }: Props) {
+  const rosters = useRostersQuery(provider, leagueId, true);
 
   if (rosters.error) {
     return (
-      <Alert variant="failed">
-        <AlertDescription>
-          {rosters.error.message ?? "Failed to load rosters"}
-        </AlertDescription>
-      </Alert>
+      <LeagueDown provider={provider} onRetry={() => void rosters.refetch()} />
     );
   }
-  if (!rosters.data) {
-    return <p className="text-sm text-muted-foreground">Loading rosters…</p>;
-  }
-
+  // Placeholder data is the previous league's teams.
+  if (!rosters.data || rosters.isPlaceholderData) return <TeamSkeleton />;
   return (
-    <div className="space-y-6">
-      <MovesUnavailable failed={!!waivers.error} />
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h2 className="text-2xl font-semibold tracking-tight">
-          {mine?.team.name ?? "My team"}
-        </h2>
-        <TeamPicker
-          teams={teams}
-          value={viewing.teamId}
-          onChange={viewing.select}
-        />
-      </div>
-      {mine && (
-        <TeamSummary
-          provider={provider}
-          leagueId={leagueId}
-          entry={mine}
-          drops={drops}
-          targets={targets.length}
-        />
-      )}
-      {mine ? (
-        <div className="grid items-start gap-6 lg:grid-cols-5">
-          <div className="lg:col-span-3">
-            <RosterList players={mine.players} statusOf={statusOf} />
-          </div>
-          <div className="space-y-6 lg:col-span-2">
-            <WorthALook
-              items={targets.slice(0, WORTH_A_LOOK_ROWS)}
-              leagueId={leagueId}
-            />
-            <ActivityFeed
-              provider={provider}
-              leagueId={leagueId}
-              viewingTeamId={viewing.teamId}
-              teams={teams}
-            />
-          </div>
-        </div>
-      ) : (
-        <div className="space-y-6">
-          <p className="rounded-xl border border-dashed border-border p-6 text-sm text-muted-foreground">
-            Pick your team above to see your roster. We do not guess which team
-            is yours.
-          </p>
-          <ActivityFeed
-            provider={provider}
-            leagueId={leagueId}
-            viewingTeamId={null}
-            teams={teams}
-          />
-        </div>
-      )}
-      <OtherTeams
-        title={mine ? "Other teams" : "Teams"}
-        teams={entries.filter((e) => e.team.teamId !== viewing.teamId)}
-        onView={viewing.select}
-      />
-    </div>
+    <Loaded
+      provider={provider}
+      leagueId={leagueId}
+      entries={rosters.data.teams}
+    />
   );
 }

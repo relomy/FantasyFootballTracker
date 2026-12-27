@@ -1,13 +1,5 @@
-// Pure cross-references between trending, waivers and ownership data.
-import type {
-  OwnershipSummary,
-  TrendingPlayer,
-  WaiverEntry,
-} from "@/types/dtos";
-
-/** Shown wherever a status pill appears: the API has no player status field. */
-export const DERIVED_NOTE =
-  "Derived from trending and waiver activity, not an official status.";
+// Pure cross-references between trending and ownership data.
+import type { OwnershipSummary, TrendingPlayer } from "@/types/dtos";
 
 const isAvailableSomewhere = (t: TrendingPlayer): boolean =>
   (t.ownership?.availableIn.length ?? 0) > 0;
@@ -84,42 +76,3 @@ export const droppedOnRoster = (
   drops: TrendingPlayer[],
   rosterIds: Set<string>,
 ): TrendingPlayer[] => drops.filter((t) => rosterIds.has(t.player.playerId));
-
-export type PlayerStatus = {
-  label: "Dropped widely" | "Just added" | "Trending up" | "Active";
-  tone: "dropped" | "added" | "muted";
-  /** Always true: status is inferred from trending/waivers, never from the API. */
-  derived: true;
-};
-
-const STATUS = {
-  dropped: { label: "Dropped widely", tone: "dropped", derived: true },
-  added: { label: "Just added", tone: "added", derived: true },
-  rising: { label: "Trending up", tone: "added", derived: true },
-  active: { label: "Active", tone: "muted", derived: true },
-} as const satisfies Record<string, PlayerStatus>;
-
-const ids = (items: TrendingPlayer[]) =>
-  new Set(items.map((t) => t.player.playerId));
-
-/** Build a playerId -> derived status lookup for one team (teamId null: no waiver attribution). */
-export function buildStatusLookup(input: {
-  drops: TrendingPlayer[];
-  adds: TrendingPlayer[];
-  waivers: WaiverEntry[];
-  teamId: string | null;
-}): (playerId: string) => PlayerStatus {
-  const dropped = ids(input.drops);
-  const rising = ids(input.adds);
-  const added = new Set(
-    input.waivers
-      .filter((w) => input.teamId !== null && w.addedByTeamId === input.teamId)
-      .flatMap((w) => (w.playerAdded ? [w.playerAdded.playerId] : [])),
-  );
-  return (id) => {
-    if (dropped.has(id)) return STATUS.dropped;
-    if (added.has(id)) return STATUS.added;
-    if (rising.has(id)) return STATUS.rising;
-    return STATUS.active;
-  };
-}
