@@ -43,19 +43,25 @@ describe("commit-msg hook", () => {
     rmSync(repo, { recursive: true, force: true });
   });
 
-  it("accepts a good subject and rejects a bad one", () => {
+  it("accepts a good subject", () => {
     install();
 
     expect(commit("build: bump thing").status).toBe(0);
+  });
+
+  it("rejects a bad subject", () => {
+    install();
 
     const rejected = commit("Add thing");
     expect(rejected.status).not.toBe(0);
     expect(rejected.stderr).toContain("type(scope): lowercase summary");
   });
 
-  it("rejects every commit and names the fix when web/ is not installed", () => {
-    const rejected = commit("feat: add thing");
-    expect(rejected.status).not.toBe(0);
-    expect(rejected.stderr).toContain("npm ci --prefix web");
+  it("warns and lets the commit through when web/ is not installed", () => {
+    const committed = commit("Add thing");
+    expect(committed.status).toBe(0);
+    expect(committed.stderr).toContain("was not checked");
+    expect(committed.stderr).toContain("npm ci --prefix web");
+    expect(committed.stderr).toContain("PR title");
   });
 });

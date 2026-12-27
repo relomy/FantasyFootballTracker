@@ -4,9 +4,11 @@ set -eu
 # The shared rule ships with web/'s ts-standard pin. Git runs hooks from the worktree root, so $1
 # resolves whether it is relative or absolute.
 check="$(git rev-parse --show-toplevel)/web/node_modules/.bin/ts-standard-commit-subject"
+# A fresh checkout without dependencies must still be able to commit; CI checks the PR title.
 if [ ! -x "$check" ]; then
-  echo "commit-msg: the commit-subject check is not installed. Run 'npm ci --prefix web', then commit again." >&2
-  echo "If that doesn't help, this branch predates ts-standard v0.8.0: rebase onto main first." >&2
-  exit 1
+  echo "commit-msg: warning: the commit subject was not checked, because the check is not installed." >&2
+  echo "Run 'npm ci --prefix web' to install it. If that doesn't help, this branch predates ts-standard v0.8.0: rebase onto main." >&2
+  echo "The required 'PR title' CI check still applies." >&2
+  exit 0
 fi
 exec "$check" --file "$1"
