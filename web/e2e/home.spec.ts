@@ -19,7 +19,9 @@ test.describe("Home", () => {
       quiet.getByRole("group", { name: "Jonah Pike" }),
     ).toContainText("Yours");
 
-    await page.getByRole("button", { name: "Harbor League", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Harbor League", exact: true })
+      .click();
     await expectLayout(page, theme);
     await page.getByRole("link", { name: "See everyone in Market" }).click();
     await expect(page).toHaveURL(/\/trending$/);
