@@ -1,6 +1,8 @@
 // Injury status codes the API sends (GLOSSARY.md "Injury status"); the backend
 // normalizes Sleeper's raw strings, so the web only knows these codes. The table
 // mirrors tests/fixtures/injury-status.json, which injury.test.ts asserts against.
+import type { InjuryInput, InjuryReason } from "@/types/dtos";
+
 export type InjurySeverity = "warn" | "serious";
 
 export type Injury = { code: string; label: string; severity: InjurySeverity };
@@ -24,4 +26,17 @@ export const INJURY_CODES: readonly string[] = Object.keys(INJURIES);
 export function injuryOf(code: string | null | undefined): Injury | null {
   const known = code ? INJURIES[code] : undefined;
   return code && known ? { code, ...known } : null;
+}
+
+/** A roster row's injury status as read: the code (null when none), or why it couldn't be. */
+export function injuryRead(
+  status: InjuryInput | undefined,
+):
+  | { known: true; code: string | null }
+  | { known: false; reason: InjuryReason } {
+  if (typeof status !== "object" || !status)
+    return { known: true, code: status || null };
+  return status.state === "known"
+    ? { known: true, code: status.value || null }
+    : { known: false, reason: status.reason };
 }

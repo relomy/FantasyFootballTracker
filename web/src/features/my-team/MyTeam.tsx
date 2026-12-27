@@ -1,30 +1,25 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useViewingAs } from "@/hooks/useViewingAs";
-import { sleeperCounts } from "@/lib/sleeperCounts";
 import { cn } from "@/lib/utils";
 import { useMatchupQuery } from "@/queries/matchup";
 import { useRostersQuery } from "@/queries/roster";
-import { useRosterTrending } from "@/queries/rosterTrending";
 import type { TeamWithPlayers } from "@/types/dtos";
 import { ActivityFeed } from "./ActivityFeed";
+import { DroppingSection } from "./DroppingSection";
 import { LeagueDown } from "./LeagueDown";
+import { LineupSection } from "./LineupSection";
 import { MatchupCard } from "./MatchupCard";
+import { OpenTeamLink } from "./OpenTeamLink";
 import { OtherTeams } from "./OtherTeams";
 import { TeamChooser } from "./TeamChooser";
 import { TeamSkeleton } from "./TeamSkeleton";
+import { useSleeperCounts } from "./useSleeperCounts";
 import { YourTeam } from "./YourTeam";
 
 type Props = { provider: string; leagueId: string };
 
-/** Add and drop counts for rostered players, from the last day and the last week. */
-function useSleeperCounts() {
-  const { day, week } = useRosterTrending();
-  const counts = sleeperCounts(day.data, week.data);
-  return {
-    of: counts.of,
-    failed: counts.failed || !!day.error || !!week.error,
-  };
-}
+/** The page's heading rows, given the button that opens your team once one is picked. */
+type Header = (action: ReactNode) => ReactNode;
 
 function Matchup({ provider, leagueId, teamId }: Props & { teamId: string }) {
   const matchup = useMatchupQuery(provider, leagueId, teamId);
@@ -41,7 +36,8 @@ function Loaded({
   provider,
   leagueId,
   entries,
-}: Props & { entries: TeamWithPlayers[] }) {
+  header,
+}: Props & { entries: TeamWithPlayers[]; header: Header }) {
   const teams = useMemo(() => entries.map((e) => e.team), [entries]);
   const viewing = useViewingAs({ provider, leagueId }, teams);
   const mine = entries.find((e) => e.team.teamId === viewing.teamId);
@@ -70,25 +66,31 @@ function Loaded({
     />
   );
 
-  // From lg the team sits on the right of the sections that follow it on phones. Choosing a
-  // team is the one thing to do, so it stays on top at every width.
   return (
-    <div
-      className={cn(
-        "grid items-start gap-6",
-        !picking && "lg:grid-cols-2 lg:gap-x-12",
+    <>
+      {header(
+        mine && (
+          <OpenTeamLink
+            provider={provider}
+            leagueId={leagueId}
+            teamId={mine.team.teamId}
+          />
+        ),
       )}
-    >
-      <div
-        className={cn("min-w-0", !picking && "lg:col-start-2 lg:row-start-1")}
-      >
-        {team}
-      </div>
-      <div
-        className={cn(
-          "min-w-0 space-y-6",
-          !picking && "lg:col-start-1 lg:row-start-1",
-        )}
+      <Columns
+        needs={
+          !picking && (
+            <>
+              <LineupSection players={mine.players} />
+              <DroppingSection
+                key={mine.team.teamId}
+                players={mine.players}
+                counts={counts}
+              />
+            </>
+          )
+        }
+        team={team}
       >
         {mine && (
           <Matchup
@@ -108,26 +110,90 @@ function Loaded({
           teams={entries.filter((e) => e.team.teamId !== viewing.teamId)}
           onView={pick}
         />
+      </Columns>
+    </>
+  );
+}
+
+/**
+ * On phones: what needs you, your team, then the rest. From lg your team sits right of the
+ * other two. With nothing that needs you (choosing a team), it all stacks.
+ */
+function Columns({
+  needs,
+  team,
+  children,
+}: {
+  needs: ReactNode;
+  team: ReactNode;
+  children: ReactNode;
+}) {
+  const split = !!needs;
+  return (
+    <div
+      className={cn(
+        "grid items-start gap-6",
+        split && "lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:gap-x-12",
+      )}
+    >
+      {split && (
+        <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-1">
+          {needs}
+        </div>
+      )}
+      <div
+        className={cn(
+          "min-w-0",
+          split && "lg:col-start-2 lg:row-span-2 lg:row-start-1",
+        )}
+      >
+        {team}
+      </div>
+      <div
+        className={cn(
+          "min-w-0 space-y-6",
+          split && "lg:col-start-1 lg:row-start-2",
+        )}
+      >
+        {children}
       </div>
     </div>
   );
 }
 
-export function MyTeam({ provider, leagueId }: Props) {
+export function MyTeam({
+  provider,
+  leagueId,
+  header,
+}: Props & { header: Header }) {
   const rosters = useRostersQuery(provider, leagueId, true);
 
   if (rosters.error) {
     return (
-      <LeagueDown provider={provider} onRetry={() => void rosters.refetch()} />
+      <>
+        {header(null)}
+        <LeagueDown
+          provider={provider}
+          onRetry={() => void rosters.refetch()}
+        />
+      </>
     );
   }
   // Placeholder data is the previous league's teams.
-  if (!rosters.data || rosters.isPlaceholderData) return <TeamSkeleton />;
+  if (!rosters.data || rosters.isPlaceholderData) {
+    return (
+      <>
+        {header(null)}
+        <TeamSkeleton />
+      </>
+    );
+  }
   return (
     <Loaded
       provider={provider}
       leagueId={leagueId}
       entries={rosters.data.teams}
+      header={header}
     />
   );
 }

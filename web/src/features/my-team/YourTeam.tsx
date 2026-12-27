@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { ExpertRanksLine } from "@/features/player-details/ExpertRanksLine";
 import { playerLink } from "@/lib/format";
 import { nflTeamColor } from "@/lib/nflTeamColors";
 import type { SleeperCount } from "@/lib/sleeperCounts";
 import { benchNames, teamLineup, type PositionLineup } from "@/lib/teamLineup";
 import { cn } from "@/lib/utils";
+import { useGetPlayer } from "@/queries/playerSearch";
 import type { RosterPlayer } from "@/types/dtos";
 import { ByeNote, Counts, InjuryNote } from "./PlayerMarks";
 import { sectionHeading } from "./sectionHeading";
@@ -76,31 +78,46 @@ function Details({
   return (
     <ul className="col-span-full my-1 divide-y divide-border overflow-hidden rounded-2xl bg-card">
       {players.map((p) => (
-        <li
-          key={p.playerId}
-          className="flex min-h-[60px] items-center gap-3 px-3.5 py-2"
-        >
-          <span className="min-w-0 flex-1">
-            <Link
-              to={playerLink(p.playerId)}
-              className="block text-base leading-tight font-semibold text-heading wrap-break-word hover:underline"
-            >
-              {p.fullName}
-            </Link>
-            <span className="flex flex-wrap gap-x-1.5 text-[0.84375rem] text-muted-foreground">
-              <span>
-                {p.position} {teamCode(p)}
-              </span>
-              <InjuryNote status={p.injuryStatus} />
-              <ByeNote bye={p.byeThisWeek} />
-            </span>
-          </span>
-          <span className="flex flex-col items-end text-[0.9375rem] [font-stretch:84%]">
-            <Counts counts={countsOf(p.playerId)} />
-          </span>
-        </li>
+        <Detail key={p.playerId} player={p} countsOf={countsOf} />
       ))}
     </ul>
+  );
+}
+
+function Detail({
+  player: p,
+  countsOf,
+}: {
+  player: RosterPlayer;
+  countsOf: CountsOf;
+}) {
+  // Roster rows carry no age; the player's own record does. Left off until it is read.
+  const age = useGetPlayer(p.playerId).data?.age;
+  return (
+    <li className="flex min-h-[60px] items-center gap-3 px-3.5 py-2">
+      <span className="min-w-0 flex-1">
+        <Link
+          to={playerLink(p.playerId)}
+          className="block text-base leading-tight font-semibold text-heading wrap-break-word hover:underline"
+        >
+          {p.fullName}
+        </Link>
+        <span className="flex flex-wrap gap-x-1.5 text-[0.84375rem] text-muted-foreground">
+          <span>
+            {p.position} {teamCode(p)}
+            {age ? `, age ${age}` : ""}
+          </span>
+          <InjuryNote status={p.injuryStatus} />
+          <ByeNote bye={p.byeThisWeek} />
+        </span>
+        <span className="block text-[0.84375rem] text-muted-foreground">
+          <ExpertRanksLine player={p} />
+        </span>
+      </span>
+      <span className="flex flex-col items-end text-[0.9375rem] [font-stretch:84%]">
+        <Counts counts={countsOf(p.playerId)} />
+      </span>
+    </li>
   );
 }
 

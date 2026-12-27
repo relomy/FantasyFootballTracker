@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { assert, describe, expect, it } from "vitest";
+import { NFL_TEAM_COLORS } from "../lib/nflTeamColors";
+import { WASH_END, WASH_STRENGTH, WASH_TEXT_START } from "../lib/teamWash";
 
 const css = readFileSync("src/styles/tokens.css", "utf8");
 
@@ -219,4 +221,33 @@ describe("shared design tokens", () => {
     );
     expect(token(dark, "background").split(" ")[1]).not.toBe("0%");
   });
+});
+
+// The team wash behind a player's card: its strength where the text starts, at most.
+describe.each([":root", ".dark"])("team wash (%s)", (selector) => {
+  const tokens = block(selector);
+  const alpha = WASH_STRENGTH * (1 - WASH_TEXT_START / WASH_END);
+  const card = rgb(token(tokens, "card"));
+
+  it.each(Object.entries(NFL_TEAM_COLORS))(
+    "keeps a card's text at 4.5:1 over %s",
+    (_, colour) => {
+      const wash = card.map((channel, i) => {
+        const team = parseInt(colour.slice(1 + i * 2, 3 + i * 2), 16) / 255;
+        return channel * (1 - alpha) + team * alpha;
+      }) as Rgb;
+      for (const name of [
+        "heading",
+        "muted-foreground",
+        "cant-play",
+        "wait",
+        "being-dropped",
+      ]) {
+        expect(
+          contrast(token(tokens, name), wash),
+          name,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    },
+  );
 });

@@ -88,6 +88,13 @@ spots and unknown lineup spots have their own lines. The stripe colours are data
 the team code is always written beside them. No NFL team gets a neutral stripe and "no NFL team".
 Add and drop counts are 24 hours, else 7 days marked "wk".
 
+What needs you comes before the team: "Fix your lineup" (a starter can't play or is on a bye),
+"Check your lineup" (questionable, doubtful or not checked) or "No injuries in your lineup", then
+"Others are dropping". `lib/lineupAttention.ts` holds the rule. A player who needs a decision gets a
+photo card. Behind the photo is a wash of the NFL team colour (`lib/teamWash.ts`), decoration that
+fades out so the text stays at 4.5:1; no team means a plain card. A card with something that couldn't
+be read has the dashed outline. Mock-data mode shows initials and asks Sleeper for no image.
+
 ## Type
 
 Archivo variable, self-hosted from `@fontsource-variable/archivo` with its width axis; nothing is
