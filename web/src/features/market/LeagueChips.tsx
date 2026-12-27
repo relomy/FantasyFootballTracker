@@ -2,13 +2,11 @@ import { leagueKey, type LeagueMetaMap } from "@/lib/leagueMeta";
 import type { ConfiguredLeague } from "@/types/dtos";
 
 const chip = (on: boolean) =>
-  `inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm ${
-    on
-      ? "bg-primary text-primary-foreground"
-      : "border border-border bg-card text-muted-foreground"
+  `min-h-11 min-w-9 rounded-full px-2.5 text-[14.5px] font-semibold ${
+    on ? "bg-primary text-primary-foreground" : "text-muted-foreground"
   }`;
 
-/** "All leagues" plus one chip per configured league; selection is a league key or null. */
+/** "All" plus one short-code chip per configured league; selection is a league key or null. */
 export function LeagueChips({
   leagues,
   meta,
@@ -21,27 +19,29 @@ export function LeagueChips({
   onSelect: (key: string | null) => void;
 }) {
   return (
-    <div className="mt-6 flex flex-wrap gap-2">
+    <div role="group" aria-label="League" className="flex flex-wrap">
       <button
         type="button"
+        aria-label="All leagues"
+        aria-pressed={selected === null}
         className={chip(selected === null)}
         onClick={() => onSelect(null)}
       >
-        All leagues
+        All
       </button>
       {leagues.map((l) => {
         const key = leagueKey(l.provider, l.leagueId);
-        const m = meta[key];
         return (
           <button
             key={key}
             type="button"
+            aria-label={l.name}
+            aria-pressed={selected === key}
             className={chip(selected === key)}
             onClick={() => onSelect(key)}
             title={l.name}
           >
-            <span className="md:hidden">{m?.code}</span>
-            <span className="hidden md:inline">{l.name}</span>
+            {meta[key]?.code}
           </button>
         );
       })}

@@ -7,7 +7,7 @@ import {
   it,
   vi,
 } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import TrendingPlayersPage from "./TrendingPlayersPage";
@@ -34,6 +34,10 @@ vi.mock("@/queries/trending", () => ({
 vi.mock("@/queries/leagues", () => ({
   useLeaguesQuery: (...a: unknown[]) => useLeaguesQuery(...a),
 }));
+// The page opens on Waiver ranks; these tests are about the trending tabs.
+vi.mock("@/queries/waiverRanks", () => ({
+  useWaiverRanks: () => ({ isPending: true, isError: false }),
+}));
 vi.mock("@/queries/roster", () => ({
   useRostersQuery: (...a: unknown[]) => rostersQuery(...a),
   useRostersFor: (leagues: { provider: string; leagueId: string }[]) =>
@@ -56,12 +60,14 @@ function mockTrending(
   });
 }
 
-const renderPage = () =>
+const renderPage = () => {
   render(
     <MemoryRouter>
       <TrendingPlayersPage />
     </MemoryRouter>,
   );
+  fireEvent.click(screen.getByRole("button", { name: "Rising" }));
+};
 
 const noDrops = () => makeSection("drop", []);
 

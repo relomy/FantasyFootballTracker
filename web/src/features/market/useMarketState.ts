@@ -13,7 +13,7 @@ export type MarketView = MarketKind | "waiverRanks";
 /** Controls, configured leagues and trending data behind the Market page. */
 export function useMarketState() {
   const [hours, setHours] = useState(24);
-  const [tab, setTabKeepingPanel] = useState<MarketView>("add");
+  const [tab, setTabKeepingPanel] = useState<MarketView>("waiverRanks");
   const [panel, setPanel] = useState<ExpertPanel>(DEFAULT_PANEL);
   const [selected, setSelected] = useState<string | null>(null);
   const [filter, setFilter] = useState<MarketFilter>({
@@ -35,9 +35,13 @@ export function useMarketState() {
     setTabKeepingPanel(view);
     setPanel(DEFAULT_PANEL);
   };
+  const choosePanel = (next: ExpertPanel) => {
+    setPanel(next);
+    window.scrollTo(0, 0);
+  };
   return {
     panel,
-    setPanel,
+    choosePanel,
     hours,
     setHours,
     tab,

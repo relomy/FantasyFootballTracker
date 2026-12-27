@@ -121,6 +121,7 @@ try {
       if (full) {
         await step("market position open", async () => {
           await page.goto(`${BASE}/trending`);
+          await page.getByRole("button", { name: "Rising" }).click();
           await settle(page);
           await page.getByRole("combobox", { name: "Position" }).click();
           await page.getByRole("option", { name: "All positions" }).waitFor();

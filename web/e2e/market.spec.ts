@@ -3,18 +3,54 @@ import {
   expectInjuryBadge,
   expectLayout,
   expectWaiverTag,
-  isPhone,
   test,
 } from "./support";
+import type { Page } from "@playwright/test";
 import { waiverRanks } from "../src/mock/fixtures/waiverRanks";
 import type { WaiverRanks } from "../src/types/dtos";
+
+async function openRising(page: Page) {
+  await page.goto("/trending");
+  await page.getByRole("button", { name: "Rising" }).click();
+}
+
+const cells = (page: Page, position: string) =>
+  page.getByRole("region", { name: position }).getByRole("listitem");
+
+// No cell's name is wider than the cell: long names wrap, never cut off.
+async function expectNamesToFit(page: Page) {
+  const cut = await page
+    .locator("[data-state] .type-cell")
+    .evaluateAll((names) =>
+      names
+        .filter((n) => n.scrollWidth > n.clientWidth)
+        .map((n) => n.textContent),
+    );
+  expect(cut).toEqual([]);
+}
+
+function oldRanksWithLongNames() {
+  const old = structuredClone(waiverRanks);
+  old.isStale = true;
+  for (const r of old.positions)
+    if (r.state === "ready") {
+      r.isStale = true;
+      const player = r.entries[0]?.player;
+      if (player)
+        player.fullName =
+          r.position === "WR"
+            ? "Invented Longfellow-Winterbottom"
+            : "Invented Christiansen";
+    }
+  return old;
+}
 
 test.describe("Market", () => {
   test("splits trending adds into worth a look, on the move and rostered", async ({
     page,
     theme,
   }) => {
-    await page.goto("/trending");
+    await openRising(page);
 
     await expect(
       page.getByRole("heading", { level: 1, name: "Market" }),
@@ -53,7 +89,7 @@ test.describe("Market", () => {
     page,
     theme,
   }) => {
-    await page.goto("/trending");
+    await openRising(page);
     const worth = page.getByRole("region", { name: "Worth a look" });
 
     await page.getByRole("button", { name: "7d" }).click();
@@ -73,12 +109,8 @@ test.describe("Market", () => {
     await page.getByRole("combobox", { name: "Position" }).click();
     await page.getByRole("option", { name: "All positions" }).click();
 
-    // A league chip shows its code on a phone and its full name on a desktop.
-    await page
-      .getByRole("button", {
-        name: isPhone(page) ? "MSD" : "Maple Street Dynasty",
-      })
-      .click();
+    // A league chip shows its code and is named in full.
+    await page.getByRole("button", { name: "Maple Street Dynasty" }).click();
     await expect(
       page.getByText("Trending up and available in Maple Street Dynasty."),
     ).toBeVisible();
@@ -99,23 +131,15 @@ test.describe("Market", () => {
     ).toHaveText([/Owen Fischer/, /Dante Morrow/]);
   });
 
-  test("Waiver ranks lists every position with its league chips", async ({
+  test("opens on Waiver ranks, a grid coloured by what you can do", async ({
     page,
     theme,
   }) => {
     await page.goto("/trending");
-    await page.getByRole("button", { name: "Waiver ranks" }).click();
 
     await expect(
-      page.getByText(
-        "Week 9 waiver ranks from FantasyPros, seen through your leagues.",
-      ),
-    ).toBeVisible();
-    const pike = page.getByRole("list", { name: "Jonah Pike by league" });
-    await expectWaiverTag(pike, "W · Thu");
-    await expect(
-      page.getByRole("list", { name: "Theo Vance by league" }),
-    ).toContainText("Unknown");
+      page.getByRole("button", { name: "Waiver ranks" }),
+    ).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("heading", { level: 2 })).toHaveText([
       "QB",
       "RB",
@@ -123,111 +147,60 @@ test.describe("Market", () => {
       "TE",
       "DST",
     ]);
-    await expect(page.getByRole("region", { name: "TE" })).toContainText(
-      "TE waiver ranks unavailable right now",
+    await expect(cells(page, "RB").first()).toContainText("Theo Vance, RB1");
+    await expect(cells(page, "RB")).toHaveText([/Vance/, /no match/, /Pike/]);
+    await expect(page.getByRole("list", { name: "Key" })).toContainText(
+      "Taken or no slot",
     );
-    await expect(page.getByRole("region", { name: "DST" })).toContainText(
-      "Week 9 DST rankings aren't out yet",
-    );
-    const rb = page.getByRole("region", { name: "RB" });
-    await expect(rb.getByText("Top 4 of 12")).toBeVisible();
-    await rb.getByRole("button", { name: "Expert note" }).click();
-    await expect(
-      rb.getByText("Invented note: a mock back with a bigger role."),
-    ).toBeVisible();
-    await rb
-      .getByRole("button", { name: "Rostered in every league (1)" })
-      .click();
-    await expect(
-      page.getByRole("list", { name: "Marcus Reed by league" }),
-    ).toHaveText(/Rostered.*Rostered.*Rostered/);
-    await expect(page.getByText("not matched", { exact: true })).toBeVisible();
-    await expect(
-      page.getByRole("list", { name: "Remy Offbook by league" }),
-    ).toHaveText(/Unknown.*Unknown.*Unknown/);
-    await expect(
-      page.getByRole("link", { name: "FantasyPros" }).first(),
-    ).toHaveAttribute("href", /fantasypros\.com/);
+    await expect(cells(page, "QB")).toHaveText(["Not out yet"]);
+    await expectNamesToFit(page);
     await expectLayout(page, theme);
 
-    // The jump bar brings a position into view and stays on screen.
-    const bar = page.getByRole("navigation", { name: "Position" });
-    await bar.getByRole("button", { name: "DST" }).click();
-    await expect(page.getByRole("region", { name: "DST" })).toBeInViewport();
-    await expect(bar).toBeInViewport();
-
-    await page.getByRole("button", { name: "Rising" }).click();
+    await page.getByRole("button", { name: "FantasyPros" }).click();
+    await expect(cells(page, "TE")).toHaveText(["Didn't load"]);
     await expect(
-      page.getByRole("region", { name: "Worth a look" }),
+      page.getByRole("heading", { name: "Some ranks didn't load" }),
     ).toBeVisible();
+    await expect(
+      page.getByText("FantasyPros list cut: RB top 4 of 12."),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Maple Street Dynasty" }).click();
+    await expectLayout(page, theme);
+
+    await page.getByRole("link", { name: /^Jonah Pike, RB1/ }).click();
+    await expect(page).toHaveURL(/\/player\?playerId=m-203/);
   });
 
-  test("Waiver ranks switches to the FFBs panel and back", async ({
+  // The mock answers "ready"; these answers are swapped in at the network.
+  test("Waiver ranks fits long names at 360px, and says old or unpublished", async ({
     page,
     theme,
   }) => {
-    await page.goto("/trending");
-    await page.getByRole("button", { name: "Waiver ranks" }).click();
-    const panel = page.getByRole("group", { name: "Expert panel" });
-    await expect(panel.getByRole("button", { name: "FPros" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-
-    await panel.getByRole("button", { name: "FFBs" }).click();
-
-    await expect(
-      page.getByText(
-        "Week 9 waiver ranks from The Fantasy Footballers, seen through your leagues.",
-      ),
-    ).toBeVisible();
-    const rb = page.getByRole("region", { name: "RB" });
-    await expect(rb.getByRole("listitem").first()).toContainText(
-      /RB1.*Theo Vance/,
-    );
-    await expect(rb.getByText("Remy Offbook")).toBeVisible();
-    await expect(page.getByRole("link", { name: "FantasyPros" })).toHaveCount(
-      0,
-    );
-    await expect(page.getByRole("button", { name: "Expert note" })).toHaveCount(
-      0,
-    );
-    await expectLayout(page, theme);
-
-    await panel.getByRole("button", { name: "FPros" }).click();
-    await expect(page.getByText("Jonah Pike").first()).toBeVisible();
-  });
-
-  // The mock answers "ready"; these two answers are swapped in at the network.
-  test("Waiver ranks marks stale ranks and says when none are out", async ({
-    page,
-    theme,
-  }) => {
-    const stale = structuredClone(waiverRanks);
-    stale.isStale = true;
-    for (const r of stale.positions)
-      if (r.state === "ready") r.isStale = r.position === "RB";
-    let answer: WaiverRanks = stale;
+    const old = oldRanksWithLongNames();
+    let answer: WaiverRanks = old;
     await page.route("**/api/waiver-ranks?*", (route) =>
       route.fulfill({ json: answer }),
     );
+    await page.setViewportSize({ width: 360, height: 800 });
     await page.goto("/trending");
-    await page.getByRole("button", { name: "Waiver ranks" }).click();
 
     await expect(
-      page.getByText(/^The latest refresh failed for RB\./),
+      page.getByRole("heading", { name: "These are week 9 ranks" }),
     ).toBeVisible();
-    await expect(
-      page.getByText("Stale: the latest RB refresh failed."),
-    ).toBeVisible();
+    await expect(cells(page, "WR").first()).toContainText("Winterbottom");
+    await expectNamesToFit(page);
     await expectLayout(page, theme);
 
-    answer = { panel: "fantasyPros", state: "notPublished", week: 9 };
+    answer = { panel: "fantasyFootballers", state: "notPublished", week: 9 };
     await page.reload();
-    await page.getByRole("button", { name: "Waiver ranks" }).click();
     await expect(
-      page.getByText("Week 9 rankings aren't out yet"),
+      page.getByRole("heading", {
+        name: "Footballers haven't published week 9 yet",
+      }),
     ).toBeVisible();
-    await expectLayout(page, theme);
+    await page.getByRole("button", { name: "See Rising" }).click();
+    await expect(
+      page.getByRole("region", { name: "Worth a look" }),
+    ).toBeVisible();
   });
 });

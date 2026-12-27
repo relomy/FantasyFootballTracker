@@ -123,6 +123,21 @@ checkpoints:
 - **~1440px (wide desktop)** — content is centred, at most 1140px; space is used
   deliberately rather than stretched.
 
+## Market
+
+- **Tabs**: Waiver ranks, Rising, Falling, underlined; Market opens on Waiver ranks. League chips
+  ("All" and short codes, each named in full for screen readers) apply to every tab.
+- **Waiver ranks grid**: one Expert panel at a time, one column per position. A cell is filled
+  `add-now-cell`, `wait-cell` or `yours-cell`, dashed `unchecked` when a league couldn't be checked
+  or the player wasn't matched, and muted when taken or with no slot. With every league in view it
+  takes the first of: add now, on waivers, yours, couldn't check, taken, no slot. A key names each
+  colour. The second line is rank, injury code and waiver day; the accessible name says the full
+  name, rank and state.
+- **Long names** wrap or use a narrower face; they are never cut off.
+- **Missing ranks** say why: "Didn't load" (dashed), "Not out yet", "None ranked". Old ranks sit
+  under a dashed notice with "Try again".
+- From 1024px the grid leaves 400px at its right for player details.
+
 ## Navigation
 
 One `header` (`app/App.tsx`) holds the destinations: Teams, Market, Players, each an icon and a

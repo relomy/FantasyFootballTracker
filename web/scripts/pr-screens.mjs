@@ -57,9 +57,7 @@ const STANDARD_PAGES = [
       await expect(
         page.getByRole("region", { name: "Your roster" }),
       ).toBeVisible();
-      await expect(
-        page.getByRole("region", { name: "Worth a look" }),
-      ).toBeVisible();
+      await expect(page.getByRole("region", { name: "RB" })).toBeVisible();
       await expect(
         page
           .getByRole("region", { name: "Recent activity" })
