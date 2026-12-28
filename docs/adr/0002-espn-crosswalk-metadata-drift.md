@@ -23,7 +23,7 @@ Drift is a signal the crosswalk entry may be wrong. Two distinct failures wear t
   self-corrects — the more dangerous case, owned by issue #21.
 
 **The signal is not trustworthy as written.** ESPN maps team defenses to position `"DST"`
-(`EspnApiClient.MapEspnPosition`, positionId 16); Sleeper stores them as `"DEF"`. The drift check is
+(`EspnPlayerCodes.Position`, positionId 16); Sleeper stores them as `"DEF"`. The drift check is
 raw `OrdinalIgnoreCase` string equality, so **every defense already logs a false mismatch today**, and
 pro-team comparison adds more noise (free agents, byes, mid-week trades). Any action built on the raw
 comparison would reject 100% of defenses. Normalizing the signal is therefore a prerequisite, not a
@@ -34,7 +34,7 @@ detail.
 Detection is source-agnostic; the *response* branches by provenance. In order:
 
 1. **Normalize the drift signal first (prerequisite, no behavior change).** Collapse known-equivalent
-   position classes (DST ≡ DEF; audit the rest of `MapEspnPosition`'s outputs against Sleeper's
+   position classes (DST ≡ DEF; audit the rest of `EspnPlayerCodes.Position`'s outputs against Sleeper's
    vocabulary) and canonicalize team codes. This ships on its own and removes the false-defense noise
    regardless of anything below.
 
