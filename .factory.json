@@ -6,6 +6,8 @@
   ],
   "checks": [
     "sh scripts/check-token-budget.sh --tracked && sh scripts/check-adr-numbers.sh && sh scripts/check-glossary.sh && sh scripts/check-long-ids.sh",
+    "sh scripts/check-partial-classes.sh",
+    "python3 -m unittest tests.token_budget_checker_tests tests.doc_checker_tests tests.long_id_checker_tests tests.partial_class_checker_tests",
     "base=${FACTORY_DIFF_BASE:?} && VERIFY_BASE_REF=$base sh scripts/verify-backend.sh",
     "base=${FACTORY_DIFF_BASE:?} && cd web && VERIFY_BASE_REF=$base npm run verify"
   ]
