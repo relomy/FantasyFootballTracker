@@ -16,6 +16,7 @@ namespace FantasyFootball.Infrastructure.Providers.Espn;
 /// </summary>
 public sealed class EspnTransactions(
     IEspnClient client,
+    EspnLeagueMetadata metadata, // team and owner names, cached
     IOptions<EspnOptions> options,
     IEspnPlayerMapper mapper,
     EspnActivityCache activityCache, // the process-wide Recent activity memory
@@ -34,8 +35,7 @@ public sealed class EspnTransactions(
     {
         var txns = await FetchWaiverTransactionsAsync(leagueId, week, ct).ConfigureAwait(false);
 
-        var site = await FetchLeagueWebsiteSafeAsync(leagueId, ct).ConfigureAwait(false);
-        var teamMeta = BuildTeamMetaLookup(site);
+        var teamMeta = await FetchLeagueViewSafeAsync(leagueId, ct).ConfigureAwait(false);
 
         // We only care about WAIVER and FREEAGENT (ignore ROSTER, TRADE_*, etc.)
         var waiverLikeTransactions = txns.Where(t =>
@@ -95,67 +95,25 @@ public sealed class EspnTransactions(
         }
     }
 
-    private async Task<EspnLeagueWebsite?> FetchLeagueWebsiteSafeAsync(
+    // A failed website read leaves teams named by id and owners unnamed; it never fails the read.
+    private async Task<EspnLeagueView> FetchLeagueViewSafeAsync(
         string leagueId,
         CancellationToken ct
     )
     {
         try
         {
-            return await client
-                .GetLeagueWebsiteAsync(_opts.Season, leagueId, ct)
-                .ConfigureAwait(false);
+            return await metadata.GetAsync(_opts.Season, leagueId, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(
                 ex,
-                "ESPN GetLeagueWebsiteAsync (waivers meta) failed for {LeagueId}",
+                "ESPN league metadata (waivers meta) failed for {LeagueId}",
                 leagueId
             );
-            return null;
+            return EspnLeagueView.Empty;
         }
-    }
-
-    private static Dictionary<string, EspnMember> BuildMemberLookup(EspnLeagueWebsite? site)
-    {
-        var swidToMember = new Dictionary<string, EspnMember>(StringComparer.OrdinalIgnoreCase);
-        foreach (var member in site?.Members ?? Array.Empty<EspnMember>())
-        {
-            if (member.Id is { } id && !string.IsNullOrWhiteSpace(id))
-            {
-                swidToMember.TryAdd(id, member);
-            }
-        }
-
-        return swidToMember;
-    }
-
-    private static Dictionary<int, EspnTeamMeta> BuildTeamMetaLookup(EspnLeagueWebsite? site)
-    {
-        var swidToMember = BuildMemberLookup(site);
-
-        return (site?.Teams ?? Array.Empty<EspnTeamStub>()).ToDictionary(
-            t => t.Id, // int key this time
-            t =>
-            {
-                var abbrev = string.IsNullOrWhiteSpace(t.Abbrev) ? $"Team {t.Id}" : t.Abbrev;
-                var firstOwnerSwid = (t.Owners ?? Array.Empty<string>()).FirstOrDefault();
-                string? ownerName = null;
-
-                if (
-                    !string.IsNullOrWhiteSpace(firstOwnerSwid)
-                    && swidToMember.TryGetValue(firstOwnerSwid, out var mem)
-                )
-                {
-                    ownerName = !string.IsNullOrWhiteSpace(mem.LastName)
-                        ? $"{mem.FirstName} {mem.LastName}"
-                        : mem.DisplayName;
-                }
-
-                return new EspnTeamMeta(abbrev, firstOwnerSwid, ownerName);
-            }
-        );
     }
 
     // --- Normalize ESPN → our status ---
@@ -174,7 +132,7 @@ public sealed class EspnTransactions(
 
     private async Task<WaiverEntryDto> BuildWaiverEntryAsync(
         EspnTransaction transaction,
-        Dictionary<int, EspnTeamMeta> teamMeta,
+        EspnLeagueView teamMeta,
         CancellationToken ct
     )
     {
@@ -196,11 +154,11 @@ public sealed class EspnTransactions(
         string? addedByOwnerId = null;
         string? addedByOwnerName = null;
 
-        if (actingTeamId.HasValue && teamMeta.TryGetValue(actingTeamId.Value, out var meta))
+        if (actingTeamId.HasValue && teamMeta.Teams.TryGetValue(actingTeamId.Value, out var meta))
         {
-            addedByTeamName = meta.Abbrev;
-            addedByOwnerId = meta.OwnerSwid;
-            addedByOwnerName = meta.OwnerName;
+            addedByTeamName = meta.Name;
+            addedByOwnerId = meta.FirstOwnerSwid;
+            addedByOwnerName = meta.NamedOwner;
         }
 
         // Map players (nullable). Waivers carry an id alone, so name fallback cannot fire; the
@@ -322,8 +280,7 @@ public sealed class EspnTransactions(
                 ct
             )
             .ConfigureAwait(false);
-        var site = await FetchLeagueWebsiteSafeAsync(leagueId, ct).ConfigureAwait(false);
-        var teamMeta = BuildTeamMetaLookup(site);
+        var teamMeta = await FetchLeagueViewSafeAsync(leagueId, ct).ConfigureAwait(false);
 
         var entries = new List<ActivityEntryDto>();
         foreach (var t in txns)
@@ -356,7 +313,7 @@ public sealed class EspnTransactions(
 
     private async Task<ActivityEntryDto?> BuildActivityEntryAsync(
         EspnTransaction t,
-        Dictionary<int, EspnTeamMeta> teamMeta,
+        EspnLeagueView teamMeta,
         CancellationToken ct
     )
     {
@@ -423,7 +380,7 @@ public sealed class EspnTransactions(
 
     private async Task<List<ActivityMoveDto>> ActivityMovesAsync(
         EspnTransaction t,
-        Dictionary<int, EspnTeamMeta> teamMeta,
+        EspnLeagueView teamMeta,
         CancellationToken ct
     )
     {
@@ -457,7 +414,7 @@ public sealed class EspnTransactions(
     // A trade lists each side's incoming players; the item's from-team is the giver.
     private async Task<ActivityMoveDto?> TradeMoveAsync(
         EspnTransactionItem item,
-        Dictionary<int, EspnTeamMeta> teamMeta,
+        EspnLeagueView teamMeta,
         CancellationToken ct
     )
     {
@@ -489,11 +446,6 @@ public sealed class EspnTransactions(
         return Ci.Equals(item.Type, "DROP") ? ActivityMoveKinds.Drop : null;
     }
 
-    private static string TeamNameOf(Dictionary<int, EspnTeamMeta> teamMeta, int teamId) =>
-        teamMeta.TryGetValue(teamId, out var meta)
-            ? meta.Abbrev
-            : $"Team {teamId.ToString(CultureInfo.InvariantCulture)}";
+    private static string TeamNameOf(EspnLeagueView teamMeta, int teamId) =>
+        teamMeta.TeamName(teamId);
 }
-
-/// <summary>A team's abbreviation and first owner, from the league website.</summary>
-internal sealed record EspnTeamMeta(string Abbrev, string? OwnerSwid, string? OwnerName);

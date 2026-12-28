@@ -41,6 +41,7 @@ public sealed class EspnCancellationTests : IDisposable
     private static EspnProvider CreateProvider(ScriptedClient client) =>
         new(
             client,
+            EspnTestMetadata.Over(client),
             Options.Create(
                 new EspnOptions
                 {
@@ -165,10 +166,21 @@ public sealed class EspnCancellationTests : IDisposable
         Assert.Empty(waivers);
     }
 
-    // ---- EspnApiClient ----
+    [Fact]
+    public async Task Provider_GetRosters_fails_as_unavailable_when_the_website_lookup_fails()
+    {
+        // A roster read names teams from the website, so without it the load fails (docs/adr/0004).
+        var provider = CreateProvider(new ScriptedClient { LeagueWebsite = Failure() });
+
+        await Assert.ThrowsAsync<ProviderUnavailableException>(() =>
+            provider.GetRostersAsync("123", CancellationToken.None)
+        );
+    }
+
+    // ---- EspnLeagueMetadata ----
 
     [Fact]
-    public async Task Client_website_disk_cache_read_propagates_cancellation()
+    public async Task Metadata_website_disk_cache_read_propagates_cancellation()
     {
         using var fixture = ClientFixture.Create(_dataDir);
         fixture.WriteWebsiteCacheFile("{}");
@@ -176,26 +188,26 @@ public sealed class EspnCancellationTests : IDisposable
         await cts.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            fixture.Client.GetLeagueWebsiteAsync(2025, "123", cts.Token)
+            fixture.Metadata.GetAsync(2025, "123", cts.Token)
         );
         Assert.Empty(fixture.Stub.RequestedPaths);
     }
 
     [Fact]
-    public async Task Client_website_still_refetches_when_the_disk_cache_is_corrupt()
+    public async Task Metadata_website_still_refetches_when_the_disk_cache_is_corrupt()
     {
         using var fixture = ClientFixture.Create(_dataDir);
         fixture.WriteWebsiteCacheFile("not json");
         fixture.Stub.AddJson(Website, "{}");
 
-        var site = await fixture.Client.GetLeagueWebsiteAsync(2025, "123", CancellationToken.None);
+        var site = await fixture.Metadata.GetAsync(2025, "123", CancellationToken.None);
 
         Assert.NotNull(site);
         Assert.Single(fixture.Stub.RequestedPaths);
     }
 
     [Fact]
-    public async Task Client_website_disk_cache_write_propagates_cancellation()
+    public async Task Metadata_website_disk_cache_write_propagates_cancellation()
     {
         using var cts = new CancellationTokenSource();
         // The memory-cache write happens after the fetch and just before the disk write, so
@@ -204,19 +216,19 @@ public sealed class EspnCancellationTests : IDisposable
         fixture.Stub.AddJson(Website, "{}");
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            fixture.Client.GetLeagueWebsiteAsync(2025, "123", cts.Token)
+            fixture.Metadata.GetAsync(2025, "123", cts.Token)
         );
     }
 
     [Fact]
-    public async Task Client_website_still_succeeds_when_the_disk_cache_cannot_be_written()
+    public async Task Metadata_website_still_succeeds_when_the_disk_cache_cannot_be_written()
     {
         using var fixture = ClientFixture.Create(_dataDir);
         fixture.Stub.AddJson(Website, "{}");
         // A directory squatting on the cache file path makes the write fail without cancellation.
         Directory.CreateDirectory(fixture.WebsiteCachePath);
 
-        var site = await fixture.Client.GetLeagueWebsiteAsync(2025, "123", CancellationToken.None);
+        var site = await fixture.Metadata.GetAsync(2025, "123", CancellationToken.None);
 
         Assert.NotNull(site);
     }
@@ -265,13 +277,17 @@ public sealed class EspnCancellationTests : IDisposable
             {
                 BaseAddress = new Uri("https://lm-api-reads.fantasy.espn.com/"),
             };
-            Client = new EspnApiClient(new FakeFactory(_http), _cache, new FixedPaths(dataDir));
+            Metadata = new EspnLeagueMetadata(
+                new EspnApiClient(new FakeFactory(_http)),
+                _cache,
+                new FixedPaths(dataDir)
+            );
             WebsiteCachePath = Path.Combine(dataDir, "espn", "leagues", "2025-123-website.json");
         }
 
         public StubHttpMessageHandler Stub { get; }
 
-        public EspnApiClient Client { get; }
+        public EspnLeagueMetadata Metadata { get; }
 
         public string WebsiteCachePath { get; }
 
@@ -340,6 +356,7 @@ public sealed class EspnCancellationTests : IDisposable
         public Task<IReadOnlyList<EspnTeamRoster>> GetRostersAsync(
             int season,
             string leagueId,
+            EspnLeagueView league,
             CancellationToken ct
         ) => Task.FromResult<IReadOnlyList<EspnTeamRoster>>([]);
 

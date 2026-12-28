@@ -12,6 +12,7 @@ public sealed partial class EspnProviderTests
     private static EspnTransactions CreateTransactions(FakeEspnClient client) =>
         new(
             client,
+            EspnTestMetadata.Over(client),
             Options.Create(
                 new EspnOptions
                 {

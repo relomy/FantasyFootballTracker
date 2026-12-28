@@ -58,6 +58,7 @@ public static class EspnServiceCollectionExtensions
         services.AddSingleton<IEspnPlayerIndex, EspnPlayerIndex>(); // every player's name, a day
 
         services.AddTransient<IEspnClient, EspnApiClient>();
+        services.AddTransient<EspnLeagueMetadata>(); // website metadata over the shared memory cache and disk
         services.AddTransient<IEspnScheduleReader, EspnScheduleReader>();
         services.AddTransient<EspnMatchupReader>();
         services.AddTransient<IEspnPlayerMapper, EspnPlayerMapper>();

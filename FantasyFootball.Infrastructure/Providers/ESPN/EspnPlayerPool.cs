@@ -138,7 +138,7 @@ public sealed class EspnPlayerPool(
         new(
             entry.Id.ToString(CultureInfo.InvariantCulture),
             entry.Player?.FullName,
-            entry.Player is { } p ? EspnApiClient.MapEspnPosition(p.DefaultPositionId) : null,
-            entry.Player is { } t ? EspnApiClient.MapEspnProTeam(t.ProTeamId) : null
+            entry.Player is { } p ? EspnPlayerCodes.Position(p.DefaultPositionId) : null,
+            entry.Player is { } t ? EspnPlayerCodes.ProTeam(t.ProTeamId) : null
         );
 }

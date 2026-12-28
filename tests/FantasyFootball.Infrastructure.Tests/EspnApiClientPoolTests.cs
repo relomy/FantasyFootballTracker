@@ -16,13 +16,8 @@ public sealed class EspnApiClientPoolTests : IDisposable
 {
     private const string Kona =
         "apis/v3/games/ffl/seasons/2025/segments/0/leagues/123?view=kona_player_info";
-    private readonly string _dataDir = Path.Combine(
-        Path.GetTempPath(),
-        $"espn-pool-client-tests-{Guid.NewGuid():N}"
-    );
     private readonly StubHttpMessageHandler _stub = new();
     private readonly HttpClient _http;
-    private readonly MemoryCache _cache = new(new MemoryCacheOptions());
 
     public EspnApiClientPoolTests()
     {
@@ -36,13 +31,10 @@ public sealed class EspnApiClientPoolTests : IDisposable
     {
         _http.Dispose();
         _stub.Dispose();
-        _cache.Dispose();
-        if (Directory.Exists(_dataDir))
-            Directory.Delete(_dataDir, recursive: true);
     }
 
     private EspnApiClient Client(int pageSize = 1000) =>
-        new(new FakeFactory(_http), _cache, new FakePaths(_dataDir)) { PoolPageSize = pageSize };
+        new(new FakeFactory(_http)) { PoolPageSize = pageSize };
 
     [Fact]
     public async Task Sends_The_Status_Filter_And_Page_Window_In_The_Fantasy_Filter_Header()
@@ -125,10 +117,5 @@ public sealed class EspnApiClientPoolTests : IDisposable
         await Assert.ThrowsAsync<JsonException>(() =>
             Client().GetFreeAgentsAndWaiversAsync(2025, "123", CancellationToken.None)
         );
-    }
-
-    private sealed class FakePaths(string dir) : IAppDataPathProvider
-    {
-        public string GetDataDirectory() => dir;
     }
 }

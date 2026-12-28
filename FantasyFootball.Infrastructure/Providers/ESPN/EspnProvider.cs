@@ -14,6 +14,7 @@ namespace FantasyFootball.Infrastructure.Providers.Espn;
 
 public sealed class EspnProvider(
     IEspnClient client,
+    EspnLeagueMetadata metadata, // team and owner names and lineup slot counts, cached
     IOptions<EspnOptions> options,
     IEspnPlayerMapper mapper, // owns the ESPN reference -> internal player protocol
     EspnActivityCache activityCache, // the process-wide Recent activity memory
@@ -24,6 +25,7 @@ public sealed class EspnProvider(
     private readonly EspnOptions _opts = options.Value;
     private readonly EspnTransactions _transactions = new(
         client,
+        metadata,
         options,
         mapper,
         activityCache,
@@ -89,10 +91,8 @@ public sealed class EspnProvider(
         CancellationToken ct = default
     )
     {
-        var site = await client
-            .GetLeagueWebsiteAsync(_opts.Season, leagueId, ct)
-            .ConfigureAwait(false);
-        return DecodeLineup(site);
+        var league = await metadata.GetAsync(_opts.Season, leagueId, ct).ConfigureAwait(false);
+        return DecodeLineup(league);
     }
 
     // Decided positions each ESPN lineup slot id can start. Ids per cwendt94/espn-api's
@@ -125,9 +125,9 @@ public sealed class EspnProvider(
         [23] = ["RB", "WR", "TE"],
     };
 
-    private static IReadOnlySet<string>? DecodeLineup(EspnLeagueWebsite? site)
+    private static IReadOnlySet<string>? DecodeLineup(EspnLeagueView league)
     {
-        if (site?.LineupSlotCounts is not { } slotCounts)
+        if (league.LineupSlotCounts is not { } slotCounts)
             return null;
 
         var used = new List<int>();
@@ -147,7 +147,10 @@ public sealed class EspnProvider(
         IReadOnlyList<EspnTeamRoster> teams;
         try
         {
-            teams = await client.GetRostersAsync(_opts.Season, leagueId, ct).ConfigureAwait(false);
+            var league = await metadata.GetAsync(_opts.Season, leagueId, ct).ConfigureAwait(false);
+            teams = await client
+                .GetRostersAsync(_opts.Season, leagueId, league, ct)
+                .ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
