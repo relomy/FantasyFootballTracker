@@ -104,10 +104,13 @@ public sealed class EspnLeagueMetadata
         }
     }
 
-    // A file from before teams were kept resolved, or before lineup slot counts were kept, is
-    // refetched rather than read.
+    // A file from before teams were kept resolved, or before lineup slot counts were kept, or one
+    // with a team missing its name, owner name or SWIDs, is refetched rather than read.
     private static bool IsUsable([NotNullWhen(true)] DiskEntry? disk) =>
         disk is { Teams: not null, LineupSlotCounts: not null }
+        && disk.Teams.Values.All(t =>
+            t is { Name: not null, OwnerName: not null, OwnerSwids: not null }
+        )
         && (DateTimeOffset.UtcNow - disk.FetchedAtUtc) < DiskLifetime;
 
     // What is written to disk and read back.

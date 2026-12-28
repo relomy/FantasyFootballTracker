@@ -242,6 +242,28 @@ public sealed class EspnLeagueMetadataTests : IDisposable
         Assert.Single(_stub.RequestedPaths, p => p == Website);
     }
 
+    [Theory]
+    [InlineData("""{ "Name": "ONE", "OwnerName": null, "OwnerSwids": ["{A}"] }""")]
+    [InlineData("""{ "Name": "ONE", "OwnerName": "Ann Lee", "OwnerSwids": null }""")]
+    [InlineData("null")]
+    public async Task A_disk_file_with_a_null_team_field_is_refetched_not_failed(string team)
+    {
+        await WriteCacheFileAsync(
+            $$"""
+            { "Season": 2025, "LeagueId": "123", "Teams": { "1": {{team}} },
+              "LineupSlotCounts": { "0": 1 },
+              "FetchedAtUtc": "{{DateTimeOffset.UtcNow:O}}" }
+            """
+        );
+        _stub.AddJson(Website, Members);
+
+        var view = await _metadata.GetAsync(2025, "123", CancellationToken.None);
+
+        Assert.Equal("Ann Lee", view.Teams[1].NamedOwner);
+        Assert.Equal(["{a}", "{B}"], view.Teams[1].OwnerSwids);
+        Assert.Single(_stub.RequestedPaths, p => p == Website);
+    }
+
     [Fact]
     public async Task A_disk_file_older_than_seven_days_is_refetched()
     {
