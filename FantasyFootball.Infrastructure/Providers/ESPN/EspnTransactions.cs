@@ -397,7 +397,7 @@ public sealed class EspnTransactions(
                 continue;
             if (await MapWaiverPlayerAsync(item.PlayerId, ct).ConfigureAwait(false) is { } player)
                 moves.Add(
-                    new ActivityMoveDto(kind, player, TeamIdOf(teamId), TeamNameOf(league, teamId))
+                    new ActivityMoveDto(kind, player, TeamIdOf(teamId), league.TeamName(teamId))
                 );
         }
 
@@ -424,7 +424,7 @@ public sealed class EspnTransactions(
             ActivityMoveKinds.Add,
             player,
             TeamIdOf(to),
-            TeamNameOf(league, to),
+            league.TeamName(to),
             giver
         );
     }
@@ -438,6 +438,4 @@ public sealed class EspnTransactions(
             return ActivityMoveKinds.Add;
         return Ci.Equals(item.Type, "DROP") ? ActivityMoveKinds.Drop : null;
     }
-
-    private static string TeamNameOf(EspnLeagueView league, int teamId) => league.TeamName(teamId);
 }
