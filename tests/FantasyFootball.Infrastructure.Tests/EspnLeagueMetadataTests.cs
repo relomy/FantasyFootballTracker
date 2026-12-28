@@ -105,6 +105,31 @@ public sealed class EspnLeagueMetadataTests : IDisposable
     }
 
     [Fact]
+    public async Task A_duplicate_team_or_member_keeps_the_first_and_a_team_with_id_zero_is_dropped()
+    {
+        _stub.AddJson(
+            Website,
+            """
+            { "members": [
+                { "id": "{A}", "firstName": "Ann", "lastName": "Lee" },
+                { "id": "{a}", "firstName": "Zed", "lastName": "Zee" }
+              ],
+              "teams": [
+                { "id": 1, "abbrev": "ONE", "owners": ["{A}"] },
+                { "id": 1, "abbrev": "DUP", "owners": ["{a}"] },
+                { "id": 0, "abbrev": "ZERO", "owners": ["{A}"] }
+              ] }
+            """
+        );
+
+        var view = await _metadata.GetAsync(2025, "123", CancellationToken.None);
+
+        Assert.Equal([1], view.Teams.Keys);
+        Assert.Equal(("ONE", "Ann Lee"), (view.TeamName(1), view.OwnerName(1)));
+        Assert.Equal("Team 0", view.TeamName(0));
+    }
+
+    [Fact]
     public async Task A_member_with_no_display_name_is_named_the_same_cold_and_cached()
     {
         _stub.AddJson(
