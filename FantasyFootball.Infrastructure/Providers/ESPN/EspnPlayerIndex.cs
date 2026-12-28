@@ -115,8 +115,8 @@ public sealed class EspnPlayerIndex(
             .Select(p => new EspnPlayerRef(
                 p.Id.ToString(CultureInfo.InvariantCulture),
                 p.FullName,
-                EspnApiClient.MapEspnPosition(p.DefaultPositionId),
-                EspnApiClient.MapEspnProTeam(p.ProTeamId)
+                EspnPlayerCodes.Position(p.DefaultPositionId),
+                EspnPlayerCodes.ProTeam(p.ProTeamId)
             ))
             .ToDictionary(r => r.EspnId, StringComparer.Ordinal);
     }

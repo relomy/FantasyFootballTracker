@@ -57,7 +57,7 @@ public sealed partial class EspnProviderTests
     [Fact]
     public async Task GetLineupPositions_Is_Unknown_When_Settings_Carry_No_Slot_Counts()
     {
-        var p = CreateProvider(client: new FakeEspnClient(lineupSlotCounts: null, website: true));
+        var p = CreateProvider(client: new FakeEspnClient(lineupSlotCounts: null));
 
         Assert.Null(await p.GetLineupPositionsAsync("12345", CancellationToken.None));
     }

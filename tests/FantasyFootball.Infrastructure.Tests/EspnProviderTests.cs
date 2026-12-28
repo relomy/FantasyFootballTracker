@@ -29,8 +29,10 @@ public sealed partial class EspnProviderTests
             }
         );
 
+        client ??= new FakeEspnClient();
         return new EspnProvider(
-            client ?? new FakeEspnClient(),
+            client,
+            EspnTestMetadata.Over(client),
             opts,
             mapper ?? new FakeMapper(),
             activityCache ?? new EspnActivityCache(TimeProvider.System),
@@ -376,7 +378,6 @@ public sealed partial class EspnProviderTests
 
         private readonly Exception? _rostersFailure;
         private readonly Dictionary<string, int>? _lineupSlotCounts;
-        private readonly bool _website;
         private readonly EspnTeamStub[]? _teams;
         private readonly Exception? _transactionsFailure;
 
@@ -392,14 +393,12 @@ public sealed partial class EspnProviderTests
             IReadOnlyDictionary<int, List<EspnTransaction>>? transactionsByPeriod = null,
             Exception? rostersFailure = null,
             Dictionary<string, int>? lineupSlotCounts = null,
-            bool website = false,
             EspnTeamStub[]? teams = null,
             Exception? transactionsFailure = null
         )
         {
             _teams = teams;
             _transactionsFailure = transactionsFailure;
-            _website = website || lineupSlotCounts is not null || teams is not null;
             _lineupSlotCounts = lineupSlotCounts;
             _leagueName = leagueName;
             _rosters = rosters ?? [];
@@ -432,8 +431,6 @@ public sealed partial class EspnProviderTests
         )
         {
             WebsiteCalls++;
-            if (!_website)
-                throw new HttpRequestException("settings unavailable");
             return Task.FromResult<EspnLeagueWebsite?>(
                 new EspnLeagueWebsite
                 {
@@ -453,6 +450,7 @@ public sealed partial class EspnProviderTests
         public Task<IReadOnlyList<EspnTeamRoster>> GetRostersAsync(
             int season,
             string leagueId,
+            EspnLeagueView league,
             CancellationToken ct
         ) =>
             _rostersFailure is null

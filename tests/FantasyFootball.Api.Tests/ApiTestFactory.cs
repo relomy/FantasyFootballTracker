@@ -17,6 +17,7 @@ using FantasyFootball.Infrastructure.Providers.FantasyPros;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -203,9 +204,16 @@ public sealed partial class ApiTestFactory : WebApplicationFactory<Program>
         });
     }
 
-    private static EspnProvider CreateEspnProvider(IServiceProvider sp, ApiTestFactory factory) =>
-        new(
-            new FakeEspnClient(factory),
+    private static EspnProvider CreateEspnProvider(IServiceProvider sp, ApiTestFactory factory)
+    {
+        var client = new FakeEspnClient(factory);
+        return new(
+            client,
+            new EspnLeagueMetadata(
+                client,
+                sp.GetRequiredService<IMemoryCache>(),
+                sp.GetRequiredService<IAppDataPathProvider>()
+            ),
             Options.Create(new EspnOptions { EspnS2 = "", Swid = "" }),
             new EspnPlayerMapper(
                 sp.GetRequiredService<IPlayerIdCrosswalk>(),
@@ -220,6 +228,7 @@ public sealed partial class ApiTestFactory : WebApplicationFactory<Program>
             ),
             NullLogger<EspnProvider>.Instance
         );
+    }
 
     private sealed class FakeResolver : IProviderResolver
     {
@@ -260,6 +269,7 @@ public sealed partial class ApiTestFactory : WebApplicationFactory<Program>
         public Task<IReadOnlyList<EspnTeamRoster>> GetRostersAsync(
             int season,
             string leagueId,
+            EspnLeagueView league,
             CancellationToken ct
         ) => Task.FromResult(factory.EspnRosters ?? []);
 
@@ -274,7 +284,7 @@ public sealed partial class ApiTestFactory : WebApplicationFactory<Program>
             int season,
             string leagueId,
             CancellationToken ct
-        ) => throw new NotSupportedException();
+        ) => Task.FromResult<EspnLeagueWebsite?>(new EspnLeagueWebsite());
 
         // The waiver status lookup reads the pool through the stubbed "espn" HTTP client.
         public Task<IReadOnlyList<EspnPoolPlayer>> GetFreeAgentsAndWaiversAsync(

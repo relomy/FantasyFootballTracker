@@ -35,12 +35,7 @@ internal sealed class EspnPlayerPoolFixture : IDisposable
             Path.Combine(AppContext.BaseDirectory, "Fixtures", "espn-kona-player-info.json")
         );
 
-    private readonly string _dataDir = Path.Combine(
-        Path.GetTempPath(),
-        $"espn-pool-tests-{Guid.NewGuid():N}"
-    );
     private readonly HttpClient _http;
-    private readonly MemoryCache _cache;
 
     public EspnPlayerPoolFixture()
     {
@@ -48,7 +43,6 @@ internal sealed class EspnPlayerPoolFixture : IDisposable
         {
             BaseAddress = new Uri("https://lm-api-reads.fantasy.espn.com/"),
         };
-        _cache = new MemoryCache(new MemoryCacheOptions());
         PoolCache = new EspnPlayerPoolCache(Clock);
     }
 
@@ -90,10 +84,7 @@ internal sealed class EspnPlayerPoolFixture : IDisposable
 
     public EspnPlayerPool CreatePool(int pageSize = 1000) =>
         new(
-            new EspnApiClient(new FakeFactory(_http), _cache, new FixedPaths(_dataDir))
-            {
-                PoolPageSize = pageSize,
-            },
+            new EspnApiClient(new FakeFactory(_http)) { PoolPageSize = pageSize },
             Options.Create(
                 new EspnOptions
                 {
@@ -117,10 +108,7 @@ internal sealed class EspnPlayerPoolFixture : IDisposable
     {
         _http.Dispose();
         Stub.Dispose();
-        _cache.Dispose();
         PoolCache.Dispose();
-        if (Directory.Exists(_dataDir))
-            Directory.Delete(_dataDir, recursive: true);
     }
 
     // What ESPN answers for a filter: the entries whose status it asks for, one page of them.
@@ -152,11 +140,6 @@ internal sealed class EspnPlayerPoolFixture : IDisposable
         public override DateTimeOffset GetUtcNow() => _now;
 
         public void Advance(TimeSpan by) => _now += by;
-    }
-
-    private sealed class FixedPaths(string dir) : IAppDataPathProvider
-    {
-        public string GetDataDirectory() => dir;
     }
 
     internal sealed class CanonicalCrosswalk : IPlayerIdCrosswalk
