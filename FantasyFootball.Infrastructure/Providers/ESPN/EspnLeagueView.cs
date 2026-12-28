@@ -41,9 +41,10 @@ public sealed class EspnLeagueView
 
     /// <summary>The team's abbreviation, or "Team {id}" when the website does not name it.</summary>
     public string TeamName(int teamId) =>
-        Teams.TryGetValue(teamId, out var team)
-            ? team.Name
-            : $"Team {teamId.ToString(CultureInfo.InvariantCulture)}";
+        Teams.TryGetValue(teamId, out var team) ? team.Name : FallbackName(teamId);
+
+    private static string FallbackName(int teamId) =>
+        $"Team {teamId.ToString(CultureInfo.InvariantCulture)}";
 
     /// <summary>The team's owner SWIDs; empty for a team the website does not list.</summary>
     public IReadOnlyList<string> OwnerSwids(int teamId) =>
@@ -77,9 +78,7 @@ public sealed class EspnLeagueView
             .ToArray();
         var owner =
             swids.Length > 0 && members.TryGetValue(swids[0], out var member) ? NameOf(member) : "";
-        var name = string.IsNullOrWhiteSpace(team.Abbrev)
-            ? $"Team {team.Id.ToString(CultureInfo.InvariantCulture)}"
-            : team.Abbrev;
+        var name = string.IsNullOrWhiteSpace(team.Abbrev) ? FallbackName(team.Id) : team.Abbrev;
         return new EspnTeamInfo(name, owner, swids);
     }
 
