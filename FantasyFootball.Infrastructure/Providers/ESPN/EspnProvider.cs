@@ -84,8 +84,8 @@ public sealed class EspnProvider(
         );
     }
 
-    // The slot counts come from the mSettings payload GetRostersAsync already loaded and the
-    // client caches, so reading them after the rosters costs no extra request.
+    // The slot counts come from the mSettings payload EspnLeagueMetadata already loaded and
+    // caches, so reading them after the rosters costs no extra request.
     public async Task<IReadOnlySet<string>?> GetLineupPositionsAsync(
         string leagueId,
         CancellationToken ct = default
