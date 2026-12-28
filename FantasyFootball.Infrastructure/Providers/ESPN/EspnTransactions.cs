@@ -35,7 +35,7 @@ public sealed class EspnTransactions(
     {
         var txns = await FetchWaiverTransactionsAsync(leagueId, week, ct).ConfigureAwait(false);
 
-        var teamMeta = await FetchLeagueViewSafeAsync(leagueId, ct).ConfigureAwait(false);
+        var league = await FetchLeagueViewSafeAsync(leagueId, ct).ConfigureAwait(false);
 
         // We only care about WAIVER and FREEAGENT (ignore ROSTER, TRADE_*, etc.)
         var waiverLikeTransactions = txns.Where(t =>
@@ -46,9 +46,7 @@ public sealed class EspnTransactions(
         var result = new List<WaiverEntryDto>();
         foreach (var transaction in waiverLikeTransactions)
         {
-            result.Add(
-                await BuildWaiverEntryAsync(transaction, teamMeta, ct).ConfigureAwait(false)
-            );
+            result.Add(await BuildWaiverEntryAsync(transaction, league, ct).ConfigureAwait(false));
         }
 
         return result;
@@ -132,7 +130,7 @@ public sealed class EspnTransactions(
 
     private async Task<WaiverEntryDto> BuildWaiverEntryAsync(
         EspnTransaction transaction,
-        EspnLeagueView teamMeta,
+        EspnLeagueView league,
         CancellationToken ct
     )
     {
@@ -154,7 +152,7 @@ public sealed class EspnTransactions(
         string? addedByOwnerId = null;
         string? addedByOwnerName = null;
 
-        if (actingTeamId.HasValue && teamMeta.Teams.TryGetValue(actingTeamId.Value, out var meta))
+        if (actingTeamId.HasValue && league.Teams.TryGetValue(actingTeamId.Value, out var meta))
         {
             addedByTeamName = meta.Name;
             addedByOwnerId = meta.FirstOwnerSwid;
@@ -280,12 +278,12 @@ public sealed class EspnTransactions(
                 ct
             )
             .ConfigureAwait(false);
-        var teamMeta = await FetchLeagueViewSafeAsync(leagueId, ct).ConfigureAwait(false);
+        var league = await FetchLeagueViewSafeAsync(leagueId, ct).ConfigureAwait(false);
 
         var entries = new List<ActivityEntryDto>();
         foreach (var t in txns)
         {
-            if (await BuildActivityEntryAsync(t, teamMeta, ct).ConfigureAwait(false) is { } entry)
+            if (await BuildActivityEntryAsync(t, league, ct).ConfigureAwait(false) is { } entry)
                 entries.Add(entry);
         }
 
@@ -313,7 +311,7 @@ public sealed class EspnTransactions(
 
     private async Task<ActivityEntryDto?> BuildActivityEntryAsync(
         EspnTransaction t,
-        EspnLeagueView teamMeta,
+        EspnLeagueView league,
         CancellationToken ct
     )
     {
@@ -324,7 +322,7 @@ public sealed class EspnTransactions(
         )
             return null;
 
-        var moves = await ActivityMovesAsync(t, teamMeta, ct).ConfigureAwait(false);
+        var moves = await ActivityMovesAsync(t, league, ct).ConfigureAwait(false);
         if (moves.Count == 0)
             return null;
 
@@ -380,7 +378,7 @@ public sealed class EspnTransactions(
 
     private async Task<List<ActivityMoveDto>> ActivityMovesAsync(
         EspnTransaction t,
-        EspnLeagueView teamMeta,
+        EspnLeagueView league,
         CancellationToken ct
     )
     {
@@ -389,7 +387,7 @@ public sealed class EspnTransactions(
         {
             if (Ci.Equals(item.Type, "TRADE"))
             {
-                if (await TradeMoveAsync(item, teamMeta, ct).ConfigureAwait(false) is { } traded)
+                if (await TradeMoveAsync(item, league, ct).ConfigureAwait(false) is { } traded)
                     moves.Add(traded);
                 continue;
             }
@@ -399,12 +397,7 @@ public sealed class EspnTransactions(
                 continue;
             if (await MapWaiverPlayerAsync(item.PlayerId, ct).ConfigureAwait(false) is { } player)
                 moves.Add(
-                    new ActivityMoveDto(
-                        kind,
-                        player,
-                        TeamIdOf(teamId),
-                        TeamNameOf(teamMeta, teamId)
-                    )
+                    new ActivityMoveDto(kind, player, TeamIdOf(teamId), TeamNameOf(league, teamId))
                 );
         }
 
@@ -414,7 +407,7 @@ public sealed class EspnTransactions(
     // A trade lists each side's incoming players; the item's from-team is the giver.
     private async Task<ActivityMoveDto?> TradeMoveAsync(
         EspnTransactionItem item,
-        EspnLeagueView teamMeta,
+        EspnLeagueView league,
         CancellationToken ct
     )
     {
@@ -431,7 +424,7 @@ public sealed class EspnTransactions(
             ActivityMoveKinds.Add,
             player,
             TeamIdOf(to),
-            TeamNameOf(teamMeta, to),
+            TeamNameOf(league, to),
             giver
         );
     }
@@ -446,6 +439,5 @@ public sealed class EspnTransactions(
         return Ci.Equals(item.Type, "DROP") ? ActivityMoveKinds.Drop : null;
     }
 
-    private static string TeamNameOf(EspnLeagueView teamMeta, int teamId) =>
-        teamMeta.TeamName(teamId);
+    private static string TeamNameOf(EspnLeagueView league, int teamId) => league.TeamName(teamId);
 }
