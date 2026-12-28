@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check-partial-classes.sh"
-BASELINED = "FantasyFootball.Infrastructure/Providers/ESPN/EspnApiClient.cs"
+BASELINED = "FantasyFootball.Api/Baselined.cs"
 
 
 class PartialClassCheckerTests(unittest.TestCase):
@@ -19,12 +19,24 @@ class PartialClassCheckerTests(unittest.TestCase):
     def tearDown(self):
         self.temporary.cleanup()
 
-    def check(self, name, text):
+    def check(self, name, text, baseline=()):
         path = self.root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
         subprocess.run(["git", "add", name], cwd=self.root, check=True)
-        return subprocess.run(["sh", str(SCRIPT)], cwd=self.root, capture_output=True, text=True)
+        return subprocess.run(["sh", str(self.script(baseline))], cwd=self.root, capture_output=True, text=True)
+
+    def script(self, baseline):
+        """The script itself, or a copy whose baseline lists the given files (the real one is empty)."""
+        if not baseline:
+            return SCRIPT
+        source = SCRIPT.read_text()
+        empty = "baseline='\n'"
+        self.assertIn(empty, source)
+        copy = self.root.parent / f"{self.root.name}-check.sh"
+        copy.write_text(source.replace(empty, "baseline='\n" + "\n".join(baseline) + "\n'"))
+        self.addCleanup(copy.unlink)
+        return copy
 
     def test_passes_without_partial_types(self):
         self.assertEqual(self.check("FantasyFootball.Api/A.cs", "public sealed class A { }\n").returncode, 0)
@@ -52,11 +64,15 @@ class PartialClassCheckerTests(unittest.TestCase):
     def test_ignores_tests_and_other_projects(self):
         self.assertEqual(self.check("tests/A.Tests/A.cs", "public partial class A { }\n").returncode, 0)
 
+    def test_the_baseline_is_empty(self):
+        self.assertEqual(self.check(BASELINED, "public sealed partial class A { }\n").returncode, 1)
+
     def test_allows_a_baselined_file_while_it_still_holds_a_partial(self):
-        self.assertEqual(self.check(BASELINED, "public sealed partial class EspnApiClient { }\n").returncode, 0)
+        result = self.check(BASELINED, "public sealed partial class A { }\n", baseline=[BASELINED])
+        self.assertEqual(result.returncode, 0)
 
     def test_fails_when_a_baselined_file_no_longer_holds_a_partial(self):
-        result = self.check(BASELINED, "public sealed class EspnApiClient { }\n")
+        result = self.check(BASELINED, "public sealed class A { }\n", baseline=[BASELINED])
         self.assertEqual(result.returncode, 1)
         self.assertIn("remove it from the baseline", result.stderr)
 
