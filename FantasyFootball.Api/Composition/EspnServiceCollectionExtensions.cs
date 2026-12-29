@@ -1,6 +1,7 @@
 using System.Net;
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Ownership;
+using FantasyFootball.Application.Players;
 using FantasyFootball.Infrastructure.Configuration;
 using FantasyFootball.Infrastructure.Providers.Espn;
 using Microsoft.Extensions.Options;
@@ -66,6 +67,7 @@ public static class EspnServiceCollectionExtensions
             .AddPolicyHandler(Policy.TimeoutAsync<HttpResponseMessage>(TimeSpan.FromSeconds(5)));
         services.AddSingleton<EspnDefenseRankCache>(); // each league's position ratings, an hour
         services.AddTransient<EspnDefenseRankReader>();
+        services.AddTransient<INextMatchupSource, EspnNextMatchupSource>();
 
         services.AddTransient<IEspnClient, EspnApiClient>();
         services.AddTransient<EspnLeagueMetadata>(); // website metadata over the shared memory cache and disk

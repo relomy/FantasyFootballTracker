@@ -18,12 +18,15 @@ public sealed partial class ApiTestFactory
     /// </summary>
     public EspnScheduleStub EspnRanks { get; init; } = new();
 
-    private void ConfigureDefenseRankStub(IServiceCollection services) =>
+    private void ConfigureDefenseRankStub(IServiceCollection services)
+    {
+        ConfigureNextMatchupStub(services);
         services
             .AddHttpClient(EspnDefenseRankReader.ClientName)
             .ConfigureHttpClient(http => http.BaseAddress ??= new Uri("https://espn.test/"))
             .ConfigurePrimaryHttpMessageHandler(() => EspnRanks)
             .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+    }
 
     private static EspnProvider CreateEspnProvider(IServiceProvider sp, ApiTestFactory factory)
     {
