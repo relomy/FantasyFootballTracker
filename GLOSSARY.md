@@ -28,6 +28,17 @@ in the regular season, when their team's bye week is Sleeper's current NFL week;
 them with the word "Bye" in the warning colour (a bye is not an injury severity), or "Bye not
 known" in the dashed style when that cannot be determined.
 
+**Defense rank** — how this week's NFL opponent ranks against a player's position, by the fantasy
+points it has allowed to that position: 1st allows the fewest, 32nd the most. It is ESPN's
+`positionAgainstOpponent` rating, so only ESPN leagues have it, for QB, RB, WR, TE, K and D/ST,
+and only in the regular season's weeks. Whether it follows the league's own scoring is not
+confirmed. It is not DVOA. A player on a bye, with no NFL team or at another position has none.
+It is unknown, with a reason, when the read failed or was too slow, or the team is unmatched; it
+never fails or holds up the request. This week shows
+the opponent under each starter as "vs DAL", adding **Easy** for 25th to 32nd or **Tough** for 1st
+to 8th; choosing the row shows the rank, the fantasy points a game the opponent allows to the
+position and the average across defenses.
+
 **Injury status** — a player's reported availability, as a short code normalized once on the
 backend from Sleeper's raw `injury_status`. Healthy, blank or unrecognised values have
 no injury status (null). Each code has a severity, *warn* (may still play) or *serious* (won't

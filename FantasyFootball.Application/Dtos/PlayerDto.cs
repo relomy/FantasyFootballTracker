@@ -22,6 +22,17 @@ public sealed record PlayerDto(
     public Checked<bool, Players.ByeReason>? ByeThisWeek { get; init; }
 
     /// <summary>
+    /// This week's NFL opponent and its rank against the player's position (GLOSSARY.md "Defense
+    /// rank"): known (null for a bye, no team or an unranked position) or unknown with a reason. Set
+    /// by <see cref="Players.RosterDefenseRanks"/> on the roster and matchup paths; null where the
+    /// provider offers no ranks and on every other path.
+    /// </summary>
+    public Checked<
+        Players.OpponentDefense?,
+        Players.DefenseRankReason
+    >? OpponentDefense { get; init; }
+
+    /// <summary>
     /// The player's lineup slot on a roster (GLOSSARY.md "Roster slot"). Set by the provider on the
     /// roster path; <see cref="RosterSlot.Unknown"/> everywhere else.
     /// </summary>

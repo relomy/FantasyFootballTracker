@@ -1,10 +1,17 @@
 namespace FantasyFootball.Application.Abstractions;
 
 using FantasyFootball.Application.Dtos;
+using FantasyFootball.Application.Players;
 
 public interface IFantasyProvider
 {
     Task<LeagueDto?> GetLeagueAsync(string leagueId, CancellationToken ct = default);
+
+    /// <summary>
+    /// This week's NFL opponents and their ranks by position. Throws when they could not be read.
+    /// <see cref="DefenseRanks.NotOffered"/> when the provider has none.
+    /// </summary>
+    Task<DefenseRanks> GetDefenseRanksAsync(string leagueId, CancellationToken ct = default);
 
     /// <summary>
     /// Loads a league's rosters. Throws (typically <c>ProviderUnavailableException</c>) when they

@@ -71,6 +71,11 @@ internal sealed class FakeRosterProvider(
             : null;
     }
 
+    public Task<Application.Players.DefenseRanks> GetDefenseRanksAsync(
+        string leagueId,
+        CancellationToken ct = default
+    ) => throw new NotSupportedException();
+
     public Task<IReadOnlySet<string>?> GetLineupPositionsAsync(
         string leagueId,
         CancellationToken ct = default

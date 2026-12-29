@@ -43,6 +43,7 @@ public sealed partial class EspnProviderTests
                 opts,
                 NullLogger<EspnMatchupReader>.Instance
             ),
+            null!, // defense ranks: EspnDefenseRankReaderTests
             playoffs ?? NoPlayoffs(),
             logger ?? NullLogger<EspnProvider>.Instance
         );

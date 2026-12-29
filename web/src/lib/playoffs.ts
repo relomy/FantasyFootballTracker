@@ -1,4 +1,4 @@
-import { ordinal } from "@/lib/standings";
+import { ordinal } from "@/lib/format";
 import type {
   PlayoffBracket,
   PlayoffGame,

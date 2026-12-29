@@ -1,5 +1,5 @@
 import { hasTeam, statusText, weekText } from "@/lib/playoffs";
-import { ordinal } from "@/lib/standings";
+import { ordinal } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { PlayoffBracket, PlayoffGame } from "@/types/dtos";
 import { PlayoffSpotRow } from "./PlayoffSpotRow";

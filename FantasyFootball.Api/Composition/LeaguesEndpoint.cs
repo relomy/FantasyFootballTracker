@@ -129,6 +129,7 @@ public static class LeaguesEndpoint
                     [FromServices] OwnedByMeMatcher matcher,
                     [FromServices] IPlayersCatalog catalog,
                     [FromServices] IByeWeekSource byeWeeks,
+                    [FromServices] TimeProvider clock,
                     ILogger<Program> log,
                     CancellationToken ct
                 ) =>
@@ -143,6 +144,13 @@ public static class LeaguesEndpoint
                     );
                     roster = await RosterInjuries.AttachAsync(roster, catalog, log, ct);
                     roster = await RosterByeWeeks.AttachAsync(roster, byeWeeks, ct);
+                    roster = await RosterDefenseRanks.AttachAsync(
+                        roster,
+                        fantasyProvider,
+                        clock,
+                        log,
+                        ct
+                    );
 
                     if (roster.Teams.Count == 0)
                         log.LogWarning("League {LeagueId} has no teams/rosters.", leagueId);

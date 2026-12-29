@@ -248,6 +248,12 @@ public sealed class SleeperProvider : IFantasyProvider
             .ToList();
     }
 
+    // Sleeper publishes no defense ranks.
+    public Task<DefenseRanks> GetDefenseRanksAsync(
+        string leagueId,
+        CancellationToken ct = default
+    ) => Task.FromResult(DefenseRanks.NotOffered);
+
     // Sleeper's bracket is not read yet, so its leagues show no Playoffs tab.
     public Task<PlayoffsDto> GetPlayoffsAsync(string leagueId, CancellationToken ct = default) =>
         Task.FromResult(new PlayoffsDto(null));
