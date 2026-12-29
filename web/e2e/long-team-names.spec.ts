@@ -21,11 +21,9 @@ async function useLongNames(page: Page): Promise<void> {
   });
 }
 
-/** Every line of the name lies on screen and inside every box that would clip it. */
-async function expectUncut(scope: Locator, name: string): Promise<void> {
-  const holder = scope.getByText(name).filter({ visible: true }).first();
-  await expect(holder).toBeVisible();
-  const cut = await holder.evaluate((element) => {
+/** Every line of the element lies on screen and inside every box that would clip it. */
+function isCut(holder: Locator): Promise<boolean> {
+  return holder.evaluate((element) => {
     const range = document.createRange();
     range.selectNodeContents(element);
     const lines = [...range.getClientRects()];
@@ -45,15 +43,18 @@ async function expectUncut(scope: Locator, name: string): Promise<void> {
     }
     return false;
   });
-  expect(cut, `"${name}" is cut off`).toBe(false);
 }
 
-async function expectWrapped(
+/** Wherever the name shows in the scope it is whole, and the page does not scroll sideways. */
+async function expectFullyShown(
   page: Page,
   scope: Locator,
   name: string,
 ): Promise<void> {
-  await expectUncut(scope, name);
+  const shown = scope.getByText(name).filter({ visible: true });
+  await expect(shown).not.toHaveCount(0);
+  const cut = await Promise.all((await shown.all()).map(isCut));
+  expect(cut, `"${name}" is cut off`).not.toContain(true);
   await expectNoHorizontalOverflow(page);
 }
 
@@ -66,34 +67,34 @@ for (const width of WIDTHS) {
       await useLongNames(page);
     });
 
-    test("wrap in Standings, This week and Moves", async ({ page }) => {
+    test("are whole in Standings, This week and Moves", async ({ page }) => {
       await page.goto("/league/espn/mock-espn-1");
       const around = page.getByRole("region", { name: "Around the league" });
       const open = (name: string) =>
         around.getByRole("button", { name, exact: true }).click();
 
-      await expectWrapped(page, around.getByRole("list"), MINE);
-      await expectWrapped(page, around.getByRole("list"), THEIRS);
+      await expectFullyShown(page, around.getByRole("list"), MINE);
+      await expectFullyShown(page, around.getByRole("list"), THEIRS);
 
       await open("This week");
       await expect(around).toContainText("Week 9");
-      await expectWrapped(page, around, MINE);
-      await expectWrapped(page, around, THEIRS);
+      await expectFullyShown(page, around, MINE);
+      await expectFullyShown(page, around, THEIRS);
 
       await open("Moves");
       await expect(around.getByRole("heading", { level: 3 })).not.toHaveCount(
         0,
       );
-      await expectWrapped(page, around, MINE);
-      await expectWrapped(page, around, THEIRS);
+      await expectFullyShown(page, around, MINE);
+      await expectFullyShown(page, around, THEIRS);
     });
 
-    test("wrap on the player page", async ({ page }) => {
-      // Rostered by the other team in Office Gridiron, then dropped by it.
+    test("are whole on the player page", async ({ page }) => {
+      // m-101 is on the other team's roster; m-305 is on it too, and in its moves.
       await page.goto("/player?playerId=m-101");
-      await expectWrapped(page, page.getByRole("main"), THEIRS);
+      await expectFullyShown(page, page.getByRole("main"), THEIRS);
       await page.goto("/player?playerId=m-305");
-      await expectWrapped(page, page.getByRole("main"), THEIRS);
+      await expectFullyShown(page, page.getByRole("main"), THEIRS);
     });
   });
 }

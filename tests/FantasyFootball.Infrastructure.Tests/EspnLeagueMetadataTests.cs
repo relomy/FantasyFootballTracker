@@ -81,7 +81,7 @@ public sealed class EspnLeagueMetadataTests : IDisposable
     }
 
     [Fact]
-    public async Task A_roster_carries_the_team_abbrev_and_every_owner_swid_uninterpreted()
+    public async Task A_team_with_no_full_name_is_named_by_abbrev_and_keeps_every_owner_swid()
     {
         _stub.AddJson(Website, Members);
 
@@ -98,7 +98,8 @@ public sealed class EspnLeagueMetadataTests : IDisposable
           "teams": [
             { "id": 1, "abbrev": "SAME", "name": " Invented Otters " },
             { "id": 2, "abbrev": "SAME", "name": "Imaginary Walruses" },
-            { "id": 3, "abbrev": "SAME", "name": " " }
+            { "id": 3, "abbrev": "SAME", "name": " " },
+            { "id": 4 }
           ] }
         """;
 
@@ -107,13 +108,18 @@ public sealed class EspnLeagueMetadataTests : IDisposable
     {
         _stub.AddJson(Website, NamedTeams);
 
+        _stub.AddJson(
+            Roster,
+            """{ "teams": [ { "id": 1 }, { "id": 2 }, { "id": 3 }, { "id": 4 } ] }"""
+        );
+
         var cold = await ReadRostersAsync();
         using var freshMemory = new MemoryCache(new MemoryCacheOptions());
         var fromDisk = await ReadRostersAsync(
             new EspnLeagueMetadata(_client, freshMemory, new FakePaths(_dataDir))
         );
 
-        string[] expected = ["Invented Otters", "Imaginary Walruses", "SAME"];
+        string[] expected = ["Invented Otters", "Imaginary Walruses", "SAME", "Team 4"];
         Assert.Equal(expected, cold.Select(t => t.TeamName));
         Assert.Equal(expected, fromDisk.Select(t => t.TeamName));
         Assert.Single(_stub.RequestedPaths, p => p == Website);
