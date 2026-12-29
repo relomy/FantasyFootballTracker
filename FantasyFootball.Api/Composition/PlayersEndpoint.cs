@@ -91,6 +91,35 @@ public static class PlayersEndpoint
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        app.MapNextMatchup();
+
+        app.MapGet(
+                "/api/players/suggest",
+                async Task<IResult> (
+                    string q,
+                    int? limit,
+                    [FromServices] IPlayersCatalog catalog,
+                    CancellationToken ct
+                ) =>
+                {
+                    if (string.IsNullOrWhiteSpace(q))
+                    {
+                        return Results.Ok(Array.Empty<PlayerLite>());
+                    }
+
+                    var results = await catalog.SearchByNameAsync(q, limit ?? 10, ct);
+                    return Results.Ok(results);
+                }
+            )
+            .WithName("SuggestPlayers")
+            .WithSummary("Lightweight player search from cached catalog")
+            .Produces<IReadOnlyList<PlayerLite>>(StatusCodes.Status200OK);
+
+        return app;
+    }
+
+    private static void MapNextMatchup(this WebApplication app)
+    {
         app.MapGet(
                 "/api/players/{playerId}/next-matchup",
                 async Task<IResult> (
@@ -122,29 +151,5 @@ public static class PlayersEndpoint
             .Produces<NextMatchupDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound);
-
-        app.MapGet(
-                "/api/players/suggest",
-                async Task<IResult> (
-                    string q,
-                    int? limit,
-                    [FromServices] IPlayersCatalog catalog,
-                    CancellationToken ct
-                ) =>
-                {
-                    if (string.IsNullOrWhiteSpace(q))
-                    {
-                        return Results.Ok(Array.Empty<PlayerLite>());
-                    }
-
-                    var results = await catalog.SearchByNameAsync(q, limit ?? 10, ct);
-                    return Results.Ok(results);
-                }
-            )
-            .WithName("SuggestPlayers")
-            .WithSummary("Lightweight player search from cached catalog")
-            .Produces<IReadOnlyList<PlayerLite>>(StatusCodes.Status200OK);
-
-        return app;
     }
 }
