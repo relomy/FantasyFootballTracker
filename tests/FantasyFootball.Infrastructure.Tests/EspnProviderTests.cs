@@ -16,7 +16,8 @@ public sealed partial class EspnProviderTests
         ILogger<EspnProvider>? logger = null,
         int season = 2025,
         EspnActivityCache? activityCache = null,
-        IEspnScheduleReader? schedule = null
+        IEspnScheduleReader? schedule = null,
+        IEspnPlayoffReader? playoffs = null
     )
     {
         var opts = Options.Create(
@@ -41,6 +42,7 @@ public sealed partial class EspnProviderTests
                 opts,
                 NullLogger<EspnMatchupReader>.Instance
             ),
+            playoffs ?? new UnusedPlayoffs(),
             logger ?? NullLogger<EspnProvider>.Instance
         );
     }

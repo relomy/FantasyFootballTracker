@@ -65,6 +65,7 @@ public sealed class EspnCancellationTests : IDisposable
                 ),
                 NullLogger<EspnMatchupReader>.Instance
             ),
+            new UnusedPlayoffs(),
             NullLogger<EspnProvider>.Instance
         );
 

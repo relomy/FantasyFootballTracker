@@ -226,6 +226,7 @@ public sealed partial class ApiTestFactory : WebApplicationFactory<Program>
                 Options.Create(new EspnOptions { EspnS2 = "", Swid = "" }),
                 NullLogger<EspnMatchupReader>.Instance
             ),
+            PlayoffReader(sp),
             NullLogger<EspnProvider>.Instance
         );
     }

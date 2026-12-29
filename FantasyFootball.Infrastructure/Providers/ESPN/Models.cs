@@ -173,6 +173,7 @@ public sealed class EspnTeamStub
     public string? Abbrev { get; set; } // e.g. "STON"
     public string? Name { get; set; } // the team's full name
     public string[]? Owners { get; set; } // array of SWIDs
+    public int? PlayoffSeed { get; set; }
 }
 
 // Root envelope if you need more fields later.

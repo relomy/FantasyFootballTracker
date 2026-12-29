@@ -5,6 +5,7 @@ import type {
   ConfiguredLeague,
   ActivityEntry,
   Matchup,
+  Playoffs,
   ProblemDetails,
   Player,
   PlayerOwnership,
@@ -60,6 +61,20 @@ export async function getMatchup(
     `/api/leagues/${encodeURIComponent(provider)}/${encodeURIComponent(
       leagueId,
     )}/matchup?teamId=${encodeURIComponent(teamId)}`,
+    signal,
+  );
+}
+
+/** The league's playoff bracket and placement games. */
+export async function getPlayoffs(
+  provider: string,
+  leagueId: string,
+  signal?: AbortSignal,
+): Promise<Playoffs> {
+  return getJson<Playoffs>(
+    `/api/leagues/${encodeURIComponent(provider)}/${encodeURIComponent(
+      leagueId,
+    )}/playoffs`,
     signal,
   );
 }

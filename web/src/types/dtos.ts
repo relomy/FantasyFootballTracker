@@ -101,6 +101,40 @@ export type Matchup = {
   starters: Player[];
 };
 
+// GET .../playoffs: the league's Playoff bracket. `bracket` is null before the playoffs start and
+// for a provider that shows none.
+export type Playoffs = { bracket: PlayoffBracket | null };
+export type PlayoffBracket = {
+  rounds: PlayoffRound[]; // earliest first
+  placementGames: PlayoffGame[]; // between playoff teams only
+};
+export type PlayoffStatus = "upcoming" | "live" | "final";
+export type PlayoffRound = {
+  weeks: number[];
+  status: PlayoffStatus;
+  games: PlayoffGame[]; // top to bottom
+};
+export type PlayoffGame = {
+  id: string;
+  weeks: number[];
+  status: PlayoffStatus;
+  thisWeek: boolean; // in the provider's current week and not over
+  place: number | null; // the place a placement game decides, when certain
+  spots: PlayoffSpot[]; // one spot is a bye
+  winnerTeamId: string | null; // only when the provider names one
+  from: string[]; // the games of the round before that fill the spots, top to bottom
+};
+export type PlayoffSpot =
+  | {
+      kind: "team";
+      teamId: string;
+      name: string;
+      seed: number;
+      score: number | null;
+    }
+  | { kind: "awaited"; outcome: "winner" | "loser"; seeds: number[] }
+  | { kind: "open" };
+
 // One transaction of a league's Recent activity (GET .../activity), newest first. `at` is ISO 8601.
 export type ActivityType =
   "waiverClaim" | "freeAgentAdd" | "drop" | "trade" | "commissioner";
