@@ -39,16 +39,9 @@ internal static class EspnPlayoffBracketMapper
         List<EspnPlayoffGame> games
     )
     {
-        var statuses = games
-            .Where(g => !g.IsBye)
-            .Select(g => g.Status(season.CurrentPeriod))
-            .Distinct()
-            .ToList();
-        var status = statuses switch
-        {
-            [var only] => only,
-            _ => PlayoffStatus.Live,
-        };
+        var status = PlayoffRules.RoundStatus(
+            games.Where(g => !g.IsBye).Select(g => g.Status(season.CurrentPeriod))
+        );
         return new PlayoffRoundDto(
             season.Weeks(season.RegularPeriods + index + 1),
             status,
@@ -63,9 +56,7 @@ internal static class EspnPlayoffBracketMapper
             game.Id,
             season.Weeks(game.Period),
             status,
-            ThisWeek: !game.IsBye
-                && game.Period == season.CurrentPeriod
-                && status != PlayoffStatus.Final,
+            ThisWeek: PlayoffRules.ThisWeek(game.IsBye, game.Period, season.CurrentPeriod, status),
             game.Place,
             game.Spots.Select(s => Spot(season, s)).ToList(),
             game.WinnerTeamId is { } winner ? Id(winner) : null,

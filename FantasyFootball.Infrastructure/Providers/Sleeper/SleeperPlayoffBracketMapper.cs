@@ -21,8 +21,9 @@ internal sealed class SleeperPlayoffBracketMapper(
     private PlayoffRoundDto Round(IReadOnlyList<SleeperGame> games)
     {
         var dtos = games.Select(Game).ToList();
-        var statuses = dtos.Where(g => g.Spots.Count > 1).Select(g => g.Status).Distinct().ToList();
-        var status = statuses is [var only] ? only : PlayoffStatus.Live;
+        var status = PlayoffRules.RoundStatus(
+            dtos.Where(g => g.Spots.Count > 1).Select(g => g.Status)
+        );
         return new PlayoffRoundDto([season.Week(games[0].Round)], status, dtos);
     }
 
@@ -30,12 +31,18 @@ internal sealed class SleeperPlayoffBracketMapper(
     {
         var week = season.Week(game.Round);
         var spots = game.Sides.Select(s => Spot(game, s)).ToList();
-        var status = Status(game, spots);
+        var status = PlayoffRules.GameStatus(
+            game.Winner is not null,
+            week,
+            season.CurrentWeek,
+            scored: spots.Exists(s => s.Score is not null),
+            game.IsBye
+        );
         return new PlayoffGameDto(
             game.Id,
             [week],
             status,
-            ThisWeek: !game.IsBye && week == season.CurrentWeek && status != PlayoffStatus.Final,
+            ThisWeek: PlayoffRules.ThisWeek(game.IsBye, week, season.CurrentWeek, status),
             game.Place,
             spots,
             game.Winner is { } winner ? TeamIds.ForRoster(winner) : null,
@@ -43,21 +50,17 @@ internal sealed class SleeperPlayoffBracketMapper(
         );
     }
 
-    private PlayoffStatus Status(SleeperGame game, List<PlayoffSpotDto> spots)
-    {
-        var week = season.Week(game.Round);
-        if (game.Winner is not null || week < season.CurrentWeek)
-            return PlayoffStatus.Final;
-        var scored = spots.Exists(s => s.Score is not null);
-        return week == season.CurrentWeek && scored ? PlayoffStatus.Live : PlayoffStatus.Upcoming;
-    }
-
     private PlayoffSpotDto Spot(SleeperGame game, SleeperSide side)
     {
-        if (side.RosterId is not { } id)
+        if (side is { RosterId: null, Outcome: { } outcome })
         {
-            return PlayoffSpotDto.Awaited(side.Outcome, IdOf(side.FromMatch));
+            return PlayoffSpotDto.Awaited(outcome, IdOf(side.FromMatch));
         }
+
+        var id = side.RosterId
+            ?? throw new ProviderUnavailableException(
+                "Sleeper's playoff bracket has a side with no team or feeding game."
+            );
 
         return PlayoffSpotDto.Team(
             TeamIds.ForRoster(id),

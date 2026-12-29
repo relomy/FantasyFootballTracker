@@ -5,7 +5,7 @@ using FantasyFootball.Application.Errors;
 namespace FantasyFootball.Infrastructure.Providers.Sleeper;
 
 /// <summary>One side of a game: a team, or the outcome of the game that will send one.</summary>
-internal sealed record SleeperSide(int? RosterId, PlayoffOutcome Outcome, int? FromMatch);
+internal sealed record SleeperSide(int? RosterId, PlayoffOutcome? Outcome, int? FromMatch);
 
 /// <summary>
 /// One game of the bracket or of the placement games. A bye, which Sleeper's bracket leaves out,
@@ -37,7 +37,13 @@ internal sealed record SleeperPlayoffTree(
 {
     public static SleeperPlayoffTree Build(IReadOnlyList<SleeperBracketGame> games, int roundCount)
     {
-        var byMatch = games.Select(Game).ToDictionary(g => g.Match!.Value);
+        // A repeated match or a round outside the bracket cannot be placed.
+        if (
+            games.Any(g => g is null || g.r < 1 || g.r > roundCount)
+            || games.DistinctBy(g => g.m).Count() != games.Count
+        )
+            throw Unreadable();
+        var byMatch = games.ToDictionary(g => g.m, Game);
         var rounds = Enumerable.Range(0, roundCount).Select(_ => new List<SleeperGame>()).ToList();
 
         var finals = byMatch.Values.Where(g => g.Place == 1).ToList();
@@ -118,7 +124,7 @@ internal sealed record SleeperPlayoffTree(
     // Sleeper sends a side's team as a number; its documentation also allows the feeding link there.
     private static SleeperSide Side(JsonElement? team, SleeperBracketFrom? from)
     {
-        int? rosterId = team is { ValueKind: JsonValueKind.Number } n ? n.GetInt32() : null;
+        var rosterId = RosterIdIn(team);
         from ??= team is { ValueKind: JsonValueKind.Object } link
             ? link.Deserialize<SleeperBracketFrom>()
             : null;
@@ -126,9 +132,18 @@ internal sealed record SleeperPlayoffTree(
         {
             { w: { } won } => new(rosterId, PlayoffOutcome.Winner, won),
             { l: { } lost } => new(rosterId, PlayoffOutcome.Loser, lost),
-            _ => rosterId is null ? throw Unreadable() : new(rosterId, default, null),
+            _ => rosterId is null ? throw Unreadable() : new(rosterId, null, null),
         };
     }
+
+    // Null when the side holds no team yet: nothing, or the feeding link.
+    private static int? RosterIdIn(JsonElement? team) =>
+        team switch
+        {
+            null or { ValueKind: JsonValueKind.Object } => null,
+            { ValueKind: JsonValueKind.Number } n when n.TryGetInt32(out var id) => id,
+            _ => throw Unreadable(),
+        };
 
     private static ProviderUnavailableException Unreadable() =>
         new("Sleeper's playoff bracket has a shape that could not be read.");

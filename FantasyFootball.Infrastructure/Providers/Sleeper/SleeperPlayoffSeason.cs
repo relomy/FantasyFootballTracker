@@ -36,15 +36,19 @@ internal sealed record SleeperPlayoffSeason(int FirstWeek, int Teams, int Curren
         return now >= first ? new SleeperPlayoffSeason(first, teams, now.Value) : null;
     }
 
-    // Every week of a finished season is past: int.MaxValue.
+    // Later than any week, so every round of a finished season is past.
+    private const int SeasonFinished = int.MaxValue;
+
+    // Null before the regular season.
     private static int? CurrentWeekOf(int leagueSeason, int nflSeason, SleeperState state)
     {
         if (leagueSeason != nflSeason)
-            return leagueSeason < nflSeason ? int.MaxValue : null;
+            return leagueSeason < nflSeason ? SeasonFinished : null;
         return state.season_type switch
         {
-            "regular" => state.week,
-            "post" => int.MaxValue,
+            "regular" => state.week
+                ?? throw new ProviderUnavailableException("Sleeper's NFL state names no week."),
+            "post" => SeasonFinished,
             _ => null,
         };
     }

@@ -334,6 +334,27 @@ public partial class SleeperProviderTests
     [InlineData(Bracket, """[ { "m":6, "r":3, "p":1, "t1_from":{"w":3}, "t2_from":{"w":4} } ]""")]
     // a side with neither a team nor a link
     [InlineData(Bracket, """[ { "m":6, "r":3, "p":1 } ]""")]
+    // a repeated match
+    [InlineData(
+        Bracket,
+        """[ { "m":1, "r":1, "t1":1, "t2":2 }, { "m":1, "r":1, "t1":3, "t2":4 } ]"""
+    )]
+    // rounds the bracket does not have
+    [InlineData(Bracket, """[ { "m":1, "r":4, "t1":1, "t2":2 } ]""")]
+    [InlineData(Bracket, """[ { "m":6, "r":0, "p":1, "t1":1, "t2":2 } ]""")]
+    // a team that is not a whole number
+    [InlineData(Bracket, """[ { "m":6, "r":3, "p":1, "t1":1.5, "t2":2 } ]""")]
+    [InlineData(Bracket, """[ { "m":6, "r":3, "p":1, "t1":"1", "t2":2 } ]""")]
+    [InlineData(Bracket, """[ { "m":6, "r":3, "p":1, "t1":{"w":"x"}, "t2":2 } ]""")]
+    // a match number that is not one, and an empty entry
+    [InlineData(Bracket, """[ { "m":"six", "r":3 } ]""")]
+    [InlineData(Bracket, "[null]")]
+    // a roster listed twice
+    [InlineData(
+        "v1/league/demo-league/matchups/16",
+        """[ { "roster_id":1, "points":1 }, { "roster_id":1, "points":2 } ]"""
+    )]
+    [InlineData("v1/league/demo-league/rosters", """[ { "roster_id":1 }, { "roster_id":1 } ]""")]
     // a round short of its games
     [InlineData(Bracket, """[ { "m":6, "r":3, "p":1, "t1":1, "t2":2 } ]""")]
     public async Task GetPlayoffsAsync_Throws_On_A_Payload_It_Cannot_Read(
@@ -349,6 +370,92 @@ public partial class SleeperProviderTests
         await Assert.ThrowsAsync<ProviderUnavailableException>(() =>
             sut.GetPlayoffsAsync("demo-league")
         );
+    }
+
+    [Fact]
+    public async Task GetPlayoffsAsync_Throws_When_A_Game_Waits_On_One_That_Is_Not_Listed()
+    {
+        var routes = PlayoffRoutes(
+            bracket: SixTeamBracket
+                .Replace("\"t2_from\":{\"l\":2}", "\"t2_from\":{\"l\":9}", StringComparison.Ordinal)
+                .Replace("\"t1\":4, \"t2\":6, ", "\"t1\":4, ", StringComparison.Ordinal)
+        );
+
+        await Assert.ThrowsAsync<ProviderUnavailableException>(() => PlayoffsAsync(routes));
+    }
+
+    [Fact]
+    public async Task GetPlayoffsAsync_Throws_When_The_Regular_Season_Names_No_Week()
+    {
+        var routes = PlayoffRoutes();
+        routes["v1/state/nfl"] = """{ "season_type":"regular", "season":"2026" }""";
+
+        await Assert.ThrowsAsync<ProviderUnavailableException>(() => PlayoffsAsync(routes));
+    }
+
+    [Fact]
+    public async Task GetPlayoffsAsync_Shows_A_Decided_Final_Once_Its_Week_Is_Over()
+    {
+        var routes = PlayoffRoutes(
+            week: 18,
+            bracket: """
+            [
+              { "m":1, "r":1, "t1":4, "t2":5, "w":5 },
+              { "m":2, "r":1, "t1":3, "t2":6, "w":3 },
+              { "m":3, "r":2, "t1":1, "t2":5, "t2_from":{"w":1}, "w":1 },
+              { "m":4, "r":2, "t1":2, "t2":3, "t2_from":{"w":2}, "w":2 },
+              { "m":6, "r":3, "p":1, "t1":1, "t2":2, "t1_from":{"w":3}, "t2_from":{"w":4}, "w":2 },
+              { "m":7, "r":3, "p":3, "t1":5, "t2":3, "t1_from":{"l":3}, "t2_from":{"l":4}, "w":3 }
+            ]
+            """
+        );
+        routes["v1/league/demo-league/matchups/17"] = Week((1, "0"), (2, "131.5"));
+
+        var bracket = await PlayoffsAsync(routes);
+
+        var final = Assert.Single(bracket!.Rounds[2].Games);
+        Assert.Equal(PlayoffStatus.Final, bracket.Rounds[2].Status);
+        Assert.Equal("r2", final.WinnerTeamId);
+        Assert.False(final.ThisWeek);
+        Assert.Equal(["1:r1:0", "2:r2:131.5"], Spots(final));
+        var third = Assert.Single(bracket.PlacementGames);
+        Assert.Equal(3, third.Place);
+        Assert.Equal("r3", third.WinnerTeamId);
+        Assert.Equal(["5:r5:105", "3:r3:103"], Spots(third));
+    }
+
+    [Fact]
+    public async Task GetPlayoffsAsync_Lays_Out_An_Eight_Team_Bracket()
+    {
+        var routes = PlayoffRoutes(
+            week: 15,
+            bracket: """
+            [
+              { "m":1, "r":1, "t1":1, "t2":8 },
+              { "m":2, "r":1, "t1":4, "t2":5 },
+              { "m":3, "r":1, "t1":2, "t2":7 },
+              { "m":4, "r":1, "t1":3, "t2":6 },
+              { "m":5, "r":2, "t1_from":{"w":1}, "t2_from":{"w":2} },
+              { "m":6, "r":2, "t1_from":{"w":3}, "t2_from":{"w":4} },
+              { "m":7, "r":2, "t1_from":{"l":1}, "t2_from":{"l":2} },
+              { "m":8, "r":2, "t1_from":{"l":3}, "t2_from":{"l":4} },
+              { "m":9, "r":3, "p":1, "t1_from":{"w":5}, "t2_from":{"w":6} },
+              { "m":10, "r":3, "p":3, "t1_from":{"l":5}, "t2_from":{"l":6} },
+              { "m":11, "r":3, "p":5, "t1_from":{"w":7}, "t2_from":{"w":8} },
+              { "m":12, "r":3, "p":7, "t1_from":{"l":7}, "t2_from":{"l":8} }
+            ]
+            """
+        );
+        routes["v1/league/demo-league"] = PlayoffLeague(
+            """{ "playoff_week_start":15, "playoff_teams":8, "playoff_round_type":0 }"""
+        );
+
+        var bracket = await PlayoffsAsync(routes);
+
+        Assert.Equal([4, 2, 1], bracket!.Rounds.Select(r => r.Games.Count));
+        Assert.Equal([1, 8], bracket.Rounds[0].Games[0].Spots.Select(s => s.Seed));
+        Assert.Equal([null, null, 3, 5, 7], bracket.PlacementGames.Select(g => g.Place));
+        Assert.Equal(["Winner:p1", "Winner:p2"], Spots(bracket.PlacementGames[3]));
     }
 
     [Fact]

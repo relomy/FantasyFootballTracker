@@ -254,7 +254,13 @@ public sealed class SleeperProvider : IFantasyProvider
         CancellationToken ct = default
     ) => Task.FromResult(DefenseRanks.NotOffered);
 
-    public async Task<PlayoffsDto> GetPlayoffsAsync(string leagueId, CancellationToken ct = default)
+    public Task<PlayoffsDto> GetPlayoffsAsync(string leagueId, CancellationToken ct = default) =>
+        SleeperPlayoffReads.ReadableAsync(leagueId, () => ReadPlayoffsAsync(leagueId, ct));
+
+    private async Task<PlayoffsDto> ReadPlayoffsAsync(
+        string leagueId,
+        CancellationToken ct = default
+    )
     {
         leagueId = await _leagues.ResolveCurrentLeagueIdAsync(leagueId, ct);
         var season = SleeperPlayoffSeason.From(
@@ -265,16 +271,9 @@ public sealed class SleeperProvider : IFantasyProvider
             return new PlayoffsDto(null);
 
         var reads = await SleeperPlayoffReads.ReadAsync(_api, leagueId, season, ct);
-        var tree = SleeperPlayoffTree.Build(reads.Games, season.Rounds);
-        var mapper = new SleeperPlayoffBracketMapper(
-            season,
-            tree,
-            SleeperPlayoffSeeds.Of(reads.Rosters, tree),
-            BuildTeamInfoByRosterId(reads.Users, reads.Rosters)
-                .ToDictionary(kv => kv.Key, kv => kv.Value.teamName),
-            reads.Matchups
-        );
-        return new PlayoffsDto(mapper.Bracket());
+        var names = BuildTeamInfoByRosterId(reads.Users, reads.Rosters)
+            .ToDictionary(kv => kv.Key, kv => kv.Value.teamName);
+        return new PlayoffsDto(reads.Bracket(season, names));
     }
 
     public async Task<MatchupDto> GetMatchupAsync(
@@ -292,7 +291,7 @@ public sealed class SleeperProvider : IFantasyProvider
 
         leagueId = await _leagues.ResolveCurrentLeagueIdAsync(leagueId, ct);
         var (entries, users, rosters, snapshot) = await TaskHelpers.WhenAll(
-            SleeperPlayoffReads.MatchupsAsync(_api, leagueId, week, ct),
+            SleeperMatchups.ReadAsync(_api, leagueId, week, ct),
             _api.GetUsersAsync(leagueId, ct),
             _api.GetRostersAsync(leagueId, ct),
             _catalog.GetSnapshotAsync(ct)
