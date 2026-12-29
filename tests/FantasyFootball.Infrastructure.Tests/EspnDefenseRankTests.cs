@@ -155,11 +155,18 @@ public sealed class EspnDefenseRankTests : IDisposable
     }
 
     [Fact]
-    public async Task The_ratings_read_asks_for_one_player()
+    public async Task The_ratings_read_asks_for_one_player_sorted()
     {
         await ReadAsync();
 
-        Assert.Equal("""{"players":{"limit":1}}""", Assert.Single(_espn.FantasyFilters));
+        // ESPN answers 400 to a limit without a sort.
+        var filter = Assert.Single(_espn.FantasyFilters);
+        Assert.Contains("\"limit\":1", filter, StringComparison.Ordinal);
+        Assert.Contains(
+            "\"sortPercOwned\":{\"sortPriority\":1,\"sortAsc\":false}",
+            filter,
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]

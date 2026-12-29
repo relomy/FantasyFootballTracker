@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Dtos;
 using Microsoft.Extensions.Logging;
@@ -14,6 +15,9 @@ public static partial class RosterDefenseRanks
 {
     /// <summary>The longest a response waits for ranks. A slower read carries on to fill the cache.</summary>
     public static readonly TimeSpan Limit = TimeSpan.FromSeconds(2);
+
+    // A remembered failure rethrows the same exception, which is logged in full only once.
+    private static readonly ConditionalWeakTable<Exception, object> Logged = [];
 
     public static async Task<RosterDto> AttachAsync(
         RosterDto roster,
@@ -70,7 +74,10 @@ public static partial class RosterDefenseRanks
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            LogRanksUnavailable(logger, ex, leagueId);
+            if (Logged.TryAdd(ex, leagueId))
+                LogRanksUnavailable(logger, ex, leagueId);
+            else
+                LogRanksStillUnavailable(logger, leagueId);
             return DefenseRanks.Failed;
         }
     }
@@ -80,4 +87,10 @@ public static partial class RosterDefenseRanks
         Message = "Defense ranks unavailable for league {LeagueId}."
     )]
     private static partial void LogRanksUnavailable(ILogger logger, Exception ex, string leagueId);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Defense ranks still unavailable for league {LeagueId}."
+    )]
+    private static partial void LogRanksStillUnavailable(ILogger logger, string leagueId);
 }

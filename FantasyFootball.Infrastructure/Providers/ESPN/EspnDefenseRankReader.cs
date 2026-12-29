@@ -45,8 +45,10 @@ public sealed class EspnDefenseRankReader(
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    // One player is enough: the view answers the whole ratings table whatever the filter.
-    private const string OnePlayer = """{"players":{"limit":1}}""";
+    // One player is enough: the view answers the whole ratings table whatever the filter. ESPN
+    // answers 400 to a limit without a sort.
+    private const string OnePlayer =
+        """{"players":{"limit":1,"sortPercOwned":{"sortPriority":1,"sortAsc":false}}}""";
 
     internal Task<DefenseRanks> GetAsync(int season, string leagueId, CancellationToken ct) =>
         ReadTimeout.AsFailureAsync(
