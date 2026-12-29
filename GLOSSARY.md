@@ -23,7 +23,7 @@ team its bye week; the chain is player → NFL team (catalog) → that team's by
 codes joined as the **Crosswalk** joins them. It is unknown, with a reason, when it cannot be
 determined: the schedule read failed or the team is unmatched. A player with no team has no bye
 week, and neither does any player in the offseason. Unknown is never shown as "no bye", and never
-fails the request. Player detail shows it as "Bye N". A roster player is _on a bye this week_ only
+fails the request. Player detail shows it as "Bye N". A roster player is *on a bye this week* only
 in the regular season, when their team's bye week is Sleeper's current NFL week; Teams marks
 them with the word "Bye" in the warning colour (a bye is not an injury severity), or "Bye not
 known" in the dashed style when that cannot be determined.
@@ -48,28 +48,28 @@ offseason or with no ESPN league. A failed read, or a team missing from ESPN's s
 
 **Injury status** — a player's reported availability, as a short code normalized once on the
 backend from Sleeper's raw `injury_status`. Healthy, blank or unrecognised values have
-no injury status (null). Each code has a severity, _warn_ (may still play) or _serious_ (won't
+no injury status (null). Each code has a severity, *warn* (may still play) or *serious* (won't
 play), and a label that spells it out. Roster players get it by catalog lookup on their
 **canonical internal player id**, so ESPN players get it through the **Crosswalk**; a player not
 in the catalog has none. On the roster it is unknown, with a reason, when the injury catalog
 cannot be read; that is distinct from no reported status. Player detail's request fails when the
 catalog cannot be read, so its injury status is never unknown.
 
-| Sleeper      | Code | Severity | Label                        |
-| ------------ | ---- | -------- | ---------------------------- |
-| Questionable | Q    | warn     | Questionable                 |
-| Doubtful     | D    | warn     | Doubtful                     |
-| Out          | O    | serious  | Out                          |
-| IR           | IR   | serious  | Injured reserve              |
-| PUP          | PUP  | serious  | Physically unable to perform |
-| Sus          | SUS  | serious  | Suspended                    |
-| NA           | NA   | serious  | Not active                   |
-| DNR          | DNR  | serious  | Did not report               |
-| COV          | COV  | serious  | COVID-19 list                |
+| Sleeper | Code | Severity | Label |
+| --- | --- | --- | --- |
+| Questionable | Q | warn | Questionable |
+| Doubtful | D | warn | Doubtful |
+| Out | O | serious | Out |
+| IR | IR | serious | Injured reserve |
+| PUP | PUP | serious | Physically unable to perform |
+| Sus | SUS | serious | Suspended |
+| NA | NA | serious | Not active |
+| DNR | DNR | serious | Did not report |
+| COV | COV | serious | COVID-19 list |
 
 **ESPN player reference** — what ESPN gives us for a player at a call site. Always carries an
 **ESPN player id**; on rosters it also carries name, position, and pro team, but on waiver
-transactions it carries the id _alone_. The available fields differ by call site, which is why
+transactions it carries the id *alone*. The available fields differ by call site, which is why
 mapping cannot always fall back to name matching.
 
 **Roster slot** — where a rostered player sits in the lineup: Starter, Bench, Reserve (shown as "IR")
@@ -80,7 +80,7 @@ nothing for Unknown. Distinct from **No roster slot**, which is about a league's
 two sources of differing trust:
 
 - **Authoritative crosswalk** — built from the Sleeper payload's `espn_id`. Ground truth.
-- **Learned crosswalk** — mappings _discovered_ by name-matching fallback. **Provisional**: each
+- **Learned crosswalk** — mappings *discovered* by name-matching fallback. **Provisional**: each
   entry is an unverified guess that a name match was correct, not an asserted fact. A learned entry
   can be wrong (e.g. two players share a name) and, once written, is treated on later lookups exactly
   like an authoritative hit — a wrong guess becomes indistinguishable from truth.
@@ -89,8 +89,8 @@ The authoritative source always wins over the learned source on conflict.
 
 **Unmapped player** — an **ESPN player reference** the protocol could not turn into a canonical
 internal player (no crosswalk entry, and either no name to fall back on or name matching missed).
-Unmapped players are _dropped_ — they do not appear on the roster or waiver output at all. Line "every
-provider's players are ultimately expressed in these ids" holds only for the _mapped_ subset; the
+Unmapped players are *dropped* — they do not appear on the roster or waiver output at all. Line "every
+provider's players are ultimately expressed in these ids" holds only for the *mapped* subset; the
 unmapped remainder is silently absent, not represented by a placeholder id.
 
 **Player mapping** — turning an **ESPN player reference** into a canonical internal player. The
@@ -98,8 +98,8 @@ full protocol is: crosswalk the id → resolve the internal id to player detail 
 is present, a bare id being named first from ESPN's player list) fall back to name matching →
 learn the discovered mapping back into the crosswalk.
 
-**Waiver player set** — mapping a batch of ESPN player ids yields a _set of distinct canonical
-players_, not a list of transactions. When two ESPN ids collapse to the same canonical player, the
+**Waiver player set** — mapping a batch of ESPN player ids yields a *set of distinct canonical
+players*, not a list of transactions. When two ESPN ids collapse to the same canonical player, the
 duplicate is suppressed. The unit is "which players", not "how many moves" — a waiver batch is not a
 faithful record of individual transactions.
 
@@ -260,13 +260,13 @@ canonical internal player id. The direction the crosswalk, the Sportradar lookup
 **Resolve** — canonical internal player id → player detail (name/position/team), read from the
 Sleeper snapshot. The direction `IPlayerResolver` works in.
 
-Keeping _map_ and _resolve_ separate avoids two things both being called a "resolver."
+Keeping *map* and *resolve* separate avoids two things both being called a "resolver."
 
 ## Ownership identity
 
 **Owner identity token** — a provider-native string that identifies an owner of a team. For Sleeper
 these are the `user_id` of its owner and each co-owner; for
-ESPN it is an owner `SWID`. Tokens are _surfaced_ by providers on the team projection (`TeamDto`) and
+ESPN it is an owner `SWID`. Tokens are *surfaced* by providers on the team projection (`TeamDto`) and
 never interpreted there; they are compared in one place only. See `docs/adr/0005`.
 
 **Owned-by-me** — the state in which the caller's configured identity for a provider matches one of a
@@ -274,7 +274,7 @@ team's **owner identity tokens**. The caller's identity is configured for Sleepe
 a `user_id`, or a handle resolved once to one and matched against the `user_id` tokens) and derived from the existing `Espn.Swid`
 credential for ESPN. Owned-by-me is a plain boolean on each ownership entry and each roster team:
 `true` only on a configured match, `false` otherwise. A `false` reads **neutral** — never as an
-assertion that the team is _not_ mine, since an unconfigured or unmatched identity produces `false`
+assertion that the team is *not* mine, since an unconfigured or unmatched identity produces `false`
 too.
 
 **Viewing as** — the team the user treats as theirs in a league: the team they picked, if it is still

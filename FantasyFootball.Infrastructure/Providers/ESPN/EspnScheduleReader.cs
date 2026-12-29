@@ -3,8 +3,8 @@ using System.Text.Json;
 namespace FantasyFootball.Infrastructure.Providers.Espn;
 
 /// <summary>
-/// The league schedule, its scores and current matchup period (mMatchup, mMatchupScore). Throws on a non-2xx response or a
-/// payload without a schedule array.
+/// The league schedule, its scores and current matchup period (mMatchup, mMatchupScore). Throws on
+/// a non-2xx response or a payload without a schedule array.
 /// </summary>
 public interface IEspnScheduleReader
 {
