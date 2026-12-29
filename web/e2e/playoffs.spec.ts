@@ -59,3 +59,41 @@ for (const width of [360, 390, 768, 1280]) {
     await expectNoHorizontalOverflow(page);
   });
 }
+
+test("gives every bracket row room for its name at 360px", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "phone-light", "sets its own width");
+  await page.setViewportSize({ width: 360, height: 844 });
+  // A one-line name against one that needs two or three lines, as long as the real league's.
+  await page.route("**/playoffs", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text())
+      .replaceAll("Spreadsheet Squad", "Gronk Gronk Touchdowns")
+      .replaceAll("Standup Skippers", "Mixon It Up Fellas")
+      .replaceAll("Cubicle Kings", "Owls");
+    await route.fulfill({ response, body });
+  });
+
+  const around = await openPlayoffs(page);
+
+  const squeezed = await around
+    .getByRole("list")
+    .locator("li p")
+    .evaluateAll((rows) =>
+      rows
+        .filter((row) => {
+          const box = row.getBoundingClientRect();
+          const { paddingTop, paddingBottom } = getComputedStyle(row);
+          return [...row.children].some((child) => {
+            const r = child.getBoundingClientRect();
+            return (
+              r.top < box.top + parseFloat(paddingTop) - 0.5 ||
+              r.bottom > box.bottom - parseFloat(paddingBottom) + 0.5
+            );
+          });
+        })
+        .map((row) => row.textContent),
+    );
+  expect(squeezed).toEqual([]);
+});

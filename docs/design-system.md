@@ -89,7 +89,8 @@ each name and yours in `yours-cell`), This week (your matchup), Playoffs (only o
 start, or when they couldn't be read) and Moves. A standings row opens that team.
 
 **Playoffs** reads when opened and on Refresh, never on its own. The bracket is one column per round,
-earliest left; up to three fit 360px, a longer one scrolls inside its own box. A box holds a row per
+earliest left, under a line naming the champion once the
+final has a winner (`yours` when it is you); up to three fit 360px, a longer one scrolls inside its own box. A box holds a row per
 team: seed and score (or "Bye") above the name in `type-cell`. Losers are quiet and unbolded, your
 row is filled `yours-cell` and marked "You". Lines join each game to the games that feed it, in
 `input`, and `yours` along your path; they are decoration, and each round is a list that says byes

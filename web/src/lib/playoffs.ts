@@ -66,5 +66,15 @@ export function undecidedText(
   if (spot.kind === "open" || seeds.length < 2) return "To be decided";
   const word = spot.outcome === "winner" ? "Winner" : "Loser";
   const unit = layout === "card" ? " seed" : "";
-  return `${word} of ${seeds.map((s) => `${s}${unit}`).join(" vs ")}`;
+  // The pairing wraps as one piece: non-breaking spaces inside it.
+  const pairing = seeds.map((s) => `${s}${unit}`).join(" vs ");
+  return `${word} of ${pairing.replaceAll(" ", "\u00a0")}`;
+}
+
+/** The winner of the final, once the provider names one. */
+export function champion({ rounds }: PlayoffBracket) {
+  const final = rounds.at(-1)?.games[0];
+  return final?.spots
+    .flatMap((s) => (s.kind === "team" ? [s] : []))
+    .find((s) => s.teamId === final.winnerTeamId);
 }

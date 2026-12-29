@@ -72,7 +72,7 @@ function TeamRow({
   return (
     <p
       className={cn(
-        "grid min-h-[38px] flex-1 content-center items-baseline py-1",
+        "grid min-h-[38px] flex-auto content-center items-baseline py-1",
         style.row,
         mine ? style.mine : quiet,
       )}
@@ -116,7 +116,7 @@ export function PlayoffSpotRow({
     return (
       <p
         className={cn(
-          "flex min-h-[38px] flex-1 items-center py-1 leading-tight text-muted-foreground",
+          "flex min-h-[38px] flex-auto items-center py-1 leading-tight text-muted-foreground",
           LAYOUT[layout].undecided,
         )}
       >

@@ -1,5 +1,7 @@
 import { Button } from "@/components/ui/button";
-import { yourGameName } from "@/lib/playoffs";
+import { champion, yourGameName } from "@/lib/playoffs";
+import { cn } from "@/lib/utils";
+import type { PlayoffBracket } from "@/types/dtos";
 import { usePlayoffsQuery } from "@/queries/playoffs";
 import { Bracket } from "./Bracket";
 import { PlayoffGames } from "./PlayoffGames";
@@ -9,6 +11,27 @@ const time = new Intl.DateTimeFormat(undefined, {
   hour: "numeric",
   minute: "2-digit",
 });
+
+function Champion({
+  bracket,
+  mineId,
+}: {
+  bracket: PlayoffBracket;
+  mineId: string | null;
+}) {
+  const winner = champion(bracket);
+  if (!winner) return null;
+  return (
+    <p
+      className={cn(
+        "pb-3 font-semibold wrap-break-word",
+        winner.teamId === mineId ? "text-yours" : "text-heading",
+      )}
+    >
+      {winner.name} won the championship.
+    </p>
+  );
+}
 
 /** The playoff bracket and placement games, read when the tab opens. */
 export function PlayoffsTab({
@@ -52,6 +75,7 @@ export function PlayoffsTab({
           {playoffs.isFetching ? "Refreshing…" : "Refresh"}
         </Button>
       </div>
+      <Champion bracket={bracket} mineId={mineId} />
       <Bracket bracket={bracket} mineId={mineId} />
       {yours && (
         <Button

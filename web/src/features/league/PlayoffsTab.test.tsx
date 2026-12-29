@@ -116,7 +116,7 @@ describe("the Playoffs tab", () => {
       "Seed 6Printer Jam Legends104.30Seed 2Standup Skippers88.72",
     ]);
     expect(games(section, "Final, week 17")).toEqual([
-      "Winner of 1 vs 5Winner of 2 vs 6",
+      "Winner of 1\u00a0vs\u00a05Winner of 2\u00a0vs\u00a06",
     ]);
   });
 
@@ -139,6 +139,32 @@ describe("the Playoffs tab", () => {
     expect(games(section, "Final, week 17, final")).toEqual([
       "Seed 5 YouCubicle Kings151.88, winnerSeed 2Standup Skippers127.40",
     ]);
+  });
+
+  it("says who won the championship once the final has a winner", async () => {
+    const section = await open(championDecided);
+
+    expect(
+      within(section).getByText("Cubicle Kings won the championship."),
+    ).toHaveClass("text-yours");
+  });
+
+  it("names another team's championship in the heading colour", async () => {
+    const decided = structuredClone(championDecided);
+    const final = decided.bracket?.rounds.at(-1)?.games[0];
+    if (!final) throw new Error("fixture");
+    final.winnerTeamId = "e4";
+    const section = await open(decided);
+
+    expect(
+      within(section).getByText("Standup Skippers won the championship."),
+    ).toHaveClass("text-heading");
+  });
+
+  it("names no champion while the final has no winner", async () => {
+    const section = await open(finalSet);
+
+    expect(section).not.toHaveTextContent("won the championship");
   });
 
   it.each([

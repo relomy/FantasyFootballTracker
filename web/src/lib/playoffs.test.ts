@@ -21,10 +21,12 @@ describe("undecidedText", () => {
   } as const;
 
   it("names the seeds of the game it waits on, best first", () => {
-    expect(undecidedText(winner, bracket, "bracket")).toBe("Winner of 2 vs 6");
+    expect(undecidedText(winner, bracket, "bracket")).toBe(
+      "Winner of 2\u00a0vs\u00a06",
+    );
     expect(
       undecidedText({ ...winner, outcome: "loser" }, bracket, "card"),
-    ).toBe("Loser of 2 seed vs 6 seed");
+    ).toBe("Loser of 2\u00a0seed\u00a0vs\u00a06\u00a0seed");
   });
 
   it.each([
