@@ -9,6 +9,7 @@ import type {
   ProblemDetails,
   Player,
   PlayerOwnership,
+  NextMatchupAnswer,
   PlayerDetail,
   TrendingPlayers,
   WaiverRanks,
@@ -172,6 +173,17 @@ export async function getPlayer(
 ): Promise<PlayerDetail> {
   return getJson<PlayerDetail>(
     `/api/players/${encodeURIComponent(playerId)}`,
+    signal,
+  );
+}
+
+/** who the player's NFL team plays next */
+export async function getNextMatchup(
+  playerId: string,
+  signal?: AbortSignal,
+): Promise<NextMatchupAnswer> {
+  return getJson<NextMatchupAnswer>(
+    `/api/players/${encodeURIComponent(playerId)}/next-matchup`,
     signal,
   );
 }

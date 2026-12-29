@@ -128,6 +128,9 @@ builder.Services.AddSingleton<IPlayersCatalog>(sp =>
     sp.GetRequiredService<SleeperPlayersCatalog>()
 );
 
+// Who plays whom next; ESPN, when enabled, registers the source that answers.
+builder.Services.AddSingleton<INextMatchupSource, NoNextMatchups>();
+
 // ESPN (feature-flag)
 var espnEnabled = builder.Configuration.GetValue("Providers:Espn:Enabled", false);
 if (espnEnabled)

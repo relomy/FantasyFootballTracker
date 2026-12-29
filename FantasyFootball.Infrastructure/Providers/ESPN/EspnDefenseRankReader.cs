@@ -10,7 +10,17 @@ namespace FantasyFootball.Infrastructure.Providers.Espn;
 /// <summary>
 /// A league's ratings, keyed by <see cref="NflCodes.NormalizePositionClass"/> class.
 /// </summary>
-public sealed record EspnPositionRatings(IReadOnlyDictionary<string, EspnRatedPosition> ByPosition);
+public sealed record EspnPositionRatings(IReadOnlyDictionary<string, EspnRatedPosition> ByPosition)
+{
+    // The opponent's numbers against one rated position. A table that leaves a defense out is bad.
+    internal OpponentDefense Against(int proTeamId, string opponent, string position)
+    {
+        var rated = ByPosition[position];
+        return rated.ByOpponent.TryGetValue(proTeamId, out var rating)
+            ? new OpponentDefense(opponent, rating.Rank, rating.PointsAllowed, rated.Average)
+            : throw new JsonException($"ESPN ratings have no {position} rank for {opponent}.");
+    }
+}
 
 /// <summary>One position's ratings, keyed by the defense's ESPN pro team id.</summary>
 public sealed record EspnRatedPosition(
@@ -49,6 +59,14 @@ public sealed class EspnDefenseRankReader(
     // QB, RB, WR, TE, K and D/ST: the positions ESPN rates.
     private static readonly int[] RatedPositionIds = [1, 2, 3, 4, 5, 16];
 
+    /// <summary>The rated positions, as <see cref="NflCodes.NormalizePositionClass"/> classes.</summary>
+    internal static readonly HashSet<string> RatedPositions = RatedPositionIds
+        .Select(PositionClass)
+        .ToHashSet();
+
+    private static string PositionClass(int id) =>
+        NflCodes.NormalizePositionClass(EspnPlayerCodes.Position(id));
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     // One player is enough: the view answers the whole ratings table whatever the filter. ESPN
@@ -65,31 +83,46 @@ public sealed class EspnDefenseRankReader(
 
     private async Task<DefenseRanks> ReadAsync(int season, string leagueId, CancellationToken ct)
     {
+        if (await CurrentWeekAsync(ct).ConfigureAwait(false) is not var (year, week))
+            return DefenseRanks.NotOffered;
+
+        var schedule = await schedules.GetAsync(year, ct).ConfigureAwait(false);
+        var ratings = await RatingsAsync(season, leagueId, ct).ConfigureAwait(false);
+        return Join(schedule, week, ratings);
+    }
+
+    /// <summary>
+    /// The NFL season and its current week; null outside the regular season. Throws when the season
+    /// cannot be read.
+    /// </summary>
+    internal async Task<(int Year, int Week)?> CurrentWeekAsync(CancellationToken ct)
+    {
         if (
             await nfl.GetNflSeasonAsync(ct).ConfigureAwait(false) is not { } state
             || !int.TryParse(state.Season, CultureInfo.InvariantCulture, out var year)
         )
             throw new InvalidOperationException("The NFL season could not be read.");
-        if (state.RegularSeasonWeek is not int week)
-            return DefenseRanks.NotOffered;
-
-        var schedule = await schedules.GetAsync(year, ct).ConfigureAwait(false);
-        var ratings = await cache
-            .Ratings.GetOrLoadAsync(
-                $"{season}:{leagueId}",
-                () =>
-                    ReadTimeout.AsFailureAsync(
-                        () => LoadAsync(season, leagueId, ct),
-                        $"ESPN league {leagueId} position ratings",
-                        ct
-                    ),
-                _ => EspnDefenseRankCache.RatingsFor,
-                EspnDefenseRankCache.RatingsFailureFor,
-                ReadTimeout.Remember(ct)
-            )
-            .ConfigureAwait(false);
-        return Join(schedule, week, ratings);
+        return state.RegularSeasonWeek is int week ? (year, week) : null;
     }
+
+    /// <summary>The league's position ratings, through the one cache every caller shares.</summary>
+    internal Task<EspnPositionRatings> RatingsAsync(
+        int season,
+        string leagueId,
+        CancellationToken ct
+    ) =>
+        cache.Ratings.GetOrLoadAsync(
+            $"{season}:{leagueId}",
+            () =>
+                ReadTimeout.AsFailureAsync(
+                    () => LoadAsync(season, leagueId, ct),
+                    $"ESPN league {leagueId} position ratings",
+                    ct
+                ),
+            _ => EspnDefenseRankCache.RatingsFor,
+            EspnDefenseRankCache.RatingsFailureFor,
+            ReadTimeout.Remember(ct)
+        );
 
     private static DefenseRanks Join(
         EspnProTeamSchedule schedule,
@@ -118,19 +151,11 @@ public sealed class EspnDefenseRankReader(
         var ranks = new Dictionary<string, OpponentDefense>(StringComparer.OrdinalIgnoreCase);
         if (opponent is null)
             return ranks;
-        foreach (var (position, rated) in ratings.ByPosition)
+        foreach (var position in ratings.ByPosition.Keys)
         {
-            if (!rated.ByOpponent.TryGetValue(opponent.ProTeamId, out var rating))
-                throw new JsonException(
-                    $"ESPN ratings have no {position} rank for {opponent.Code}."
-                );
+            var defense = ratings.Against(opponent.ProTeamId, opponent.Code, position);
             foreach (var spelling in NflCodes.PositionSpellings(position))
-                ranks[spelling] = new OpponentDefense(
-                    opponent.Code,
-                    rating.Rank,
-                    rating.PointsAllowed,
-                    rated.Average
-                );
+                ranks[spelling] = defense;
         }
         return ranks;
     }
@@ -166,7 +191,7 @@ public sealed class EspnDefenseRankReader(
             var opponents = rating?.RatingsByOpponent;
             if (opponents is null || opponents.Count == 0)
                 throw new JsonException($"ESPN ratings have no table for position {id}.");
-            var position = NflCodes.NormalizePositionClass(EspnPlayerCodes.Position(id));
+            var position = PositionClass(id);
             byPosition[position] = new EspnRatedPosition(
                 rating!.Average,
                 opponents

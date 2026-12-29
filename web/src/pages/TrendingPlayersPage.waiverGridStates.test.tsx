@@ -18,6 +18,7 @@ const getWaiverRanks = vi.fn<typeof apiClient.getWaiverRanks>();
 const getLeagues = vi.fn<typeof apiClient.getLeagues>();
 const getRosters = vi.fn<typeof apiClient.getRosters>();
 vi.mock("@/lib/apiClient", () => ({
+  getNextMatchup: () => Promise.resolve({ nextMatchup: null }),
   getWaiverRanks: (...a: Parameters<typeof apiClient.getWaiverRanks>) =>
     getWaiverRanks(...a),
   getLeagues: (...a: Parameters<typeof apiClient.getLeagues>) =>

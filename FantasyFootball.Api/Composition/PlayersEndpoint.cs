@@ -91,6 +91,8 @@ public static class PlayersEndpoint
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        app.MapNextMatchup();
+
         app.MapGet(
                 "/api/players/suggest",
                 async Task<IResult> (
@@ -114,5 +116,40 @@ public static class PlayersEndpoint
             .Produces<IReadOnlyList<PlayerLite>>(StatusCodes.Status200OK);
 
         return app;
+    }
+
+    private static void MapNextMatchup(this WebApplication app)
+    {
+        app.MapGet(
+                "/api/players/{playerId}/next-matchup",
+                async Task<IResult> (
+                    string playerId,
+                    [FromServices] IPlayersCatalog catalog,
+                    [FromServices] INextMatchupSource matchups,
+                    [FromServices] IPlayerIdValidator playerIdValidator,
+                    CancellationToken ct
+                ) =>
+                {
+                    playerIdValidator.ValidatePlayerId(playerId);
+
+                    var player = await catalog.GetPlayerAsync(playerId, ct);
+                    if (player is null)
+                        return EndpointProblems.NotFound(
+                            "Player not found",
+                            "ResourceNotFoundException"
+                        );
+
+                    return Results.Ok(
+                        new NextMatchupDto(
+                            await matchups.GetAsync(player.NflTeam, player.Position, ct)
+                        )
+                    );
+                }
+            )
+            .WithName("GetPlayerNextMatchup")
+            .WithSummary("Get who a player's NFL team plays next and that defense's rank")
+            .Produces<NextMatchupDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound);
     }
 }

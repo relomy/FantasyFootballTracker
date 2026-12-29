@@ -59,7 +59,11 @@ public sealed class EspnProTeamScheduleReader(IHttpClientFactory http, TimeProvi
 }
 
 /// <summary>One game's kickoff; <paramref name="TimeToBeDecided"/> means ESPN's time is a placeholder.</summary>
-internal sealed record EspnKickoff(DateTimeOffset At, bool TimeToBeDecided);
+internal sealed record EspnKickoff(DateTimeOffset At, bool TimeToBeDecided)
+{
+    /// <summary>Never true of a placeholder time.</summary>
+    public bool HasPassed(DateTimeOffset now) => !TimeToBeDecided && At <= now;
+}
 
 /// <summary>A game's other team: ESPN's pro team id and its <see cref="NflCodes.NormalizeTeam"/> code.</summary>
 internal sealed record EspnOpponent(int ProTeamId, string Code);
@@ -98,6 +102,18 @@ internal sealed class EspnProTeamSchedule
     /// <summary>The team's kickoff in <paramref name="week"/>; null for a bye or a team ESPN does not list.</summary>
     public EspnKickoff? KickoffOf(string team, int week) =>
         _kickoffs.GetValueOrDefault((NflCodes.NormalizeTeam(team), week));
+
+    /// <summary>
+    /// The team's first week from <paramref name="week"/> on whose game has not kicked off; null
+    /// with no such game.
+    /// </summary>
+    public int? NextGameWeek(string team, int week, DateTimeOffset now)
+    {
+        var code = NflCodes.NormalizeTeam(team);
+        return _kickoffs
+            .Where(k => k.Key.Team == code && k.Key.Week >= week && !k.Value.HasPassed(now))
+            .Min(k => (int?)k.Key.Week);
+    }
 
     /// <summary>Every NFL team ESPN lists, by <see cref="NflCodes.NormalizeTeam"/> code.</summary>
     public IReadOnlyCollection<string> Teams { get; }

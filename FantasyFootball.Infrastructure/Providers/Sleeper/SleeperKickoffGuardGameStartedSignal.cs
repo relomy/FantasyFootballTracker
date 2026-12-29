@@ -67,8 +67,7 @@ public sealed class SleeperKickoffGuardGameStartedSignal(
         return playerIds
             .Where(id =>
                 snapshot.TryGetDetail(id, out var player)
-                && schedule.KickoffOf(player.NflTeam, week) is { TimeToBeDecided: false } kickoff
-                && now >= kickoff.At
+                && schedule.KickoffOf(player.NflTeam, week)?.HasPassed(now) is true
             )
             .ToList();
     }
