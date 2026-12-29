@@ -93,8 +93,11 @@ public sealed record PlayoffSpotDto
     public PlayoffOutcome? Outcome { get; }
     public string? GameId { get; }
 
-    /// <summary>A known team; <paramref name="score"/> is null before its game has a score.</summary>
-    public static PlayoffSpotDto Team(string teamId, string name, int seed, decimal? score) =>
+    /// <summary>
+    /// A known team; <paramref name="score"/> is null before its game has a score, and
+    /// <paramref name="seed"/> when the bracket's seeds are not known.
+    /// </summary>
+    public static PlayoffSpotDto Team(string teamId, string name, int? seed, decimal? score) =>
         new(PlayoffSpotKind.Team, teamId, name, seed, score, null, null);
 
     /// <summary>The <paramref name="outcome"/> of the bracket game <paramref name="gameId"/>.</summary>

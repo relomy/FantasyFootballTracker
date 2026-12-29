@@ -1,5 +1,6 @@
 // GET /api/leagues/{provider}/{leagueId}/playoffs. Office Gridiron's six-team bracket at three
-// moments; the mock API serves the semifinals. Sleeper leagues send no bracket. Invented teams.
+// moments; the mock API serves the semifinals. The two Sleeper leagues send the same semifinals
+// under their own teams, the second without seeds. Invented teams.
 import type {
   PlayoffBracket,
   PlayoffGame,
@@ -194,11 +195,55 @@ export const championDecided: Playoffs = {
   },
 };
 
+type Side = readonly [teamId: string, name: string];
+
+// The semifinals with each seed's team replaced, `sides` in seed order.
+function playedBy(sides: readonly Side[], seeded: boolean): Playoffs {
+  const sideOf = (spot: Extract<PlayoffSpot, { kind: "team" }>) =>
+    sides[(spot.seed ?? 1) - 1] ?? [spot.teamId, spot.name];
+  const copy = structuredClone(semifinalsLive);
+  const { rounds = [], placementGames = [] } = copy.bracket ?? {};
+  for (const played of [...rounds.flatMap((r) => r.games), ...placementGames]) {
+    for (const spot of played.spots) {
+      if (spot.kind !== "team") continue;
+      const [teamId, name] = sideOf(spot);
+      if (played.winnerTeamId === spot.teamId) played.winnerTeamId = teamId;
+      Object.assign(spot, { teamId, name, seed: seeded ? spot.seed : null });
+    }
+  }
+  return copy;
+}
+
+const BY_LEAGUE: Record<string, Playoffs> = {
+  "espn/mock-espn-1": semifinalsLive,
+  "sleeper/mock-sl-1": playedBy(
+    [
+      ["t2", "Fourth and Long"],
+      ["t4", "Punt Intended"],
+      ["t3", "Red Zone Rebels"],
+      ["t5", "Waiver Wire Wolves"],
+      ["t1", "Pigskin Prophets"],
+      ["t6", "Two Minute Drillers"],
+    ],
+    true,
+  ),
+  "sleeper/mock-sl-2": playedBy(
+    [
+      ["h1", "Harbor Hawks"],
+      ["h2", "Dockside Dogs"],
+      ["h3", "Tidewater Titans"],
+      ["h4", "Lighthouse Lineup"],
+      ["h5", "Anchor Management"],
+      ["h6", "Breakwater Blitz"],
+    ],
+    false,
+  ),
+};
+
 /** The playoffs of a configured league; null when the league is not one. */
 export function playoffsFor(
   provider: string,
   leagueId: string,
 ): Playoffs | null {
-  if (leagueId === "mock-espn-1") return semifinalsLive;
-  return provider === "sleeper" ? { bracket: null } : null;
+  return BY_LEAGUE[`${provider}/${leagueId}`] ?? null;
 }

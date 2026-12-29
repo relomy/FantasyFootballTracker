@@ -97,3 +97,15 @@ test("gives every bracket row room for its name at 360px", async ({
     );
   expect(squeezed).toEqual([]);
 });
+
+test("shows a Sleeper bracket whose seeds are not known", async ({ page }) => {
+  await page.goto("/league/sleeper/mock-sl-2");
+  const around = page.getByRole("region", { name: "Around the league" });
+  await around.getByRole("button", { name: "Playoffs" }).click();
+
+  const final = around.getByRole("list", { name: "Final, week 17" });
+  await expect(final).toContainText("To be decided");
+  await expect(around).toContainText("Harbor Hawks");
+  await expect(around).not.toContainText("Seed");
+  await expectNoHorizontalOverflow(page);
+});

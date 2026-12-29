@@ -1,4 +1,4 @@
-// Scores in This week: shown for the ESPN league, kept through a failed Refresh, absent for Sleeper.
+// Scores in This week: shown for both providers, and kept through a failed Refresh.
 import type { Locator, Page } from "@playwright/test";
 import { expect, expectNoHorizontalOverflow, test } from "./support";
 
@@ -36,11 +36,10 @@ test.describe("Scores in This week", () => {
     await expectNoHorizontalOverflow(page);
   });
 
-  test("leave a Sleeper league without scores or Refresh", async ({ page }) => {
+  test("show a Sleeper league's scores", async ({ page }) => {
     const around = await openWeek(page, "sleeper/mock-sl-1");
-    await expect(around.getByText("Week 9", { exact: true })).toBeVisible();
-    await expect(around.getByRole("button", { name: "Refresh" })).toHaveCount(
-      0,
-    );
+    await expect(around.getByText("96.50")).toBeVisible();
+    await expect(around.getByText("78.94")).toBeVisible();
+    await expect(around.getByRole("button", { name: "Refresh" })).toBeVisible();
   });
 });

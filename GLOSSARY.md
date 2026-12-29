@@ -119,7 +119,7 @@ weeks as scoring periods back from the league's latest.
 
 **Matchup** — the **Viewing as** team and its opponent in the provider's current matchup week,
 shown in the This week tab of **Around the league** as both teams' starters by position, with team
-scores for ESPN (an unknown one is never 0). Sleeper's week is the NFL state's; ESPN's is the
+scores (an unknown one is never 0; a zero counts only once the week is over). Sleeper's week is the NFL state's; ESPN's is the
 league's current matchup period. No pairing (no schedule yet, a bye, outside the season) is said as
 such and is neutral, not an error. A failed read leaves it unavailable, never empty.
 
@@ -289,11 +289,13 @@ then ties, then **Points for**; teams without a **Record** last), This week (**M
 Standings views it in place of yours without changing **Viewing as**.
 
 **Playoff bracket** — a league's elimination games toward its champion, as rounds in order. Shown in
-the Playoffs tab of **Around the league** for providers that send one (ESPN). A game has a winner only
+the Playoffs tab of **Around the league**. Sleeper shows none for rounds longer than a week. A game has a winner only
 when the provider names one, never because one score is higher. A spot nobody holds yet names the
 game that feeds it, or reads "To be decided".
 
-**Seed** — a playoff team's starting position in the **Playoff bracket**, 1 the best.
+**Seed** — a playoff team's starting position in the **Playoff bracket**, 1 the best. ESPN sends it.
+Sleeper does not, so it is the order of regular-season wins, then **Points for**, shown for a whole
+bracket only when the bracket agrees with it, and otherwise not at all.
 
 **Playoff bye** — a round a top **Seed** sits out. Not a **Bye week**, which is an NFL team's.
 

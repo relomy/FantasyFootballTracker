@@ -127,6 +127,24 @@ public sealed class SleeperApiClient
         }
     }
 
+    /// <summary>The playoff bracket (<c>GET /v1/league/{id}/winners_bracket</c>); null on 404.</summary>
+    internal async Task<List<SleeperBracketGame>?> GetWinnersBracketAsync(
+        string leagueId,
+        CancellationToken ct
+    )
+    {
+        var resp = await _http.GetAsync($"v1/league/{leagueId}/winners_bracket", ct);
+        if (resp.StatusCode == HttpStatusCode.NotFound)
+            return null;
+        resp.EnsureSuccessStatusCode();
+        await using var stream = await resp.Content.ReadAsStreamAsync(ct);
+        return await JsonSerializer.DeserializeAsync<List<SleeperBracketGame>>(
+            stream,
+            _jsonOptions,
+            ct
+        );
+    }
+
     /// <summary>
     /// The numeric <c>user_id</c> for a username (<c>GET /v1/user/{handle}</c>); null when Sleeper
     /// has no such user (404, or a 200 with a null body) or returns no user_id.

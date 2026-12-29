@@ -254,9 +254,28 @@ public sealed class SleeperProvider : IFantasyProvider
         CancellationToken ct = default
     ) => Task.FromResult(DefenseRanks.NotOffered);
 
-    // Sleeper's bracket is not read yet, so its leagues show no Playoffs tab.
-    public Task<PlayoffsDto> GetPlayoffsAsync(string leagueId, CancellationToken ct = default) =>
-        Task.FromResult(new PlayoffsDto(null));
+    public async Task<PlayoffsDto> GetPlayoffsAsync(string leagueId, CancellationToken ct = default)
+    {
+        leagueId = await _leagues.ResolveCurrentLeagueIdAsync(leagueId, ct);
+        var season = SleeperPlayoffSeason.From(
+            await _leagues.GetLeagueAsync(leagueId, ct),
+            await _leagues.GetStateAsync(ct)
+        );
+        if (season is null)
+            return new PlayoffsDto(null);
+
+        var reads = await SleeperPlayoffReads.ReadAsync(_api, leagueId, season, ct);
+        var tree = SleeperPlayoffTree.Build(reads.Games, season.Rounds);
+        var mapper = new SleeperPlayoffBracketMapper(
+            season,
+            tree,
+            SleeperPlayoffSeeds.Of(reads.Rosters, tree),
+            BuildTeamInfoByRosterId(reads.Users, reads.Rosters)
+                .ToDictionary(kv => kv.Key, kv => kv.Value.teamName),
+            reads.Matchups
+        );
+        return new PlayoffsDto(mapper.Bracket());
+    }
 
     public async Task<MatchupDto> GetMatchupAsync(
         string leagueId,
@@ -273,14 +292,13 @@ public sealed class SleeperProvider : IFantasyProvider
 
         leagueId = await _leagues.ResolveCurrentLeagueIdAsync(leagueId, ct);
         var (entries, users, rosters, snapshot) = await TaskHelpers.WhenAll(
-            _api.GetMatchupsAsync(leagueId, week, ct),
+            SleeperPlayoffReads.MatchupsAsync(_api, leagueId, week, ct),
             _api.GetUsersAsync(leagueId, ct),
             _api.GetRostersAsync(leagueId, ct),
             _catalog.GetSnapshotAsync(ct)
         );
 
-        // A missing matchups payload is an unreadable schedule, not a week with no pairing.
-        if (entries is null || rosters is null)
+        if (rosters is null)
         {
             throw new ProviderUnavailableException(
                 $"Sleeper matchups for league {leagueId} could not be loaded."
@@ -301,7 +319,12 @@ public sealed class SleeperProvider : IFantasyProvider
         return MatchupDto.Paired(
             week,
             new TeamDto(TeamIds.ForRoster(opponent.roster_id), team.teamName, team.ownerName),
-            starters
+            starters,
+            // The state's week is still being played.
+            new MatchupScores(
+                SleeperScore.Of(entries.First(e => e.roster_id == rosterId), over: false),
+                SleeperScore.Of(opponent, over: false)
+            )
         );
     }
 
@@ -496,31 +519,4 @@ public sealed class SleeperProvider : IFantasyProvider
             return null;
         return MapPlayer(playerId, snapshot);
     }
-}
-
-file static class TaskHelpers
-{
-    public static async Task<(T1, T2, T3)> WhenAll<T1, T2, T3>(
-        Task<T1> t1,
-        Task<T2> t2,
-        Task<T3> t3
-    ) =>
-        (
-            await t1.ConfigureAwait(false),
-            await t2.ConfigureAwait(false),
-            await t3.ConfigureAwait(false)
-        );
-
-    public static async Task<(T1, T2, T3, T4)> WhenAll<T1, T2, T3, T4>(
-        Task<T1> t1,
-        Task<T2> t2,
-        Task<T3> t3,
-        Task<T4> t4
-    ) =>
-        (
-            await t1.ConfigureAwait(false),
-            await t2.ConfigureAwait(false),
-            await t3.ConfigureAwait(false),
-            await t4.ConfigureAwait(false)
-        );
 }
