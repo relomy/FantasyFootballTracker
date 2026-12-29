@@ -8,8 +8,18 @@ public sealed partial class EspnProviderTests
 {
     private static readonly EspnTeamStub[] ActivityTeams =
     [
-        new() { Id = 1, Abbrev = "ALP" },
-        new() { Id = 2, Abbrev = "BRV" },
+        new()
+        {
+            Id = 1,
+            Abbrev = "ALP",
+            Name = "Alpine Narwhals",
+        },
+        new()
+        {
+            Id = 2,
+            Abbrev = "BRV",
+            Name = "Bravado Puffins",
+        },
     ];
 
     // Scoring period 5 is the current one, so the default window reads periods 5 and 4.
@@ -117,7 +127,7 @@ public sealed partial class EspnProviderTests
                 Assert.Equal("add", add.Kind);
                 Assert.Equal("Alice Runner", add.Player.FullName);
                 Assert.Equal("t1", add.TeamId);
-                Assert.Equal("ALP", add.TeamName);
+                Assert.Equal("Alpine Narwhals", add.TeamName);
             },
             drop =>
             {
@@ -139,7 +149,7 @@ public sealed partial class EspnProviderTests
         Assert.Equal("freeAgentAdd", entry.Type);
         Assert.Equal("complete", entry.Status);
         Assert.Null(entry.BidAmount);
-        Assert.Equal("BRV", Assert.Single(entry.Moves).TeamName);
+        Assert.Equal("Bravado Puffins", Assert.Single(entry.Moves).TeamName);
     }
 
     [Fact]
@@ -230,11 +240,11 @@ public sealed partial class EspnProviderTests
             entry.Moves,
             a =>
             {
-                Assert.Equal(("add", "Alice Runner", "t2", "BRV", "t1"), Fields(a));
+                Assert.Equal(("add", "Alice Runner", "t2", "Bravado Puffins", "t1"), Fields(a));
             },
             b =>
             {
-                Assert.Equal(("add", "Bob Catcher", "t1", "ALP", "t2"), Fields(b));
+                Assert.Equal(("add", "Bob Catcher", "t1", "Alpine Narwhals", "t2"), Fields(b));
             }
         );
     }

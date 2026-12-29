@@ -13,12 +13,14 @@ public sealed partial class EspnProviderTests
         {
             Id = 1,
             Abbrev = "ALP",
+            Name = "Alpine Narwhals",
             Owners = ["{OWN-1}"],
         },
         new()
         {
             Id = 2,
             Abbrev = "BRV",
+            Name = "Bravado Puffins",
             Owners = ["{OWN-2}"],
         },
     ];
@@ -87,7 +89,7 @@ public sealed partial class EspnProviderTests
         );
 
         Assert.Equal("t1", waivers[0].AddedByTeamId);
-        Assert.Equal("ALP", waivers[0].AddedByTeamName);
+        Assert.Equal("Alpine Narwhals", waivers[0].AddedByTeamName);
         Assert.Equal("{OWN-1}", waivers[0].AddedByOwnerId);
         Assert.Equal("Ann Lee", waivers[0].AddedByOwnerName);
         // No last name: the member's display name stands in.

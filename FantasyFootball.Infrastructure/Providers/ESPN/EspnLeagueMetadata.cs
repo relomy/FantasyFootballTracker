@@ -17,6 +17,9 @@ public sealed class EspnLeagueMetadata
     // A disk entry is trusted for 7 days.
     private static readonly TimeSpan DiskLifetime = TimeSpan.FromDays(7);
 
+    // Raised when what a kept file means changes. 2: a team's name is its full name.
+    private const int DiskVersion = 2;
+
     private readonly IEspnClient _client;
     private readonly IMemoryCache _cache;
     private readonly string _cacheDir;
@@ -104,10 +107,10 @@ public sealed class EspnLeagueMetadata
         }
     }
 
-    // A file from before teams were kept resolved, or before lineup slot counts were kept, or one
-    // with a team missing its name, owner name or SWIDs, is refetched rather than read.
+    // A file of another version, or without resolved teams or lineup slot counts, or with a team
+    // missing its name, owner name or SWIDs, is refetched rather than read.
     private static bool IsUsable([NotNullWhen(true)] DiskEntry? disk) =>
-        disk is { Teams: not null, LineupSlotCounts: not null }
+        disk is { Version: DiskVersion, Teams: not null, LineupSlotCounts: not null }
         && disk.Teams.Values.All(t =>
             t is { Name: not null, OwnerName: not null, OwnerSwids: not null }
         )
@@ -116,6 +119,7 @@ public sealed class EspnLeagueMetadata
     // What is written to disk and read back.
     internal sealed class DiskEntry
     {
+        public int Version { get; set; } // 0 in a file written before it was kept
         public int Season { get; set; }
         public string LeagueId { get; set; } = "";
         public Dictionary<string, DiskTeam>? Teams { get; set; } // "1".."N"; null in an old file
@@ -125,6 +129,7 @@ public sealed class EspnLeagueMetadata
         internal static DiskEntry From(int season, string leagueId, EspnLeagueView view) =>
             new()
             {
+                Version = DiskVersion,
                 Season = season,
                 LeagueId = leagueId,
                 Teams = view.Teams.ToDictionary(

@@ -81,7 +81,7 @@ public sealed class EspnLeagueMetadataTests : IDisposable
     }
 
     [Fact]
-    public async Task A_roster_carries_the_team_abbrev_and_every_owner_swid_uninterpreted()
+    public async Task A_team_with_no_full_name_is_named_by_abbrev_and_keeps_every_owner_swid()
     {
         _stub.AddJson(Website, Members);
 
@@ -90,6 +90,59 @@ public sealed class EspnLeagueMetadataTests : IDisposable
         Assert.Equal(["ONE", "TWO", "Team 3"], teams.Select(t => t.TeamName));
         Assert.Equal(["{a}", "{B}"], teams[0].OwnerSwids);
         Assert.Equal(["{C}"], teams[2].OwnerSwids);
+    }
+
+    // Every team shares an abbreviation, so only the full name tells them apart.
+    private const string NamedTeams = """
+        { "settings": { "rosterSettings": { "lineupSlotCounts": { "0": 1 } } },
+          "teams": [
+            { "id": 1, "abbrev": "SAME", "name": " Invented Otters " },
+            { "id": 2, "abbrev": "SAME", "name": "Imaginary Walruses" },
+            { "id": 3, "abbrev": "SAME", "name": " " },
+            { "id": 4 }
+          ] }
+        """;
+
+    [Fact]
+    public async Task A_team_is_named_by_its_full_name_then_abbrev_the_same_cold_and_cached()
+    {
+        _stub.AddJson(Website, NamedTeams);
+
+        _stub.AddJson(
+            Roster,
+            """{ "teams": [ { "id": 1 }, { "id": 2 }, { "id": 3 }, { "id": 4 } ] }"""
+        );
+
+        var cold = await ReadRostersAsync();
+        using var freshMemory = new MemoryCache(new MemoryCacheOptions());
+        var fromDisk = await ReadRostersAsync(
+            new EspnLeagueMetadata(_client, freshMemory, new FakePaths(_dataDir))
+        );
+
+        string[] expected = ["Invented Otters", "Imaginary Walruses", "SAME", "Team 4"];
+        Assert.Equal(expected, cold.Select(t => t.TeamName));
+        Assert.Equal(expected, fromDisk.Select(t => t.TeamName));
+        Assert.Single(_stub.RequestedPaths, p => p == Website);
+    }
+
+    [Fact]
+    public async Task A_disk_file_that_kept_abbreviations_as_names_is_refetched()
+    {
+        // Well formed and recent, but written when a team's name was its abbreviation.
+        await WriteCacheFileAsync(
+            $$"""
+            { "Season": 2025, "LeagueId": "123",
+              "Teams": { "1": { "Name": "SAME", "OwnerName": "", "OwnerSwids": [] } },
+              "LineupSlotCounts": { "0": 1 },
+              "FetchedAtUtc": "{{DateTimeOffset.UtcNow:O}}" }
+            """
+        );
+        _stub.AddJson(Website, NamedTeams);
+
+        var teams = await ReadRostersAsync();
+
+        Assert.Equal("Invented Otters", teams[0].TeamName);
+        Assert.Single(_stub.RequestedPaths, p => p == Website);
     }
 
     [Fact]
@@ -211,7 +264,7 @@ public sealed class EspnLeagueMetadataTests : IDisposable
     {
         // A cache file from before lineup slots were kept would otherwise hide them for 7 days.
         await WriteCacheFileAsync(
-            $$"""{ "Season": 2025, "LeagueId": "123", "Teams": {}, "FetchedAtUtc": "{{DateTimeOffset.UtcNow:O}}" }"""
+            $$"""{ "Version": 2, "Season": 2025, "LeagueId": "123", "Teams": {}, "FetchedAtUtc": "{{DateTimeOffset.UtcNow:O}}" }"""
         );
         _stub.AddJson(Website, SettingsWithSlots);
 
@@ -250,7 +303,7 @@ public sealed class EspnLeagueMetadataTests : IDisposable
     {
         await WriteCacheFileAsync(
             $$"""
-            { "Season": 2025, "LeagueId": "123", "Teams": { "1": {{team}} },
+            { "Version": 2, "Season": 2025, "LeagueId": "123", "Teams": { "1": {{team}} },
               "LineupSlotCounts": { "0": 1 },
               "FetchedAtUtc": "{{DateTimeOffset.UtcNow:O}}" }
             """
@@ -269,7 +322,7 @@ public sealed class EspnLeagueMetadataTests : IDisposable
     {
         await WriteCacheFileAsync(
             $$"""
-            { "Season": 2025, "LeagueId": "123", "Teams": {}, "LineupSlotCounts": { "0": 1 },
+            { "Version": 2, "Season": 2025, "LeagueId": "123", "Teams": {}, "LineupSlotCounts": { "0": 1 },
               "FetchedAtUtc": "{{DateTimeOffset.UtcNow.AddDays(-8):O}}" }
             """
         );

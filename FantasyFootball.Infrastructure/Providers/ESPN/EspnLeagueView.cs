@@ -3,7 +3,7 @@ using System.Globalization;
 namespace FantasyFootball.Infrastructure.Providers.Espn;
 
 /// <summary>
-/// A team as the league website names it: its abbreviation, its first owner's name, and the owner
+/// A team as the league website names it: its full name, its first owner's name, and the owner
 /// SWIDs it lists. The SWIDs are identity tokens, surfaced and never interpreted (docs/adr/0005).
 /// </summary>
 public sealed record EspnTeamInfo(string Name, string OwnerName, IReadOnlyList<string> OwnerSwids)
@@ -39,7 +39,9 @@ public sealed class EspnLeagueView
     /// <summary>Lineup slot id -> count; null when ESPN sent none.</summary>
     public IReadOnlyDictionary<string, int>? LineupSlotCounts { get; }
 
-    /// <summary>The team's abbreviation, or "Team {id}" when the website does not name it.</summary>
+    /// <summary>
+    /// The team's full name, else its abbreviation, else "Team {id}".
+    /// </summary>
     public string TeamName(int teamId) =>
         Teams.TryGetValue(teamId, out var team) ? team.Name : FallbackName(teamId);
 
@@ -78,8 +80,14 @@ public sealed class EspnLeagueView
             .ToArray();
         var owner =
             swids.Length > 0 && members.TryGetValue(swids[0], out var member) ? NameOf(member) : "";
-        var name = string.IsNullOrWhiteSpace(team.Abbrev) ? FallbackName(team.Id) : team.Abbrev;
-        return new EspnTeamInfo(name, owner, swids);
+        return new EspnTeamInfo(TeamNameOf(team), owner, swids);
+    }
+
+    private static string TeamNameOf(EspnTeamStub team)
+    {
+        if (!string.IsNullOrWhiteSpace(team.Name))
+            return team.Name.Trim();
+        return string.IsNullOrWhiteSpace(team.Abbrev) ? FallbackName(team.Id) : team.Abbrev;
     }
 
     // The one owner-name rule: first and last name, trimmed, when either is present; otherwise
