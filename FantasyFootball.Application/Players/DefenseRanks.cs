@@ -9,8 +9,17 @@ public enum DefenseRankReason
     TeamUnmatched,
 }
 
-/// <summary>This week's NFL opponent and its rank against the player's position, 1 to 32.</summary>
-public sealed record OpponentDefense(string Opponent, int Rank);
+/// <summary>
+/// This week's NFL opponent and its rank against the player's position, 1 to 32, with the fantasy
+/// points a game it allows to that position and the average across defenses. Either number is null
+/// when the provider does not give it.
+/// </summary>
+public sealed record OpponentDefense(
+    string Opponent,
+    int Rank,
+    double? PointsAllowed = null,
+    double? AveragePointsAllowed = null
+);
 
 /// <summary>
 /// This week's NFL opponents and their ranks by position (GLOSSARY.md "Defense rank"). The maps are

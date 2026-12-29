@@ -84,7 +84,9 @@ public sealed class EspnDefenseRankTests : IDisposable
     private Task<DefenseRanks> ReadAsync() => Provider().GetDefenseRanksAsync("42");
 
     private static Checked<OpponentDefense?, DefenseRankReason> Ranked(string team, int rank) =>
-        Checked<OpponentDefense?, DefenseRankReason>.Of(new OpponentDefense(team, rank));
+        Checked<OpponentDefense?, DefenseRankReason>.Of(
+            new OpponentDefense(team, rank, PointsAllowed: 10.5, AveragePointsAllowed: 20.5)
+        );
 
     private static Checked<OpponentDefense?, DefenseRankReason> Nothing { get; } =
         Checked<OpponentDefense?, DefenseRankReason>.Of(null);
@@ -280,6 +282,7 @@ public sealed class EspnDefenseRankTests : IDisposable
                         position => position.ToString(CultureInfo.InvariantCulture),
                         position => new
                         {
+                            average = 20.5,
                             ratingsByOpponent = Teams.ToDictionary(
                                 t => t.Id.ToString(CultureInfo.InvariantCulture),
                                 t => new { average = 10.5, rank = t.Id + position }

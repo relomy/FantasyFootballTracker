@@ -43,7 +43,14 @@ export type ByeReason = "readFailed" | "teamUnmatched";
 /** Why a defense rank could not be determined (GLOSSARY.md "Defense rank"). */
 export type DefenseRankReason = "readFailed" | "teamUnmatched";
 /** This week's NFL opponent and its rank against the player's position, 1 to 32. */
-export type OpponentDefense = { opponent: string; rank: number };
+export type OpponentDefense = {
+  opponent: string;
+  rank: number;
+  /** Fantasy points a game this defense allows to the position. */
+  pointsAllowed?: number | null;
+  /** The same, averaged across defenses. */
+  averagePointsAllowed?: number | null;
+};
 
 /** A plain code, or a roster row's known-or-unknown injury status. */
 export type InjuryInput =

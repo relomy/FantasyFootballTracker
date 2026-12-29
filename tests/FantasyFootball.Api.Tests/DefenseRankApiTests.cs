@@ -22,7 +22,10 @@ public sealed class DefenseRankApiTests
     private static readonly DefenseRanks Ranks = new(
         new Dictionary<string, IReadOnlyDictionary<string, OpponentDefense>>
         {
-            ["SF"] = new Dictionary<string, OpponentDefense> { ["RB"] = new("DAL", 28) },
+            ["SF"] = new Dictionary<string, OpponentDefense>
+            {
+                ["RB"] = new("DAL", 28, 27.4, 22.9),
+            },
         }
     );
 
@@ -61,11 +64,12 @@ public sealed class DefenseRankApiTests
         player.GetProperty("opponentDefense").GetRawText();
 
     [Fact]
-    public async Task Both_routes_carry_the_opponent_and_its_rank()
+    public async Task Both_routes_carry_the_opponent_its_rank_and_points_allowed()
     {
         await using var factory = new ApiTestFactory();
         factory.SleeperProvider.DefenseRanks = _ => Task.FromResult(Ranks);
-        const string Expected = """{"state":"known","value":{"opponent":"DAL","rank":28}}""";
+        const string Expected =
+            """{"state":"known","value":{"opponent":"DAL","rank":28,"pointsAllowed":27.4,"averagePointsAllowed":22.9}}""";
 
         Assert.Equal(Expected, Defense(await RosterPlayerAsync(factory)));
         Assert.Equal(Expected, Defense(await StarterAsync(factory)));
@@ -140,7 +144,7 @@ public sealed class DefenseRankApiTests
             $$"""{ "positionAgainstOpponent": { "positionalRatings": { {{tables}} } } }""";
 
         Assert.Equal(
-            """{"state":"known","value":{"opponent":"DAL","rank":28}}""",
+            """{"state":"known","value":{"opponent":"DAL","rank":28,"pointsAllowed":12.5,"averagePointsAllowed":null}}""",
             Defense(await RosterPlayerAsync(factory, "espn"))
         );
     }

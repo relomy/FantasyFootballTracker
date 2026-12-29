@@ -97,6 +97,12 @@ row is filled `yours-cell` and marked "You". Lines join each game to the games t
 and winners in words. Under it, a `yours-cell` button opens This week while you play, and "Other
 playoff games" lists the placement games as cards, yours filled.
 
+**This week** pairs starters by position. Under a starter with a Defense rank it says "vs DAL",
+adding **Easy** (25th to 32nd, `add-now`) or **Tough** (1st to 8th, `heading`), both semibold, so
+the word carries it; injury and bye notes are separate. Such a row is one button, at least 44px,
+with a chevron by the position, and opens each player's rank and points allowed under it. A row
+with no rank is not a button. A missing number drops only its own words.
+
 ## Type
 
 Archivo variable, self-hosted from `@fontsource-variable/archivo` with its width axis; nothing is

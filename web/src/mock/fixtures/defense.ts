@@ -1,19 +1,30 @@
 // Defense ranks on the ESPN league's roster rows and matchup starters; Sleeper leagues have none.
 import type { Player } from "@/types/dtos";
 
-/** Each NFL team's opponent this week, and that defense's rank by position. */
-const OPPONENTS: Record<string, [opponent: string, rank: number]> = {
-  BAL: ["CLE", 2],
-  CIN: ["PIT", 3],
-  DET: ["DAL", 28],
-  KC: ["LV", 21],
-  MIN: ["JAX", 11],
-  NYJ: ["NE", 13],
-  SF: ["WAS", 32],
+/** The average across defenses of the points a game allowed to each position. */
+const AVERAGE: Record<string, number> = {
+  QB: 16,
+  RB: 22.9,
+  WR: 33.9,
+  TE: 12.8,
+};
+
+/** Each NFL team's opponent this week, that defense's rank, and the points it allows. */
+const OPPONENTS: Record<
+  string,
+  [opponent: string, rank: number, pointsAllowed: number]
+> = {
+  BAL: ["CLE", 2, 9.9],
+  CIN: ["PIT", 3, 11.9],
+  DET: ["DAL", 28, 27.4],
+  KC: ["LV", 21, 17.8],
+  MIN: ["JAX", 11, 33.6],
+  NYJ: ["NE", 13, 31.2],
+  SF: ["WAS", 32, 17.6],
 };
 
 /** A player with their opponent's rank; a bye or a team with no game is a known none. */
-export function withDefense<P extends Pick<Player, "nflTeam">>(
+export function withDefense<P extends Pick<Player, "nflTeam" | "position">>(
   player: P,
   onBye: boolean,
 ): P & Pick<Player, "opponentDefense"> {
@@ -22,7 +33,14 @@ export function withDefense<P extends Pick<Player, "nflTeam">>(
     ...player,
     opponentDefense: {
       state: "known",
-      value: game ? { opponent: game[0], rank: game[1] } : null,
+      value: game
+        ? {
+            opponent: game[0],
+            rank: game[1],
+            pointsAllowed: game[2],
+            averagePointsAllowed: AVERAGE[player.position],
+          }
+        : null,
     },
   };
 }

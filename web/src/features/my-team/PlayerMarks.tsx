@@ -1,8 +1,7 @@
-// What is written beside a player's name on "Your team": injury, bye, Defense rank and
-// Sleeper counts.
+// What is written beside a player's name on "Your team": injury, bye and Sleeper counts.
 import { Fragment } from "react";
 import { BYE_REASON_LABEL } from "@/lib/byeReasons";
-import { compact, ordinal } from "@/lib/format";
+import { compact } from "@/lib/format";
 import { rosterInjury, SEVERITY_TONE } from "@/lib/injury";
 import { INJURY_REASON_LABEL } from "@/lib/injuryReasons";
 import type { SleeperCount } from "@/lib/sleeperCounts";
@@ -68,30 +67,6 @@ export function ByeNote({ bye }: { bye: RosterPlayer["byeThisWeek"] }) {
     return <NotKnown noun="Bye" reason={BYE_REASON_LABEL[bye.reason]} />;
   }
   return bye?.value ? <span className="text-wait">Bye</span> : null;
-}
-
-/**
- * This week's opponent and its Defense rank, "vs DAL · 28th". Nothing when there is none or it
- * couldn't be checked: the list says that once.
- */
-export function DefenseNote({
-  defense,
-  position,
-}: {
-  defense: RosterPlayer["opponentDefense"];
-  position: string;
-}) {
-  if (defense?.state !== "known" || !defense.value) return null;
-  const { opponent, rank } = defense.value;
-  const text = `vs ${opponent} · ${ordinal(rank)}`;
-  return (
-    <span className="font-normal whitespace-nowrap text-muted-foreground">
-      <span aria-hidden="true">{text}</span>
-      <span className="sr-only">
-        {text} of 32 against {position}
-      </span>
-    </span>
-  );
 }
 
 const COUNT = {

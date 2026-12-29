@@ -34,7 +34,10 @@ points it has allowed to that position: 1st allows the fewest, 32nd the most. It
 and only in the regular season's weeks. Whether it follows the league's own scoring is not
 confirmed. It is not DVOA. A player on a bye, with no NFL team or at another position has none.
 It is unknown, with a reason, when the read failed or was too slow, or the team is unmatched; it
-never fails or holds up the request. This week shows it under each starter as "vs DAL · 28th".
+never fails or holds up the request. This week shows
+the opponent under each starter as "vs DAL", adding **Easy** for 25th to 32nd or **Tough** for 1st
+to 8th; choosing the row shows the rank, the fantasy points a game the opponent allows to the
+position and the average across defenses.
 
 **Injury status** — a player's reported availability, as a short code normalized once on the
 backend from Sleeper's raw `injury_status`. Healthy, blank or unrecognised values have

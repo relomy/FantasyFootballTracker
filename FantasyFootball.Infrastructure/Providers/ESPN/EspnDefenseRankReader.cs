@@ -8,12 +8,18 @@ using FantasyFootball.Infrastructure.Providers.Sleeper;
 namespace FantasyFootball.Infrastructure.Providers.Espn;
 
 /// <summary>
-/// A league's ratings by position, keyed by <see cref="NflCodes.NormalizePositionClass"/> class and
-/// then the defense's ESPN pro team id.
+/// A league's ratings, keyed by <see cref="NflCodes.NormalizePositionClass"/> class.
 /// </summary>
-public sealed record EspnPositionRatings(
-    IReadOnlyDictionary<string, IReadOnlyDictionary<int, int>> RankByPosition
+public sealed record EspnPositionRatings(IReadOnlyDictionary<string, EspnRatedPosition> ByPosition);
+
+/// <summary>One position's ratings, keyed by the defense's ESPN pro team id.</summary>
+public sealed record EspnRatedPosition(
+    double? Average,
+    IReadOnlyDictionary<int, EspnDefenseRating> ByOpponent
 );
+
+/// <summary>A defense's rank and the points a game it allows to one position.</summary>
+public sealed record EspnDefenseRating(int Rank, double? PointsAllowed);
 
 /// <summary>The process-wide memory of each league's position ratings.</summary>
 public sealed class EspnDefenseRankCache(TimeProvider clock)
@@ -112,14 +118,19 @@ public sealed class EspnDefenseRankReader(
         var ranks = new Dictionary<string, OpponentDefense>(StringComparer.OrdinalIgnoreCase);
         if (opponent is null)
             return ranks;
-        foreach (var (position, byOpponent) in ratings.RankByPosition)
+        foreach (var (position, rated) in ratings.ByPosition)
         {
-            if (!byOpponent.TryGetValue(opponent.ProTeamId, out var rank))
+            if (!rated.ByOpponent.TryGetValue(opponent.ProTeamId, out var rating))
                 throw new JsonException(
                     $"ESPN ratings have no {position} rank for {opponent.Code}."
                 );
             foreach (var spelling in NflCodes.PositionSpellings(position))
-                ranks[spelling] = new OpponentDefense(opponent.Code, rank);
+                ranks[spelling] = new OpponentDefense(
+                    opponent.Code,
+                    rating.Rank,
+                    rating.PointsAllowed,
+                    rated.Average
+                );
         }
         return ranks;
     }
@@ -148,21 +159,23 @@ public sealed class EspnDefenseRankReader(
     private static EspnPositionRatings Decode(EspnPositionRatingsEnvelope? envelope)
     {
         var table = envelope?.PositionAgainstOpponent?.PositionalRatings;
-        var byPosition = new Dictionary<string, IReadOnlyDictionary<int, int>>();
+        var byPosition = new Dictionary<string, EspnRatedPosition>();
         foreach (var id in RatedPositionIds)
         {
-            var opponents = table
-                ?.GetValueOrDefault(id.ToString(CultureInfo.InvariantCulture))
-                ?.RatingsByOpponent;
+            var rating = table?.GetValueOrDefault(id.ToString(CultureInfo.InvariantCulture));
+            var opponents = rating?.RatingsByOpponent;
             if (opponents is null || opponents.Count == 0)
                 throw new JsonException($"ESPN ratings have no table for position {id}.");
             var position = NflCodes.NormalizePositionClass(EspnPlayerCodes.Position(id));
-            byPosition[position] = opponents
-                .Where(o => o.Value.Rank > 0)
-                .ToDictionary(
-                    o => int.Parse(o.Key, CultureInfo.InvariantCulture),
-                    o => o.Value.Rank
-                );
+            byPosition[position] = new EspnRatedPosition(
+                rating!.Average,
+                opponents
+                    .Where(o => o.Value.Rank > 0)
+                    .ToDictionary(
+                        o => int.Parse(o.Key, CultureInfo.InvariantCulture),
+                        o => new EspnDefenseRating(o.Value.Rank, o.Value.Average)
+                    )
+            );
         }
         return new EspnPositionRatings(byPosition);
     }
@@ -180,10 +193,12 @@ internal sealed class EspnPositionAgainstOpponent
 
 internal sealed class EspnPositionalRating
 {
+    public double? Average { get; set; }
     public Dictionary<string, EspnOpponentRating>? RatingsByOpponent { get; set; }
 }
 
 internal sealed class EspnOpponentRating
 {
     public int Rank { get; set; }
+    public double? Average { get; set; }
 }
