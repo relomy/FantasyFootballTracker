@@ -171,6 +171,7 @@ public sealed class EspnTeamStub
 {
     public int Id { get; set; } // 1..N
     public string? Abbrev { get; set; } // e.g. "STON"
+    public string? Name { get; set; } // the team's full name
     public string[]? Owners { get; set; } // array of SWIDs
 }
 

@@ -43,7 +43,7 @@ public sealed partial class EspnProviderTests
         var entry = Assert.Single(waivers);
         Assert.Equal("claimed", entry.Status);
         Assert.Equal("t1", entry.AddedByTeamId);
-        Assert.Equal("ALP", entry.AddedByTeamName);
+        Assert.Equal("Alpine Narwhals", entry.AddedByTeamName);
     }
 
     [Fact]
