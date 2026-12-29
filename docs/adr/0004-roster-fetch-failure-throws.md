@@ -175,3 +175,9 @@ Preserved:
 ## Update (2026-12-16)
 
 Update (2026-12-16): Decorations (injury status, bye week) never fail the roster request. When one cannot be determined, each affected player's value reports unknown with a reason, never a read negative. The route is `/roster`.
+
+## Update (2026-12-28)
+
+The playoffs read (`GetPlayoffsAsync`, `GET .../playoffs`) follows the rule: a failed read, or a
+payload or bracket shape the provider code doesn't understand, throws and the route answers 502. A
+null bracket means the playoffs have not started or the provider shows none, never a failure.

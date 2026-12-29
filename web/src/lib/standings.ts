@@ -34,7 +34,7 @@ function order(a: Team, b: Team): number {
   return apart ?? a.name.localeCompare(b.name);
 }
 
-function ordinal(n: number): string {
+export function ordinal(n: number): string {
   const teen = n % 100 > 10 && n % 100 < 14;
   const suffix = teen ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
   return `${n}${suffix}`;

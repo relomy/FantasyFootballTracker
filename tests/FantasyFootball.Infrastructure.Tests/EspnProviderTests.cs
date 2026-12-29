@@ -2,6 +2,7 @@ using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Errors;
 using FantasyFootball.Infrastructure.Configuration;
 using FantasyFootball.Infrastructure.Providers.Espn;
+using FantasyFootball.Infrastructure.Tests.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -16,7 +17,8 @@ public sealed partial class EspnProviderTests
         ILogger<EspnProvider>? logger = null,
         int season = 2025,
         EspnActivityCache? activityCache = null,
-        IEspnScheduleReader? schedule = null
+        IEspnScheduleReader? schedule = null,
+        EspnPlayoffReader? playoffs = null
     )
     {
         var opts = Options.Create(
@@ -41,9 +43,15 @@ public sealed partial class EspnProviderTests
                 opts,
                 NullLogger<EspnMatchupReader>.Instance
             ),
+            playoffs ?? NoPlayoffs(),
             logger ?? NullLogger<EspnProvider>.Instance
         );
     }
+
+    // For tests that never read the playoffs: the reader's client has no address to call.
+    private static readonly HttpClient Unaddressed = new();
+
+    internal static EspnPlayoffReader NoPlayoffs() => new(new FakeFactory(Unaddressed));
 
     [Fact]
     public async Task GetLeague_ReturnsLeagueDto_WithPlatformAndSeason()

@@ -61,6 +61,7 @@ public static class EspnServiceCollectionExtensions
         services.AddTransient<EspnLeagueMetadata>(); // website metadata over the shared memory cache and disk
         services.AddTransient<IEspnScheduleReader, EspnScheduleReader>();
         services.AddTransient<EspnMatchupReader>();
+        services.AddTransient<EspnPlayoffReader>();
         services.AddTransient<IEspnPlayerMapper, EspnPlayerMapper>();
         services.AddTransient<IFantasyProvider, EspnProvider>();
         services.AddTransient<EspnProvider>();

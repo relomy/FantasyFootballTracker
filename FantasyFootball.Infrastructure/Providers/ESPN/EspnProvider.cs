@@ -19,6 +19,7 @@ public sealed class EspnProvider(
     IEspnPlayerMapper mapper, // owns the ESPN reference -> internal player protocol
     EspnActivityCache activityCache, // the process-wide Recent activity memory
     EspnMatchupReader matchups, // finds the viewer's opponent in the current matchup period
+    EspnPlayoffReader playoffs, // the one read behind the playoff bracket
     ILogger<EspnProvider> logger
 ) : IFantasyProvider
 {
@@ -61,6 +62,31 @@ public sealed class EspnProvider(
                 new TeamDto(opponent.Team.TeamId, opponent.Team.Name, opponent.Team.Owner),
                 opponent.Players.Where(p => p.Slot == RosterSlot.Starter).ToList()
             );
+    }
+
+    public async Task<PlayoffsDto> GetPlayoffsAsync(string leagueId, CancellationToken ct = default)
+    {
+        try
+        {
+            var season = await ReadTimeout
+                .AsFailureAsync(
+                    () => playoffs.ReadAsync(_opts.Season, leagueId, ct),
+                    "ESPN playoffs",
+                    ct
+                )
+                .ConfigureAwait(false);
+            return new PlayoffsDto(
+                season is null ? null : EspnPlayoffBracketMapper.Bracket(season)
+            );
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "ESPN playoffs read failed for {LeagueId}", leagueId);
+            throw new ProviderUnavailableException(
+                $"ESPN playoffs for league {leagueId} could not be loaded.",
+                ex
+            );
+        }
     }
 
     public async Task<LeagueDto?> GetLeagueAsync(string leagueId, CancellationToken ct = default)

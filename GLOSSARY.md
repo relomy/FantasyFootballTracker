@@ -265,10 +265,23 @@ is never guessed.
 
 ## Standings
 
-**Around the league** — the section of the Teams page about every team: Standings (ordered by
-wins, then ties, then **Points for**; teams without a **Record** last), This week (**Matchup**) and
-Moves (**Recent activity**). Choosing a team in Standings views it in place of yours without
-changing **Viewing as**.
+**Around the league** — the section of the Teams page about every team: Standings (ordered by wins,
+then ties, then **Points for**; teams without a **Record** last), This week (**Matchup**), Playoffs
+(**Playoff bracket**, once the playoffs start) and Moves (**Recent activity**). Choosing a team in
+Standings views it in place of yours without changing **Viewing as**.
+
+**Playoff bracket** — a league's elimination games toward its champion, as rounds in order. Shown in
+the Playoffs tab of **Around the league** for providers that send one (ESPN). A game has a winner only
+when the provider names one, never because one score is higher. A spot nobody holds yet names the
+game that feeds it, or reads "To be decided".
+
+**Seed** — a playoff team's starting position in the **Playoff bracket**, 1 the best.
+
+**Playoff bye** — a round a top **Seed** sits out. Not a **Bye week**, which is an NFL team's.
+
+**Placement game** — a playoff-week game between two playoff teams that are out of the **Playoff
+bracket**, or that decides a place below first. It names the place (3rd, 5th) only when certain.
+Games between teams that missed the playoffs are not shown.
 
 **Record** — a team's overall wins, losses and ties as its provider reports them, shown as "7–3",
 with "–1" added only when ties are above zero. It needs both wins and losses; without both it is

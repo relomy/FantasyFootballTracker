@@ -6,6 +6,7 @@ import type {
   League,
   Matchup,
   Player,
+  Playoffs,
   PlayerDetail,
   PlayerOwnership,
   ProblemDetails,
@@ -18,6 +19,7 @@ import { configuredLeagues, leagueDetail } from "./fixtures/leagues.ts";
 import { matchupFor } from "./fixtures/matchups.ts";
 import { ownershipFor } from "./fixtures/ownership.ts";
 import { playerById, suggest } from "./fixtures/players.ts";
+import { playoffsFor } from "./fixtures/playoffs.ts";
 import { rosterFor } from "./fixtures/rosters.ts";
 import { trendingFor } from "./fixtures/trending.ts";
 import { ffbsWaiverRanks, waiverRanks } from "./fixtures/waiverRanks.ts";
@@ -29,6 +31,7 @@ type Wire = {
   roster: Roster;
   activity: ActivityEntry[];
   matchup: Matchup;
+  playoffs: Playoffs;
   suggest: Player[];
   ownership: PlayerOwnership;
   player: PlayerDetail;
@@ -114,6 +117,12 @@ const ROUTES: Route[] = [
     /^\/api\/leagues\/([^/]+)\/([^/]+)\/matchup$/,
     ([, id = ""]) => `matchup ${id}`,
     ([, id = ""], q) => matchupFor(id, q.get("teamId") ?? ""),
+  ),
+  endpoint(
+    "playoffs",
+    /^\/api\/leagues\/([^/]+)\/([^/]+)\/playoffs$/,
+    ([, id = ""]) => `playoffs ${id}`,
+    ([p = "", id = ""]) => playoffsFor(p, id),
   ),
   endpoint(
     "suggest",
