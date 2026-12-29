@@ -233,6 +233,16 @@ public sealed class EspnNextMatchupSourceTests : IDisposable
         Assert.Equal(Unknown(DefenseRankReason.ReadFailed), await ReadAsync("SF"));
     }
 
+    [Theory]
+    [InlineData(99)] // an opponent the schedule does not list
+    [InlineData(7)] // a listed opponent the ratings leave out
+    public async Task A_payload_without_the_opponent_is_unknown(int opponentId)
+    {
+        _espn.AddJson(SchedulePath, Schedule(sfOpponent: opponentId));
+
+        Assert.Equal(Unknown(DefenseRankReason.ReadFailed), await ReadAsync("SF"));
+    }
+
     [Fact]
     public async Task A_read_that_times_out_is_unknown()
     {
@@ -266,11 +276,11 @@ public sealed class EspnNextMatchupSourceTests : IDisposable
         Assert.Single(_espn.RequestedPaths, p => p == RatingsPath);
     }
 
-    private static string Schedule(bool week13ToBeDecided = false)
+    private static string Schedule(bool week13ToBeDecided = false, int sfOpponent = Dal)
     {
         (int Week, DateTimeOffset At, int Home, int Away)[] games =
         [
-            (13, Week13, Dal, Sf),
+            (13, Week13, sfOpponent, Sf),
             (13, Week13, 28, 30),
             (14, Week14, Kc, Dal),
             (15, Week15, Kc, Sf),
@@ -282,6 +292,7 @@ public sealed class EspnNextMatchupSourceTests : IDisposable
             (Sf, "SF", 14),
             (28, "Wsh", 14),
             (30, "Jax", 14),
+            (7, "Den", 14),
         ];
         return JsonSerializer.Serialize(
             new

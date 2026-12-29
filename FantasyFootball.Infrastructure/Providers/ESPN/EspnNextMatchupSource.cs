@@ -23,9 +23,6 @@ public sealed partial class EspnNextMatchupSource(
     ILogger<EspnNextMatchupSource> logger
 ) : INextMatchupSource
 {
-    // ESPN rates these and no others.
-    private static readonly HashSet<string> Rated = ["QB", "RB", "WR", "TE", "K", "DEF"];
-
     public async Task<Checked<NextMatchup?, DefenseRankReason>?> GetAsync(
         string? nflTeam,
         string? position,
@@ -39,7 +36,7 @@ public sealed partial class EspnNextMatchupSource(
             return null;
         var team = NflCodes.NormalizeTeam(nflTeam);
         var rated = NflCodes.NormalizePositionClass(position);
-        if (team.Length == 0 || !Rated.Contains(rated))
+        if (team.Length == 0 || !EspnDefenseRankReader.RatedPositions.Contains(rated))
             return Known(null);
         try
         {

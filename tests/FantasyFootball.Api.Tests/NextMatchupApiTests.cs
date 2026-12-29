@@ -1,6 +1,8 @@
 using System.Net;
 using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Players;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Configuration;
 
 namespace FantasyFootball.Api.Tests;
 
@@ -50,6 +52,27 @@ public sealed class NextMatchupApiTests
             """{"nextMatchup":{"state":"unknown","reason":"readFailed"}}""",
             await BodyAsync(factory)
         );
+    }
+
+    [Fact]
+    public async Task With_ESPN_enabled_its_source_answers()
+    {
+        await using var baseFactory = new ApiTestFactory { EspnEnabled = true };
+        baseFactory.SleeperApi.State =
+            """{ "season_type":"regular", "week":9, "leg":9, "season":"2026" }""";
+        await using var factory = baseFactory.WithWebHostBuilder(b =>
+            b.ConfigureAppConfiguration(
+                (_, cfg) =>
+                    cfg.AddInMemoryCollection(
+                        new Dictionary<string, string?> { ["Leagues:espn:0"] = "42" }
+                    )
+            )
+        );
+
+        var body = await factory.CreateClient().GetStringAsync(Route);
+
+        // The stubbed schedule lists no teams, so only the ESPN source can say this.
+        Assert.Contains("\"state\":\"unknown\"", body, StringComparison.Ordinal);
     }
 
     [Fact]

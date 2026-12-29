@@ -59,6 +59,14 @@ public sealed class EspnDefenseRankReader(
     // QB, RB, WR, TE, K and D/ST: the positions ESPN rates.
     private static readonly int[] RatedPositionIds = [1, 2, 3, 4, 5, 16];
 
+    /// <summary>The rated positions, as <see cref="NflCodes.NormalizePositionClass"/> classes.</summary>
+    internal static readonly HashSet<string> RatedPositions = RatedPositionIds
+        .Select(PositionClass)
+        .ToHashSet();
+
+    private static string PositionClass(int id) =>
+        NflCodes.NormalizePositionClass(EspnPlayerCodes.Position(id));
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     // One player is enough: the view answers the whole ratings table whatever the filter. ESPN
@@ -183,7 +191,7 @@ public sealed class EspnDefenseRankReader(
             var opponents = rating?.RatingsByOpponent;
             if (opponents is null || opponents.Count == 0)
                 throw new JsonException($"ESPN ratings have no table for position {id}.");
-            var position = NflCodes.NormalizePositionClass(EspnPlayerCodes.Position(id));
+            var position = PositionClass(id);
             byPosition[position] = new EspnRatedPosition(
                 rating!.Average,
                 opponents
