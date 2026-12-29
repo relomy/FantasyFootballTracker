@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace FantasyFootball.Infrastructure.Providers.Sleeper;
@@ -13,7 +14,8 @@ internal sealed record SleeperLeague(
 );
 
 /// <summary>
-/// The league settings the waiver status lookup reads, decoded by <see cref="SleeperWaiverRuns"/>.
+/// The league settings the waiver status lookup reads, decoded by <see cref="SleeperWaiverRuns"/>,
+/// and the playoff ones, decoded by <see cref="SleeperPlayoffSeason"/>.
 /// The meanings were recorded live (wiki 2026-12-05-waiver-status-research and
 /// issue172-pr3-sleeper-evidence); a waiver type of 2 is FAAB, and it only changes how claims
 /// resolve, never whether a player is on waivers.
@@ -24,7 +26,10 @@ internal sealed record SleeperLeagueSettings(
     int? waiver_day_of_week = null,
     int? daily_waivers = null,
     int? daily_waivers_hour = null,
-    int? daily_waivers_days = null
+    int? daily_waivers_days = null,
+    int? playoff_week_start = null,
+    int? playoff_teams = null,
+    int? playoff_round_type = null
 );
 
 // Shape of GET /v1/league/{id}/users: carries user_id and display_name but no username.
@@ -63,8 +68,25 @@ internal sealed record SleeperRosterSettings(
 internal sealed record SleeperMatchupEntry(
     int roster_id,
     int? matchup_id = null,
-    List<string>? starters = null
+    List<string>? starters = null,
+    decimal? points = null,
+    decimal? custom_points = null
 );
+
+// One game of GET /v1/league/{id}/winners_bracket: match m of round r, p the place it decides.
+internal sealed record SleeperBracketGame(
+    int m,
+    int r,
+    JsonElement? t1 = null,
+    JsonElement? t2 = null,
+    int? w = null,
+    SleeperBracketFrom? t1_from = null,
+    SleeperBracketFrom? t2_from = null,
+    int? p = null
+);
+
+// Where a side comes from: the winner (w) or loser (l) of match m.
+internal sealed record SleeperBracketFrom(int? w = null, int? l = null);
 
 /// <summary>The NFL state. Its leg is the transactions round, the NFL week, which turns over on Wednesday at midnight Pacific.</summary>
 internal sealed record SleeperState(

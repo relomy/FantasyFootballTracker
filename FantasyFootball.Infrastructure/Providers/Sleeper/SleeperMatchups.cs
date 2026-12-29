@@ -1,3 +1,5 @@
+using FantasyFootball.Application.Errors;
+
 namespace FantasyFootball.Infrastructure.Providers.Sleeper;
 
 /// <summary>Reads a Sleeper matchups payload: who a roster plays, and with whom it starts.</summary>
@@ -5,6 +7,18 @@ internal static class SleeperMatchups
 {
     // "0" in starters is Sleeper's empty-slot sentinel, never a player.
     private const string EmptySlot = "0";
+
+    /// <summary>A week's entries. A missing payload is unreadable, not a week without any.</summary>
+    public static async Task<List<SleeperMatchupEntry>> ReadAsync(
+        SleeperApiClient api,
+        string leagueId,
+        int week,
+        CancellationToken ct
+    ) =>
+        await api.GetMatchupsAsync(leagueId, week, ct)
+        ?? throw new ProviderUnavailableException(
+            $"Sleeper matchups for league {leagueId} could not be loaded."
+        );
 
     /// <summary>
     /// The entry paired with <paramref name="rosterId"/>: the one other entry sharing its

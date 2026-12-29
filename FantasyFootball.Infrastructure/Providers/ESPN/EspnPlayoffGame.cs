@@ -95,15 +95,8 @@ internal sealed class EspnPlayoffGame
             _ => null,
         };
 
-    public PlayoffStatus Status(int currentPeriod)
-    {
-        if (WinnerTeamId is not null || Period < currentPeriod)
-            return PlayoffStatus.Final;
-        // A bye has nobody to play, so it is never in progress.
-        return Period == currentPeriod && Scored && !IsBye
-            ? PlayoffStatus.Live
-            : PlayoffStatus.Upcoming;
-    }
+    public PlayoffStatus Status(int currentPeriod) =>
+        PlayoffRules.GameStatus(WinnerTeamId is not null, Period, currentPeriod, Scored, IsBye);
 
     /// <summary>Who this game sends on: its winner or loser, a bye's team, or who is awaited.</summary>
     public EspnSpot Sends(PlayoffOutcome outcome)

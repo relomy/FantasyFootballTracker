@@ -163,7 +163,7 @@ export type PlayoffSpot =
       kind: "team";
       teamId: string;
       name: string;
-      seed: number;
+      seed: number | null;
       score: number | null;
     }
   | { kind: "awaited"; outcome: "winner" | "loser"; gameId: string }

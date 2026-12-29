@@ -184,6 +184,7 @@ turns a failed read, or one slower than 2 seconds, into unknown (#383).
 The playoffs read (`GetPlayoffsAsync`, `GET .../playoffs`) follows the rule: a failed read, or a
 payload or bracket shape the provider code doesn't understand, throws and the route answers 502. A
 null bracket means the playoffs have not started or the provider shows none, never a failure.
+Sleeper (#380) throws the same way; its HTTP failures still answer 500, as on its other routes.
 
 The next matchup (`GET /api/players/{id}/next-matchup`, #385) is all decoration, so its source never
 throws for a failed read: the answer is 200 with unknown (read failed, or team unmatched).

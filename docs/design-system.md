@@ -91,13 +91,13 @@ start, or when they couldn't be read) and Moves. A standings row opens that team
 **Playoffs** reads when opened and on Refresh, never on its own. The bracket is one column per round,
 earliest left, under a line naming the champion once the
 final has a winner (`yours` when it is you); up to three fit 360px, a longer one scrolls inside its own box. A box holds a row per
-team: seed and score (or "Bye") above the name in `type-cell`. Losers are quiet and unbolded, your
+team: seed (left out when not known) and score (or "Bye") above the name in `type-cell`. Losers are quiet and unbolded, your
 row is filled `yours-cell` and marked "You". Lines join each game to the games that feed it, in
 `input`, and `yours` along your path; they are decoration, and each round is a list that says byes
 and winners in words. Under it, a `yours-cell` button opens This week while you play, and "Other
 playoff games" lists the placement games as cards, yours filled.
 
-**This week** pairs starters by position. Where scores are offered (ESPN), each team's score sits
+**This week** pairs starters by position. Where scores are offered, each team's score sits
 under its name in `type-title`, two decimals, or "–" read as "No score yet"; nothing marks who is
 ahead. Above the names, the week and "Scores from" time sit beside Refresh, as in Playoffs: scores
 read when the tab opens and on Refresh, and a failed refresh keeps what is on screen. Under a

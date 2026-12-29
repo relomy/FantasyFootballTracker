@@ -54,6 +54,17 @@ const LAYOUT = {
   },
 } as const;
 
+/** Nothing when the bracket's seeds are not known. */
+function SeedNumber({ seed }: { seed: number | null }) {
+  if (seed === null) return null;
+  return (
+    <>
+      <span className="sr-only">Seed </span>
+      {seed}
+    </>
+  );
+}
+
 function TeamRow({
   game,
   spot,
@@ -78,8 +89,7 @@ function TeamRow({
       )}
     >
       <span className="col-start-1 row-start-1 text-[0.75rem] font-semibold whitespace-nowrap md:text-[0.8125rem]">
-        <span className="sr-only">Seed </span>
-        {spot.seed}
+        <SeedNumber seed={spot.seed} />
         {mine && style.seedMark}
       </span>
       <span

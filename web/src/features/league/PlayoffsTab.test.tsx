@@ -187,6 +187,20 @@ describe("the Playoffs tab", () => {
     ).toBeNull();
   });
 
+  it("leaves seeds out when they are not known, and keeps the You mark", async () => {
+    const unseeded = structuredClone(semifinalsLive);
+    for (const g of unseeded.bracket?.rounds.flatMap((r) => r.games) ?? [])
+      for (const s of g.spots) if (s.kind === "team") s.seed = null;
+    const section = await open(unseeded);
+
+    expect(games(section, "Semifinals, week 16, live")[0]).toBe(
+      "Spreadsheet Squad78.94 YouCubicle Kings96.50",
+    );
+    expect(games(section, "Final, week 17")).toEqual([
+      "To be decidedTo be decided",
+    ]);
+  });
+
   it("shows To be decided for a spot that can't be worked out", async () => {
     const bracket = semifinalsLive.bracket;
     const [first, semis, final] = bracket?.rounds ?? [];

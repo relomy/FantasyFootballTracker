@@ -62,6 +62,7 @@ export function undecidedText(
   const feeder = rounds.flatMap((r) => r.games).find((g) => g.id === gameId);
   const seeds = (feeder?.spots ?? [])
     .flatMap((s) => (s.kind === "team" ? [s.seed] : []))
+    .filter((seed) => seed !== null)
     .toSorted((a, b) => a - b);
   if (spot.kind === "open" || seeds.length < 2) return "To be decided";
   const word = spot.outcome === "winner" ? "Winner" : "Loser";
