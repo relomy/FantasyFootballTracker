@@ -126,7 +126,10 @@ export type Roster = {
 
 // GET .../matchup?teamId=: the team's opponent for the provider's current matchup week. `opponent` is
 // null when the provider has no pairing (no schedule yet, a bye); `week` is null when it names none.
+// `scores` is null or absent where none are offered; a null side has no score to show yet.
+export type MatchupScores = { yours: number | null; theirs: number | null };
 export type Matchup = {
+  scores?: MatchupScores | null;
   week: number | null;
   opponent: Team | null;
   starters: Player[];

@@ -8,12 +8,14 @@ import { pairStarters } from "@/lib/weekPairing";
 import { useMatchupQuery } from "@/queries/matchup";
 import type {
   DefenseRankReason,
+  MatchupScores,
   Player,
   RosterPlayer,
   TeamWithPlayers,
 } from "@/types/dtos";
 import { columns, MatchupRow } from "./MatchupRow";
 import { ReadFailed } from "./ReadFailed";
+import { ScoresRefresh } from "./ScoresRefresh";
 
 const quiet = "pt-4 text-[0.9375rem] text-muted-foreground";
 
@@ -34,6 +36,105 @@ function DefenseFooter({ players }: { players: (Player | RosterPlayer)[] }) {
   );
 }
 
+function Score({ points }: { points: number | null }) {
+  return (
+    <p className="type-title pt-1">
+      {points === null ? (
+        <>
+          <span aria-hidden="true">–</span>
+          <span className="sr-only">No score yet</span>
+        </>
+      ) : (
+        points.toFixed(2)
+      )}
+    </p>
+  );
+}
+
+/** The two teams, with each score under its name where scores are offered. */
+function Heading({
+  mine,
+  theirs,
+  scores,
+}: {
+  mine: string;
+  theirs: string;
+  scores: MatchupScores | null | undefined;
+}) {
+  return (
+    <div
+      className={cn(
+        columns,
+        "pb-2 text-base leading-tight font-bold wrap-break-word",
+        scores ? "items-baseline-last" : "items-end pt-3",
+      )}
+    >
+      <div className="min-w-0 text-right">
+        <h3 className="text-yours">{mine}</h3>
+        {scores && <Score points={scores.yours} />}
+      </div>
+      <span className="text-center text-[0.8125rem] font-semibold text-muted-foreground">
+        vs
+      </span>
+      <div className="min-w-0">
+        <h3 className="text-heading">{theirs}</h3>
+        {scores && <Score points={scores.theirs} />}
+      </div>
+    </div>
+  );
+}
+
+/** The week, with the scores' time and Refresh where scores are offered. */
+function WeekLine({
+  matchup,
+}: {
+  matchup: ReturnType<typeof useMatchupQuery>;
+}) {
+  const week = matchup.data?.week ?? null;
+  if (matchup.data?.scores)
+    return (
+      <ScoresRefresh
+        week={week}
+        updatedAt={matchup.dataUpdatedAt}
+        isFetching={matchup.isFetching}
+        failed={matchup.error !== null}
+        onRefresh={() => void matchup.refetch()}
+      />
+    );
+  if (week === null) return null;
+  return (
+    <p className="pt-3 text-center text-[0.8125rem] text-muted-foreground">
+      Week {week}
+    </p>
+  );
+}
+
+/** What the lineups above can't show. */
+function Notes({
+  theirs,
+  theirsEmpty,
+  unplaced,
+}: {
+  theirs: string;
+  theirsEmpty: boolean;
+  unplaced: RosterPlayer[];
+}) {
+  return (
+    <>
+      {theirsEmpty && (
+        <p className={quiet}>{theirs} has no starters set this week.</p>
+      )}
+      {unplaced.length > 0 && (
+        <p className={quiet}>
+          Couldn't check whether{" "}
+          {unplaced.map((p) => initialName(p.fullName, p.position)).join(", ")}{" "}
+          {unplaced.length > 1 ? "are" : "is"} starting.
+        </p>
+      )}
+    </>
+  );
+}
+
 function Pairs({
   provider,
   leagueId,
@@ -46,7 +147,8 @@ function Pairs({
   const matchup = useMatchupQuery(provider, leagueId, mine.team.teamId);
   const [chosen, choose] = useChosenRow();
   const id = useId();
-  if (matchup.error)
+  // With scores on screen, a failed refresh keeps them and the lineups.
+  if (matchup.error && !matchup.data?.scores)
     return (
       <ReadFailed
         message="Couldn't load this week's opponent."
@@ -54,29 +156,14 @@ function Pairs({
       />
     );
   if (!matchup.data) return <p className={quiet}>Loading opponent…</p>;
-  const { opponent, starters, week } = matchup.data;
+  const { opponent, starters, scores } = matchup.data;
   if (!opponent) return <p className={quiet}>No opponent this week.</p>;
   const { unplaced } = lineupAttention(mine.players);
   const pairs = pairStarters(mine.players, starters);
   return (
     <>
-      {week !== null && (
-        <p className="pt-3 text-center text-[0.8125rem] text-muted-foreground">
-          Week {week}
-        </p>
-      )}
-      <div
-        className={cn(
-          columns,
-          "items-end pt-3 pb-2 text-base leading-tight font-bold wrap-break-word",
-        )}
-      >
-        <h3 className="min-w-0 text-right text-yours">{mine.team.name}</h3>
-        <span className="text-center text-[0.8125rem] font-semibold text-muted-foreground">
-          vs
-        </span>
-        <h3 className="min-w-0 text-heading">{opponent.name}</h3>
-      </div>
+      <WeekLine matchup={matchup} />
+      <Heading mine={mine.team.name} theirs={opponent.name} scores={scores} />
       <ul className="divide-y divide-border border-t border-border">
         {pairs.map((pair) => {
           const key = `${pair.mine?.playerId}:${pair.theirs?.playerId}`;
@@ -96,16 +183,11 @@ function Pairs({
           .flatMap((pair) => [pair.mine, pair.theirs])
           .filter((p) => p !== null)}
       />
-      {starters.length === 0 && (
-        <p className={quiet}>{opponent.name} has no starters set this week.</p>
-      )}
-      {unplaced.length > 0 && (
-        <p className={quiet}>
-          Couldn't check whether{" "}
-          {unplaced.map((p) => initialName(p.fullName, p.position)).join(", ")}{" "}
-          {unplaced.length > 1 ? "are" : "is"} starting.
-        </p>
-      )}
+      <Notes
+        theirs={opponent.name}
+        theirsEmpty={starters.length === 0}
+        unplaced={unplaced}
+      />
     </>
   );
 }

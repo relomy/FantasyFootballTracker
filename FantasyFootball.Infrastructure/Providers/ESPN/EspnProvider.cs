@@ -67,7 +67,8 @@ public sealed class EspnProvider(
             : MatchupDto.Paired(
                 pairing.Period,
                 new TeamDto(opponent.Team.TeamId, opponent.Team.Name, opponent.Team.Owner),
-                opponent.Players.Where(p => p.Slot == RosterSlot.Starter).ToList()
+                opponent.Players.Where(p => p.Slot == RosterSlot.Starter).ToList(),
+                pairing.Scores
             );
     }
 

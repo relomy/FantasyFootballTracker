@@ -1,12 +1,26 @@
 // GET /api/leagues/{provider}/{leagueId}/matchup?teamId=. The first two teams of each league play
-// each other, so the third has no pairing yet and shows the neutral state.
+// each other, so the third has no pairing yet and shows the neutral state. Only the ESPN league has
+// scores, mid-game.
 import type { Matchup } from "@/types/dtos";
 import { fixturePlayer, lite } from "./players.ts";
 import { rosters } from "./rosters.ts";
 
 const WEEK = 9;
 
+/** The scores of the first two teams, in team order. */
+const SCORES: Partial<Record<keyof typeof rosters, [number, number]>> = {
+  "mock-espn-1": [87.46, 102.1],
+};
+
 const isLeague = (id: string): id is keyof typeof rosters => id in rosters;
+
+function scoresOf(leagueId: keyof typeof rosters, index: number) {
+  const [first, second] = SCORES[leagueId] ?? [];
+  if (first === undefined || second === undefined) return null;
+  return index === 0
+    ? { yours: first, theirs: second }
+    : { yours: second, theirs: first };
+}
 
 /** The pairing for a team of a configured league; null when the league is not one. */
 export function matchupFor(leagueId: string, teamId: string): Matchup | null {
@@ -17,6 +31,7 @@ export function matchupFor(leagueId: string, teamId: string): Matchup | null {
   if (!opponent) return { week: WEEK, opponent: null, starters: [] };
   return {
     week: WEEK,
+    scores: scoresOf(leagueId, index),
     opponent: opponent.team,
     starters: opponent.players
       .filter((p) => p.slot === "starter")

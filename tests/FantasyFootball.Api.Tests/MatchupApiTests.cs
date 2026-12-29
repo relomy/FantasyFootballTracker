@@ -36,6 +36,27 @@ public class MatchupApiTests
     }
 
     [Fact]
+    public async Task GetMatchup_Sends_The_Providers_Scores_With_An_Unknown_One_As_Null()
+    {
+        using var factory = new ApiTestFactory();
+        factory.SleeperProvider.Matchup = MatchupDto.Paired(
+            9,
+            new TeamDto("r2", "Bravo", "Bob"),
+            [new PlayerDto("p1", "Player One", "RB", "SF") { Slot = RosterSlot.Starter }],
+            new MatchupScores(88.4m, null)
+        );
+
+        var body = await factory
+            .CreateClient()
+            .GetFromJsonAsync<JsonElement>("/api/leagues/sleeper/demo-league/matchup?teamId=r1");
+
+        // The defense-rank step maps the starters on the way out and must keep the scores.
+        var scores = body.GetProperty("scores");
+        Assert.Equal(88.4m, scores.GetProperty("yours").GetDecimal());
+        Assert.Equal(JsonValueKind.Null, scores.GetProperty("theirs").ValueKind);
+    }
+
+    [Fact]
     public async Task GetMatchup_Answers_200_With_No_Opponent_When_There_Is_No_Pairing()
     {
         using var factory = new ApiTestFactory();

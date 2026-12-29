@@ -117,11 +117,11 @@ Player page reads the same entries over the last 4 weeks across the configured l
 that player's moves. A provider read that fails leaves it unavailable, never empty. ESPN counts its
 weeks as scoring periods back from the league's latest.
 
-**Matchup** — the pairing of the **Viewing as** team with its opponent for the provider's current
-matchup week, shown in the This week tab of **Around the league** as both teams' starters by
-position. Sleeper's week is the NFL state's week; ESPN's is the league's current matchup period.
-When the provider has no pairing (no schedule yet, a bye, outside the season) the tab says so; that
-is neutral, not an error. A failed read leaves it unavailable, never empty.
+**Matchup** — the **Viewing as** team and its opponent in the provider's current matchup week,
+shown in the This week tab of **Around the league** as both teams' starters by position, with team
+scores for ESPN (an unknown one is never 0). Sleeper's week is the NFL state's; ESPN's is the
+league's current matchup period. No pairing (no schedule yet, a bye, outside the season) is said as
+such and is neutral, not an error. A failed read leaves it unavailable, never empty.
 
 ## Trending and ownership
 
