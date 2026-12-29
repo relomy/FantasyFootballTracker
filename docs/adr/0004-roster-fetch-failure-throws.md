@@ -178,3 +178,9 @@ Update (2026-12-16): Decorations (injury status, bye week) never fail the roster
 
 Update (2026-12-28): **Defense rank** is a decoration too, on `/roster` and `/matchup`. One step
 turns a failed read, or one slower than 2 seconds, into unknown (#383).
+
+## Update (2026-12-28)
+
+The playoffs read (`GetPlayoffsAsync`, `GET .../playoffs`) follows the rule: a failed read, or a
+payload or bracket shape the provider code doesn't understand, throws and the route answers 502. A
+null bracket means the playoffs have not started or the provider shows none, never a failure.

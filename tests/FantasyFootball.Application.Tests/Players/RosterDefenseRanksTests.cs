@@ -128,6 +128,11 @@ public sealed class RosterDefenseRanksTests
             CancellationToken ct = default
         ) => ranks(ct);
 
+        public Task<PlayoffsDto> GetPlayoffsAsync(
+            string leagueId,
+            CancellationToken ct = default
+        ) => throw new NotSupportedException();
+
         public Task<LeagueDto?> GetLeagueAsync(string leagueId, CancellationToken ct = default) =>
             throw new NotSupportedException();
 

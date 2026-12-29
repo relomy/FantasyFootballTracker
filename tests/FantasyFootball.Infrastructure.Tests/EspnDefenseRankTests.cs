@@ -76,6 +76,7 @@ public sealed class EspnDefenseRankTests : IDisposable
                 _sleeper.Reader,
                 new EspnProTeamScheduleReader(factory, _sleeper.Clock)
             ),
+            null!,
             NullLogger<EspnProvider>.Instance
         );
     }

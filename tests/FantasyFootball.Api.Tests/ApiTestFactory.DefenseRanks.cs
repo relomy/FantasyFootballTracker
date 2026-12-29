@@ -54,6 +54,7 @@ public sealed partial class ApiTestFactory
                     sp.GetRequiredService<SleeperLeagueReader>(),
                     sp.GetRequiredService<EspnProTeamScheduleReader>()
                 ),
+            PlayoffReader(sp),
             NullLogger<EspnProvider>.Instance
         );
     }

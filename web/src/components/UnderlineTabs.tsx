@@ -19,7 +19,9 @@ export function UnderlineTabs<T extends string>({
       role="group"
       aria-label={label}
       className={cn(
-        "grid grid-cols-3 border-b border-border md:flex",
+        "grid border-b border-border md:flex",
+        // Four tabs fit a phone only at their natural widths.
+        options.length > 3 ? "grid-cols-[repeat(4,auto)]" : "grid-cols-3",
         className,
       )}
     >

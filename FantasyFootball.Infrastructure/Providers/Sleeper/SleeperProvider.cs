@@ -254,6 +254,10 @@ public sealed class SleeperProvider : IFantasyProvider
         CancellationToken ct = default
     ) => Task.FromResult(DefenseRanks.NotOffered);
 
+    // Sleeper's bracket is not read yet, so its leagues show no Playoffs tab.
+    public Task<PlayoffsDto> GetPlayoffsAsync(string leagueId, CancellationToken ct = default) =>
+        Task.FromResult(new PlayoffsDto(null));
+
     public async Task<MatchupDto> GetMatchupAsync(
         string leagueId,
         string teamId,

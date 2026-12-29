@@ -115,6 +115,9 @@ internal sealed class FakeRosterProvider(
         CancellationToken ct = default
     ) => Task.FromResult<IReadOnlyList<ActivityEntryDto>>(Array.Empty<ActivityEntryDto>());
 
+    public Task<PlayoffsDto> GetPlayoffsAsync(string leagueId, CancellationToken ct = default) =>
+        Task.FromResult(new PlayoffsDto(null));
+
     public Task<MatchupDto> GetMatchupAsync(
         string leagueId,
         string teamId,

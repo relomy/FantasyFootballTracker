@@ -62,4 +62,11 @@ public interface IFantasyProvider
         string teamId,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// The league's playoff bracket. A null bracket means the playoffs have not started, or the
+    /// provider shows none. Throws when the playoffs could not be read; never returns a null or
+    /// empty bracket to signal failure (docs/adr/0004).
+    /// </summary>
+    Task<PlayoffsDto> GetPlayoffsAsync(string leagueId, CancellationToken ct = default);
 }

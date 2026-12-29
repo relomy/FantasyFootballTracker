@@ -248,6 +248,7 @@ app.MapPlayersEndpoint();
 app.MapLeaguesEndpoint();
 app.MapActivityEndpoint();
 app.MapMatchupEndpoint();
+app.MapPlayoffsEndpoint();
 app.MapWaiverRanksEndpoint();
 
 await app.RunAsync();
