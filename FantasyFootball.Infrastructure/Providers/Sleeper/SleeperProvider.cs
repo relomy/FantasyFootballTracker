@@ -248,6 +248,12 @@ public sealed class SleeperProvider : IFantasyProvider
             .ToList();
     }
 
+    // Sleeper publishes no defense ranks.
+    public Task<DefenseRanks> GetDefenseRanksAsync(
+        string leagueId,
+        CancellationToken ct = default
+    ) => Task.FromResult(DefenseRanks.NotOffered);
+
     public async Task<MatchupDto> GetMatchupAsync(
         string leagueId,
         string teamId,

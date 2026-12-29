@@ -31,6 +31,14 @@ internal static class NflCodes
         };
     }
 
+    /// <summary>Every spelling that reads as this <see cref="NormalizeTeam"/> code, itself included.</summary>
+    public static IEnumerable<string> TeamSpellings(string canonical) =>
+        TeamAliases.Where(a => a.Value == canonical).Select(a => a.Key).Prepend(canonical);
+
+    /// <summary>Every spelling of this <see cref="NormalizePositionClass"/> class, itself included.</summary>
+    public static IEnumerable<string> PositionSpellings(string positionClass) =>
+        positionClass == "DEF" ? ["DEF", "DST", "D/ST"] : [positionClass];
+
     /// <summary>
     /// Canonicalizes pro-team codes. ESPN and Sleeper share most codes; the known divergences are
     /// Washington (ESPN "WSH" vs Sleeper "WAS") and Jacksonville (FantasyPros "JAC" vs Sleeper

@@ -1,12 +1,21 @@
 import { Button } from "@/components/ui/button";
-import { ByeNote, InjuryNote } from "@/features/my-team/PlayerMarks";
+import {
+  ByeNote,
+  DefenseNote,
+  InjuryNote,
+} from "@/features/my-team/PlayerMarks";
 import { rosterInjury, SEVERITY_TONE } from "@/lib/injury";
 import { lineupAttention } from "@/lib/lineupAttention";
 import { initialName } from "@/lib/shortName";
 import { cn } from "@/lib/utils";
 import { pairStarters } from "@/lib/weekPairing";
 import { useMatchupQuery } from "@/queries/matchup";
-import type { Player, RosterPlayer, TeamWithPlayers } from "@/types/dtos";
+import type {
+  DefenseRankReason,
+  Player,
+  RosterPlayer,
+  TeamWithPlayers,
+} from "@/types/dtos";
 import { ReadFailed } from "./ReadFailed";
 
 const columns =
@@ -40,9 +49,36 @@ function Side({
       {initialName(player.fullName, player.position)}
       <span className="block text-[0.78125rem] empty:hidden">
         <InjuryNote status={player.injuryStatus} />{" "}
-        <ByeNote bye={player.byeThisWeek} />
+        <ByeNote bye={player.byeThisWeek} />{" "}
+        <DefenseNote
+          defense={player.opponentDefense}
+          position={player.position}
+        />
       </span>
     </p>
+  );
+}
+
+/** What the list says once about the Defense ranks of the players in it. */
+function DefenseFooter({ players }: { players: (Player | RosterPlayer)[] }) {
+  const ranks = players.map((p) => p.opponentDefense);
+  const unknown = (reason: DefenseRankReason) =>
+    ranks.some((r) => r?.state === "unknown" && r.reason === reason);
+  return (
+    <div className="text-[0.8125rem] text-muted-foreground">
+      {ranks.some((r) => r?.state === "known" && r.value) && (
+        <p className="pt-3">
+          Rank is by fantasy points allowed to the position, from ESPN. 1st
+          allows the fewest, 32nd the most.
+        </p>
+      )}
+      {unknown("readFailed") && (
+        <p className="pt-3">Couldn't load defense ranks.</p>
+      )}
+      {unknown("teamUnmatched") && (
+        <p className="pt-3">Couldn't check defense ranks for some players.</p>
+      )}
+    </div>
   );
 }
 
@@ -67,6 +103,7 @@ function Pairs({
   const { opponent, starters, week } = matchup.data;
   if (!opponent) return <p className={quiet}>No opponent this week.</p>;
   const { unplaced } = lineupAttention(mine.players);
+  const pairs = pairStarters(mine.players, starters);
   return (
     <>
       {week !== null && (
@@ -87,7 +124,7 @@ function Pairs({
         <h3 className="min-w-0 text-heading">{opponent.name}</h3>
       </div>
       <ul className="divide-y divide-border border-t border-border">
-        {pairStarters(mine.players, starters).map((pair) => (
+        {pairs.map((pair) => (
           <li
             key={`${pair.mine?.playerId}:${pair.theirs?.playerId}`}
             className={cn(columns, "min-h-[38px]")}
@@ -100,6 +137,11 @@ function Pairs({
           </li>
         ))}
       </ul>
+      <DefenseFooter
+        players={pairs
+          .flatMap((pair) => [pair.mine, pair.theirs])
+          .filter((p) => p !== null)}
+      />
       {starters.length === 0 && (
         <p className={quiet}>{opponent.name} has no starters set this week.</p>
       )}

@@ -196,38 +196,14 @@ public sealed partial class ApiTestFactory : WebApplicationFactory<Program>
                 .AddHttpClient("espn")
                 .ConfigurePrimaryHttpMessageHandler(() => new EspnPoolHandler(this));
 
+            ConfigureDefenseRankStub(services);
+
             // The kickoff guard's own client never leaves the process either.
             services
                 .AddHttpClient(EspnProTeamScheduleReader.ClientName)
                 .ConfigurePrimaryHttpMessageHandler(() => EspnSchedule)
                 .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
         });
-    }
-
-    private static EspnProvider CreateEspnProvider(IServiceProvider sp, ApiTestFactory factory)
-    {
-        var client = new FakeEspnClient(factory);
-        return new(
-            client,
-            new EspnLeagueMetadata(
-                client,
-                sp.GetRequiredService<IMemoryCache>(),
-                sp.GetRequiredService<IAppDataPathProvider>()
-            ),
-            Options.Create(new EspnOptions { EspnS2 = "", Swid = "" }),
-            new EspnPlayerMapper(
-                sp.GetRequiredService<IPlayerIdCrosswalk>(),
-                sp.GetRequiredService<IPlayerResolver>(),
-                NullLogger<EspnPlayerMapper>.Instance
-            ),
-            new EspnActivityCache(factory.Clock),
-            new EspnMatchupReader(
-                new NoEspnSchedule(),
-                Options.Create(new EspnOptions { EspnS2 = "", Swid = "" }),
-                NullLogger<EspnMatchupReader>.Instance
-            ),
-            NullLogger<EspnProvider>.Instance
-        );
     }
 
     private sealed class FakeResolver : IProviderResolver

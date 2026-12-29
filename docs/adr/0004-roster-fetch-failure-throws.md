@@ -175,3 +175,6 @@ Preserved:
 ## Update (2026-12-16)
 
 Update (2026-12-16): Decorations (injury status, bye week) never fail the roster request. When one cannot be determined, each affected player's value reports unknown with a reason, never a read negative. The route is `/roster`.
+
+Update (2026-12-28): **Defense rank** is a decoration too, on `/roster` and `/matchup`. One step
+turns a failed read, or one slower than 2 seconds, into unknown (#383).

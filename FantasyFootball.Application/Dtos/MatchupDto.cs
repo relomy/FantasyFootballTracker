@@ -31,4 +31,8 @@ public sealed record MatchupDto
 
     /// <summary>No pairing found, for <paramref name="week"/> when the provider named one.</summary>
     public static MatchupDto None(int? week = null) => new(week, null, []);
+
+    /// <summary>The same pairing with each of the opponent's starters passed through <paramref name="map"/>.</summary>
+    public MatchupDto MapStarters(Func<PlayerDto, PlayerDto> map) =>
+        new(Week, Opponent, Starters.Select(map).ToList());
 }

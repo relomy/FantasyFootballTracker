@@ -41,6 +41,7 @@ public sealed partial class EspnProviderTests
                 opts,
                 NullLogger<EspnMatchupReader>.Instance
             ),
+            null!, // defense ranks: EspnDefenseRankReaderTests
             logger ?? NullLogger<EspnProvider>.Instance
         );
     }

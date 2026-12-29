@@ -61,8 +61,11 @@ public sealed class EspnProTeamScheduleReader(IHttpClientFactory http, TimeProvi
 /// <summary>One game's kickoff; <paramref name="TimeToBeDecided"/> means ESPN's time is a placeholder.</summary>
 internal sealed record EspnKickoff(DateTimeOffset At, bool TimeToBeDecided);
 
+/// <summary>A game's other team: ESPN's pro team id and its <see cref="NflCodes.NormalizeTeam"/> code.</summary>
+internal sealed record EspnOpponent(int ProTeamId, string Code);
+
 /// <summary>
-/// Each NFL team's kickoff by week and its bye week, found by team code. ESPN and Sleeper spell some teams
+/// Each NFL team's kickoff and opponent by week and its bye week, found by team code. ESPN and Sleeper spell some teams
 /// differently (ESPN writes Washington "Wsh", Sleeper "WAS"), so both sides are compared by
 /// <see cref="NflCodes.NormalizeTeam"/>.
 /// </summary>
@@ -70,12 +73,18 @@ internal sealed class EspnProTeamSchedule
 {
     private readonly Dictionary<(string Team, int Week), EspnKickoff> _kickoffs;
 
+    private readonly Dictionary<(string Team, int Week), EspnOpponent> _opponents;
+
     private EspnProTeamSchedule(
         Dictionary<(string Team, int Week), EspnKickoff> kickoffs,
-        Dictionary<string, int> byeWeeks
+        Dictionary<(string Team, int Week), EspnOpponent> opponents,
+        Dictionary<string, int> byeWeeks,
+        IReadOnlyCollection<string> teams
     )
     {
         _kickoffs = kickoffs;
+        _opponents = opponents;
+        Teams = teams;
         ByeWeeks = byeWeeks;
     }
 
@@ -90,6 +99,13 @@ internal sealed class EspnProTeamSchedule
     public EspnKickoff? KickoffOf(string team, int week) =>
         _kickoffs.GetValueOrDefault((NflCodes.NormalizeTeam(team), week));
 
+    /// <summary>Every NFL team ESPN lists, by <see cref="NflCodes.NormalizeTeam"/> code.</summary>
+    public IReadOnlyCollection<string> Teams { get; }
+
+    /// <summary>Who the team plays in <paramref name="week"/>; null for a bye or a team ESPN does not list.</summary>
+    public EspnOpponent? OpponentOf(string team, int week) =>
+        _opponents.GetValueOrDefault((NflCodes.NormalizeTeam(team), week));
+
     internal static EspnProTeamSchedule From(IEnumerable<EspnProTeamDto> proTeams)
     {
         var teams = proTeams.ToList();
@@ -97,6 +113,7 @@ internal sealed class EspnProTeamSchedule
             .Where(t => t.Abbrev is not null)
             .ToDictionary(t => t.Id, t => NflCodes.NormalizeTeam(t.Abbrev));
         var kickoffs = new Dictionary<(string, int), EspnKickoff>();
+        var opponents = new Dictionary<(string, int), EspnOpponent>();
         foreach (var team in teams)
         {
             foreach (var game in team.ProGamesByScoringPeriod?.Values.SelectMany(g => g) ?? [])
@@ -105,14 +122,28 @@ internal sealed class EspnProTeamSchedule
                     DateTimeOffset.FromUnixTimeMilliseconds(game.Date),
                     game.StartTimeTBD
                 );
-                foreach (var id in new[] { game.HomeProTeamId, game.AwayProTeamId })
+                foreach (
+                    var (id, otherId) in new[]
+                    {
+                        (game.HomeProTeamId, game.AwayProTeamId),
+                        (game.AwayProTeamId, game.HomeProTeamId),
+                    }
+                )
                 {
-                    if (abbrevById.TryGetValue(id, out var abbrev))
-                        kickoffs[(abbrev, game.ScoringPeriodId)] = kickoff;
+                    if (!abbrevById.TryGetValue(id, out var abbrev))
+                        continue;
+                    kickoffs[(abbrev, game.ScoringPeriodId)] = kickoff;
+                    if (abbrevById.TryGetValue(otherId, out var other))
+                        opponents[(abbrev, game.ScoringPeriodId)] = new(otherId, other);
                 }
             }
         }
-        return new EspnProTeamSchedule(kickoffs, ByeWeeksOf(teams));
+        return new EspnProTeamSchedule(
+            kickoffs,
+            opponents,
+            ByeWeeksOf(teams),
+            abbrevById.Values.Where(a => a.Length > 0).ToHashSet()
+        );
     }
 
     private static Dictionary<string, int> ByeWeeksOf(IEnumerable<EspnProTeamDto> teams)

@@ -57,6 +57,16 @@ public static class EspnServiceCollectionExtensions
             .AddPolicyHandler(Policy.TimeoutAsync<HttpResponseMessage>(TimeSpan.FromSeconds(10)));
         services.AddSingleton<IEspnPlayerIndex, EspnPlayerIndex>(); // every player's name, a day
 
+        // Defense ranks need the league cookies but only decorate a response, so they read through
+        // their own client too: no retries and no circuit breaker.
+        services
+            .AddHttpClient(EspnDefenseRankReader.ClientName)
+            .ConfigureHttpClient(http => ConfigureEspnHttpClient(http, espnReads))
+            .ConfigurePrimaryHttpMessageHandler(sp => CreateEspnCookieHandler(Options(sp)))
+            .AddPolicyHandler(Policy.TimeoutAsync<HttpResponseMessage>(TimeSpan.FromSeconds(5)));
+        services.AddSingleton<EspnDefenseRankCache>(); // each league's position ratings, an hour
+        services.AddTransient<EspnDefenseRankReader>();
+
         services.AddTransient<IEspnClient, EspnApiClient>();
         services.AddTransient<EspnLeagueMetadata>(); // website metadata over the shared memory cache and disk
         services.AddTransient<IEspnScheduleReader, EspnScheduleReader>();
@@ -92,7 +102,18 @@ public static class EspnServiceCollectionExtensions
 
     private static HttpMessageHandler CreateEspnPrimaryHandler(IServiceProvider sp, Uri verifyUri)
     {
-        var opts = sp.GetRequiredService<IOptions<EspnOptions>>().Value;
+        var opts = Options(sp);
+        var handler = CreateEspnCookieHandler(opts);
+        LogEspnCookieConfiguration(sp, opts, handler.CookieContainer, verifyUri);
+
+        return handler;
+    }
+
+    private static EspnOptions Options(IServiceProvider sp) =>
+        sp.GetRequiredService<IOptions<EspnOptions>>().Value;
+
+    private static HttpClientHandler CreateEspnCookieHandler(EspnOptions opts)
+    {
         var handler = new HttpClientHandler
         {
             AutomaticDecompression = DecompressionMethods.All,
@@ -103,8 +124,6 @@ public static class EspnServiceCollectionExtensions
         const string cookieDomain = ".espn.com";
         AddEspnCookie(handler.CookieContainer, cookieDomain, "espn_s2", opts.EspnS2);
         AddEspnCookie(handler.CookieContainer, cookieDomain, "SWID", opts.Swid);
-
-        LogEspnCookieConfiguration(sp, opts, handler.CookieContainer, verifyUri);
 
         return handler;
     }

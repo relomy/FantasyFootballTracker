@@ -40,6 +40,11 @@ export type Checked<T, R extends string> = Known<T> | Unknown<R>;
 /** Why a bye week could not be determined (GLOSSARY.md "Bye week"). */
 export type ByeReason = "readFailed" | "teamUnmatched";
 
+/** Why a defense rank could not be determined (GLOSSARY.md "Defense rank"). */
+export type DefenseRankReason = "readFailed" | "teamUnmatched";
+/** This week's NFL opponent and its rank against the player's position, 1 to 32. */
+export type OpponentDefense = { opponent: string; rank: number };
+
 /** A plain code, or a roster row's known-or-unknown injury status. */
 export type InjuryInput =
   string | Checked<string | null, InjuryReason> | null | undefined;
@@ -58,6 +63,10 @@ export type Player = {
   // Whether the player's NFL team is on its bye week this week (GLOSSARY.md "Bye week"): known, or
   // unknown with a reason. Sent on roster rows only; absent or null is "not checked here".
   byeThisWeek?: Checked<boolean, ByeReason> | null;
+  // This week's NFL opponent's rank against the player's position (GLOSSARY.md "Defense rank"):
+  // known (null for a bye, no team or an unranked position) or unknown with a reason. Sent on
+  // roster rows and matchup starters; absent or null where the provider offers none.
+  opponentDefense?: Checked<OpponentDefense | null, DefenseRankReason> | null;
   // Lineup slot on a roster row; "unknown" or absent when the provider can't tell.
   slot?: RosterSlot;
 };

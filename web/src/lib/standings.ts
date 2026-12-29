@@ -1,6 +1,6 @@
 // The league table: the order teams stand in and the one sentence that sums it up. A missing
 // record or points total is left out, never read as zero.
-import { formatPoints, formatRecord } from "@/lib/format";
+import { formatPoints, formatRecord, ordinal } from "@/lib/format";
 import type { Team } from "@/types/dtos";
 
 export type StandingRow = {
@@ -32,12 +32,6 @@ function order(a: Team, b: Team): number {
     .map((value, i) => (theirs[i] ?? 0) - value)
     .find((difference) => difference !== 0);
   return apart ?? a.name.localeCompare(b.name);
-}
-
-function ordinal(n: number): string {
-  const teen = n % 100 > 10 && n % 100 < 14;
-  const suffix = teen ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
-  return `${n}${suffix}`;
 }
 
 /** The only team with the most points; undefined on a tie or with none reported. */

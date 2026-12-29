@@ -1,5 +1,6 @@
 // GET /api/leagues/{provider}/{leagueId}/roster. Synthetic teams and owners.
 import type { Roster, RosterSlot, Team, TeamWithPlayers } from "@/types/dtos";
+import { withDefense } from "./defense.ts";
 import type { MockLeagueId } from "./leagues.ts";
 import {
   byeThisWeekOf,
@@ -40,6 +41,17 @@ const withStandings = (
   entry: TeamWithPlayers,
   standings: Pick<Team, "wins" | "losses" | "ties" | "pointsFor">,
 ): TeamWithPlayers => ({ ...entry, team: { ...entry.team, ...standings } });
+
+/** A team of the ESPN league, whose rows also carry Defense ranks. */
+const espnTeam = (...args: Parameters<typeof team>): TeamWithPlayers => {
+  const entry = team(...args);
+  return {
+    ...entry,
+    players: entry.players.map((p) =>
+      withDefense(p, p.byeThisWeek?.state === "known" && p.byeThisWeek.value),
+    ),
+  };
+};
 
 /**
  * Teams per league. Maple Street and Office Gridiron mark one team owned-by-me, so it is
@@ -96,16 +108,17 @@ export const rosters: Record<MockLeagueId, TeamWithPlayers[]> = {
     }),
   ],
   "mock-espn-1": [
-    team("e1", "Cubicle Kings", "casey_m", [
+    espnTeam("e1", "Cubicle Kings", "casey_m", [
       "m-103",
       "m-201",
       "m-302",
+      "m-304",
       "m-402",
     ]),
-    team("e2", "Break Room Ballers", "pat_d", ["m-101", "m-305", "m-401"], {
+    espnTeam("e2", "Break Room Ballers", "pat_d", ["m-101", "m-305", "m-401"], {
       "m-305": "reserve",
     }),
-    team("e3", "Spreadsheet Squad", "lee_c", [
+    espnTeam("e3", "Spreadsheet Squad", "lee_c", [
       "m-102",
       "m-204",
       "m-303",

@@ -5,6 +5,7 @@ using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Errors;
 using FantasyFootball.Application.Ownership;
+using FantasyFootball.Application.Players;
 using FantasyFootball.Infrastructure.Caching;
 using FantasyFootball.Infrastructure.Configuration;
 using Microsoft.Extensions.Logging;
@@ -19,6 +20,7 @@ public sealed class EspnProvider(
     IEspnPlayerMapper mapper, // owns the ESPN reference -> internal player protocol
     EspnActivityCache activityCache, // the process-wide Recent activity memory
     EspnMatchupReader matchups, // finds the viewer's opponent in the current matchup period
+    EspnDefenseRankReader defenseRanks, // this week's opponents and their ranks by position
     ILogger<EspnProvider> logger
 ) : IFantasyProvider
 {
@@ -39,6 +41,11 @@ public sealed class EspnProvider(
     private static readonly Counter<long> DuplicatesSuppressed = Meter.CreateCounter<long>(
         "mapping.duplicates.suppressed"
     );
+
+    public Task<DefenseRanks> GetDefenseRanksAsync(
+        string leagueId,
+        CancellationToken ct = default
+    ) => defenseRanks.GetAsync(_opts.Season, leagueId, ct);
 
     public async Task<MatchupDto> GetMatchupAsync(
         string leagueId,

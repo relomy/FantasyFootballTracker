@@ -1,6 +1,7 @@
 using FantasyFootball.Application.Abstractions;
 using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Errors;
+using FantasyFootball.Application.Players;
 using FantasyFootball.Application.Validation;
 using Microsoft.AspNetCore.Mvc;
 
@@ -25,6 +26,7 @@ public static class MatchupEndpoint
                     [FromServices] IProviderResolver providerResolver,
                     [FromServices] ILeagueValidator validator,
                     [FromServices] IProviderValidator providerValidator,
+                    [FromServices] TimeProvider clock,
                     [FromServices] ILogger<Program> log,
                     CancellationToken ct
                 ) =>
@@ -34,9 +36,20 @@ public static class MatchupEndpoint
                     if (string.IsNullOrWhiteSpace(teamId))
                         throw new ValidationException("teamId is required.");
 
-                    var matchup = await providerResolver
-                        .Resolve(provider)
-                        .GetMatchupAsync(leagueId, teamId.Trim(), ct);
+                    var fantasyProvider = providerResolver.Resolve(provider);
+                    var matchup = await fantasyProvider.GetMatchupAsync(
+                        leagueId,
+                        teamId.Trim(),
+                        ct
+                    );
+                    matchup = await RosterDefenseRanks.AttachAsync(
+                        matchup,
+                        fantasyProvider,
+                        leagueId,
+                        clock,
+                        log,
+                        ct
+                    );
                     log.LogInformation(
                         "Matchup retrieved for league {LeagueId} team {TeamId} (week {Week}, paired: {Paired})",
                         leagueId,

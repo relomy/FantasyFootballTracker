@@ -20,6 +20,10 @@ export function matchupFor(leagueId: string, teamId: string): Matchup | null {
     opponent: opponent.team,
     starters: opponent.players
       .filter((p) => p.slot === "starter")
-      .map((p) => lite(fixturePlayer(p.playerId))),
+      .map((p) =>
+        Object.assign(lite(fixturePlayer(p.playerId)), {
+          opponentDefense: p.opponentDefense,
+        }),
+      ),
   };
 }

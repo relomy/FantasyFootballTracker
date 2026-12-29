@@ -49,3 +49,10 @@ export const teamCode = (nflTeam: string | null | undefined): string =>
 
 export const playerLink = (id: string): string =>
   `/player?playerId=${encodeURIComponent(id)}`;
+
+/** "1st", "22nd", "13th". */
+export function ordinal(n: number): string {
+  const teen = n % 100 > 10 && n % 100 < 14;
+  const suffix = teen ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
+  return `${n}${suffix}`;
+}
