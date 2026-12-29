@@ -116,6 +116,6 @@ internal sealed class EspnPlayoffEntry
 internal sealed class EspnPlayoffSide
 {
     public int TeamId { get; set; }
-    public decimal TotalPoints { get; set; } // 0 while the week is in progress
+    public decimal? TotalPoints { get; set; } // 0 while the week is in progress
     public decimal? TotalPointsLive { get; set; } // only while the week is in progress
 }

@@ -37,7 +37,7 @@ public sealed class EspnScheduleReaderTests : IDisposable
     public async Task Read_Reads_The_Period_And_Each_Pairing_Including_A_Bye()
     {
         _stub.AddJson(
-            $"{League}?view=mMatchup",
+            $"{League}?view=mMatchup&view=mMatchupScore",
             await File.ReadAllTextAsync(
                 Path.Combine(AppContext.BaseDirectory, "Fixtures", "espn-mmatchup.json")
             )
@@ -65,9 +65,34 @@ public sealed class EspnScheduleReaderTests : IDisposable
     }
 
     [Fact]
+    public async Task Read_Keeps_Each_Sides_Points_And_The_Winner_And_Nulls_What_Is_Malformed()
+    {
+        _stub.AddJson(
+            $"{League}?view=mMatchup&view=mMatchupScore",
+            """
+            { "schedule": [
+              { "matchupPeriodId": 16, "winner": "UNDECIDED",
+                "home": { "teamId": 1, "totalPoints": 0, "totalPointsLive": 81.52 },
+                "away": { "teamId": 2, "totalPoints": "12", "totalPointsLive": null } },
+              { "matchupPeriodId": 15, "winner": 3, "home": { "teamId": 3, "totalPoints": 101.5 } }
+            ] }
+            """
+        );
+
+        var schedule = await _reader.ReadAsync(2025, "123", CancellationToken.None);
+
+        var (live, bye) = (schedule.Entries[0], schedule.Entries[1]);
+        Assert.Equal(new EspnSidePoints(0, 81.52m), live.HomePoints);
+        Assert.Equal(new EspnSidePoints(null, null), live.AwayPoints);
+        Assert.Equal("UNDECIDED", live.Winner);
+        Assert.Equal(new EspnSidePoints(101.5m, null), bye.HomePoints);
+        Assert.Null(bye.Winner);
+    }
+
+    [Fact]
     public async Task Read_Leaves_The_Period_Null_When_Status_Names_None()
     {
-        _stub.AddJson($"{League}?view=mMatchup", """{ "schedule": [] }""");
+        _stub.AddJson($"{League}?view=mMatchup&view=mMatchupScore", """{ "schedule": [] }""");
 
         var schedule = await _reader.ReadAsync(2025, "123", CancellationToken.None);
 
@@ -82,7 +107,7 @@ public sealed class EspnScheduleReaderTests : IDisposable
     public async Task Read_Throws_When_The_Schedule_Array_Is_Missing_Or_Malformed(string json)
     {
         // A payload without a schedule is not a season with no pairings (docs/adr/0004).
-        _stub.AddJson($"{League}?view=mMatchup", json);
+        _stub.AddJson($"{League}?view=mMatchup&view=mMatchupScore", json);
 
         await Assert.ThrowsAsync<JsonException>(() =>
             _reader.ReadAsync(2025, "123", CancellationToken.None)

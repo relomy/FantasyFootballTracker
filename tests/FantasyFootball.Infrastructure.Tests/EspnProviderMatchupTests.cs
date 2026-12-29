@@ -101,6 +101,66 @@ public sealed partial class EspnProviderTests
         Assert.Null((await p.GetMatchupAsync("12345", "1")).Opponent);
     }
 
+    private static EspnSchedule Scored(EspnSidePoints home, EspnSidePoints away, string? winner) =>
+        new()
+        {
+            CurrentMatchupPeriod = 15,
+            Entries =
+            [
+                new EspnScheduleEntry
+                {
+                    MatchupPeriodId = 15,
+                    HomeTeamId = 1,
+                    AwayTeamId = 3,
+                    HomePoints = home,
+                    AwayPoints = away,
+                    Winner = winner,
+                },
+            ],
+        };
+
+    [Theory]
+    [InlineData("1", 81.5, 64.25)]
+    [InlineData("3", 64.25, 81.5)]
+    public async Task GetMatchup_Scores_The_Viewer_And_Opponent_By_The_Running_Score(
+        string teamId,
+        double yours,
+        double theirs
+    )
+    {
+        var p = MatchupProvider(Scored(new(0, 81.5m), new(0, 64.25m), "UNDECIDED"));
+
+        var matchup = await p.GetMatchupAsync("12345", teamId);
+
+        Assert.Equal(new MatchupScores((decimal)yours, (decimal)theirs), matchup.Scores);
+    }
+
+    [Theory]
+    [InlineData("UNDECIDED", null)] // not started
+    [InlineData("HOME", 0)] // decided, so a zero is a real score
+    public async Task GetMatchup_Reads_A_Zero_Total_As_A_Score_Only_Once_Decided(
+        string winner,
+        int? expected
+    )
+    {
+        var p = MatchupProvider(Scored(new(0, null), new(0, null), winner));
+
+        var matchup = await p.GetMatchupAsync("12345", "1");
+
+        Assert.Equal(new MatchupScores(expected, expected), matchup.Scores);
+    }
+
+    [Fact]
+    public async Task GetMatchup_Leaves_A_Missing_Score_Unknown_Beside_The_Lineups()
+    {
+        var p = MatchupProvider(Scored(new(null, null), new(99.5m, null), "AWAY"));
+
+        var matchup = await p.GetMatchupAsync("12345", "1");
+
+        Assert.Equal(new MatchupScores(null, 99.5m), matchup.Scores);
+        Assert.Equal(["pA", "pC"], matchup.Starters.Select(s => s.PlayerId));
+    }
+
     [Fact]
     public async Task GetMatchup_Has_No_Week_Without_A_Current_Matchup_Period()
     {

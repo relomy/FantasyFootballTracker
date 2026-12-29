@@ -71,14 +71,20 @@ internal sealed class EspnPlayoffGame
         var winner = bye ? null : WinnerOf(entry);
         var over = winner is not null || entry.MatchupPeriodId < season.CurrentPeriod;
         var spots = sides
-            .Select(s => new EspnSpot.Team(s.TeamId, bye ? null : ScoreOf(s, over)))
+            .Select(s => new EspnSpot.Team(
+                s.TeamId,
+                bye ? null : EspnScore.Of(new(s.TotalPoints, s.TotalPointsLive), over)
+            ))
             .ToList<EspnSpot>();
         return new EspnPlayoffGame(entry.MatchupPeriodId, spots)
         {
             WinnerTeamId = winner,
-            Scored = sides.Exists(s => s.TotalPointsLive is not null || s.TotalPoints != 0),
+            Scored = sides.Exists(HasPoints),
         };
     }
+
+    private static bool HasPoints(EspnPlayoffSide side) =>
+        side.TotalPointsLive is not null || side.TotalPoints is not (null or 0);
 
     // ESPN's word only: a higher score is not a winner.
     private static int? WinnerOf(EspnPlayoffEntry entry) =>
@@ -88,13 +94,6 @@ internal sealed class EspnPlayoffGame
             "AWAY" => entry.Away?.TeamId,
             _ => null,
         };
-
-    private static decimal? ScoreOf(EspnPlayoffSide side, bool over)
-    {
-        if (side.TotalPointsLive is { } live)
-            return live;
-        return over || side.TotalPoints != 0 ? side.TotalPoints : null;
-    }
 
     public PlayoffStatus Status(int currentPeriod)
     {

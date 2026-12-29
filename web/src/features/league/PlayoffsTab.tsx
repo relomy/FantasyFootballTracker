@@ -6,11 +6,7 @@ import { usePlayoffsQuery } from "@/queries/playoffs";
 import { Bracket } from "./Bracket";
 import { PlayoffGames } from "./PlayoffGames";
 import { ReadFailed } from "./ReadFailed";
-
-const time = new Intl.DateTimeFormat(undefined, {
-  hour: "numeric",
-  minute: "2-digit",
-});
+import { ScoresRefresh } from "./ScoresRefresh";
 
 function Champion({
   bracket,
@@ -59,22 +55,12 @@ export function PlayoffsTab({
   const yours = yourGameName(bracket, mineId);
   return (
     <>
-      {playoffs.error && (
-        <ReadFailed message="Couldn't refresh the scores." onRetry={retry} />
-      )}
-      <div className="flex items-center justify-between gap-3 py-3">
-        <p className="text-[0.8125rem] text-muted-foreground">
-          Scores from {time.format(playoffs.dataUpdatedAt)}
-        </p>
-        <Button
-          variant="secondary"
-          className="h-9 rounded-full px-4 text-[0.875rem] font-semibold"
-          disabled={playoffs.isFetching}
-          onClick={retry}
-        >
-          {playoffs.isFetching ? "Refreshing…" : "Refresh"}
-        </Button>
-      </div>
+      <ScoresRefresh
+        updatedAt={playoffs.dataUpdatedAt}
+        isFetching={playoffs.isFetching}
+        failed={playoffs.error !== null}
+        onRefresh={retry}
+      />
       <Champion bracket={bracket} mineId={mineId} />
       <Bracket bracket={bracket} mineId={mineId} />
       {yours && (

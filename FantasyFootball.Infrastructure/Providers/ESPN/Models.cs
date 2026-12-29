@@ -86,7 +86,15 @@ public sealed class EspnScheduleEntry
     public int MatchupPeriodId { get; init; }
     public int? HomeTeamId { get; init; }
     public int? AwayTeamId { get; init; }
+    public EspnSidePoints HomePoints { get; init; }
+    public EspnSidePoints AwayPoints { get; init; }
+
+    /// <summary>"HOME", "AWAY", "TIE" or "UNDECIDED"; null when ESPN sends none.</summary>
+    public string? Winner { get; init; }
 }
+
+/// <summary>A side's points as ESPN sends them; <see cref="EspnScore"/> reads them.</summary>
+public readonly record struct EspnSidePoints(decimal? Total, decimal? Live);
 
 public sealed class EspnTeamSummary
 {
