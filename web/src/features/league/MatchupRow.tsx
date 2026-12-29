@@ -1,10 +1,13 @@
 // One position of This week: your starter beside your opponent's. A row with a Defense rank is a
 // button that opens what the ranks mean.
 import { ChevronDown } from "lucide-react";
+import {
+  AverageAllowed,
+  Ease,
+  RankSentence,
+} from "@/features/defense-rank/rankText";
 import { ByeNote, InjuryNote } from "@/features/my-team/PlayerMarks";
-import { ordinal } from "@/lib/format";
 import { rosterInjury, SEVERITY_TONE } from "@/lib/injury";
-import { matchupEase } from "@/lib/matchupEase";
 import { initialName } from "@/lib/shortName";
 import { cn } from "@/lib/utils";
 import type { Pairing } from "@/lib/weekPairing";
@@ -13,15 +16,6 @@ import type { OpponentDefense, Player, RosterPlayer } from "@/types/dtos";
 export const columns =
   "grid grid-cols-[minmax(0,1fr)_40px_minmax(0,1fr)] gap-x-2.5 items-center";
 
-const EASE_TONE = { Easy: "text-add-now", Tough: "text-heading" };
-
-// How the points sentence names who they were scored by.
-const SCORERS: Record<string, string> = {
-  K: "kickers",
-  DEF: "defenses",
-  DST: "defenses",
-};
-
 type Ranked = { player: RosterPlayer | Player; defense: OpponentDefense };
 
 function ranked(player: RosterPlayer | Player | null): Ranked[] {
@@ -29,18 +23,6 @@ function ranked(player: RosterPlayer | Player | null): Ranked[] {
   return player && defense?.state === "known" && defense.value
     ? [{ player, defense: defense.value }]
     : [];
-}
-
-/** " · Easy" or " · Tough", and nothing for a middling rank. */
-function Ease({ rank }: { rank: number }) {
-  const ease = matchupEase(rank);
-  if (!ease) return null;
-  return (
-    <>
-      {" · "}
-      <span className={cn("font-semibold", EASE_TONE[ease])}>{ease}</span>
-    </>
-  );
 }
 
 function tone(player: RosterPlayer | Player): string | undefined {
@@ -85,8 +67,7 @@ function Side({
 }
 
 function Matchup({ player, defense }: Ranked) {
-  const { opponent, rank, pointsAllowed } = defense;
-  const scorers = SCORERS[player.position] ?? `${player.position}s`;
+  const { opponent, rank } = defense;
   return (
     <p>
       <strong className="font-bold text-heading">
@@ -94,10 +75,11 @@ function Matchup({ player, defense }: Ranked) {
       </strong>
       <Ease rank={rank} />
       <span className="block">
-        {pointsAllowed == null
-          ? `${opponent} against ${scorers}: `
-          : `${opponent} allows ${pointsAllowed.toFixed(1)} points a game to ${scorers}: `}
-        <span className="whitespace-nowrap">{ordinal(rank)} of 32.</span>
+        <RankSentence
+          position={player.position}
+          defense={defense}
+          subject={opponent}
+        />
       </span>
     </p>
   );
@@ -105,7 +87,7 @@ function Matchup({ player, defense }: Ranked) {
 
 function Details({ id, players }: { id: string; players: Ranked[] }) {
   // A row is one position, so its players share the average.
-  const average = players[0]?.defense.averagePointsAllowed;
+  const [first] = players;
   return (
     <div
       id={id}
@@ -115,8 +97,7 @@ function Details({ id, players }: { id: string; players: Ranked[] }) {
         <Matchup key={p.player.playerId} {...p} />
       ))}
       <p className="text-[0.8125rem] text-muted-foreground">
-        {average != null &&
-          `The average defense allows ${average.toFixed(1)}. `}
+        {first && <AverageAllowed defense={first.defense} />}
         32nd allows the most, so it's the easiest matchup. From ESPN.
       </p>
     </div>

@@ -144,9 +144,12 @@ Don't use `font-mono`; figures already line up.
 - **Player details** (`PlayerDetailsCard`): choosing a cell opens them, choosing it again or Escape
   closes them; one is open and its cell is outlined `heading`. Below 1024px they sit full width under
   the cell's row, from 1024px in a panel beside the grid that stays in view. Rows: each league in view
-  as status words, FAAB (0–0 reads "bidding nothing"), the other panel's own rank, the drop hint
+  as status words, the Next matchup, FAAB (0–0 reads "bidding nothing"), the other panel's own rank, the drop hint
   ("To fit"), then add-page buttons for leagues where the player can be added, the expert's note and
   the panel's page. A row with nothing to say is left out; a failed read says it couldn't be checked.
+  The Next matchup row is labelled "This week", "Next week" or, with a bye first, "Week 9"; it
+  reads "vs DAL · Easy" (This week's words and tones), then the rank sentence. A failed read is
+  labelled "Matchup". The card never waits for it.
 - **Drop hint**: at most one per league, a bench player on the Viewing-as team in Sleeper's most
   dropped, ranked by the 7d count, then anyone only in the 24h list; never a starter or anyone in an IR spot or with IR status.
 - **One open row**: a screen shows one row's or cell's details at a time. Escape closes them and

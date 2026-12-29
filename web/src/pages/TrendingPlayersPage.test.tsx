@@ -20,6 +20,7 @@ import type { Roster } from "@/types/dtos";
 const useTrendingPlayers = vi.fn<(...args: unknown[]) => unknown>();
 const useLeaguesQuery = vi.fn<(...args: unknown[]) => unknown>();
 const rostersQuery = vi.fn<(...args: unknown[]) => unknown>();
+vi.mock("@/queries/nextMatchup", () => ({ useNextMatchup: () => null }));
 vi.mock("@/queries/trending", () => ({
   useTrendingPlayers: (...a: unknown[]) => useTrendingPlayers(...a),
 }));

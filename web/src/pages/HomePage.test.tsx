@@ -28,6 +28,7 @@ const useTrendingPlayers = vi.fn<(...args: unknown[]) => Read>();
 const useLeaguesQuery = vi.fn<() => Read>();
 const useWaiverRanks = vi.fn<(panel: ExpertPanel) => Read>();
 const rosterRead = vi.fn<(leagueId: string) => Partial<Read>>();
+vi.mock("@/queries/nextMatchup", () => ({ useNextMatchup: () => null }));
 vi.mock("@/queries/trending", () => ({
   useTrendingPlayers: (...a: unknown[]) => useTrendingPlayers(...a),
 }));

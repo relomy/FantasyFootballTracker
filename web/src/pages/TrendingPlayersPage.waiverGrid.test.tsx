@@ -23,6 +23,7 @@ import type { ExpertPanel } from "@/types/dtos";
 const getWaiverRanks = vi.fn<typeof apiClient.getWaiverRanks>();
 const getRosters = vi.fn<typeof apiClient.getRosters>();
 vi.mock("@/lib/apiClient", () => ({
+  getNextMatchup: () => Promise.resolve({ nextMatchup: null }),
   getWaiverRanks: (...a: Parameters<typeof apiClient.getWaiverRanks>) =>
     getWaiverRanks(...a),
   getLeagues: () => Promise.resolve(LEAGUES),

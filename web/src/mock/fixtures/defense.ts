@@ -2,7 +2,7 @@
 import type { Player } from "@/types/dtos";
 
 /** The average across defenses of the points a game allowed to each position. */
-const AVERAGE: Record<string, number> = {
+export const AVERAGE: Record<string, number> = {
   QB: 16,
   RB: 22.9,
   WR: 33.9,
@@ -10,7 +10,7 @@ const AVERAGE: Record<string, number> = {
 };
 
 /** Each NFL team's opponent this week, that defense's rank, and the points it allows. */
-const OPPONENTS: Record<
+export const OPPONENTS: Record<
   string,
   [opponent: string, rank: number, pointsAllowed: number]
 > = {

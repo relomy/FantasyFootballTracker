@@ -52,6 +52,21 @@ export type OpponentDefense = {
   averagePointsAllowed?: number | null;
 };
 
+/** The NFL team's first game that hasn't kicked off (GLOSSARY.md "Next matchup"). */
+export type NextMatchup = {
+  week: number;
+  /** Counted from the current NFL week. */
+  weeksAway: number;
+  /** The team's bye comes first: it is then the week before `week`. */
+  afterBye: boolean;
+  defense: OpponentDefense;
+};
+
+/** GET /api/players/{id}/next-matchup: a null `nextMatchup` is not offered. */
+export type NextMatchupAnswer = {
+  nextMatchup: Checked<NextMatchup | null, DefenseRankReason> | null;
+};
+
 /** A plain code, or a roster row's known-or-unknown injury status. */
 export type InjuryInput =
   string | Checked<string | null, InjuryReason> | null | undefined;

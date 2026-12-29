@@ -3,6 +3,11 @@
 import { ExternalLink } from "lucide-react";
 import { useId, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import {
+  AverageAllowed,
+  Ease,
+  RankSentence,
+} from "@/features/defense-rank/rankText";
 import type { Standing } from "@/features/standing/useStandings";
 import { otherPanelOf, panelOf } from "@/lib/expertPanels";
 import { playerLink, teamCode } from "@/lib/format";
@@ -13,7 +18,8 @@ import { isAvailable } from "@/lib/ownershipStates";
 import { providerName } from "@/lib/providerName";
 import { dropHintText } from "./dropHintText";
 import { leagueStatus } from "./leagueStatus";
-import type { ExpertPanel } from "@/types/dtos";
+import { useNextMatchup } from "@/queries/nextMatchup";
+import type { ExpertPanel, NextMatchup } from "@/types/dtos";
 import { useDropHint } from "./useDropHint";
 import { useExpertRanks } from "./useExpertRanks";
 
@@ -49,6 +55,38 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
       <dt className="font-semibold text-foreground">{label}</dt>
       <dd className="min-w-0">{children}</dd>
     </>
+  );
+}
+
+function weekLabel({ week, weeksAway, afterBye }: NextMatchup) {
+  if (afterBye || weeksAway > 1) return `Week ${week}`;
+  return weeksAway === 0 ? "This week" : "Next week";
+}
+
+function byeText({ weeksAway, afterBye }: NextMatchup) {
+  if (!afterBye) return "";
+  return weeksAway === 1 ? " On a bye this week." : " On a bye next week.";
+}
+
+function Matchup({ player }: { player: DetailsPlayer }) {
+  // An Unmatched player has no id, so nothing is read.
+  const next = useNextMatchup(player.playerId);
+  if (!next) return null;
+  if (next === "unchecked")
+    return <Row label="Matchup">Couldn't check the matchup</Row>;
+  const { defense } = next;
+  return (
+    <Row label={weekLabel(next)}>
+      <p className="text-foreground">
+        vs {defense.opponent}
+        <Ease rank={defense.rank} />
+      </p>
+      <p>
+        <RankSentence position={player.position} defense={defense} />{" "}
+        <AverageAllowed defense={defense} />
+        {`32nd allows the most. From ESPN.${byeText(next)}`}
+      </p>
+    </Row>
   );
 }
 
@@ -143,6 +181,7 @@ export function PlayerDetailsCard(props: Props) {
             {leagueStatus(l.state, l.mineUnchecked)}
           </Row>
         ))}
+        <Matchup player={player} />
         {faab && <Row label="FAAB">{faab}</Row>}
         {panel && <Also panel={panel} player={player} />}
         {open.map((l) => (
