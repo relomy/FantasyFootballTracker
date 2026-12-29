@@ -1,4 +1,10 @@
-import type { PlayoffBracket, PlayoffGame, PlayoffStatus } from "@/types/dtos";
+import { ordinal } from "@/lib/standings";
+import type {
+  PlayoffBracket,
+  PlayoffGame,
+  PlayoffSpot,
+  PlayoffStatus,
+} from "@/types/dtos";
 
 /** A round's column heading; the last two have their own names. */
 export function roundName(index: number, rounds: number): string {
@@ -15,12 +21,6 @@ export function weekText(weeks: number[]): string {
 /** ", live" or ", final"; a game or round still to come says nothing. */
 export function statusText(status: PlayoffStatus): string {
   return status === "upcoming" ? "" : `, ${status}`;
-}
-
-export function ordinal(place: number): string {
-  const suffix = { 1: "st", 2: "nd", 3: "rd" }[place % 10];
-  const teen = place % 100 >= 11 && place % 100 <= 13;
-  return `${place}${teen || !suffix ? "th" : suffix}`;
 }
 
 export function hasTeam(game: PlayoffGame, teamId: string | null): boolean {
@@ -44,4 +44,27 @@ export function yourGameName(
   return placement.place === null
     ? "placement game"
     : `${ordinal(placement.place)} place game`;
+}
+
+/** A team's line sits in the bracket or in a placement card, which spells out "seed". */
+export type Layout = "bracket" | "card";
+
+/**
+ * What a spot nobody holds yet reads: the seeds of the bracket game it waits on, or
+ * "To be decided" until that game has both its teams.
+ */
+export function undecidedText(
+  spot: Exclude<PlayoffSpot, { kind: "team" }>,
+  { rounds }: PlayoffBracket,
+  layout: Layout,
+): string {
+  const gameId = spot.kind === "awaited" ? spot.gameId : null;
+  const feeder = rounds.flatMap((r) => r.games).find((g) => g.id === gameId);
+  const seeds = (feeder?.spots ?? [])
+    .flatMap((s) => (s.kind === "team" ? [s.seed] : []))
+    .toSorted((a, b) => a - b);
+  if (spot.kind === "open" || seeds.length < 2) return "To be decided";
+  const word = spot.outcome === "winner" ? "Winner" : "Loser";
+  const unit = layout === "card" ? " seed" : "";
+  return `${word} of ${seeds.map((s) => `${s}${unit}`).join(" vs ")}`;
 }

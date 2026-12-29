@@ -60,8 +60,8 @@ public enum PlayoffOutcome
 }
 
 /// <summary>
-/// One side of a game: a team, the winner or loser of a game between two seeds that is still to
-/// be decided, or a spot that cannot be worked out yet.
+/// One side of a game: a team, the winner or loser of an earlier bracket game still to be
+/// decided, or a spot with no known feeding game.
 /// </summary>
 public sealed record PlayoffSpotDto
 {
@@ -73,7 +73,7 @@ public sealed record PlayoffSpotDto
         int? seed,
         decimal? score,
         PlayoffOutcome? outcome,
-        IReadOnlyList<int>? seeds
+        string? gameId
     )
     {
         Kind = kind;
@@ -82,7 +82,7 @@ public sealed record PlayoffSpotDto
         Seed = seed;
         Score = score;
         Outcome = outcome;
-        Seeds = seeds;
+        GameId = gameId;
     }
 
     public PlayoffSpotKind Kind { get; }
@@ -91,15 +91,15 @@ public sealed record PlayoffSpotDto
     public int? Seed { get; }
     public decimal? Score { get; }
     public PlayoffOutcome? Outcome { get; }
-    public IReadOnlyList<int>? Seeds { get; }
+    public string? GameId { get; }
 
     /// <summary>A known team; <paramref name="score"/> is null before its game has a score.</summary>
     public static PlayoffSpotDto Team(string teamId, string name, int seed, decimal? score) =>
         new(PlayoffSpotKind.Team, teamId, name, seed, score, null, null);
 
-    /// <summary>The <paramref name="outcome"/> of the game between <paramref name="seeds"/>.</summary>
-    public static PlayoffSpotDto Awaited(PlayoffOutcome outcome, IReadOnlyList<int> seeds) =>
-        new(PlayoffSpotKind.Awaited, null, null, null, null, outcome, seeds);
+    /// <summary>The <paramref name="outcome"/> of the bracket game <paramref name="gameId"/>.</summary>
+    public static PlayoffSpotDto Awaited(PlayoffOutcome outcome, string gameId) =>
+        new(PlayoffSpotKind.Awaited, null, null, null, null, outcome, gameId);
 
     /// <summary>To be decided.</summary>
     public static PlayoffSpotDto Open() =>

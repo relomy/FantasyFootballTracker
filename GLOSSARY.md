@@ -265,10 +265,10 @@ is never guessed.
 
 ## Standings
 
-**Around the league** — the section of the Teams page about every team: Standings (ordered by
-wins, then ties, then **Points for**; teams without a **Record** last), This week (**Matchup**), Playoffs (**Playoff
-bracket**, once the playoffs start) and Moves (**Recent activity**). Choosing a team in Standings views it in place of yours without
-changing **Viewing as**.
+**Around the league** — the section of the Teams page about every team: Standings (ordered by wins,
+then ties, then **Points for**; teams without a **Record** last), This week (**Matchup**), Playoffs
+(**Playoff bracket**, once the playoffs start) and Moves (**Recent activity**). Choosing a team in
+Standings views it in place of yours without changing **Viewing as**.
 
 **Playoff bracket** — a league's elimination games toward its champion, as rounds in order. Shown in
 the Playoffs tab of **Around the league** for providers that send one (ESPN). A game has a winner only

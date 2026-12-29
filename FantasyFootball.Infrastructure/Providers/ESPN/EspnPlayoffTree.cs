@@ -73,7 +73,7 @@ internal static class EspnPlayoffTree
         // Reseeding only matters while there is more than one game to share teams between.
         return season.Reseed && games > 1
             ? Reseeded(season, before, period, games)
-            : Fixed(season, before, period);
+            : Fixed(before, period);
     }
 
     private static List<EspnPlayoffGame> ListedRound(
@@ -92,19 +92,12 @@ internal static class EspnPlayoffTree
             .ToList();
     }
 
-    private static List<EspnPlayoffGame> Fixed(
-        EspnPlayoffSeason season,
-        List<EspnPlayoffGame> before,
-        int period
-    ) =>
+    private static List<EspnPlayoffGame> Fixed(List<EspnPlayoffGame> before, int period) =>
         before
             .Chunk(2)
             .Select(pair =>
                 EspnPlayoffGame
-                    .ToCome(
-                        period,
-                        pair.Select(g => g.Sends(PlayoffOutcome.Winner, season)).ToArray()
-                    )
+                    .ToCome(period, pair.Select(g => g.Sends(PlayoffOutcome.Winner)).ToArray())
                     .WithFeeders(pair)
             )
             .ToList();
@@ -117,7 +110,7 @@ internal static class EspnPlayoffTree
     )
     {
         var through = before
-            .Select(g => (From: g, Spot: g.Sends(PlayoffOutcome.Winner, season)))
+            .Select(g => (From: g, Spot: g.Sends(PlayoffOutcome.Winner)))
             .Where(x => x.Spot is EspnSpot.Team)
             .OrderBy(x => season.Seed(((EspnSpot.Team)x.Spot).TeamId))
             .ToList();

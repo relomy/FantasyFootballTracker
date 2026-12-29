@@ -4,7 +4,7 @@ using FantasyFootball.Application.Dtos;
 namespace FantasyFootball.Infrastructure.Providers.Espn;
 
 /// <summary>An ESPN playoff season as the provider-neutral bracket.</summary>
-internal static class EspnPlayoffs
+internal static class EspnPlayoffBracketMapper
 {
     public static PlayoffBracketDto Bracket(EspnPlayoffSeason season)
     {
@@ -63,7 +63,9 @@ internal static class EspnPlayoffs
             game.Id,
             season.Weeks(game.Period),
             status,
-            ThisWeek: game.Period == season.CurrentPeriod && status != PlayoffStatus.Final,
+            ThisWeek: !game.IsBye
+                && game.Period == season.CurrentPeriod
+                && status != PlayoffStatus.Final,
             game.Place,
             game.Spots.Select(s => Spot(season, s)).ToList(),
             game.WinnerTeamId is { } winner ? Id(winner) : null,
@@ -80,7 +82,7 @@ internal static class EspnPlayoffs
                 season.Seed(t.TeamId),
                 t.Score
             ),
-            EspnSpot.Awaited a => PlayoffSpotDto.Awaited(a.Outcome, a.Seeds),
+            EspnSpot.Awaited a => PlayoffSpotDto.Awaited(a.Outcome, a.Game.Id),
             _ => PlayoffSpotDto.Open(),
         };
 

@@ -132,7 +132,7 @@ export type PlayoffSpot =
       seed: number;
       score: number | null;
     }
-  | { kind: "awaited"; outcome: "winner" | "loser"; seeds: number[] }
+  | { kind: "awaited"; outcome: "winner" | "loser"; gameId: string }
   | { kind: "open" };
 
 // One transaction of a league's Recent activity (GET .../activity), newest first. `at` is ISO 8601.

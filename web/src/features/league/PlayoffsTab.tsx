@@ -52,7 +52,7 @@ export function PlayoffsTab({
           {playoffs.isFetching ? "Refreshing…" : "Refresh"}
         </Button>
       </div>
-      <Bracket rounds={bracket.rounds} mineId={mineId} />
+      <Bracket bracket={bracket} mineId={mineId} />
       {yours && (
         <Button
           variant="ghost"
@@ -63,7 +63,7 @@ export function PlayoffsTab({
           <span aria-hidden="true">›</span>
         </Button>
       )}
-      <PlayoffGames games={bracket.placementGames} mineId={mineId} />
+      <PlayoffGames bracket={bracket} mineId={mineId} />
     </>
   );
 }

@@ -19,7 +19,7 @@ public sealed class EspnProvider(
     IEspnPlayerMapper mapper, // owns the ESPN reference -> internal player protocol
     EspnActivityCache activityCache, // the process-wide Recent activity memory
     EspnMatchupReader matchups, // finds the viewer's opponent in the current matchup period
-    IEspnPlayoffReader playoffs, // the one read behind the playoff bracket
+    EspnPlayoffReader playoffs, // the one read behind the playoff bracket
     ILogger<EspnProvider> logger
 ) : IFantasyProvider
 {
@@ -75,7 +75,9 @@ public sealed class EspnProvider(
                     ct
                 )
                 .ConfigureAwait(false);
-            return new PlayoffsDto(season is null ? null : EspnPlayoffs.Bracket(season));
+            return new PlayoffsDto(
+                season is null ? null : EspnPlayoffBracketMapper.Bracket(season)
+            );
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

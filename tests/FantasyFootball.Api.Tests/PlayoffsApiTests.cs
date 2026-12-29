@@ -20,7 +20,7 @@ public class PlayoffsApiTests
             null,
             [
                 PlayoffSpotDto.Team("7", "Test Team", 1, null),
-                PlayoffSpotDto.Awaited(PlayoffOutcome.Winner, [2, 3]),
+                PlayoffSpotDto.Awaited(PlayoffOutcome.Winner, "r1g2"),
             ],
             null,
             []

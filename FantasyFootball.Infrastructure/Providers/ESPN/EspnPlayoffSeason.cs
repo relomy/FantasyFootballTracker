@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace FantasyFootball.Infrastructure.Providers.Espn;
 
 /// <summary>A league's playoffs as ESPN sends them, once they have started.</summary>
-public sealed class EspnPlayoffSeason
+internal sealed class EspnPlayoffSeason
 {
     private const string Bracket = "WINNERS_BRACKET";
     private const string Placement = "WINNERS_CONSOLATION_LADDER";
@@ -104,7 +104,7 @@ internal sealed class EspnScheduleSettings
 }
 
 /// <summary>One game of the schedule. A bye has no away side.</summary>
-public sealed class EspnPlayoffEntry
+internal sealed class EspnPlayoffEntry
 {
     public int MatchupPeriodId { get; set; }
     public string? PlayoffTierType { get; set; }
@@ -113,7 +113,7 @@ public sealed class EspnPlayoffEntry
     public EspnPlayoffSide? Away { get; set; }
 }
 
-public sealed class EspnPlayoffSide
+internal sealed class EspnPlayoffSide
 {
     public int TeamId { get; set; }
     public decimal TotalPoints { get; set; } // 0 while the week is in progress

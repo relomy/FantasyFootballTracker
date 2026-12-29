@@ -31,7 +31,7 @@ public sealed partial class EspnProviderTests
         return await Read(handler);
     }
 
-    // "5:55 Team 5", "W of 1v5", "TBD".
+    // "5:55" (seed and score), "Winner of r2g1", "TBD".
     private static string Text(PlayoffSpotDto s) =>
         s.Kind switch
         {
@@ -39,7 +39,7 @@ public sealed partial class EspnProviderTests
                 CultureInfo.InvariantCulture,
                 $"{s.Seed}:{s.Score}"
             ),
-            PlayoffSpotKind.Awaited => $"{s.Outcome} of {string.Join("v", s.Seeds!)}",
+            PlayoffSpotKind.Awaited => $"{s.Outcome} of {s.GameId}",
             _ => "TBD",
         };
 
@@ -88,7 +88,7 @@ public sealed partial class EspnProviderTests
             bracket.Rounds[0].Games.Select(Text)
         );
         Assert.Equal(["1:40.5 / 5:55", "6:33 / 2:61"], bracket.Rounds[1].Games.Select(Text));
-        Assert.Equal(["Winner of 1v5 / Winner of 2v6"], bracket.Rounds[2].Games.Select(Text));
+        Assert.Equal(["Winner of r2g1 / Winner of r2g2"], bracket.Rounds[2].Games.Select(Text));
         var top = bracket.Rounds[1].Games[0].Spots[0];
         Assert.Equal(("1", "Team 1"), (top.TeamId, top.Name));
     }
@@ -106,6 +106,27 @@ public sealed partial class EspnProviderTests
     }
 
     [Fact]
+    public async Task GetPlayoffs_Never_Reads_A_Bye_As_In_Progress()
+    {
+        var fixture = new EspnPlayoffFixture { CurrentWeek = 15 }
+            .Bye(15, 1)
+            .Live(15, 4, 5, 1, 2)
+            .Live(15, 3, 6, 1, 2)
+            .Bye(15, 2);
+        var json = fixture
+            .Json()
+            .Replace(
+                "\"teamId\":1,",
+                "\"teamId\":1,\"totalPointsLive\":88,",
+                StringComparison.Ordinal
+            );
+
+        var bye = (await Payload(json)).Bracket!.Rounds[0].Games[0];
+
+        Assert.Equal((PlayoffStatus.Upcoming, false), (bye.Status, bye.ThisWeek));
+    }
+
+    [Fact]
     public async Task GetPlayoffs_Names_A_Winner_Only_When_Espn_Does()
     {
         var rounds = (await Playoffs(EspnPlayoffFixture.SemifinalsLive()))!.Rounds;
@@ -120,7 +141,7 @@ public sealed partial class EspnProviderTests
     {
         var games = (await Playoffs(EspnPlayoffFixture.SemifinalsLive()))!.PlacementGames;
 
-        Assert.Equal(["3:20 / 4:10", "Loser of 1v5 / Loser of 2v6"], games.Select(Text));
+        Assert.Equal(["3:20 / 4:10", "Loser of r2g1 / Loser of r2g2"], games.Select(Text));
         Assert.Equal([null, 3], games.Select(g => g.Place));
         Assert.Equal([16, 17], games.SelectMany(g => g.Weeks));
         Assert.Equal([PlayoffStatus.Live, PlayoffStatus.Upcoming], games.Select(g => g.Status));
@@ -206,8 +227,9 @@ public sealed partial class EspnProviderTests
 
         var rounds = (await Playoffs(fixture))!.Rounds;
 
-        Assert.Equal(["1: / Winner of 4v5", "Winner of 3v6 / 2:"], rounds[1].Games.Select(Text));
-        Assert.Equal("TBD / TBD", Text(rounds[2].Games[0]));
+        Assert.Equal(["1: / Winner of r1g2", "Winner of r1g3 / 2:"], rounds[1].Games.Select(Text));
+        // The semifinals have one known team each, so the web reads these as To be decided.
+        Assert.Equal("Winner of r2g1 / Winner of r2g2", Text(rounds[2].Games[0]));
     }
 
     [Fact]

@@ -1,7 +1,6 @@
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { UnderlineTabs } from "@/components/UnderlineTabs";
-import { cn } from "@/lib/utils";
 import { usePlayoffsQuery } from "@/queries/playoffs";
 import type { TeamWithPlayers } from "@/types/dtos";
 import { MovesTab } from "./MovesTab";
@@ -25,8 +24,9 @@ type Tab = (typeof TABS)[number]["value"];
 function useTabs(provider: string, leagueId: string) {
   const playoffs = usePlayoffsQuery(provider, leagueId);
   const [chosen, setTab] = useState<Tab>("standings");
+  // A "not started" answer is stale once a later read fails.
   const show = playoffs.data
-    ? playoffs.data.bracket !== null
+    ? playoffs.data.bracket !== null || playoffs.isError
     : playoffs.errorUpdateCount > 0;
   const options = TABS.filter((t) => show || t.value !== "playoffs");
   const tab = options.some((t) => t.value === chosen) ? chosen : "standings";
@@ -116,7 +116,6 @@ export function AroundTheLeague({
         options={options}
         value={tab}
         onChange={setTab}
-        className={cn(options.length > 3 && "grid-cols-[repeat(4,auto)]")}
       />
       <Panel
         tab={tab}

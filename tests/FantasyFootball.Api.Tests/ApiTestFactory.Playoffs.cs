@@ -1,6 +1,7 @@
 using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Errors;
 using FantasyFootball.Infrastructure.Providers.Espn;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FantasyFootball.Api.Tests;
 

@@ -1,9 +1,18 @@
-import { hasTeam, ordinal, statusText, weekText } from "@/lib/playoffs";
+import { hasTeam, statusText, weekText } from "@/lib/playoffs";
+import { ordinal } from "@/lib/standings";
 import { cn } from "@/lib/utils";
-import type { PlayoffGame } from "@/types/dtos";
+import type { PlayoffBracket, PlayoffGame } from "@/types/dtos";
 import { PlayoffSpotRow } from "./PlayoffSpotRow";
 
-function Card({ game, mineId }: { game: PlayoffGame; mineId: string | null }) {
+function Card({
+  game,
+  bracket,
+  mineId,
+}: {
+  game: PlayoffGame;
+  bracket: PlayoffBracket;
+  mineId: string | null;
+}) {
   const kind =
     game.place === null ? "Placement game" : `${ordinal(game.place)} place`;
   const label = `${kind}, ${weekText(game.weeks).toLowerCase()}`;
@@ -30,6 +39,7 @@ function Card({ game, mineId }: { game: PlayoffGame; mineId: string | null }) {
           <PlayoffSpotRow
             key={spot.kind === "team" ? spot.teamId : i}
             game={game}
+            bracket={bracket}
             spot={spot}
             mineId={mineId}
             layout="card"
@@ -42,12 +52,13 @@ function Card({ game, mineId }: { game: PlayoffGame; mineId: string | null }) {
 
 /** The placement games between playoff teams. */
 export function PlayoffGames({
-  games,
+  bracket,
   mineId,
 }: {
-  games: PlayoffGame[];
+  bracket: PlayoffBracket;
   mineId: string | null;
 }) {
+  const games = bracket.placementGames;
   if (games.length === 0) return null;
   return (
     <>
@@ -56,7 +67,7 @@ export function PlayoffGames({
       </h3>
       <div className="grid gap-2">
         {games.map((game) => (
-          <Card key={game.id} game={game} mineId={mineId} />
+          <Card key={game.id} game={game} bracket={bracket} mineId={mineId} />
         ))}
       </div>
     </>

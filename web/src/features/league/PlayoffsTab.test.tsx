@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route, Routes } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import * as api from "@/lib/apiClient";
 import {
   championDecided,
@@ -34,13 +35,15 @@ async function open(playoffs: Playoffs = semifinalsLive) {
   return section;
 }
 
+const page = (
+  <Routes>
+    <Route path="league/:provider/:leagueId" element={<LeaguePage />} />
+  </Routes>
+);
+const AT = "/league/espn/L1";
+
 function show() {
-  renderWithProviders(
-    <Routes>
-      <Route path="league/:provider/:leagueId" element={<LeaguePage />} />
-    </Routes>,
-    "/league/espn/L1",
-  );
+  renderWithProviders(page, AT);
 }
 
 /** Each game of a round, as read in order. */
@@ -175,6 +178,57 @@ describe("the Playoffs tab", () => {
       "To be decidedTo be decided",
     ]);
     expect(section).not.toHaveTextContent("Other playoff games");
+  });
+
+  it("scrolls a bracket longer than three rounds inside its own box", async () => {
+    const [first, semis, final] = semifinalsLive.bracket?.rounds ?? [];
+    if (!first || !semis || !final) throw new Error("fixture");
+    const earlier = { ...first, weeks: [14], games: [] };
+    const section = await open({
+      bracket: {
+        rounds: [earlier, first, semis, final],
+        placementGames: [],
+      },
+    });
+
+    expect(
+      within(section).getByRole("region", { name: "Playoff bracket" }),
+    ).toContainElement(
+      within(section).getByRole("list", { name: "Final, week 17" }),
+    );
+  });
+
+  it("can't be refreshed while it is reading", async () => {
+    const section = await open();
+    vi.mocked(api.getPlayoffs).mockReturnValue(new Promise<Playoffs>(() => {}));
+
+    await userEvent.click(
+      within(section).getByRole("button", { name: "Refresh" }),
+    );
+
+    expect(
+      await within(section).findByRole("button", { name: "Refreshing…" }),
+    ).toBeDisabled();
+  });
+
+  it("shows when a later read fails after a not-started answer", async () => {
+    vi.mocked(api.getPlayoffs)
+      .mockResolvedValueOnce({ bracket: null })
+      .mockRejectedValue(new Error("boom"));
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[AT]}>{page}</MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await around();
+    await vi.waitFor(() => expect(api.getPlayoffs).toHaveBeenCalled());
+
+    await client.refetchQueries({ queryKey: ["playoffs"] });
+
+    expect(await tab("Playoffs")).not.toBeNull();
   });
 
   it("says it is loading before the first answer", async () => {

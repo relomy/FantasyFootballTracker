@@ -8,16 +8,11 @@ namespace FantasyFootball.Infrastructure.Providers.Espn;
 /// they start and for a league without playoffs. Throws on a non-2xx response or a payload that
 /// lacks what the bracket needs (docs/adr/0004).
 /// </summary>
-public interface IEspnPlayoffReader
-{
-    Task<EspnPlayoffSeason?> ReadAsync(int season, string leagueId, CancellationToken ct);
-}
-
-public sealed class EspnPlayoffReader(IHttpClientFactory httpFactory) : IEspnPlayoffReader
+public sealed class EspnPlayoffReader(IHttpClientFactory httpFactory)
 {
     private readonly HttpClient _http = httpFactory.CreateClient("espn");
 
-    public async Task<EspnPlayoffSeason?> ReadAsync(
+    internal async Task<EspnPlayoffSeason?> ReadAsync(
         int season,
         string leagueId,
         CancellationToken ct

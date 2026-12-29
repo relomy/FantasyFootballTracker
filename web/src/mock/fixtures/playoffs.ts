@@ -27,11 +27,11 @@ const team = (seed: Seed, score: number | null = null): PlayoffSpot => ({
   score,
 });
 
-const awaited = (
-  outcome: "winner" | "loser",
-  a: Seed,
-  b: Seed,
-): PlayoffSpot => ({ kind: "awaited", outcome, seeds: [a, b] });
+const awaited = (outcome: "winner" | "loser", gameId: string): PlayoffSpot => ({
+  kind: "awaited",
+  outcome,
+  gameId,
+});
 
 const game = (
   id: string,
@@ -113,7 +113,7 @@ export const semifinalsLive: Playoffs = {
             "r3g1",
             17,
             "upcoming",
-            [awaited("winner", 1, 5), awaited("winner", 2, 6)],
+            [awaited("winner", "r2g1"), awaited("winner", "r2g2")],
             { from: finalFrom },
           ),
         ],
@@ -125,7 +125,7 @@ export const semifinalsLive: Playoffs = {
         "p2",
         17,
         "upcoming",
-        [awaited("loser", 1, 5), awaited("loser", 2, 6)],
+        [awaited("loser", "r2g1"), awaited("loser", "r2g2")],
         { place: 3 },
       ),
     ],

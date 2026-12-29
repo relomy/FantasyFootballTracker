@@ -7,7 +7,7 @@ internal abstract record EspnSpot
 {
     internal sealed record Team(int TeamId, decimal? Score) : EspnSpot;
 
-    internal sealed record Awaited(PlayoffOutcome Outcome, int[] Seeds) : EspnSpot;
+    internal sealed record Awaited(PlayoffOutcome Outcome, EspnPlayoffGame Game) : EspnSpot;
 
     internal sealed record Open : EspnSpot;
 }
@@ -100,11 +100,14 @@ internal sealed class EspnPlayoffGame
     {
         if (WinnerTeamId is not null || Period < currentPeriod)
             return PlayoffStatus.Final;
-        return Period == currentPeriod && Scored ? PlayoffStatus.Live : PlayoffStatus.Upcoming;
+        // A bye has nobody to play, so it is never in progress.
+        return Period == currentPeriod && Scored && !IsBye
+            ? PlayoffStatus.Live
+            : PlayoffStatus.Upcoming;
     }
 
     /// <summary>Who this game sends on: its winner or loser, a bye's team, or who is awaited.</summary>
-    public EspnSpot Sends(PlayoffOutcome outcome, EspnPlayoffSeason season)
+    public EspnSpot Sends(PlayoffOutcome outcome)
     {
         if (IsBye)
             return new EspnSpot.Team(TeamIds.Single(), null);
@@ -113,7 +116,6 @@ internal sealed class EspnPlayoffGame
             var id = outcome == PlayoffOutcome.Winner ? winner : TeamIds.Single(t => t != winner);
             return new EspnSpot.Team(id, null);
         }
-        var seeds = TeamIds.Select(season.Seed).Order().ToArray();
-        return seeds.Length == 2 ? new EspnSpot.Awaited(outcome, seeds) : new EspnSpot.Open();
+        return new EspnSpot.Awaited(outcome, this);
     }
 }

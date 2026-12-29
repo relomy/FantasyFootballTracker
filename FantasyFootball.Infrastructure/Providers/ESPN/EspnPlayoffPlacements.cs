@@ -64,7 +64,7 @@ internal static class EspnPlayoffPlacements
         var listed = season.BracketGames(last).Count + season.PlacementGames(last).Count;
         if (listed > 0 || semifinals.Exists(g => g.IsBye))
             return null;
-        var spots = semifinals.Select(g => g.Sends(PlayoffOutcome.Loser, season)).ToArray();
+        var spots = semifinals.Select(g => g.Sends(PlayoffOutcome.Loser)).ToArray();
         return EspnPlayoffGame.ToCome(last, spots).WithPlace(3);
     }
 }

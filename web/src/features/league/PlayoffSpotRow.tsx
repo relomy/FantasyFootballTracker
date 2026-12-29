@@ -1,20 +1,6 @@
+import { undecidedText, type Layout } from "@/lib/playoffs";
 import { cn } from "@/lib/utils";
-import type { PlayoffGame, PlayoffSpot } from "@/types/dtos";
-
-/** A team's line in the bracket box or placement card. */
-type Layout = "bracket" | "card";
-
-function undecided(
-  spot: Exclude<PlayoffSpot, { kind: "team" }>,
-  layout: Layout,
-): string {
-  if (spot.kind === "open") return "To be decided";
-  const word = spot.outcome === "winner" ? "Winner" : "Loser";
-  const seeds = spot.seeds.map((s) =>
-    layout === "card" ? `${s} seed` : `${s}`,
-  );
-  return `${word} of ${seeds.join(" vs ")}`;
-}
+import type { PlayoffBracket, PlayoffGame, PlayoffSpot } from "@/types/dtos";
 
 function Score({
   game,
@@ -56,6 +42,7 @@ const LAYOUT = {
     mine: "bg-yours-cell text-yours-cell-foreground",
     seedMark: " You",
     nameMark: "",
+    undecided: "px-1.5 text-[0.8125rem] md:px-2.5 md:text-[0.9375rem]",
   },
   card: {
     row: "grid-cols-[auto_minmax(0,1fr)_auto] gap-x-2.5",
@@ -63,6 +50,7 @@ const LAYOUT = {
     mine: "",
     seedMark: "",
     nameMark: "You",
+    undecided: "text-[0.9375rem]",
   },
 } as const;
 
@@ -113,11 +101,13 @@ function TeamRow({
 
 export function PlayoffSpotRow({
   game,
+  bracket,
   spot,
   mineId,
   layout,
 }: {
   game: PlayoffGame;
+  bracket: PlayoffBracket;
   spot: PlayoffSpot;
   mineId: string | null;
   layout: Layout;
@@ -126,11 +116,11 @@ export function PlayoffSpotRow({
     return (
       <p
         className={cn(
-          "flex min-h-[38px] flex-1 items-center py-1 text-[0.8125rem] leading-tight text-muted-foreground md:text-[0.9375rem]",
-          layout === "card" ? "text-[0.9375rem]" : "px-1.5 md:px-2.5",
+          "flex min-h-[38px] flex-1 items-center py-1 leading-tight text-muted-foreground",
+          LAYOUT[layout].undecided,
         )}
       >
-        {undecided(spot, layout)}
+        {undecidedText(spot, bracket, layout)}
       </p>
     );
   return (

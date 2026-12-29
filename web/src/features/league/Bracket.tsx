@@ -1,6 +1,6 @@
 import { hasTeam, roundName, statusText, weekText } from "@/lib/playoffs";
 import { cn } from "@/lib/utils";
-import type { PlayoffGame, PlayoffRound } from "@/types/dtos";
+import type { PlayoffBracket, PlayoffGame, PlayoffRound } from "@/types/dtos";
 import { PlayoffSpotRow } from "./PlayoffSpotRow";
 
 /** More rounds than this scroll sideways inside their own box. */
@@ -48,11 +48,13 @@ function Lines({
 }
 
 function Round({
+  bracket,
   round,
   name,
   earlier,
   mineId,
 }: {
+  bracket: PlayoffBracket;
   round: PlayoffRound;
   name: string;
   earlier: PlayoffGame[];
@@ -84,6 +86,7 @@ function Round({
                 <PlayoffSpotRow
                   key={spot.kind === "team" ? spot.teamId : i}
                   game={game}
+                  bracket={bracket}
                   spot={spot}
                   mineId={mineId}
                   layout="bracket"
@@ -98,12 +101,13 @@ function Round({
 }
 
 export function Bracket({
-  rounds,
+  bracket,
   mineId,
 }: {
-  rounds: PlayoffRound[];
+  bracket: PlayoffBracket;
   mineId: string | null;
 }) {
+  const { rounds } = bracket;
   const long = rounds.length > FITS;
   const column = long ? "minmax(7rem,1fr)" : "minmax(0,1fr)";
   const grid = (
@@ -114,6 +118,7 @@ export function Bracket({
       {rounds.map((round, i) => (
         <Round
           key={round.weeks[0]}
+          bracket={bracket}
           round={round}
           name={roundName(i, rounds.length)}
           earlier={rounds[i - 1]?.games ?? []}
