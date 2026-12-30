@@ -27,26 +27,11 @@ internal static class EspnMatchups
     {
         if (entry is not { HomeTeamId: { } home, AwayTeamId: { } away })
             return null;
+        var result = EspnScore.Read(entry.Winner, entry.HomePoints, entry.AwayPoints);
         if (home == teamId)
-            return Paired(period, away, entry.HomePoints, entry.AwayPoints, entry.Winner);
+            return new(period, away, new MatchupScores(result.HomeScore, result.AwayScore));
         return away == teamId
-            ? Paired(period, home, entry.AwayPoints, entry.HomePoints, entry.Winner)
+            ? new EspnPairing(period, home, new MatchupScores(result.AwayScore, result.HomeScore))
             : null;
-    }
-
-    private static EspnPairing Paired(
-        int period,
-        int opponentId,
-        EspnSidePoints yours,
-        EspnSidePoints theirs,
-        string? winner
-    )
-    {
-        var over = winner is "HOME" or "AWAY" or "TIE";
-        return new(
-            period,
-            opponentId,
-            new MatchupScores(EspnScore.Of(yours, over), EspnScore.Of(theirs, over))
-        );
     }
 }

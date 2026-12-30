@@ -108,7 +108,7 @@ internal sealed class EspnPlayoffEntry
 {
     public int MatchupPeriodId { get; set; }
     public string? PlayoffTierType { get; set; }
-    public string? Winner { get; set; } // "HOME" | "AWAY" | "UNDECIDED"
+    public string? Winner { get; set; } // "HOME" | "AWAY" | "TIE" | "UNDECIDED"
     public EspnPlayoffSide? Home { get; set; }
     public EspnPlayoffSide? Away { get; set; }
 }
