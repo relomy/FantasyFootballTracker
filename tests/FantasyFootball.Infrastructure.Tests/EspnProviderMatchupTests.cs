@@ -151,6 +151,16 @@ public sealed partial class EspnProviderTests
     }
 
     [Fact]
+    public async Task GetMatchup_Shows_A_Tied_Game_As_Over_With_Its_Scores()
+    {
+        var p = MatchupProvider(Scored(new(0, null), new(0, null), "TIE"));
+
+        var matchup = await p.GetMatchupAsync("12345", "1");
+
+        Assert.Equal(new MatchupScores(0, 0), matchup.Scores);
+    }
+
+    [Fact]
     public async Task GetMatchup_Leaves_A_Missing_Score_Unknown_Beside_The_Lineups()
     {
         var p = MatchupProvider(Scored(new(null, null), new(99.5m, null), "AWAY"));

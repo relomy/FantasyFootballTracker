@@ -68,13 +68,15 @@ internal sealed class EspnPlayoffGame
             .OrderBy(s => order(s.TeamId))
             .ToList();
         var bye = sides.Count == 1;
-        var winner = bye ? null : WinnerOf(entry);
-        var over = winner is not null || entry.MatchupPeriodId < season.CurrentPeriod;
+        var result = EspnScore.Read(
+            entry.Winner,
+            Points(entry.Home),
+            Points(entry.Away),
+            entry.MatchupPeriodId < season.CurrentPeriod
+        );
+        var winner = bye ? null : WinnerOf(entry, result);
         var spots = sides
-            .Select(s => new EspnSpot.Team(
-                s.TeamId,
-                bye ? null : EspnScore.Of(new(s.TotalPoints, s.TotalPointsLive), over)
-            ))
+            .Select(s => new EspnSpot.Team(s.TeamId, ScoreOf(s, entry, result, bye)))
             .ToList<EspnSpot>();
         return new EspnPlayoffGame(entry.MatchupPeriodId, spots)
         {
@@ -86,12 +88,27 @@ internal sealed class EspnPlayoffGame
     private static bool HasPoints(EspnPlayoffSide side) =>
         side.TotalPointsLive is not null || side.TotalPoints is not (null or 0);
 
-    // ESPN's word only: a higher score is not a winner.
-    private static int? WinnerOf(EspnPlayoffEntry entry) =>
-        entry.Winner switch
+    private static EspnSidePoints Points(EspnPlayoffSide? side) =>
+        side is null ? default : new(side.TotalPoints, side.TotalPointsLive);
+
+    private static decimal? ScoreOf(
+        EspnPlayoffSide side,
+        EspnPlayoffEntry entry,
+        EspnGameResult result,
+        bool bye
+    )
+    {
+        if (bye)
+            return null;
+        return ReferenceEquals(side, entry.Home) ? result.HomeScore : result.AwayScore;
+    }
+
+    // ESPN's word only: a higher score is not a winner, and a tie has none.
+    private static int? WinnerOf(EspnPlayoffEntry entry, EspnGameResult result) =>
+        result.Winner switch
         {
-            "HOME" => entry.Home?.TeamId,
-            "AWAY" => entry.Away?.TeamId,
+            EspnWinner.Home => entry.Home?.TeamId,
+            EspnWinner.Away => entry.Away?.TeamId,
             _ => null,
         };
 

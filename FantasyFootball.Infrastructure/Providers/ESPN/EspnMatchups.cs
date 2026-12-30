@@ -42,11 +42,7 @@ internal static class EspnMatchups
         string? winner
     )
     {
-        var over = winner is "HOME" or "AWAY" or "TIE";
-        return new(
-            period,
-            opponentId,
-            new MatchupScores(EspnScore.Of(yours, over), EspnScore.Of(theirs, over))
-        );
+        var result = EspnScore.Read(winner, yours, theirs);
+        return new(period, opponentId, new MatchupScores(result.HomeScore, result.AwayScore));
     }
 }

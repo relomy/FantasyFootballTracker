@@ -137,6 +137,27 @@ public sealed partial class EspnProviderTests
     }
 
     [Fact]
+    public async Task GetPlayoffs_Shows_A_Tied_Game_In_The_Current_Week_With_No_Winner()
+    {
+        var bracket = await Playoffs(
+            new EspnPlayoffFixture()
+                .Bye(15, 1)
+                .Played(15, 4, 5, 90.5m, 101.25m, "AWAY")
+                .Played(15, 3, 6, 80, 120, "AWAY")
+                .Bye(15, 2)
+                .Played(15, 7, 8, 70, 60, "HOME", EspnPlayoffFixture.Missed)
+                .Played(16, 1, 5, 0, 0, "TIE")
+                .Live(16, 2, 6, 61, 33)
+                .Live(16, 3, 4, 20, 10, EspnPlayoffFixture.Placement)
+                .Live(16, 7, 8, 1, 2, EspnPlayoffFixture.Missed)
+        );
+
+        var game = bracket!.Rounds[1].Games[0];
+        Assert.Equal("1:0 / 5:0", Text(game));
+        Assert.Null(game.WinnerTeamId);
+    }
+
+    [Fact]
     public async Task GetPlayoffs_Lists_The_Placement_Game_And_The_Third_Place_Game_To_Come()
     {
         var games = (await Playoffs(EspnPlayoffFixture.SemifinalsLive()))!.PlacementGames;
