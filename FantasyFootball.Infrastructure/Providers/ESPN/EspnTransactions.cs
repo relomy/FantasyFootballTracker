@@ -28,16 +28,20 @@ public sealed class EspnTransactions(
 
     // The one place an ESPN transactions read becomes a failure: it never reads as "no moves"
     // (docs/adr/0004), and an unrequested cancellation is a timeout, not a cancellation.
-    private async Task<T> ReadTransactionsAsync<T>(
+    private async Task<List<EspnTransaction>> ReadTransactionsAsync(
         string leagueId,
-        Func<Task<T>> read,
+        int weeks,
         CancellationToken ct
     )
     {
         try
         {
             return await ReadTimeout
-                .AsFailureAsync(read, "ESPN transactions", ct)
+                .AsFailureAsync(
+                    () => ReadActivityWindowAsync(leagueId, weeks, ct),
+                    "ESPN transactions",
+                    ct
+                )
                 .ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -140,12 +144,7 @@ public sealed class EspnTransactions(
         CancellationToken ct
     )
     {
-        var txns = await ReadTransactionsAsync(
-                leagueId,
-                () => ReadActivityWindowAsync(leagueId, weeks, ct),
-                ct
-            )
-            .ConfigureAwait(false);
+        var txns = await ReadTransactionsAsync(leagueId, weeks, ct).ConfigureAwait(false);
         var league = await FetchLeagueViewSafeAsync(leagueId, ct).ConfigureAwait(false);
 
         var entries = new List<ActivityEntryDto>();
