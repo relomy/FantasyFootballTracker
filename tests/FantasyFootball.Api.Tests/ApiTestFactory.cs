@@ -252,7 +252,7 @@ public sealed partial class ApiTestFactory : WebApplicationFactory<Program>
         public Task<List<EspnTransaction>> GetWaiversAsync(
             int season,
             string leagueId,
-            int? scoringPeriodId,
+            int scoringPeriodId,
             CancellationToken ct
         ) => throw new NotSupportedException();
 
@@ -272,8 +272,6 @@ public sealed partial class ApiTestFactory : WebApplicationFactory<Program>
 
     public sealed partial class FakeSleeperProvider : IFantasyProvider
     {
-        public int? LastWeekRequested { get; private set; }
-
         /// <summary>The players on team r1 in every league.</summary>
         public List<PlayerDto> RosterPlayers { get; } =
         [new PlayerDto("p1", "Player One", "RB", "SF")];
@@ -314,16 +312,6 @@ public sealed partial class ApiTestFactory : WebApplicationFactory<Program>
                     UnmappedRemainder: UnmappedRemainders.GetValueOrDefault(leagueId)
                 )
             );
-        }
-
-        public Task<IReadOnlyList<WaiverEntryDto>> GetWaiversAsync(
-            string leagueId,
-            int? week = null,
-            CancellationToken ct = default
-        )
-        {
-            LastWeekRequested = week;
-            return Task.FromResult<IReadOnlyList<WaiverEntryDto>>(Array.Empty<WaiverEntryDto>());
         }
 
         public int? LastActivityWeeksRequested { get; private set; }

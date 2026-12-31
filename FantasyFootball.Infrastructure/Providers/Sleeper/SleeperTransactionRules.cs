@@ -3,12 +3,12 @@ using FantasyFootball.Application.Players;
 
 namespace FantasyFootball.Infrastructure.Providers.Sleeper;
 
-/// <summary>Rules the waiver list and the Recent activity feed read from a transaction alike.</summary>
+/// <summary>Rules for reading a Sleeper transaction and its players.</summary>
 internal static class SleeperTransactionRules
 {
     /// <summary>
-    /// True for a transaction that never happened (failed or cancelled). Both the activity feed
-    /// and the waiver list leave these out.
+    /// True for a transaction that never happened (failed or cancelled), which the activity feed
+    /// leaves out.
     /// </summary>
     public static bool IsLeftOut(string? status) =>
         string.Equals(status, "failed", StringComparison.OrdinalIgnoreCase)

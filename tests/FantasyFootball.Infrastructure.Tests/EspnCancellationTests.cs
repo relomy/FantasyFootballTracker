@@ -102,70 +102,24 @@ public sealed class EspnCancellationTests : IDisposable
         Assert.Equal("ESPN 123", league!.Name);
     }
 
-    [Theory]
-    [InlineData(1)]
-    [InlineData(null)]
-    public async Task Provider_GetWaivers_propagates_cancellation_from_the_transactions_fetch(
-        int? week
-    )
-    {
-        using var cts = new CancellationTokenSource();
-        await cts.CancelAsync();
-        var provider = CreateProvider(new ScriptedClient { Waivers = Cancelled() });
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            provider.GetWaiversAsync("123", week, cts.Token)
-        );
-    }
-
-    [Theory]
-    [InlineData(1)]
-    [InlineData(null)]
-    public async Task Provider_GetWaivers_throws_ProviderUnavailable_on_other_transaction_failures(
-        int? week
-    )
-    {
-        var provider = CreateProvider(new ScriptedClient { Waivers = Failure() });
-
-        var ex = await Assert.ThrowsAsync<ProviderUnavailableException>(() =>
-            provider.GetWaiversAsync("123", week, CancellationToken.None)
-        );
-
-        Assert.IsType<HttpRequestException>(ex.InnerException);
-    }
-
-    [Theory]
-    [InlineData(1)]
-    [InlineData(null)]
-    public async Task Provider_GetWaivers_reads_an_unrequested_cancellation_as_a_failure(int? week)
-    {
-        var provider = CreateProvider(new ScriptedClient { Waivers = Cancelled() });
-
-        var ex = await Assert.ThrowsAsync<ProviderUnavailableException>(() =>
-            provider.GetWaiversAsync("123", week, CancellationToken.None)
-        );
-
-        Assert.IsType<TimeoutException>(ex.InnerException);
-    }
-
     [Fact]
-    public async Task Provider_GetWaivers_propagates_cancellation_from_the_website_lookup()
+    public async Task Provider_GetActivity_propagates_cancellation_from_the_website_lookup()
     {
         var provider = CreateProvider(new ScriptedClient { LeagueWebsite = Cancelled() });
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            provider.GetWaiversAsync("123", 1, CancellationToken.None)
+            provider.GetActivityAsync("123", 2, CancellationToken.None)
         );
     }
 
     [Fact]
-    public async Task Provider_GetWaivers_still_returns_empty_when_the_website_lookup_fails()
+    public async Task Provider_GetActivity_still_answers_when_the_website_lookup_fails()
     {
         var provider = CreateProvider(new ScriptedClient { LeagueWebsite = Failure() });
 
-        var waivers = await provider.GetWaiversAsync("123", 1, CancellationToken.None);
+        var feed = await provider.GetActivityAsync("123", 2, CancellationToken.None);
 
-        Assert.Empty(waivers);
+        Assert.Empty(feed);
     }
 
     [Fact]
@@ -334,8 +288,6 @@ public sealed class EspnCancellationTests : IDisposable
     {
         public Exception? League { get; init; }
 
-        public Exception? Waivers { get; init; }
-
         public Exception? LeagueWebsite { get; init; }
 
         public Task<IReadOnlyList<EspnPoolPlayer>> GetFreeAgentsAndWaiversAsync(
@@ -365,12 +317,9 @@ public sealed class EspnCancellationTests : IDisposable
         public Task<List<EspnTransaction>> GetWaiversAsync(
             int season,
             string leagueId,
-            int? scoringPeriodId,
+            int scoringPeriodId,
             CancellationToken ct
-        ) =>
-            Waivers is null
-                ? Task.FromResult(new List<EspnTransaction>())
-                : Task.FromException<List<EspnTransaction>>(Waivers);
+        ) => Task.FromResult(new List<EspnTransaction>());
 
         public Task<EspnLeagueWebsite?> GetLeagueWebsiteAsync(
             int season,

@@ -144,12 +144,6 @@ public sealed class RosterDefenseRanksTests
             CancellationToken ct = default
         ) => throw new NotSupportedException();
 
-        public Task<IReadOnlyList<WaiverEntryDto>> GetWaiversAsync(
-            string leagueId,
-            int? week = null,
-            CancellationToken ct = default
-        ) => throw new NotSupportedException();
-
         public Task<IReadOnlyList<ActivityEntryDto>> GetActivityAsync(
             string leagueId,
             int weeks = 2,

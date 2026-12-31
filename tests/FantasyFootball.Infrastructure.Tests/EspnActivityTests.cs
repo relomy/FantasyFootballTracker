@@ -26,7 +26,6 @@ public sealed partial class EspnProviderTests
     private static readonly EspnStatus ActivityStatus = new()
     {
         FirstScoringPeriod = 1,
-        FinalScoringPeriod = 17,
         LatestScoringPeriod = 5,
     };
 
@@ -139,6 +138,17 @@ public sealed partial class EspnProviderTests
     }
 
     [Fact]
+    public async Task GetActivityAsync_Reads_The_Type_And_Status_In_Any_Case()
+    {
+        var feed = await ReadEspnActivity(
+            Txn("w1", "waiver", "executed", 1, 1700000000000, null, Item("ADD", 111, to: 1))
+        );
+
+        var entry = Assert.Single(feed);
+        Assert.Equal(("waiverClaim", "complete"), (entry.Type, entry.Status));
+    }
+
+    [Fact]
     public async Task GetActivityAsync_Maps_A_Free_Agent_Add_With_No_Bid()
     {
         var feed = await ReadEspnActivity(
@@ -162,16 +172,29 @@ public sealed partial class EspnProviderTests
         Assert.Equal(1700000100000, Assert.Single(feed).At.ToUnixTimeMilliseconds());
     }
 
-    [Fact]
-    public async Task GetActivityAsync_Maps_A_Drop_Only_Roster_Move_To_A_Drop()
+    [Theory]
+    [InlineData("ROSTER")]
+    [InlineData("FREEAGENT")]
+    public async Task GetActivityAsync_Maps_A_Drop_With_No_Add_To_A_Drop(string type)
     {
         var feed = await ReadEspnActivity(
-            Txn("r1", "ROSTER", "EXECUTED", 1, 1700000200000, null, Item("DROP", 222, from: 1))
+            Txn("r1", type, "EXECUTED", 1, 1700000200000, null, Item("DROP", 222, from: 1))
         );
 
         var entry = Assert.Single(feed);
         Assert.Equal("drop", entry.Type);
         Assert.Equal("drop", Assert.Single(entry.Moves).Kind);
+    }
+
+    [Fact]
+    public async Task GetActivityAsync_Names_A_Team_The_Website_Does_Not_List_By_Its_Id()
+    {
+        var feed = await ReadEspnActivity(
+            Txn("f1", "FREEAGENT", "EXECUTED", 9, 1700000100000, null, Item("ADD", 111, to: 9))
+        );
+
+        var move = Assert.Single(Assert.Single(feed).Moves);
+        Assert.Equal(("t9", "Team 9"), (move.TeamId, move.TeamName));
     }
 
     [Fact]
@@ -206,11 +229,13 @@ public sealed partial class EspnProviderTests
         Assert.Empty(feed);
     }
 
-    [Fact]
-    public async Task GetActivityAsync_Marks_An_Unprocessed_Claim_Pending()
+    [Theory]
+    [InlineData("PENDING")]
+    [InlineData("SOMETHING_NEW")]
+    public async Task GetActivityAsync_Marks_An_Unprocessed_Claim_Pending(string status)
     {
         var feed = await ReadEspnActivity(
-            Txn("w1", "WAIVER", "PENDING", 1, 1700000000000, null, Item("ADD", 111, to: 1))
+            Txn("w1", "WAIVER", status, 1, 1700000000000, null, Item("ADD", 111, to: 1))
         );
 
         Assert.Equal("pending", Assert.Single(feed).Status);
@@ -343,7 +368,7 @@ public sealed partial class EspnProviderTests
 
         var feed = await ReadEspnActivity(client);
 
-        Assert.Equal(new List<int?> { 5, 4 }, client.RequestedScoringPeriods);
+        Assert.Equal(new List<int> { 5, 4 }, client.RequestedScoringPeriods);
         Assert.Equal(new[] { "b", "a" }, feed.Select(e => e.Id));
     }
 
@@ -354,7 +379,7 @@ public sealed partial class EspnProviderTests
 
         await ReadEspnActivity(client, weeks: 9);
 
-        Assert.Equal(new List<int?> { 5, 4, 3, 2, 1 }, client.RequestedScoringPeriods);
+        Assert.Equal(new List<int> { 5, 4, 3, 2, 1 }, client.RequestedScoringPeriods);
     }
 
     [Fact]

@@ -48,7 +48,7 @@ Adopt option 1.
   converts it to a `TimeoutException`, keeping the original as the inner exception; the caller's
   own cancellation still propagates unchanged. This
   holds for every provider catch-all, including the ones that degrade other failures to a fallback
-  (league name, waivers, league website cache, ESPN player-name fallback); an architecture test
+  (league name, league website cache, ESPN player-name fallback); an architecture test
   enforces it.
 - `LeagueRosterSnapshots` remains the single place that converts a per-league failure into
   `DataAvailable: false`. Ownership readers consult only that flag.
@@ -119,8 +119,8 @@ every ownership reader works from that verdict instead of the snapshot's flags (
   throws: a failed read, a player absent from every ESPN league's read, or lock flags that disagree
   is unknown for that player, never "not started". Cancellation propagates.
 - Sleeper leagues derive the answer from the league's waiver settings (kept an hour), its
-  transactions for the current and previous NFL week (kept 5 minutes, shared with the waiver
-  list), the schedule's game days for this week and last, and the game-started signal. Settings it
+  transactions for the current and previous NFL week (kept 5 minutes, shared with Recent
+  activity), the schedule's game days for this week and last, and the game-started signal. Settings it
   cannot decode, a daily-waiver day coded 2 or 3, a transaction round Sleeper answers 404, or a
   game lock no source can tell gives no answer, so the player reads Unknown (Waiver status
   unavailable). A failed settings or transactions read throws to the snapshot, which catches it as
@@ -132,14 +132,14 @@ every ownership reader works from that verdict instead of the snapshot's flags (
   propagates. Concurrent misses may each still fetch, as the cache documents.
 - The postseason (`season_type` other than `regular`) applies no Game lock: only releases and the
   daily calendar do, as in the off-season. The schedule feed covers the regular season only.
-- The Sleeper waiver list (`GetWaiversAsync`) starts its rounds from the state's `leg`, else its
-  `week`, never below 1 (formerly `week`, else 1), so it follows the round Sleeper files
-  transactions under.
 - The activity feed (`GetActivityAsync`, `GET .../activity`) and the matchup (`GetMatchupAsync`, `GET .../matchup`) follow the same rule: a failed read
   throws and the route answers 502, never an empty feed (#206). A round Sleeper has no payload for
-  (404) is a round with no transactions. ESPN's feed reads `mTransactions2` for the league's latest
+  (404) is a round with no transactions. Sleeper's feed
+  starts its rounds from the state's `leg`, else its `week`, never below 1, so it follows the round
+  Sleeper files transactions under. ESPN's feed reads `mTransactions2` for the league's latest
   scoring period and the ones before it (`weeks` of them, never below the first), through
-  `ReadTimeout`, and kept 2 minutes. A failing period fails the whole read with
+  `ReadTimeout` (so an unrequested
+  cancellation is a failure and the caller's own cancellation propagates), and kept 2 minutes. A failing period fails the whole read with
   `ProviderUnavailableException`, and the route answers 502, and that failure is remembered for
   10 seconds (a read the caller cancelled never is), so a down ESPN is not asked on every poll.
   Sleeper keeps a trade of picks alone; ESPN transactions show no pick data (none observed), so an
@@ -148,11 +148,6 @@ every ownership reader works from that verdict instead of the snapshot's flags (
   player list (`players_wl`, no credentials, kept 24 hours, a failed read remembered 1 minute and
   leaving the id unmapped, never failing the read), then runs its usual name, position and pro
   team fallback. The list loosens no matching rule.
-- ESPN's waiver list (`GetWaiversAsync`) now fails rather than returning an empty list: a failed
-  transactions read, one failing scoring period included, throws
-  `ProviderUnavailableException` and the route answers 502. It reads through the shared
-  `ReadTimeout` helper, so an unrequested cancellation is a failure and the caller's own
-  cancellation propagates. **My team** shows an error rather than empty roster statuses.
 - The game-started signal asks Sleeper's schedule feed about the players ESPN leaves unknown. A
   failed or unusable schedule read is unknown for those players and never throws.
 - Sleeper's feed keeps a game `pre_game` after kickoff, so a kickoff guard wraps it (#199), with

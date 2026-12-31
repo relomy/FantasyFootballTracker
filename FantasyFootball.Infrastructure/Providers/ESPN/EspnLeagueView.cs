@@ -6,19 +6,12 @@ namespace FantasyFootball.Infrastructure.Providers.Espn;
 /// A team as the league website names it: its full name, its first owner's name, and the owner
 /// SWIDs it lists. The SWIDs are identity tokens, surfaced and never interpreted (docs/adr/0005).
 /// </summary>
-public sealed record EspnTeamInfo(string Name, string OwnerName, IReadOnlyList<string> OwnerSwids)
-{
-    /// <summary>The first owner's SWID, or null when the team lists none.</summary>
-    public string? FirstOwnerSwid => OwnerSwids.Count > 0 ? OwnerSwids[0] : null;
-
-    /// <summary>The owner's name, or null when there is none to name.</summary>
-    public string? NamedOwner => OwnerName.Length > 0 ? OwnerName : null;
-}
+public sealed record EspnTeamInfo(string Name, string OwnerName, IReadOnlyList<string> OwnerSwids);
 
 /// <summary>
 /// One resolved view of a league's website metadata: team names, owner names, owner SWIDs and
-/// lineup slot counts. Rosters, lineup slots, waivers and activity all read this, so a team and an
-/// owner are named one way everywhere, whether the view was just fetched or read from the cache.
+/// lineup slot counts. Rosters, lineup slots and activity all read this, so a team and an owner are
+/// named one way everywhere, whether the view was just fetched or read from the cache.
 /// </summary>
 public sealed class EspnLeagueView
 {

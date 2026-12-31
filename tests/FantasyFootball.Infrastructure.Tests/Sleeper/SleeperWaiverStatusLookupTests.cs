@@ -63,7 +63,7 @@ public sealed class SleeperWaiverStatusLookupTests : IDisposable
     }
 
     [Fact]
-    public async Task The_transactions_are_shared_with_the_waiver_list()
+    public async Task The_transactions_are_shared_with_recent_activity()
     {
         await _sleeper.Lookup().GetAsync(League, ["p"]);
         var provider = new SleeperProvider(
@@ -74,9 +74,8 @@ public sealed class SleeperWaiverStatusLookupTests : IDisposable
         );
         _sleeper.Stub.AddJson("v1/league/L1/users", "[]");
         _sleeper.Stub.AddJson("v1/league/L1/rosters", "[]");
-        _sleeper.ServeEmptyRounds(11);
 
-        await provider.GetWaiversAsync(League);
+        await provider.GetActivityAsync(League);
 
         Assert.Equal(1, _sleeper.Requests("v1/league/L1/transactions/13"));
         Assert.Equal(1, _sleeper.Requests("v1/league/L1/transactions/12"));

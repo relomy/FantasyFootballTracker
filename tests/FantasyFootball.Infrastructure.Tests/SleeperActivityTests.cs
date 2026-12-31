@@ -321,29 +321,40 @@ public partial class SleeperProviderTests
     }
 
     [Fact]
-    public async Task GetWaiversAsync_Leaves_Out_Failed_Claims_Instead_Of_Calling_Them_Pending()
+    public async Task GetActivityAsync_Names_A_Team_Without_A_Team_Name_After_Its_Owner()
     {
-        var (sut, _, http) = BuildProviderWithStub(
-            ActivityRoutes(
-                leg5: """
-                [
-                  { "transaction_id":"ok", "type":"waiver", "status":"complete", "leg":5,
-                    "adds": { "w-303": 1 }, "roster_ids": [1] },
-                  { "transaction_id":"f", "type":"waiver", "status":"failed", "leg":5,
-                    "adds": { "p-102": 2 }, "roster_ids": [2] },
-                  { "transaction_id":"p", "type":"waiver", "status":"pending", "leg":5,
-                    "adds": { "p-201": 2 }, "roster_ids": [2] }
-                ]
-                """
-            )
+        var routes = ActivityRoutes(
+            leg5: """
+            [ { "transaction_id":"a", "type":"free_agent", "status":"complete", "leg":5,
+                "created": 1700000100000, "adds": { "w-303": "1" } } ]
+            """
         );
+        routes["v1/league/demo-league/users"] =
+            """[ { "user_id":"u1", "display_name":"Alice" } ]""";
+        var (sut, _, http) = BuildProviderWithStub(routes);
         using var ownedHttp = http;
 
-        var waivers = await sut.GetWaiversAsync("demo-league");
+        var feed = await sut.GetActivityAsync("demo-league");
 
-        Assert.Equal(
-            [("Sam LaPorta", "claimed"), ("Bijan Robinson", "pending")],
-            waivers.Select(w => (w.PlayerAdded?.FullName, w.Status))
+        var move = Assert.Single(Assert.Single(feed).Moves);
+        Assert.Equal(("r1", "Team Alice"), (move.TeamId, move.TeamName));
+    }
+
+    [Fact]
+    public async Task GetActivityAsync_Starts_From_The_States_Leg_Rather_Than_Its_Week()
+    {
+        var routes = ActivityRoutes(
+            leg5: """
+            [ { "transaction_id":"a", "type":"free_agent", "status":"complete", "leg":5,
+                "created": 1700000100000, "adds": { "w-303": 1 } } ]
+            """
         );
+        routes["v1/state/nfl"] = """{ "season_type":"regular", "week": 4, "leg": 5 }""";
+        var (sut, _, http) = BuildProviderWithStub(routes);
+        using var ownedHttp = http;
+
+        var feed = await sut.GetActivityAsync("demo-league");
+
+        Assert.Equal("a", Assert.Single(feed).Id);
     }
 }

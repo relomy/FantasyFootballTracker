@@ -304,12 +304,6 @@ public sealed class EspnProvider(
         );
     }
 
-    public Task<IReadOnlyList<WaiverEntryDto>> GetWaiversAsync(
-        string leagueId,
-        int? week = null,
-        CancellationToken ct = default
-    ) => _transactions.GetWaiversAsync(leagueId, week, ct);
-
     public Task<IReadOnlyList<ActivityEntryDto>> GetActivityAsync(
         string leagueId,
         int weeks = 2,

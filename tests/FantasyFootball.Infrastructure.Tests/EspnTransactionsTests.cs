@@ -28,25 +28,6 @@ public sealed partial class EspnProviderTests
         );
 
     [Fact]
-    public async Task EspnTransactions_Reads_Waivers_Without_A_Provider()
-    {
-        var client = new FakeEspnClient(
-            transactionsByPeriod: new Dictionary<int, List<EspnTransaction>>
-            {
-                [5] = [Txn("a", "WAIVER", "EXECUTED", 1, null, null, Item("ADD", 111))],
-            },
-            teams: WaiverTeams
-        );
-
-        var waivers = await CreateTransactions(client).GetWaiversAsync("12345", week: 5);
-
-        var entry = Assert.Single(waivers);
-        Assert.Equal("claimed", entry.Status);
-        Assert.Equal("t1", entry.AddedByTeamId);
-        Assert.Equal("Alpine Narwhals", entry.AddedByTeamName);
-    }
-
-    [Fact]
     public async Task EspnTransactions_Reads_Activity_Without_A_Provider()
     {
         var client = ActivityClient(
@@ -70,7 +51,7 @@ public sealed partial class EspnProviderTests
 
         var feed = await CreateTransactions(client).GetActivityAsync("12345");
 
-        // The failed claim is left out of activity, though the waiver list would show it as failed.
+        // The failed claim is left out of activity.
         var entry = Assert.Single(feed);
         Assert.Equal("a", entry.Id);
         Assert.Equal("complete", entry.Status);
@@ -82,7 +63,7 @@ public sealed partial class EspnProviderTests
         var client = new FakeEspnClient(transactionsFailure: new HttpRequestException("down"));
 
         await Assert.ThrowsAsync<ProviderUnavailableException>(() =>
-            CreateTransactions(client).GetWaiversAsync("12345", week: 5)
+            CreateTransactions(client).GetActivityAsync("12345")
         );
     }
 }

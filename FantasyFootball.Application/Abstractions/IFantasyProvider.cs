@@ -31,12 +31,6 @@ public interface IFantasyProvider
         CancellationToken ct = default
     );
 
-    Task<IReadOnlyList<WaiverEntryDto>> GetWaiversAsync(
-        string leagueId,
-        int? week = null,
-        CancellationToken ct = default
-    );
-
     /// <summary>
     /// The league's Recent activity: one entry per complete or pending transaction from the
     /// current NFL week and the <paramref name="weeks"/> - 1 before it, newest first. Failed and
