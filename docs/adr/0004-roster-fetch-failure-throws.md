@@ -48,7 +48,7 @@ Adopt option 1.
   converts it to a `TimeoutException`, keeping the original as the inner exception; the caller's
   own cancellation still propagates unchanged. This
   holds for every provider catch-all, including the ones that degrade other failures to a fallback
-  (league name, waivers, league website cache, ESPN player-name fallback); an architecture test
+  (league name, league website cache, ESPN player-name fallback); an architecture test
   enforces it.
 - `LeagueRosterSnapshots` remains the single place that converts a per-league failure into
   `DataAvailable: false`. Ownership readers consult only that flag.
