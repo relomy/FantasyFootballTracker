@@ -103,12 +103,6 @@ internal sealed class FakeRosterProvider(
         }
     }
 
-    public Task<IReadOnlyList<WaiverEntryDto>> GetWaiversAsync(
-        string leagueId,
-        int? week = null,
-        CancellationToken ct = default
-    ) => Task.FromResult<IReadOnlyList<WaiverEntryDto>>(Array.Empty<WaiverEntryDto>());
-
     public Task<IReadOnlyList<ActivityEntryDto>> GetActivityAsync(
         string leagueId,
         int weeks = 2,

@@ -13,7 +13,7 @@ using Microsoft.Extensions.Options;
 
 namespace FantasyFootball.Api.Composition;
 
-/// <summary>Maps the configured leagues, a league, its roster and its waivers: GET /api/leagues and /api/leagues/{provider}/{leagueId}[/roster|/waivers].</summary>
+/// <summary>Maps the configured leagues, a league and its roster: GET /api/leagues and /api/leagues/{provider}/{leagueId}[/roster].</summary>
 public static class LeaguesEndpoint
 {
     public static WebApplication MapLeaguesEndpoint(this WebApplication app)
@@ -167,47 +167,6 @@ public static class LeaguesEndpoint
             .WithName("GetRosters")
             .WithSummary("Get league rosters")
             .Produces<RosterDto>(StatusCodes.Status200OK)
-            .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status404NotFound);
-
-        app.MapGet(
-                "/api/leagues/{provider}/{leagueId}/waivers",
-                async Task<IResult> (
-                    string provider,
-                    string leagueId,
-                    [FromQuery] string? week,
-                    [FromServices] IProviderResolver providerResolver,
-                    [FromServices] ILeagueValidator validator,
-                    [FromServices] IProviderValidator providerValidator,
-                    [FromServices] IWeekValidator weekValidator,
-                    [FromServices] ILogger<Program> log,
-                    CancellationToken ct
-                ) =>
-                {
-                    validator.ValidateLeagueId(leagueId);
-                    providerValidator.ValidateProvider(provider);
-                    var validatedWeek = weekValidator.ValidateWeek(week);
-
-                    var fantasyProvider = providerResolver.Resolve(provider);
-
-                    var waivers = await fantasyProvider.GetWaiversAsync(
-                        leagueId,
-                        validatedWeek,
-                        ct
-                    );
-                    log.LogInformation(
-                        "Waivers retrieved for league {LeagueId} (week {Week}) with {Count} entries",
-                        leagueId,
-                        validatedWeek,
-                        waivers.Count
-                    );
-
-                    return Results.Ok(waivers);
-                }
-            )
-            .WithName("GetWaivers")
-            .WithSummary("Get waiver results for the (optional) week")
-            .Produces<IReadOnlyList<WaiverEntryDto>>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound);
 

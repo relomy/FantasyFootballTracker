@@ -102,7 +102,7 @@ public partial class SleeperProviderTests
             );
         }
 
-        // State default (for waivers)
+        // State default (for activity)
         if (!routes.ContainsKey("v1/state/nfl"))
         {
             handler.AddJson("v1/state/nfl", """{ "season_type":"regular", "week": 5 }""");
@@ -344,129 +344,6 @@ public partial class SleeperProviderTests
 
         // The lookup's user_id selects Alice's team; Bob's display_name never matches.
         Assert.Equal(new[] { true, false }, roster.Teams.Select(t => t.Team.OwnedByMe));
-    }
-
-    [Fact]
-    public async Task GetWaiversAsync_Maps_Waiver_Transactions()
-    {
-        var (sut, _, http) = BuildProviderWithStub(
-            new Dictionary<string, string>
-            {
-                ["v1/league/demo-league/rosters"] = """
-                [
-                  { "roster_id":1, "owner_id":"u1", "players": ["p-101"] },
-                  { "roster_id":2, "owner_id":"u2", "players": ["p-201"] }
-                ]
-                """,
-                ["v1/league/demo-league/transactions/5"] = """
-                [
-                  { "transaction_id":"t1", "type":"waiver", "status":"complete", "roster_id":2,
-                    "settings": { "waiver_bid":17 },
-                    "adds": { "w-303":"1" } }
-                ]
-                """,
-                ["v1/league/demo-league/users"] = """
-                [
-                  { "user_id": "u1", "display_name": "Alice" },
-                  { "user_id": "u2", "display_name": "Bob" }
-                ]
-                """,
-            }
-        );
-        using var ownedHttp = http;
-
-        // Act
-        var waivers = await sut.GetWaiversAsync("demo-league");
-
-        // Assert
-        var w = Assert.Single(waivers);
-
-        // Status mapping
-        Assert.Equal("claimed", w.Status);
-
-        // Team mapping:
-        //  - the add maps to roster_id "1" (string) in 'adds'
-        //  - we map roster_id 1 -> teamId "r1"
-        Assert.Equal("r1", w.AddedByTeamId);
-
-        // Owner mapping for the team that received the player (roster_id 1 -> owner u1)
-        Assert.Equal("u1", w.AddedByOwnerId); // new field we added
-        Assert.Equal("Alice", w.AddedByOwnerName); // owner display name
-        Assert.Equal("Team Alice", w.AddedByTeamName); // synthesized team name (no metadata.team_name)
-
-        // Bid amount (nested shape supported)
-        Assert.Equal(17m, w.BidAmount);
-
-        // Player projection (from catalog snapshot mapping)
-        Assert.Equal("Sam LaPorta", w.PlayerAdded?.FullName);
-    }
-
-    [Fact]
-    public async Task GetWaiversAsync_WithWeekFilter_FetchesOnlyThatWeek()
-    {
-        var (sut, _, http) = BuildProviderWithStub(
-            new Dictionary<string, string>
-            {
-                ["v1/league/demo-league/rosters"] = """
-                [
-                  { "roster_id":1, "owner_id":"u1", "players": ["p-101"] }
-                ]
-                """,
-                ["v1/league/demo-league/users"] = """
-                [ { "user_id": "u1", "display_name": "Alice" } ]
-                """,
-                // week 3: the requested filter
-                ["v1/league/demo-league/transactions/3"] = """
-                [
-                  { "transaction_id":"t3", "type":"waiver", "status":"complete", "roster_id":1,
-                    "adds": { "w-303":"1" } }
-                ]
-                """,
-                // week 5 (current, per the default "v1/state/nfl" stub): must NOT be fetched
-                ["v1/league/demo-league/transactions/5"] = """
-                [
-                  { "transaction_id":"t5", "type":"waiver", "status":"complete", "roster_id":1,
-                    "adds": { "p-101":"1" } }
-                ]
-                """,
-            }
-        );
-        using var ownedHttp = http;
-
-        var waivers = await sut.GetWaiversAsync("demo-league", week: 3);
-
-        var w = Assert.Single(waivers);
-        Assert.Equal("Sam LaPorta", w.PlayerAdded?.FullName);
-    }
-
-    [Fact]
-    public async Task GetWaiversAsync_WithWeekZero_FetchesPreseasonActivity()
-    {
-        var (sut, _, http) = BuildProviderWithStub(
-            new Dictionary<string, string>
-            {
-                ["v1/league/demo-league/rosters"] = """
-                [
-                  { "roster_id":1, "owner_id":"u1", "players": ["p-101"] }
-                ]
-                """,
-                ["v1/league/demo-league/users"] = """
-                [ { "user_id": "u1", "display_name": "Alice" } ]
-                """,
-                ["v1/league/demo-league/transactions/0"] = """
-                [
-                  { "transaction_id":"t0", "type":"waiver", "status":"complete", "roster_id":1,
-                    "adds": { "w-303":"1" } }
-                ]
-                """,
-            }
-        );
-        using var ownedHttp = http;
-
-        var waivers = await sut.GetWaiversAsync("demo-league", week: 0);
-
-        var w = Assert.Single(waivers);
-        Assert.Equal("Sam LaPorta", w.PlayerAdded?.FullName);
     }
 
     [Fact]

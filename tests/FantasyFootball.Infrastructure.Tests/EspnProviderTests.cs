@@ -391,7 +391,6 @@ public sealed partial class EspnProviderTests
         private readonly Exception? _transactionsFailure;
 
         public int WebsiteCalls { get; private set; }
-        public EspnMember[]? Members { get; init; }
 
         public List<int?> RequestedScoringPeriods { get; } = new();
 
@@ -444,7 +443,6 @@ public sealed partial class EspnProviderTests
                 new EspnLeagueWebsite
                 {
                     Teams = _teams,
-                    Members = Members,
                     Settings = new EspnSettings
                     {
                         RosterSettings = new EspnRosterSettings

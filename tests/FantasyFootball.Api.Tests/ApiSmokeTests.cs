@@ -35,63 +35,12 @@ public class ApiSmokeTests : IClassFixture<ApiTestFactory>
     }
 
     [Fact]
-    public async Task GetWaivers_NonIntegerWeek_Returns400()
-    {
-        var client = _factory.CreateClient();
-        var res = await client.GetAsync("/api/leagues/sleeper/demo-league/waivers?week=abc");
-
-        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
-    }
-
-    [Fact]
-    public async Task GetWaivers_NegativeWeek_Returns400()
-    {
-        var client = _factory.CreateClient();
-        var res = await client.GetAsync("/api/leagues/sleeper/demo-league/waivers?week=-1");
-
-        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
-    }
-
-    [Fact]
-    public async Task GetWaivers_ValidWeek_NoMatchingData_Returns200EmptyArray()
-    {
-        var client = _factory.CreateClient();
-        var res = await client.GetAsync("/api/leagues/sleeper/demo-league/waivers?week=999");
-
-        res.EnsureSuccessStatusCode();
-        var payload = await res.Content.ReadFromJsonAsync<List<WaiverEntryDto>>();
-        Assert.NotNull(payload);
-        Assert.Empty(payload);
-    }
-
-    [Fact]
-    public async Task GetWaivers_WeekZero_IsValid_Returns200()
-    {
-        var client = _factory.CreateClient();
-        var res = await client.GetAsync("/api/leagues/sleeper/demo-league/waivers?week=0");
-
-        res.EnsureSuccessStatusCode();
-        Assert.Equal(0, _factory.SleeperProvider.LastWeekRequested);
-    }
-
-    [Fact]
-    public async Task GetWaivers_ValidWeek_PassesThroughToProvider()
-    {
-        var client = _factory.CreateClient();
-        var res = await client.GetAsync("/api/leagues/sleeper/demo-league/waivers?week=7");
-
-        res.EnsureSuccessStatusCode();
-        Assert.Equal(7, _factory.SleeperProvider.LastWeekRequested);
-    }
-
-    [Fact]
-    public async Task GetWaivers_OmittedWeek_PassesNullToProvider()
+    public async Task Waivers_route_is_not_served()
     {
         var client = _factory.CreateClient();
         var res = await client.GetAsync("/api/leagues/sleeper/demo-league/waivers");
 
-        res.EnsureSuccessStatusCode();
-        Assert.Null(_factory.SleeperProvider.LastWeekRequested);
+        Assert.Equal(HttpStatusCode.NotFound, res.StatusCode);
     }
 
     private sealed record LeaguePayload(

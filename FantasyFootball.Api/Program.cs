@@ -70,7 +70,7 @@ builder.Services.AddSwaggerGen(c =>
         {
             Title = "Fantasy Football Tracker API",
             Version = "v1",
-            Description = "Minimal API for league/roster/waivers.",
+            Description = "Minimal API for league/roster/activity.",
         }
     );
 });
@@ -186,7 +186,6 @@ builder.Services.AddHttpClient<SleeperApiClient>("Sleeper");
 // Validators
 builder.Services.AddSingleton<ILeagueValidator, LeagueIdValidator>();
 builder.Services.AddSingleton<IProviderValidator, ProviderValidator>();
-builder.Services.AddSingleton<IWeekValidator, WeekValidator>();
 builder.Services.AddSingleton<IPlayerIdValidator, PlayerIdValidator>();
 
 // Provider resolver (ESPN or Sleeper)

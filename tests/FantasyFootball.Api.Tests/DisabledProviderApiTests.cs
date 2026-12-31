@@ -63,7 +63,6 @@ public class DisabledProviderApiTests
     [Theory]
     [InlineData("")]
     [InlineData("/roster")]
-    [InlineData("/waivers")]
     [InlineData("/activity")]
     [InlineData("/matchup?teamId=1")]
     public async Task League_routes_answer_400_for_a_disabled_provider(string suffix)

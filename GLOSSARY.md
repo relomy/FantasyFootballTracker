@@ -68,7 +68,7 @@ catalog cannot be read, so its injury status is never unknown.
 | COV | COV | serious | COVID-19 list |
 
 **ESPN player reference** — what ESPN gives us for a player at a call site. Always carries an
-**ESPN player id**; on rosters it also carries name, position, and pro team, but on waiver
+**ESPN player id**; on rosters it also carries name, position, and pro team, but on
 transactions it carries the id *alone*. The available fields differ by call site, which is why
 mapping cannot always fall back to name matching.
 
@@ -89,7 +89,7 @@ The authoritative source always wins over the learned source on conflict.
 
 **Unmapped player** — an **ESPN player reference** the protocol could not turn into a canonical
 internal player (no crosswalk entry, and either no name to fall back on or name matching missed).
-Unmapped players are *dropped* — they do not appear on the roster or waiver output at all. Line "every
+Unmapped players are *dropped* — they do not appear on a roster or in **Recent activity** at all. Line "every
 provider's players are ultimately expressed in these ids" holds only for the *mapped* subset; the
 unmapped remainder is silently absent, not represented by a placeholder id.
 
@@ -98,13 +98,8 @@ full protocol is: crosswalk the id → resolve the internal id to player detail 
 is present, a bare id being named first from ESPN's player list) fall back to name matching →
 learn the discovered mapping back into the crosswalk.
 
-**Waiver player set** — mapping a batch of ESPN player ids yields a *set of distinct canonical
-players*, not a list of transactions. When two ESPN ids collapse to the same canonical player, the
-duplicate is suppressed. The unit is "which players", not "how many moves" — a waiver batch is not a
-faithful record of individual transactions.
-
 **Activity entry** — one transaction in a league's **Recent activity**: a waiver claim, free-agent
-add, drop, trade or commissioner move, complete or pending. Unlike the **Waiver player set**, it is
+add, drop, trade or commissioner move, complete or pending. It is
 a faithful record of one transaction: its time, its type, the team each player moved to, a waiver
 claim's bid and, on Sleeper, a trade's draft picks. Failed and cancelled transactions are not
 entries. A move whose player cannot be mapped is left out, and a transaction left with no moves is
