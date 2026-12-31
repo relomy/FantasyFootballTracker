@@ -26,7 +26,6 @@ public sealed partial class EspnProviderTests
     private static readonly EspnStatus ActivityStatus = new()
     {
         FirstScoringPeriod = 1,
-        FinalScoringPeriod = 17,
         LatestScoringPeriod = 5,
     };
 

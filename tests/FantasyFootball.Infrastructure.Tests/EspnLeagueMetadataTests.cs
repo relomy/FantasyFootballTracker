@@ -312,7 +312,7 @@ public sealed class EspnLeagueMetadataTests : IDisposable
 
         var view = await _metadata.GetAsync(2025, "123", CancellationToken.None);
 
-        Assert.Equal("Ann Lee", view.Teams[1].NamedOwner);
+        Assert.Equal("Ann Lee", view.Teams[1].OwnerName);
         Assert.Equal(["{a}", "{B}"], view.Teams[1].OwnerSwids);
         Assert.Single(_stub.RequestedPaths, p => p == Website);
     }

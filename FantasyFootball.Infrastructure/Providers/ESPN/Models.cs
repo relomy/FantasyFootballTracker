@@ -62,9 +62,6 @@ public sealed class EspnStatus
 
     [JsonPropertyName("firstScoringPeriod")]
     public int FirstScoringPeriod { get; set; }
-
-    [JsonPropertyName("finalScoringPeriod")]
-    public int FinalScoringPeriod { get; set; }
 }
 
 /// <summary>
