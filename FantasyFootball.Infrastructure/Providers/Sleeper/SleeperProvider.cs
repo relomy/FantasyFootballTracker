@@ -156,7 +156,6 @@ public sealed class SleeperProvider : IFantasyProvider
     {
         leagueId = await _leagues.ResolveCurrentLeagueIdAsync(leagueId, ct);
 
-        // The current leg and the ones before it.
         var state = await _leagues.GetStateAsync(ct);
         var current = SleeperRounds.Current(state);
         var legs = Enumerable
