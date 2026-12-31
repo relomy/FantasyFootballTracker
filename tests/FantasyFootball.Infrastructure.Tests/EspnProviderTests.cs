@@ -392,7 +392,7 @@ public sealed partial class EspnProviderTests
 
         public int WebsiteCalls { get; private set; }
 
-        public List<int?> RequestedScoringPeriods { get; } = new();
+        public List<int> RequestedScoringPeriods { get; } = new();
 
         public FakeEspnClient(
             string leagueName = "Test League",
@@ -467,7 +467,7 @@ public sealed partial class EspnProviderTests
         public Task<List<EspnTransaction>> GetWaiversAsync(
             int season,
             string leagueId,
-            int? scoringPeriodId,
+            int scoringPeriodId,
             CancellationToken ct
         )
         {
@@ -475,7 +475,7 @@ public sealed partial class EspnProviderTests
             if (_transactionsFailure is not null)
                 return Task.FromException<List<EspnTransaction>>(_transactionsFailure);
             return Task.FromResult(
-                scoringPeriodId is int sp && _transactionsByPeriod.TryGetValue(sp, out var txns)
+                _transactionsByPeriod.TryGetValue(scoringPeriodId, out var txns)
                     ? txns
                     : new List<EspnTransaction>()
             );

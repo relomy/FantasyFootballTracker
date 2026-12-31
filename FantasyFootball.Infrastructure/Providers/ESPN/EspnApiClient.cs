@@ -39,18 +39,13 @@ public sealed class EspnApiClient : IEspnClient
     public async Task<List<EspnTransaction>> GetWaiversAsync(
         int season,
         string leagueId,
-        int? scoringPeriodId,
+        int scoringPeriodId,
         CancellationToken ct
     )
     {
-        // ESPN's "mTransactions2" view scopes to recent/current activity unless scoringPeriodId
-        // is supplied, in which case it filters server-side to that scoring period.
+        // ESPN filters the "mTransactions2" view server-side to the scoring period.
         var url =
-            $"apis/v3/games/ffl/seasons/{season}/segments/0/leagues/{leagueId}?view=mTransactions2";
-        if (scoringPeriodId is int sp)
-        {
-            url += $"&scoringPeriodId={sp}";
-        }
+            $"apis/v3/games/ffl/seasons/{season}/segments/0/leagues/{leagueId}?view=mTransactions2&scoringPeriodId={scoringPeriodId}";
 
         using var res = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
         res.EnsureSuccessStatusCode();

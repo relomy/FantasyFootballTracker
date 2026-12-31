@@ -368,7 +368,7 @@ public sealed partial class EspnProviderTests
 
         var feed = await ReadEspnActivity(client);
 
-        Assert.Equal(new List<int?> { 5, 4 }, client.RequestedScoringPeriods);
+        Assert.Equal(new List<int> { 5, 4 }, client.RequestedScoringPeriods);
         Assert.Equal(new[] { "b", "a" }, feed.Select(e => e.Id));
     }
 
@@ -379,7 +379,7 @@ public sealed partial class EspnProviderTests
 
         await ReadEspnActivity(client, weeks: 9);
 
-        Assert.Equal(new List<int?> { 5, 4, 3, 2, 1 }, client.RequestedScoringPeriods);
+        Assert.Equal(new List<int> { 5, 4, 3, 2, 1 }, client.RequestedScoringPeriods);
     }
 
     [Fact]

@@ -317,7 +317,7 @@ public sealed class EspnCancellationTests : IDisposable
         public Task<List<EspnTransaction>> GetWaiversAsync(
             int season,
             string leagueId,
-            int? scoringPeriodId,
+            int scoringPeriodId,
             CancellationToken ct
         ) => Task.FromResult(new List<EspnTransaction>());
 
