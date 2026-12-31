@@ -112,7 +112,7 @@ public sealed class SleeperProvider : IFantasyProvider
 
         foreach (var r in rosters)
         {
-            var (_, teamName, ownerName) = teamInfoByRosterId[r.roster_id];
+            var (teamName, ownerName) = teamInfoByRosterId[r.roster_id];
 
             var team = new TeamDto(TeamIds.ForRoster(r.roster_id), teamName, ownerName)
             {
@@ -276,10 +276,10 @@ public sealed class SleeperProvider : IFantasyProvider
         );
     }
 
-    private static Dictionary<
-        int,
-        (string? ownerId, string teamName, string ownerName)
-    > BuildTeamInfoByRosterId(List<SleeperUser> users, List<SleeperRoster> rosters)
+    private static Dictionary<int, (string teamName, string ownerName)> BuildTeamInfoByRosterId(
+        List<SleeperUser> users,
+        List<SleeperRoster> rosters
+    )
     {
         // user_id -> { OwnerName, TeamName }
         var usersById = users.ToDictionary(
@@ -288,9 +288,8 @@ public sealed class SleeperProvider : IFantasyProvider
             StringComparer.Ordinal
         );
 
-        // roster_id -> (ownerId, teamName, ownerName)
-        var teamInfoByRosterId =
-            new Dictionary<int, (string? ownerId, string teamName, string ownerName)>();
+        // roster_id -> (teamName, ownerName)
+        var teamInfoByRosterId = new Dictionary<int, (string teamName, string ownerName)>();
         foreach (var r in rosters)
         {
             string? ownerId = r.owner_id;
@@ -308,7 +307,7 @@ public sealed class SleeperProvider : IFantasyProvider
                 teamName = TeamIds.FallbackName(r.roster_id);
             }
 
-            teamInfoByRosterId[r.roster_id] = (ownerId, teamName, ownerName);
+            teamInfoByRosterId[r.roster_id] = (teamName, ownerName);
         }
 
         return teamInfoByRosterId;
