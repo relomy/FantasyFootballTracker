@@ -339,4 +339,22 @@ public partial class SleeperProviderTests
         var move = Assert.Single(Assert.Single(feed).Moves);
         Assert.Equal(("r1", "Team Alice"), (move.TeamId, move.TeamName));
     }
+
+    [Fact]
+    public async Task GetActivityAsync_Starts_From_The_States_Leg_Rather_Than_Its_Week()
+    {
+        var routes = ActivityRoutes(
+            leg5: """
+            [ { "transaction_id":"a", "type":"free_agent", "status":"complete", "leg":5,
+                "created": 1700000100000, "adds": { "w-303": 1 } } ]
+            """
+        );
+        routes["v1/state/nfl"] = """{ "season_type":"regular", "week": 4, "leg": 5 }""";
+        var (sut, _, http) = BuildProviderWithStub(routes);
+        using var ownedHttp = http;
+
+        var feed = await sut.GetActivityAsync("demo-league");
+
+        Assert.Equal("a", Assert.Single(feed).Id);
+    }
 }
