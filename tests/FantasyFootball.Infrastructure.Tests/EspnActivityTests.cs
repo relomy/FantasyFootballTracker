@@ -172,26 +172,18 @@ public sealed partial class EspnProviderTests
         Assert.Equal(1700000100000, Assert.Single(feed).At.ToUnixTimeMilliseconds());
     }
 
-    [Fact]
-    public async Task GetActivityAsync_Maps_A_Drop_Only_Roster_Move_To_A_Drop()
+    [Theory]
+    [InlineData("ROSTER")]
+    [InlineData("FREEAGENT")]
+    public async Task GetActivityAsync_Maps_A_Drop_With_No_Add_To_A_Drop(string type)
     {
         var feed = await ReadEspnActivity(
-            Txn("r1", "ROSTER", "EXECUTED", 1, 1700000200000, null, Item("DROP", 222, from: 1))
+            Txn("r1", type, "EXECUTED", 1, 1700000200000, null, Item("DROP", 222, from: 1))
         );
 
         var entry = Assert.Single(feed);
         Assert.Equal("drop", entry.Type);
         Assert.Equal("drop", Assert.Single(entry.Moves).Kind);
-    }
-
-    [Fact]
-    public async Task GetActivityAsync_Maps_A_Free_Agent_Transaction_With_No_Add_To_A_Drop()
-    {
-        var feed = await ReadEspnActivity(
-            Txn("f1", "FREEAGENT", "EXECUTED", 1, 1700000200000, null, Item("DROP", 222, from: 1))
-        );
-
-        Assert.Equal("drop", Assert.Single(feed).Type);
     }
 
     [Fact]
