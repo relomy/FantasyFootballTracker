@@ -139,6 +139,17 @@ public sealed partial class EspnProviderTests
     }
 
     [Fact]
+    public async Task GetActivityAsync_Reads_The_Type_And_Status_In_Any_Case()
+    {
+        var feed = await ReadEspnActivity(
+            Txn("w1", "waiver", "executed", 1, 1700000000000, null, Item("ADD", 111, to: 1))
+        );
+
+        var entry = Assert.Single(feed);
+        Assert.Equal(("waiverClaim", "complete"), (entry.Type, entry.Status));
+    }
+
+    [Fact]
     public async Task GetActivityAsync_Maps_A_Free_Agent_Add_With_No_Bid()
     {
         var feed = await ReadEspnActivity(
