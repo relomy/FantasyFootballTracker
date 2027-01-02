@@ -32,21 +32,19 @@ public sealed class OwnershipEnrichingTrendingPlayersService(
         if (players.Length == 0)
             return dto;
 
-        LeagueRosterSnapshot snapshot;
         try
         {
-            snapshot = await _snapshots.CaptureAsync(players, ct);
+            var snapshot = await _snapshots.CaptureAsync(players, ct);
+            return dto with
+            {
+                Adds = Enrich(dto.Adds, snapshot),
+                Drops = Enrich(dto.Drops, snapshot),
+            };
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             return dto; // enrichment must never hide the trending result
         }
-
-        return dto with
-        {
-            Adds = Enrich(dto.Adds, snapshot),
-            Drops = Enrich(dto.Drops, snapshot),
-        };
     }
 
     private static TrendingSectionDto Enrich(

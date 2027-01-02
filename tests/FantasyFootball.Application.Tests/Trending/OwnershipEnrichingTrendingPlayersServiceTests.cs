@@ -64,6 +64,21 @@ public sealed class OwnershipEnrichingTrendingPlayersServiceTests
         Assert.Equal("p1", dto.Adds.Items[0].Player.PlayerId);
     }
 
+    [Fact]
+    public async Task A_failure_while_building_verdicts_returns_the_unenriched_trending_result()
+    {
+        var inner = new FakeTrending(
+            adds: new[] { Player("p1", 9) },
+            drops: Array.Empty<TrendingPlayerDto>()
+        );
+        var sut = new OwnershipEnrichingTrendingPlayersService(inner, new UnreadableSnapshots());
+
+        var dto = await sut.GetAsync(new TrendingQuery());
+
+        Assert.Null(dto.Adds.Items[0].Ownership);
+        Assert.Equal("p1", dto.Adds.Items[0].Player.PlayerId);
+    }
+
     private static TrendingPlayerDto Player(string id, int count) =>
         new(new PlayerDetail(id, id, "RB", "SF"), count);
 
@@ -143,5 +158,14 @@ public sealed class OwnershipEnrichingTrendingPlayersServiceTests
             IReadOnlyCollection<PlayerPosition> players,
             CancellationToken ct = default
         ) => throw new InvalidOperationException("snapshot boom");
+    }
+
+    // Captures, then fails once a verdict is asked of it.
+    private sealed class UnreadableSnapshots : ILeagueRosterSnapshots
+    {
+        public Task<LeagueRosterSnapshot> CaptureAsync(
+            IReadOnlyCollection<PlayerPosition> players,
+            CancellationToken ct = default
+        ) => Task.FromResult(new LeagueRosterSnapshot([null!]));
     }
 }
