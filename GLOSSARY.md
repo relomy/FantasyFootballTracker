@@ -140,13 +140,9 @@ into a net score.
 rosters, waivers, or ownership. A player can be owned in some configured leagues and unowned in
 others.
 
-**Ownership summary** — the compact cross-league statement of where a player is rostered, intended
-for scanning a group of players. It is distinct from full ownership details, which identify the
-league, team, and owner for each configured league.
-
 **League availability** — the per-player, per-league ownership verdict, derived once from the
-**League roster snapshot**. It is one league's answer; the **Ownership headline** summarizes them
-across leagues. It takes one of five forms (the fifth is **No roster slot**):
+**League roster snapshot**. It is one league's answer. It takes one of five forms (the fifth is **No roster
+slot**):
 
 - **Owned** — the player is on the league's roster. Carries the owning team. Whether that team is
   **Owned-by-me** is a separate answer, decided from the caller's identity and given alongside.
@@ -187,24 +183,9 @@ schedule still says otherwise.
 **Incomplete roster** — a league roster that loaded with **Unmapped player**s in it, so a player's
 absence from it does not prove the player is free.
 
-**Ownership headline** — the ownership summary's headline state, derived from each **Configured
-league**'s **League availability**. It says only whether the player is rostered, never whether they
-can be added; that is each league's **Free agent** or **On waivers** answer:
-
-- **Unowned** — owned in zero of the checked leagues, including when every league that answered is
-  **No roster slot**.
-- **Owned in some** — owned in some, but fewer than all, checked leagues.
-- **Owned** — owned in every checked league, and no league is **Unknown**.
-- **Unknown** — no configured league's ownership could be determined. A **No roster slot** league
-  counts as determined: it is known not to roster the player.
-
-Leagues whose **League availability** is **Unknown** or **No roster slot** are excluded from the
-denominator, so a partial answer is degraded honestly rather than hidden.
-_Avoid_: Available, Available in some (they read as "can be added").
-
 **No roster slot** — a **League availability** for a player whose position the league's lineup does
 not use (e.g. a kicker in a league without a kicker slot). That league is left out of the player's
-**Ownership headline** and its free-player lists.
+free-player lists.
 
 **Drop hint** — the player a league suggests dropping to fit another: a bench player on the
 Viewing-as team among Sleeper's most dropped. Never a starter, anyone in an IR spot or anyone with

@@ -82,7 +82,6 @@ export const entry = (
   },
   waiverRank,
   leagues: verdicts(availability),
-  ownershipHeadline: "unowned",
 });
 
 export const unmatched = (
@@ -94,7 +93,6 @@ export const unmatched = (
   leagues: verdicts(
     LEAGUES.map(() => ({ state: "unknown", reason: "unmatchedPlayer" })),
   ),
-  ownershipHeadline: "unknown",
 });
 
 export const ranking = (

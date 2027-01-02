@@ -2,9 +2,8 @@
 // checked, and for when it couldn't be.
 import { leagueKey } from "@/lib/leagueMeta";
 import {
-  availableState,
+  isViewingAsTeam,
   leagueState,
-  ownedRefIsMine,
   verdictState,
   type LeagueState,
 } from "@/lib/ownershipStates";
@@ -27,7 +26,14 @@ export type StandingOf<P> = (player: P, league: ConfiguredLeague) => Standing;
 
 const CHECKING: Standing = { state: null, mineUnchecked: false };
 
-const keyOf = (l: ConfiguredLeague) => leagueKey(l.provider, l.leagueId);
+const keyOf = (l: { provider: string; leagueId: string }) =>
+  leagueKey(l.provider, l.leagueId);
+
+// The league's own entry among those sent with a player.
+const entryFor = <E extends { provider: string; leagueId: string }>(
+  sent: E[] | undefined,
+  league: ConfiguredLeague,
+) => sent?.find((e) => keyOf(e) === keyOf(league));
 
 // A taken player waits for that league's roster, so they never read "Taken" and then turn out
 // to be yours.
@@ -86,47 +92,29 @@ export function useVerdictStandings(
 ): StandingOf<WaiverRankEntry> {
   const { onMyTeam, settle } = useMine(leagues);
   return ({ player, leagues: sent }, league) => {
-    const verdict = sent.find(
-      (l) => leagueKey(l.provider, l.leagueId) === keyOf(league),
-    );
+    const verdict = entryFor(sent, league);
     const state = verdictState(league, verdict?.leagueAvailability);
     if (!player) return { state, mineUnchecked: false };
     return settle(league, state, onMyTeam(league, player.playerId));
   };
 }
 
-// A league the summary doesn't list is one it only counted.
-function unlisted(
-  league: ConfiguredLeague,
-  ownership: TrendingPlayer["ownership"],
-): Standing {
-  const state =
-    ownership?.unavailableLeagues === 0 ? "noRosterSlot" : "unknown";
-  const { provider, leagueId } = league;
-  return { state: { provider, leagueId, state }, mineUnchecked: false };
-}
-
-/**
- * Standings read from the ownership summary a trending item carries, so nothing is read per
- * player. The summary lists where the player is rostered or available and only counts the other
- * leagues: those read "No roster slot" when none was unavailable, and "Unknown" otherwise.
- */
+/** Standings read from the entries a trending item carries, so nothing is read per player. */
 export function useTrendingStandings(
   leagues: ConfiguredLeague[],
 ): StandingOf<TrendingPlayer> {
   const { teams, settle } = useMine(leagues);
   return ({ ownership }, league) => {
-    const here = (ref: { provider: string; leagueId: string }) =>
-      leagueKey(ref.provider, ref.leagueId) === keyOf(league);
-    const open = ownership?.availableIn.find(here);
-    if (open) return { state: availableState(open), mineUnchecked: false };
-    const owned = ownership?.ownedIn.find(here);
-    if (!owned) return unlisted(league, ownership);
-    const { provider, leagueId } = league;
-    const team = owned.teamName ?? undefined;
-    const state = { provider, leagueId, state: "owned" as const, team };
-    const settled = settle(league, state, ownedRefIsMine(owned, teams));
-    const noTeam = owned.teamId === null && settled.state?.state === "owned";
-    return noTeam ? { ...settled, mineUnchecked: true } : settled;
+    // A deploy serves the new web before it restarts the API, which may send another shape.
+    const entries = Array.isArray(ownership) ? ownership : undefined;
+    const sent = entryFor(entries, league);
+    const state = {
+      ...verdictState(league, sent?.leagueAvailability),
+      team: sent?.teamName,
+      // A trending row says no more than "Couldn't check".
+      reason: undefined,
+    };
+    const isMine = isViewingAsTeam(league, sent?.teamId, teams);
+    return settle(league, state, isMine);
   };
 }

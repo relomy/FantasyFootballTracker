@@ -86,23 +86,10 @@ const section = (
   message: null,
 });
 
-export const trendingItem = (
-  id: string,
-  count: number,
-  summary: Partial<TrendingPlayer["ownership"] & object>,
-): TrendingPlayer => ({
+export const trendingItem = (id: string, count: number): TrendingPlayer => ({
   player: player(id),
   activityCount: count,
-  ownership: {
-    headline: "unowned",
-    ownedLeagues: 0,
-    checkedLeagues: 3,
-    unavailableLeagues: 0,
-    ownedIn: [],
-    availableIn: [],
-    asOfUtc: null,
-    ...summary,
-  },
+  ownership: [],
 });
 
 export const trending = (

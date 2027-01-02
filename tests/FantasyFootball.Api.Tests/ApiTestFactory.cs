@@ -9,6 +9,7 @@ using FantasyFootball.Application.Errors;
 using FantasyFootball.Application.Ownership;
 using FantasyFootball.Application.Players;
 using FantasyFootball.Application.Trending;
+using FantasyFootball.Application.WaiverRanks;
 using FantasyFootball.Infrastructure.Configuration;
 using FantasyFootball.Infrastructure.Players;
 using FantasyFootball.Infrastructure.Providers.Espn;
@@ -344,27 +345,19 @@ public sealed partial class ApiTestFactory : WebApplicationFactory<Program>
         {
             LastQuery = query;
             var player = new PlayerDetail("p1", "Player One", "RB", "SF");
-            var ownership = new OwnershipSummary(
-                OwnershipHeadline.OwnedInSome,
-                OwnedLeagues: 1,
-                CheckedLeagues: 3,
-                UnavailableLeagues: 0,
-                OwnedIn: new[]
-                {
-                    new OwnedLeagueRef("sleeper", "L1", "League One", "Team 9", "t9"),
-                },
-                AvailableIn: new[]
-                {
-                    AvailableLeagueRef.FreeAgent("sleeper", "L2", "League Two"),
-                    AvailableLeagueRef.OnWaivers(
-                        "sleeper",
-                        "L3",
-                        "League Three",
+            TrendingLeagueDto[] ownership =
+            [
+                TrendingLeagueDto.For(
+                    new LeagueRef("sleeper", "L1", "League One"),
+                    new LeagueAvailability.Owned(new(new("t9", "Team 9", "Owner"), []))
+                ),
+                TrendingLeagueDto.For(
+                    new LeagueRef("sleeper", "L2", "League Two"),
+                    new LeagueAvailability.OnWaivers(
                         DateTimeOffset.Parse("2026-08-18T07:00:00Z", CultureInfo.InvariantCulture)
-                    ),
-                },
-                AsOfUtc: DateTimeOffset.Parse("2026-08-17T11:59:00Z", CultureInfo.InvariantCulture)
-            );
+                    )
+                ),
+            ];
             return Task.FromResult(
                 new TrendingPlayersDto(
                     query,

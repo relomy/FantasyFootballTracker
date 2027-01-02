@@ -6,7 +6,7 @@ import HomePage from "./HomePage";
 import {
   freeIn,
   makeData,
-  makeOwnership,
+  unknownIn,
   makePlayer,
   makeSection,
   makeTrendingPlayer,
@@ -56,16 +56,14 @@ const read = (data: unknown): Read => ({
 const pending: Read = { isPending: true, isError: false };
 const failed: Read = { isPending: false, isError: true };
 
-const openOwnership = makeOwnership({
-  availableIn: [freeIn("L1", "Alpha League")],
-  ownedIn: [ownedIn("L2", "Beta Bros", "t9")],
-});
-const takenOwnership = makeOwnership({
-  ownedIn: [
-    ownedIn("L1", "Alpha League", "t9"),
-    ownedIn("L2", "Beta Bros", "t9"),
-  ],
-});
+const openOwnership = [
+  freeIn("L1", "Alpha League"),
+  ownedIn("L2", "Beta Bros"),
+];
+const takenOwnership = [
+  ownedIn("L1", "Alpha League"),
+  ownedIn("L2", "Beta Bros"),
+];
 
 const add = (fullName: string, count: number, ownership = openOwnership) =>
   makeTrendingPlayer({
@@ -99,7 +97,6 @@ const ranked = (
     position: waiverRank.replace(/\d+$/, ""),
   }),
   waiverRank,
-  ownershipHeadline: "ownedInSome",
   leagues: [
     verdict("L1", "Alpha League", alpha),
     verdict("L2", "Beta Bros", beta),
@@ -221,14 +218,10 @@ describe("Home worth adding", () => {
     useTrendingPlayers.mockReturnValue(
       adds([
         add("Ann", 9000),
-        add(
-          "Bo",
-          5000,
-          makeOwnership({
-            availableIn: [onWaiversIn("L2", "Beta Bros")],
-            ownedIn: [ownedIn("L1", "Alpha League", "t9")],
-          }),
-        ),
+        add("Bo", 5000, [
+          ownedIn("L1", "Alpha League"),
+          onWaiversIn("L2", "Beta Bros"),
+        ]),
       ]),
     );
     renderHome();
@@ -260,14 +253,10 @@ describe("Home worth adding", () => {
   it("does not claim there is nothing when a league couldn't be checked", () => {
     useTrendingPlayers.mockReturnValue(
       adds([
-        add(
-          "Ann",
-          9000,
-          makeOwnership({
-            ownedIn: [ownedIn("L1", "Alpha League", "t9")],
-            unavailableLeagues: 1,
-          }),
-        ),
+        add("Ann", 9000, [
+          ownedIn("L1", "Alpha League"),
+          unknownIn("L2", "Beta Bros"),
+        ]),
       ]),
     );
     renderHome();

@@ -1,16 +1,16 @@
-// GET /api/players/{id}/ownership, and the ownership summary trending items carry. Derived from
+// GET /api/players/{id}/ownership, and the ownership trending items carry. Derived from
 // the rosters so a player's league states never contradict them: rostered is owned; otherwise
 // the verdict below, else free agent.
 import type {
-  AvailableLeagueRef,
   LeagueAvailability,
-  OwnershipSummary,
   PlayerOwnership,
   PlayerOwnershipEntry,
   TeamWithPlayers,
+  TrendingLeague,
+  WaiverRankLeague,
 } from "@/types/dtos";
 import { configuredLeagues, type MockLeagueId } from "./leagues.ts";
-import { MOCK_NOW, playerById } from "./players.ts";
+import { playerById } from "./players.ts";
 import { isMineTeam, rosters } from "./rosters.ts";
 
 /** The next day's 08:00 UTC: "W · Thu" against MOCK_NOW. */
@@ -80,54 +80,26 @@ export function ownershipFor(playerId: string): PlayerOwnership | null {
   };
 }
 
-const leagueRefOf = (e: PlayerOwnershipEntry) => ({
+const verdictOf = (e: PlayerOwnershipEntry): WaiverRankLeague => ({
   provider: e.provider,
   leagueId: e.leagueId,
   leagueName: e.leagueName ?? e.leagueId,
+  leagueAvailability: e.leagueAvailability,
 });
 
-const ownedLeagueRefOf = (e: PlayerOwnershipEntry) => ({
-  ...leagueRefOf(e),
-  teamName: e.teamName ?? null,
-  teamId: e.teamId ?? null,
-});
+/** A player's League availability in each configured league, as Waiver ranks sends it. */
+export const verdictsFor = (playerId: string): WaiverRankLeague[] =>
+  (ownershipFor(playerId)?.ownerships ?? []).map(verdictOf);
 
-const ownedEverywhere = (owned: number, checked: number, unavailable: number) =>
-  owned === checked && unavailable === 0;
+const orAbsent = (value: string | null | undefined) => value ?? undefined;
 
-function headline(
-  owned: number,
-  checked: number,
-  unavailable: number,
-): OwnershipSummary["headline"] {
-  if (checked === 0) return "unknown";
-  if (owned === 0) return "unowned";
-  return ownedEverywhere(owned, checked, unavailable) ? "owned" : "ownedInSome";
-}
-
-/** The trending ownership summary for a player, built from the same entries (GLOSSARY.md). */
-export function summaryFor(playerId: string): OwnershipSummary {
-  const entries = ownershipFor(playerId)?.ownerships ?? [];
-  const ownedIn = entries.flatMap((e) =>
-    e.leagueAvailability.state === "owned" ? [ownedLeagueRefOf(e)] : [],
-  );
-  const availableIn = entries.flatMap((e): AvailableLeagueRef[] => {
-    const v = e.leagueAvailability;
-    if (v.state === "freeAgent") return [{ ...leagueRefOf(e), state: v.state }];
-    if (v.state === "onWaivers") return [{ ...leagueRefOf(e), ...v }];
-    return [];
+// The team fields are on an entry only when it is owned.
+const trendingLeagueOf = (e: PlayerOwnershipEntry): TrendingLeague =>
+  Object.assign(verdictOf(e), {
+    teamId: orAbsent(e.teamId),
+    teamName: orAbsent(e.teamName),
   });
-  const unavailableLeagues = entries.filter(
-    (e) => e.leagueAvailability.state === "unknown",
-  ).length;
-  const checkedLeagues = ownedIn.length + availableIn.length;
-  return {
-    headline: headline(ownedIn.length, checkedLeagues, unavailableLeagues),
-    ownedLeagues: ownedIn.length,
-    checkedLeagues,
-    unavailableLeagues,
-    ownedIn,
-    availableIn,
-    asOfUtc: MOCK_NOW,
-  };
-}
+
+/** The same for a trending item, which also names the owning team. */
+export const trendingOwnershipFor = (playerId: string): TrendingLeague[] =>
+  (ownershipFor(playerId)?.ownerships ?? []).map(trendingLeagueOf);

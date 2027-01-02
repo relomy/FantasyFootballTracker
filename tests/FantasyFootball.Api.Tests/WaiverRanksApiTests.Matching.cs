@@ -27,7 +27,6 @@ public sealed partial class WaiverRanksApiTests
         );
         Assert.Equal(UnmatchedLeague, Availability(unmatched, "L1"));
         Assert.Equal(UnmatchedLeague, Availability(unmatched, "L2"));
-        Assert.Equal("unknown", unmatched.GetProperty("ownershipHeadline").GetString());
     }
 
     private static string? PlayerId(JsonElement entry) =>

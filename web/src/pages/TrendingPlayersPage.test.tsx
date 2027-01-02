@@ -5,7 +5,8 @@ import { MemoryRouter } from "react-router-dom";
 import TrendingPlayersPage from "./TrendingPlayersPage";
 import {
   makeData,
-  makeOwnership,
+  noSlotIn,
+  unknownIn,
   makePlayer,
   makeSection,
   makeTrendingPlayer,
@@ -14,7 +15,7 @@ import {
   onWaiversIn,
 } from "@/test/marketFixtures";
 import { closestOrThrow } from "@/test/dom";
-import type { Roster } from "@/types/dtos";
+import type { Roster, TrendingPlayer } from "@/types/dtos";
 
 // Mock the query seam to drive visible states directly; assert user-visible behaviour.
 const useTrendingPlayers = vi.fn<(...args: unknown[]) => unknown>();
@@ -128,20 +129,12 @@ const risingAdds = () =>
     makeTrendingPlayer({
       player: makePlayer({ playerId: "a1", fullName: "Free Guy" }),
       activityCount: 4200,
-      ownership: makeOwnership({
-        availableIn: [freeIn("L1", "Alpha League")],
-        ownedIn: [ownedIn("L2", "Beta Bros", "t9")],
-      }),
+      ownership: [freeIn("L1", "Alpha League"), ownedIn("L2", "Beta Bros")],
     }),
     makeTrendingPlayer({
       player: makePlayer({ playerId: "a2", fullName: "Taken Guy" }),
       activityCount: 8400,
-      ownership: makeOwnership({
-        ownedIn: [
-          ownedIn("L1", "Alpha League", "t9"),
-          ownedIn("L2", "Beta Bros", "t9"),
-        ],
-      }),
+      ownership: [ownedIn("L1", "Alpha League"), ownedIn("L2", "Beta Bros")],
     }),
     makeTrendingPlayer({
       player: makePlayer({ playerId: "a3", fullName: "Mystery Guy" }),
@@ -149,7 +142,7 @@ const risingAdds = () =>
     }),
     makeTrendingPlayer({
       player: makePlayer({ playerId: "a4", fullName: "Slotless Guy" }),
-      ownership: makeOwnership({ checkedLeagues: 0 }),
+      ownership: [noSlotIn("L1", "Alpha League"), noSlotIn("L2", "Beta Bros")],
     }),
   ]);
 
@@ -189,12 +182,10 @@ describe("TrendingPlayersPage rising", () => {
       showRising(
         makeSection("add", [
           makeTrendingPlayer({
-            ownership: makeOwnership({
-              availableIn: [
-                onWaiversIn("L1", "Alpha League", "2026-12-07T12:00:00Z"),
-              ],
-              ownedIn: [ownedIn("L2", "Beta Bros", "t9")],
-            }),
+            ownership: [
+              onWaiversIn("L1", "Alpha League", "2026-12-07T12:00:00Z"),
+              ownedIn("L2", "Beta Bros"),
+            ],
           }),
         ]),
       );
@@ -275,7 +266,7 @@ describe("TrendingPlayersPage rising", () => {
       makeSection("add", [
         makeTrendingPlayer({
           player: makePlayer({ injuryStatus: "D" }),
-          ownership: makeOwnership({ availableIn: [freeIn("L1", "A")] }),
+          ownership: [freeIn("L1", "A"), noSlotIn("L2", "B")],
         }),
       ]),
     );
@@ -298,12 +289,12 @@ describe("TrendingPlayersPage rising", () => {
 const drop = (
   id: string,
   fullName: string,
-  ownership: Parameters<typeof makeOwnership>[0],
+  ownership: TrendingPlayer["ownership"],
 ) =>
   makeTrendingPlayer({
     player: makePlayer({ playerId: id, fullName }),
     activityCount: 1500,
-    ownership: makeOwnership(ownership),
+    ownership,
   });
 
 const team = (teamId: string, ownedByMe: boolean) => ({
@@ -317,14 +308,14 @@ const rosters = (mine = true): { data: Roster } => ({
 
 async function showFalling(
   drops = makeSection("drop", [
-    drop("d1", "Mine Guy", {
-      ownedIn: [ownedIn("L1", "Alpha League", "t2")],
-      availableIn: [freeIn("L2", "Beta Bros")],
-    }),
-    drop("d2", "Other Guy", {
-      ownedIn: [ownedIn("L1", "Alpha League", "t1")],
-      availableIn: [freeIn("L2", "Beta Bros")],
-    }),
+    drop("d1", "Mine Guy", [
+      ownedIn("L1", "Alpha League", "t2"),
+      freeIn("L2", "Beta Bros"),
+    ]),
+    drop("d2", "Other Guy", [
+      ownedIn("L1", "Alpha League", "t1"),
+      freeIn("L2", "Beta Bros"),
+    ]),
   ]),
 ) {
   mockTrending({ data: makeData(makeSection("add", []), drops) });
@@ -363,7 +354,12 @@ describe("TrendingPlayersPage falling", () => {
   it("says none of your players are falling", async () => {
     rostersQuery.mockReturnValue(rosters());
     await showFalling(
-      makeSection("drop", [drop("d2", "Other Guy", { unavailableLeagues: 0 })]),
+      makeSection("drop", [
+        drop("d2", "Other Guy", [
+          noSlotIn("L1", "Alpha League"),
+          noSlotIn("L2", "Beta Bros"),
+        ]),
+      ]),
     );
     expect(
       screen.getByText(/none of your players are in sleeper's 25/i),
@@ -373,7 +369,12 @@ describe("TrendingPlayersPage falling", () => {
   it("does not claim none are yours when a league couldn't be checked", async () => {
     rostersQuery.mockReturnValue(rosters());
     await showFalling(
-      makeSection("drop", [drop("d2", "Other Guy", { unavailableLeagues: 2 })]),
+      makeSection("drop", [
+        drop("d2", "Other Guy", [
+          unknownIn("L1", "Alpha League"),
+          unknownIn("L2", "Beta Bros"),
+        ]),
+      ]),
     );
     expect(screen.getByText(/some of these may be yours/i)).toBeInTheDocument();
     expect(rowOf("Other Guy")).toHaveTextContent("Couldn't check");

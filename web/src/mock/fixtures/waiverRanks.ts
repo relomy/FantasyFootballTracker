@@ -7,7 +7,7 @@ import type {
   ReadyWaiverRanks,
   WaiverRankEntry,
 } from "@/types/dtos";
-import { ownershipFor, summaryFor } from "./ownership.ts";
+import { verdictsFor } from "./ownership.ts";
 import { MOCK_NFL_WEEK, MOCK_NOW, fixturePlayer, lite } from "./players.ts";
 
 const entry = (
@@ -18,25 +18,18 @@ const entry = (
   player: lite(fixturePlayer(playerId)),
   waiverRank,
   expertNote,
-  leagues: (ownershipFor(playerId)?.ownerships ?? []).map((o) => ({
-    provider: o.provider,
-    leagueId: o.leagueId,
-    leagueName: o.leagueName ?? o.leagueId,
-    leagueAvailability: o.leagueAvailability,
-  })),
-  ownershipHeadline: summaryFor(playerId).headline,
+  leagues: verdictsFor(playerId),
 });
 
 const unmatched = (fullName: string, rank: number): WaiverRankEntry => ({
   unmatched: { fullName, position: "RB", nflTeam: "SF" },
   waiverRank: `RB${rank}`,
-  leagues: (ownershipFor("m-203")?.ownerships ?? []).map((o) => ({
-    provider: o.provider,
-    leagueId: o.leagueId,
-    leagueName: o.leagueName ?? o.leagueId,
+  leagues: verdictsFor("m-203").map(({ provider, leagueId, leagueName }) => ({
+    provider,
+    leagueId,
+    leagueName,
     leagueAvailability: { state: "unknown", reason: "unmatchedPlayer" },
   })),
-  ownershipHeadline: "unknown",
 });
 
 const ranking = (

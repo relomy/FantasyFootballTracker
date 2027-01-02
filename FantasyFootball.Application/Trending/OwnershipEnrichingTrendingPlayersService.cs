@@ -3,20 +3,17 @@ using FantasyFootball.Application.Ownership;
 namespace FantasyFootball.Application.Trending;
 
 /// <summary>
-/// Decorates the cached trending service, attaching a cross-league ownership summary to each hydrated
-/// player. Ownership is computed off the trending cache so its freshness (<see
-/// cref="OwnershipSummary.AsOfUtc"/>) stays distinct from the Sleeper signal's freshness, and a
-/// failure to enrich never removes the trending result — items simply keep a null (Unknown) summary.
+/// Decorates the cached trending service, attaching each configured league's League availability to
+/// each hydrated player. Ownership is read off the trending cache, and a failure to enrich never
+/// removes the trending result — items simply keep a null (Unknown) ownership.
 /// </summary>
 public sealed class OwnershipEnrichingTrendingPlayersService(
     ITrendingPlayersService inner,
-    ILeagueRosterSnapshots snapshots,
-    ITrendingClock clock
+    ILeagueRosterSnapshots snapshots
 ) : ITrendingPlayersService
 {
     private readonly ITrendingPlayersService _inner = inner;
     private readonly ILeagueRosterSnapshots _snapshots = snapshots;
-    private readonly ITrendingClock _clock = clock;
 
     public async Task<TrendingPlayersDto> GetAsync(
         TrendingQuery query,
@@ -34,43 +31,44 @@ public sealed class OwnershipEnrichingTrendingPlayersService(
         if (players.Length == 0)
             return dto;
 
-        IReadOnlyDictionary<string, OwnershipSummary> summaries;
         try
         {
             var snapshot = await _snapshots.CaptureAsync(players, ct);
-            summaries = OwnershipSummaryAggregator.Summarize(
-                snapshot,
-                players.Select(player => player.PlayerId).ToArray(),
-                _clock.Now
-            );
+            return dto with
+            {
+                Adds = Enrich(dto.Adds, snapshot),
+                Drops = Enrich(dto.Drops, snapshot),
+            };
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             return dto; // enrichment must never hide the trending result
         }
-
-        return dto with
-        {
-            Adds = Enrich(dto.Adds, summaries),
-            Drops = Enrich(dto.Drops, summaries),
-        };
     }
 
     private static TrendingSectionDto Enrich(
         TrendingSectionDto section,
-        IReadOnlyDictionary<string, OwnershipSummary> summaries
+        LeagueRosterSnapshot snapshot
     ) =>
         section with
         {
             Items = section
                 .Items.Select(item =>
-                    summaries.TryGetValue(item.Player.PlayerId, out var summary)
-                        ? item with
-                        {
-                            Ownership = summary,
-                        }
-                        : item
+                    item with
+                    {
+                        Ownership = OwnershipOf(snapshot, item.Player.PlayerId),
+                    }
                 )
                 .ToList(),
         };
+
+    private static IReadOnlyList<TrendingLeagueDto> OwnershipOf(
+        LeagueRosterSnapshot snapshot,
+        string playerId
+    ) =>
+        [
+            .. snapshot.Leagues.Select(league =>
+                TrendingLeagueDto.For(LeagueRef.Of(league), league.AvailabilityOf(playerId))
+            ),
+        ];
 }

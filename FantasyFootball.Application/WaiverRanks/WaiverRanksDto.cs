@@ -153,8 +153,7 @@ public sealed record WaiverRankEntryDto
         string? expertNote,
         string? playerPageUrl,
         FaabRangeDto? faabRange,
-        IReadOnlyList<WaiverRankLeagueDto> leagues,
-        OwnershipHeadline ownershipHeadline
+        IReadOnlyList<WaiverRankLeagueDto> leagues
     )
     {
         Player = player;
@@ -164,7 +163,6 @@ public sealed record WaiverRankEntryDto
         PlayerPageUrl = playerPageUrl;
         FaabRange = faabRange;
         Leagues = leagues;
-        OwnershipHeadline = ownershipHeadline;
     }
 
     public static WaiverRankEntryDto Matched(
@@ -173,19 +171,8 @@ public sealed record WaiverRankEntryDto
         string? expertNote,
         string? playerPageUrl,
         FaabRangeDto? faabRange,
-        IReadOnlyList<WaiverRankLeagueDto> leagues,
-        OwnershipHeadline ownershipHeadline
-    ) =>
-        new(
-            player,
-            null,
-            waiverRank,
-            expertNote,
-            playerPageUrl,
-            faabRange,
-            leagues,
-            ownershipHeadline
-        );
+        IReadOnlyList<WaiverRankLeagueDto> leagues
+    ) => new(player, null, waiverRank, expertNote, playerPageUrl, faabRange, leagues);
 
     /// <summary>No canonical player to look up, so every league in <paramref name="leagues"/> is Unknown.</summary>
     public static WaiverRankEntryDto UnmatchedPlayer(
@@ -212,8 +199,7 @@ public sealed record WaiverRankEntryDto
                         )
                     )
                 ),
-            ],
-            OwnershipHeadline.Unknown
+            ]
         );
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -234,7 +220,6 @@ public sealed record WaiverRankEntryDto
     public FaabRangeDto? FaabRange { get; }
 
     public IReadOnlyList<WaiverRankLeagueDto> Leagues { get; }
-    public OwnershipHeadline OwnershipHeadline { get; }
 }
 
 /// <summary>
@@ -256,6 +241,3 @@ public sealed record WaiverRankLeagueDto(
     public static WaiverRankLeagueDto For(LeagueRef league, LeagueAvailabilityDto availability) =>
         new(league.Provider, league.LeagueId, league.LeagueName, availability);
 }
-
-/// <summary>Which Configured league an answer is about.</summary>
-public sealed record LeagueRef(string Provider, string LeagueId, string LeagueName);

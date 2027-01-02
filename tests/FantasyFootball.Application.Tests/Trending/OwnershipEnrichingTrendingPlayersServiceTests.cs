@@ -10,25 +10,29 @@ namespace FantasyFootball.Application.Tests.Trending;
 public sealed class OwnershipEnrichingTrendingPlayersServiceTests
 {
     [Fact]
-    public async Task Attaches_ownership_summary_to_each_hydrated_player()
+    public async Task Attaches_each_leagues_League_availability_to_each_hydrated_player()
     {
         var inner = new FakeTrending(
             adds: new[] { Player("p1", 9), Player("p2", 4) },
             drops: new[] { Player("p3", 7) }
         );
-        var snapshot = Snapshot();
         var sut = new OwnershipEnrichingTrendingPlayersService(
             inner,
-            new FakeSnapshots(snapshot),
-            new FixedClock()
+            new FakeSnapshots(Snapshot())
         );
 
         var dto = await sut.GetAsync(new TrendingQuery());
 
-        Assert.Equal(OwnershipHeadline.Owned, dto.Adds.Items[0].Ownership!.Headline);
-        Assert.Equal(OwnershipHeadline.Unowned, dto.Adds.Items[1].Ownership!.Headline);
-        Assert.Equal(OwnershipHeadline.OwnedInSome, dto.Drops.Items[0].Ownership!.Headline);
+        var free = LeagueAvailabilityDto.FreeAgent;
+        var owned = LeagueAvailabilityDto.Owned;
+        Assert.Equal([("L1", owned, "r1"), ("L2", owned, "r1")], Answers(dto.Adds.Items[0]));
+        Assert.Equal([("L1", free, null), ("L2", free, null)], Answers(dto.Adds.Items[1]));
+        Assert.Equal([("L1", owned, "r1"), ("L2", free, null)], Answers(dto.Drops.Items[0]));
     }
+
+    private static IEnumerable<(string, LeagueAvailabilityDto, string?)> Answers(
+        TrendingPlayerDto item
+    ) => item.Ownership!.Select(l => (l.LeagueId, l.LeagueAvailability, l.TeamId));
 
     [Fact]
     public async Task Requests_each_distinct_player_id_once()
@@ -38,7 +42,7 @@ public sealed class OwnershipEnrichingTrendingPlayersServiceTests
             drops: new[] { Player("p1", 3) } // same player trending in both sections
         );
         var snapshots = new FakeSnapshots(Snapshot());
-        var sut = new OwnershipEnrichingTrendingPlayersService(inner, snapshots, new FixedClock());
+        var sut = new OwnershipEnrichingTrendingPlayersService(inner, snapshots);
 
         await sut.GetAsync(new TrendingQuery());
 
@@ -52,11 +56,22 @@ public sealed class OwnershipEnrichingTrendingPlayersServiceTests
             adds: new[] { Player("p1", 9) },
             drops: Array.Empty<TrendingPlayerDto>()
         );
-        var sut = new OwnershipEnrichingTrendingPlayersService(
-            inner,
-            new ThrowingSnapshots(),
-            new FixedClock()
+        var sut = new OwnershipEnrichingTrendingPlayersService(inner, new ThrowingSnapshots());
+
+        var dto = await sut.GetAsync(new TrendingQuery());
+
+        Assert.Null(dto.Adds.Items[0].Ownership);
+        Assert.Equal("p1", dto.Adds.Items[0].Player.PlayerId);
+    }
+
+    [Fact]
+    public async Task A_failure_while_building_verdicts_returns_the_unenriched_trending_result()
+    {
+        var inner = new FakeTrending(
+            adds: new[] { Player("p1", 9) },
+            drops: Array.Empty<TrendingPlayerDto>()
         );
+        var sut = new OwnershipEnrichingTrendingPlayersService(inner, new UnreadableSnapshots());
 
         var dto = await sut.GetAsync(new TrendingQuery());
 
@@ -123,11 +138,6 @@ public sealed class OwnershipEnrichingTrendingPlayersServiceTests
             );
     }
 
-    private sealed class FixedClock : ITrendingClock
-    {
-        public DateTimeOffset Now => DateTimeOffset.UnixEpoch;
-    }
-
     private sealed class FakeSnapshots(ILeagueRosterSnapshots inner) : ILeagueRosterSnapshots
     {
         public int CaptureCalls { get; private set; }
@@ -148,5 +158,14 @@ public sealed class OwnershipEnrichingTrendingPlayersServiceTests
             IReadOnlyCollection<PlayerPosition> players,
             CancellationToken ct = default
         ) => throw new InvalidOperationException("snapshot boom");
+    }
+
+    // Captures, then fails once a verdict is asked of it.
+    private sealed class UnreadableSnapshots : ILeagueRosterSnapshots
+    {
+        public Task<LeagueRosterSnapshot> CaptureAsync(
+            IReadOnlyCollection<PlayerPosition> players,
+            CancellationToken ct = default
+        ) => Task.FromResult(new LeagueRosterSnapshot([null!]));
     }
 }
