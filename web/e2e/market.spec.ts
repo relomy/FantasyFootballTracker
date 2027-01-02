@@ -165,7 +165,9 @@ test.describe("Market", () => {
 
     await expect(
       page.getByRole("group", { name: "Nolan Price" }),
-    ).toContainText("MSD: could drop Calvin Hart (dropped 4k this week)");
+    ).toContainText(
+      "MSD: could drop Calvin Hart (dropped 4k this week). Still ranked (may be out of date).",
+    );
     await expectLayout(page, theme);
   });
 
