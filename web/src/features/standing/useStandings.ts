@@ -105,7 +105,9 @@ export function useTrendingStandings(
 ): StandingOf<TrendingPlayer> {
   const { teams, settle } = useMine(leagues);
   return ({ ownership }, league) => {
-    const sent = entryFor(ownership ?? undefined, league);
+    // A deploy serves the new web before it restarts the API, which may send another shape.
+    const entries = Array.isArray(ownership) ? ownership : undefined;
+    const sent = entryFor(entries, league);
     const state = {
       ...verdictState(league, sent?.leagueAvailability),
       team: sent?.teamName,

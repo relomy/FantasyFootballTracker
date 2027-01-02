@@ -195,6 +195,14 @@ describe("standings from a trending item's ownership", () => {
     expect(states(item)).toEqual(["freeAgent", "unknown", "unknown"]);
   });
 
+  // A deploy serves the new web before it restarts the API.
+  it("couldn't check any league when the API still sends the old object", () => {
+    const item = Object.assign(trendingItem(null), {
+      ownership: { ownedIn: [], availableIn: [] },
+    });
+    expect(states(item)).toEqual(["unknown", "unknown", "unknown"]);
+  });
+
   it("couldn't check any league without ownership", () => {
     expect(states(trendingItem(null))).toEqual([
       "unknown",
