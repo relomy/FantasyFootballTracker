@@ -140,7 +140,7 @@ internal sealed class WaiverRanksModule(
                 ranked.Note,
                 ranked.PlayerPageUrl,
                 ranked.Faab,
-                rosters.Leagues.Select(RefOf)
+                rosters.Leagues.Select(LeagueRef.Of)
             );
         return WaiverRankEntryDto.Matched(
             player,
@@ -159,12 +159,9 @@ internal sealed class WaiverRanksModule(
         [
             .. rosters.Leagues.Select(league =>
                 WaiverRankLeagueDto.For(
-                    RefOf(league),
+                    LeagueRef.Of(league),
                     LeagueAvailabilityDto.From(league.AvailabilityOf(playerId))
                 )
             ),
         ];
-
-    private static LeagueRef RefOf(LeagueRosterSnapshotLeague league) =>
-        new(league.Provider, league.LeagueId, league.LeagueName);
 }

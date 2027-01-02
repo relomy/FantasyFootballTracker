@@ -71,10 +71,7 @@ public sealed class OwnershipEnrichingTrendingPlayersService(
     ) =>
         [
             .. snapshot.Leagues.Select(league =>
-                TrendingLeagueDto.For(
-                    new LeagueRef(league.Provider, league.LeagueId, league.LeagueName),
-                    league.AvailabilityOf(playerId)
-                )
+                TrendingLeagueDto.For(LeagueRef.Of(league), league.AvailabilityOf(playerId))
             ),
         ];
 }
