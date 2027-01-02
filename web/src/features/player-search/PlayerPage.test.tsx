@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import * as api from "@/lib/apiClient";
 import { BYE_REASON_LABEL } from "@/lib/byeReasons";
 import { entry, ranking, ready } from "@/test/waiverRanksPage";
-import type { ExpertPanel } from "@/types/dtos";
+import type { ExpertPanel, WaiverRanks } from "@/types/dtos";
 import {
   LEAGUES,
   owned,
@@ -236,6 +236,18 @@ describe("Player page: across Sleeper", () => {
   });
 });
 
+// "Player d1" sits on the bench of the user's team and is being dropped: the drop hint's player.
+function benchADrop() {
+  mocked.getRosters.mockImplementation(async (_p, leagueId) => {
+    const read = roster(leagueId, ["t"], "t");
+    read.teams[0]?.players.push({ ...player("d1"), slot: "bench" });
+    return read;
+  });
+  mocked.getTrendingPlayers.mockResolvedValue(
+    trending([], [trendingItem("d1", 5_000, {})]),
+  );
+}
+
 describe("Player page: waiver ranks", () => {
   it.each([
     [false, "(dropped 5k this week). Still ranked."],
@@ -243,14 +255,7 @@ describe("Player page: waiver ranks", () => {
   ])(
     "says in a drop hint, stale %s, how old the rank is",
     async (isStale, text) => {
-      mocked.getRosters.mockImplementation(async (_p, leagueId) => {
-        const read = roster(leagueId, ["t"], "t");
-        read.teams[0]?.players.push({ ...player("d1"), slot: "bench" });
-        return read;
-      });
-      mocked.getTrendingPlayers.mockResolvedValue(
-        trending([], [trendingItem("d1", 5_000, {})]),
-      );
+      benchADrop();
       mocked.getWaiverRanks.mockResolvedValue(
         ready([ranking("WR", [entry("WR9", "d1")])], { isStale }),
       );
@@ -258,6 +263,36 @@ describe("Player page: waiver ranks", () => {
       await has("Alpha League", `Could drop Player d1 ${text}`);
     },
   );
+
+  it("leaves a drop hint unmarked when one panel's rank is fresh", async () => {
+    benchADrop();
+    mocked.getWaiverRanks.mockImplementation(async (panel: ExpertPanel) =>
+      ready([ranking("WR", [entry("WR9", "d1")])], {
+        isStale: panel === "fantasyPros",
+      }),
+    );
+    open();
+    await has("Alpha League", "(dropped 5k this week). Still ranked.");
+  });
+
+  it("holds a drop hint while the other panel could still rank them freshly", async () => {
+    benchADrop();
+    const other = Promise.withResolvers<WaiverRanks>();
+    mocked.getWaiverRanks.mockImplementation(async (panel: ExpertPanel) =>
+      panel === "fantasyPros"
+        ? other.promise
+        : ready([ranking("WR", [entry("WR9", "d1"), entry("WR3", "p1")])], {
+            isStale: true,
+          }),
+    );
+    open();
+    // The stale answer is in once the page's own player shows their rank from it.
+    await screen.findByText("WR3");
+    const row = await leagueRow("Alpha League");
+    expect(row).not.toHaveTextContent("Could drop");
+    other.resolve(ready([]));
+    await has("Alpha League", "Still ranked (may be out of date).");
+  });
 
   it("shows each panel's rank, note, FAAB and page, each named", async () => {
     mocked.getWaiverRanks.mockImplementation(async (panel: ExpertPanel) =>
