@@ -142,6 +142,7 @@ const risingAdds = () =>
     }),
     makeTrendingPlayer({
       player: makePlayer({ playerId: "a4", fullName: "Slotless Guy" }),
+      ownership: [noSlotIn("L1", "Alpha League"), noSlotIn("L2", "Beta Bros")],
     }),
   ]);
 
@@ -183,7 +184,7 @@ describe("TrendingPlayersPage rising", () => {
           makeTrendingPlayer({
             ownership: [
               onWaiversIn("L1", "Alpha League", "2026-12-07T12:00:00Z"),
-              ownedIn("L2", "Beta Bros", "t9"),
+              ownedIn("L2", "Beta Bros"),
             ],
           }),
         ]),

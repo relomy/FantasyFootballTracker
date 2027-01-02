@@ -2,7 +2,6 @@ using System.Text.Json.Serialization;
 using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Ownership;
 using FantasyFootball.Application.Players;
-using FantasyFootball.Application.WaiverRanks;
 
 namespace FantasyFootball.Application.Trending;
 

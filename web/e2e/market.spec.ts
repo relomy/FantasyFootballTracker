@@ -100,6 +100,26 @@ test.describe("Market", () => {
     await expectLayout(page, theme);
   });
 
+  // Theo Vance has no roster slot in Office Gridiron and is Unknown in Harbor League.
+  test("a league with no slot says so while another league is Unknown", async ({
+    page,
+    theme,
+  }) => {
+    await openRising(page);
+    const row = page
+      .getByRole("region", { name: "Everyone else rising" })
+      .getByRole("listitem")
+      .filter({ hasText: "Theo Vance" });
+    await expect(row).toContainText("Couldn't check");
+
+    await page
+      .getByRole("button", { name: "Office Gridiron", exact: true })
+      .click();
+    await expect(row).toContainText("No slot in OG");
+    await expect(row).not.toContainText("Couldn't check");
+    await expectLayout(page, theme);
+  });
+
   test("opens on Waiver ranks, a grid coloured by what you can do", async ({
     page,
     theme,

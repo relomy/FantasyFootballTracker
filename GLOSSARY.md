@@ -141,8 +141,8 @@ rosters, waivers, or ownership. A player can be owned in some configured leagues
 others.
 
 **League availability** — the per-player, per-league ownership verdict, derived once from the
-**League roster snapshot**. It is one league's answer, and answers are never counted into one across
-leagues. It takes one of five forms (the fifth is **No roster slot**):
+**League roster snapshot**. It is one league's answer. It takes one of five forms (the fifth is **No roster
+slot**):
 
 - **Owned** — the player is on the league's roster. Carries the owning team. Whether that team is
   **Owned-by-me** is a separate answer, decided from the caller's identity and given alongside.

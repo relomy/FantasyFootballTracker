@@ -1,5 +1,4 @@
 using FantasyFootball.Application.Ownership;
-using FantasyFootball.Application.WaiverRanks;
 
 namespace FantasyFootball.Application.Trending;
 
