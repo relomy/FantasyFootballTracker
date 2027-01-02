@@ -129,6 +129,24 @@ test.describe("Player detail", () => {
     await expectLayout(page, theme);
   });
 
+  // Widths where the mark just fills a line.
+  for (const width of [330, 393]) {
+    test(`keeps a stale mark's period on its line at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/player?playerId=m-301");
+      const mark = page.getByText("Still ranked (may be out of date)");
+      const wrapped = await mark.evaluate((el) => {
+        const period = document.createRange();
+        if (el.nextSibling) period.selectNodeContents(el.nextSibling);
+        const line = [...el.getClientRects()].at(-1);
+        return period.getBoundingClientRect().top >= (line?.bottom ?? 0) - 3;
+      });
+      expect(wrapped).toBe(false);
+    });
+  }
+
   test("names owned, unknown and no-roster-slot leagues", async ({
     page,
     theme,

@@ -127,8 +127,11 @@ test.describe("Market", () => {
 
     await page.getByRole("button", { name: "FantasyPros" }).click();
     await expect(cells(page, "TE")).toHaveText(["Didn't load"]);
+    // The mock's FantasyPros WR list is a stale copy.
     await expect(
-      page.getByRole("heading", { name: "Some ranks didn't load" }),
+      page.getByText(
+        "We couldn't refresh wide receivers. Last updated Tuesday at 3:00 PM. Tight ends didn't load at all.",
+      ),
     ).toBeVisible();
     await expect(
       page.getByText("FantasyPros list cut: RB top 4 of 12."),
@@ -163,7 +166,9 @@ test.describe("Market", () => {
 
     await expect(
       page.getByRole("group", { name: "Nolan Price" }),
-    ).toContainText("MSD: could drop Calvin Hart (dropped 4k this week)");
+    ).toContainText(
+      "MSD: could drop Calvin Hart (dropped 4k this week). Still ranked (may be out of date).",
+    );
     await expectLayout(page, theme);
   });
 

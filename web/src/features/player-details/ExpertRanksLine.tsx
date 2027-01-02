@@ -6,6 +6,7 @@ import {
   type ExpertRank,
   type ExpertRanks,
 } from "./useExpertRanks";
+import { StaleMark } from "./StaleMark";
 
 const ORDER: ExpertPanel[] = ["fantasyPros", "fantasyFootballers"];
 
@@ -40,16 +41,28 @@ function withoutRanks(ranks: ExpertRanks): string[] {
   return [...unranked, ...missing];
 }
 
+/** One panel's rank of a player, marked when it is stale. */
+export function PanelRank({
+  panel,
+  rank: { rank, stale },
+}: {
+  panel: ExpertPanel;
+  rank: Extract<ExpertRank, { state: "ranked" }>;
+}) {
+  const said = (
+    <>
+      {panelOf(panel).label} <b>{rank}</b>
+    </>
+  );
+  return stale ? <StaleMark>{said}</StaleMark> : said;
+}
+
 /** The line's parts; none while nothing can be said yet. */
 function parts(ranks: ExpertRanks): ReactNode[] {
   const said: ReactNode[] = ORDER.flatMap((panel) => {
     const rank = ranks[panel];
     return rank.state === "ranked"
-      ? [
-          <Fragment key={panel}>
-            {panelOf(panel).label} <b>{rank.rank}</b>
-          </Fragment>,
-        ]
+      ? [<PanelRank key={panel} panel={panel} rank={rank} />]
       : [];
   });
   said.push(...withoutRanks(ranks));

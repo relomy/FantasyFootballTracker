@@ -1,6 +1,7 @@
 // GET /api/waiver-ranks?panel=. Invented ranks covering every League availability; RB3 is unmatched, RB4
 // is rostered in every league and the RB list is cut short. TE could not be read and DST is not
-// out. Verdicts derive from the same rosters as the other fixtures.
+// out. WR is a stale copy, ranking the drop hint's player, whom the Footballers don't rank.
+// Verdicts derive from the same rosters as the other fixtures.
 import type {
   ReadyWaiverRanking,
   ReadyWaiverRanks,
@@ -62,8 +63,9 @@ export const waiverRanks: ReadyWaiverRanks = {
   panel: "fantasyPros",
   state: "ready",
   week: MOCK_NFL_WEEK,
-  lastUpdatedUtc: MOCK_NOW,
-  isStale: false,
+  // The oldest fetch, the stale copy's: a day before MOCK_NOW.
+  lastUpdatedUtc: "2026-11-03T15:00:00Z",
+  isStale: true,
   positions: [
     withFantasyProsPage(ranking("QB", [entry("m-103", "QB1")])),
     withFantasyProsPage(
@@ -82,9 +84,16 @@ export const waiverRanks: ReadyWaiverRanks = {
         12,
       ),
     ),
-    withFantasyProsPage(
-      ranking("WR", [entry("m-306", "WR1"), entry("m-305", "WR2")]),
-    ),
+    {
+      ...withFantasyProsPage(
+        ranking("WR", [
+          entry("m-306", "WR1"),
+          entry("m-305", "WR2"),
+          entry("m-302", "WR3"),
+        ]),
+      ),
+      isStale: true,
+    },
     { position: "TE", state: "unavailable" },
     { position: "DST", state: "notPublished" },
   ],

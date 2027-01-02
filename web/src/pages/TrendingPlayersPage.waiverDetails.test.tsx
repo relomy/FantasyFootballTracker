@@ -126,6 +126,27 @@ const rows = (name: string) =>
   ]);
 
 describe("Waiver ranks player details", () => {
+  it("mark the other panel's rank and the drop hint when its ranks are stale", async () => {
+    const stale = structuredClone(PROS);
+    for (const list of stale.positions)
+      if (list.state === "ready") list.isStale = true;
+    getWaiverRanks.mockImplementation((panel: ExpertPanel) =>
+      Promise.resolve(panel === "fantasyPros" ? stale : RANKS),
+    );
+    renderMarket();
+    await choose("Ada Addable");
+
+    await screen.findByText(/could drop/);
+    expect(rows("Ada Addable")).toContainEqual([
+      "Also",
+      "FantasyPros RB9 (may be out of date)",
+    ]);
+    expect(rows("Ada Addable")).toContainEqual([
+      "To fit",
+      "AL: could drop Dud Bench (dropped 289k this week). Still ranked (may be out of date).",
+    ]);
+  });
+
   it("show each league, FAAB, the other panel, the note and who to drop", async () => {
     renderMarket();
     await choose("Ada Addable");

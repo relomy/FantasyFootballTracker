@@ -19,6 +19,8 @@ test.describe("Next matchup in player details", () => {
     );
     await expectLayout(page, theme);
     await page.setViewportSize(NARROW);
+    // The desktop side panel stays until the app hears of the new width.
+    await expect(page.getByRole("complementary")).toHaveCount(0);
     await expectLayout(page, theme);
   });
 

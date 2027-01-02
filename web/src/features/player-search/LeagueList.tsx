@@ -1,5 +1,6 @@
 import { ExternalLink } from "lucide-react";
 import { dropHintText } from "@/features/player-details/dropHintText";
+import { StaleStillRanked } from "@/features/player-details/StaleStillRanked";
 import { useDropHint } from "@/features/player-details/useDropHint";
 import {
   useOwnershipStandings,
@@ -25,6 +26,7 @@ function ToFit({ league }: { league: ConfiguredLeague }) {
   return (
     <p className="text-sm text-muted-foreground">
       {text.charAt(0).toUpperCase() + text.slice(1)}
+      <StaleStillRanked hint={hint} />
     </p>
   );
 }
