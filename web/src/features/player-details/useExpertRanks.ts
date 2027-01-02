@@ -34,7 +34,6 @@ type Who = { playerId?: string; position: string };
 // Waiver rankings call a defense DST; player records call it DEF.
 const listOf = (position: string) => (position === "DEF" ? "DST" : position);
 
-// Stale when either the panel's answer or the list that ranked them is.
 const rankedAt = (
   entry: WaiverRankEntry,
   answer: ReadyWaiverRanks,
