@@ -7,7 +7,7 @@ import { MemoryRouter } from "react-router-dom";
 import HomePage from "./HomePage";
 import {
   makeData,
-  makeOwnership,
+  unknownIn,
   makePlayer,
   makeSection,
   makeTrendingPlayer,
@@ -250,7 +250,7 @@ const moved = (fullName: string, count: number, age?: number) =>
   makeTrendingPlayer({
     player: makePlayer({ playerId: fullName, fullName, age }),
     activityCount: count,
-    ownership: makeOwnership({ unavailableLeagues: 1 }),
+    ownership: [unknownIn("L1", "Alpha League"), unknownIn("L2", "Beta Bros")],
   });
 
 const today = (

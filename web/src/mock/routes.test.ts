@@ -121,23 +121,26 @@ describe("mock API routes", () => {
     ]);
   });
 
-  it("builds trending ownership from the same entries, with headlines and reasons", () => {
+  it("sends each trending item one entry per configured league", () => {
     const trending = bodyOf<TrendingPlayers>(
       get("/api/trending/players?lookbackHours=168&limit=25"),
     );
     expect(trending.query.lookbackHours).toBe(168);
     const ownership = (id: string) =>
       trending.adds.items.find((i) => i.player.playerId === id)?.ownership;
-    expect(ownership("m-301")?.headline).toBe("ownedInSome");
-    expect(ownership("m-306")?.headline).toBe("unowned");
-    expect(ownership("m-204")).toMatchObject({
-      headline: "owned",
-      unavailableLeagues: 0,
-    });
-    expect(ownership("m-202")).toMatchObject({
-      headline: "ownedInSome",
-      unavailableLeagues: 1,
-    });
+    const owned = { leagueAvailability: { state: "owned" } };
+    expect(ownership("m-202")).toMatchObject([
+      owned,
+      { leagueAvailability: { state: "unknown" } },
+      { leagueAvailability: { state: "noRosterSlot" } },
+    ]);
+    const someId: unknown = expect.any(String);
+    const everywhere = { ...owned, teamId: someId };
+    expect(ownership("m-204")).toMatchObject([
+      everywhere,
+      everywhere,
+      everywhere,
+    ]);
     expect(ownership("m-307")).toBeNull();
   });
 

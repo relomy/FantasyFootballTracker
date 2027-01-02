@@ -1,44 +1,52 @@
 import type {
-  AvailableLeagueRef,
-  OwnershipSummary,
+  LeagueAvailability,
   PlayerDetail,
+  TrendingLeague,
   TrendingPlayer,
   TrendingPlayers,
   TrendingSection,
 } from "@/types/dtos";
 
-const leagueRef = (leagueId: string, leagueName: string) => ({
+const answer = (
+  leagueId: string,
+  leagueName: string,
+  leagueAvailability: Exclude<LeagueAvailability, { state: "owned" }>,
+): TrendingLeague => ({
   provider: "sleeper",
   leagueId,
   leagueName,
+  leagueAvailability,
 });
 
-export const freeIn = (
-  leagueId: string,
-  leagueName: string,
-): AvailableLeagueRef => ({
-  ...leagueRef(leagueId, leagueName),
-  state: "freeAgent",
-});
+export const freeIn = (leagueId: string, leagueName: string) =>
+  answer(leagueId, leagueName, { state: "freeAgent" });
 
 export const onWaiversIn = (
   leagueId: string,
   leagueName: string,
   waiverClearsAt?: string,
-): AvailableLeagueRef => ({
-  ...leagueRef(leagueId, leagueName),
-  state: "onWaivers",
-  waiverClearsAt,
-});
+) => answer(leagueId, leagueName, { state: "onWaivers", waiverClearsAt });
+
+export const noSlotIn = (leagueId: string, leagueName: string) =>
+  answer(leagueId, leagueName, { state: "noRosterSlot" });
+
+export const unknownIn = (leagueId: string, leagueName: string) =>
+  answer(leagueId, leagueName, {
+    state: "unknown",
+    reason: "unavailableLeague",
+  });
 
 export const ownedIn = (
   leagueId: string,
   leagueName: string,
-  teamId: string | null = null,
-) => ({
-  ...leagueRef(leagueId, leagueName),
-  teamName: null,
+  teamId = "t9",
+): TrendingLeague => ({
+  provider: "sleeper",
+  leagueId,
+  leagueName,
+  leagueAvailability: { state: "owned" },
   teamId,
+  teamName: `Team ${teamId}`,
 });
 
 export const makePlayer = (o: Partial<PlayerDetail> = {}): PlayerDetail => ({
@@ -49,25 +57,12 @@ export const makePlayer = (o: Partial<PlayerDetail> = {}): PlayerDetail => ({
   ...o,
 });
 
-export const makeOwnership = (
-  o: Partial<OwnershipSummary> = {},
-): OwnershipSummary => ({
-  headline: "unowned",
-  ownedLeagues: 0,
-  checkedLeagues: 2,
-  unavailableLeagues: 0,
-  ownedIn: [],
-  availableIn: [],
-  asOfUtc: null,
-  ...o,
-});
-
 export const makeTrendingPlayer = (
   o: Partial<TrendingPlayer> = {},
 ): TrendingPlayer => ({
   player: makePlayer(),
   activityCount: 100,
-  ownership: makeOwnership(),
+  ownership: [noSlotIn("L1", "Alpha League"), noSlotIn("L2", "Beta Bros")],
   ...o,
 });
 

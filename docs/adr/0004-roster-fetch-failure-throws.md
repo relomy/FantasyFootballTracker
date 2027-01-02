@@ -71,8 +71,8 @@ Option 2 was rejected for three reasons:
 
 ## Consequences
 
-- **Ownership:** during a provider outage, the trending **Ownership summary** counts the league as
-  unavailable rather than checked. `GET /api/players/{id}/ownership` flags its entry
+- **Ownership:** during a provider outage, the league's entry on a trending item is **League
+  availability** Unknown, never unowned. `GET /api/players/{id}/ownership` flags its entry
   `DataIncomplete`. Availability is no longer pushed toward "Available" by data that never loaded.
 
   > _Superseded in part by the Amendment (2026-12-05): the entry reports `leagueAvailability`,

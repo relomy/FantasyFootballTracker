@@ -38,11 +38,10 @@ public sealed partial class WaiverRanksApiTests
         );
         Assert.Equal(5, Ranking(body, "RB").GetProperty("totalRanked").GetInt32());
         Assert.Equal("""{"state":"freeAgent"}""", Availability(rbs[0], "L1"));
-        Assert.Equal("unowned", rbs[0].GetProperty("ownershipHeadline").GetString());
         Assert.Equal("""{"state":"owned"}""", Availability(rbs[4], "L1"));
         // No expert note, no player link and no per-analyst rank.
         Assert.Equal(
-            ["player", "waiverRank", "faabRange", "leagues", "ownershipHeadline"],
+            ["player", "waiverRank", "faabRange", "leagues"],
             rbs[0].EnumerateObject().Select(p => p.Name)
         );
     }
@@ -192,7 +191,6 @@ public sealed partial class WaiverRanksApiTests
         Assert.All(rbs.Where(r => PlayerId(r) is null), r =>
             Assert.Equal(UnmatchedLeague, Availability(r, "L1"))
         );
-        Assert.Equal("unknown", rbs[1].GetProperty("ownershipHeadline").GetString());
     }
 
     [Fact]
@@ -369,7 +367,6 @@ public sealed partial class WaiverRanksApiTests
 
         Assert.Null(PlayerId(defense));
         Assert.Equal(UnmatchedLeague, Availability(defense, "L1"));
-        Assert.Equal("unknown", defense.GetProperty("ownershipHeadline").GetString());
     }
 
     // The positions share one page, so an empty list at one is no reason to hide the rest.

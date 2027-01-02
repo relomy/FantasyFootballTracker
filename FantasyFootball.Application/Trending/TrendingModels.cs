@@ -1,5 +1,8 @@
+using System.Text.Json.Serialization;
+using FantasyFootball.Application.Dtos;
 using FantasyFootball.Application.Ownership;
 using FantasyFootball.Application.Players;
+using FantasyFootball.Application.WaiverRanks;
 
 namespace FantasyFootball.Application.Trending;
 
@@ -46,12 +49,62 @@ public sealed record TrendingQuery(int LookbackHours = 24, int Limit = 25)
     }
 }
 
+/// <summary>
+/// One configured league's answer about a trending player: its League availability, and the owning
+/// team when Owned. The team's id lets the web match the league's Viewing-as team (docs/adr/0005
+/// decision 5). Built only through <see cref="For"/>, so no other verdict names a team.
+/// </summary>
+public sealed record TrendingLeagueDto
+{
+    [JsonConstructor]
+    private TrendingLeagueDto(
+        string provider,
+        string leagueId,
+        string leagueName,
+        LeagueAvailabilityDto leagueAvailability,
+        string? teamId,
+        string? teamName
+    )
+    {
+        Provider = provider;
+        LeagueId = leagueId;
+        LeagueName = leagueName;
+        LeagueAvailability = leagueAvailability;
+        TeamId = teamId;
+        TeamName = teamName;
+    }
+
+    public static TrendingLeagueDto For(LeagueRef league, LeagueAvailability verdict)
+    {
+        var team = (verdict as LeagueAvailability.Owned)?.Team.Team;
+        return new(
+            league.Provider,
+            league.LeagueId,
+            league.LeagueName,
+            LeagueAvailabilityDto.From(verdict),
+            team?.TeamId,
+            team?.Name
+        );
+    }
+
+    public string Provider { get; }
+    public string LeagueId { get; }
+    public string LeagueName { get; }
+    public LeagueAvailabilityDto LeagueAvailability { get; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? TeamId { get; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? TeamName { get; }
+}
+
 // Ownership is null until the trending result is enriched across configured leagues; the enrichment
 // is layered on separately so trending caching and ownership freshness stay independent.
 public sealed record TrendingPlayerDto(
     PlayerDetail Player,
     int ActivityCount,
-    OwnershipSummary? Ownership = null
+    IReadOnlyList<TrendingLeagueDto>? Ownership = null
 );
 
 public sealed record TrendingSectionDto(

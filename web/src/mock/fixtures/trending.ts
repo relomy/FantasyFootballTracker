@@ -1,11 +1,11 @@
 // GET /api/trending/players. Adds cover each Market group: worth a look (free agent and on
-// waivers), rostered everywhere, and on the move (no ownership summary).
+// waivers), rostered everywhere, and on the move (no ownership).
 import type {
   TrendingPlayer,
   TrendingPlayers,
   TrendingSection,
 } from "@/types/dtos";
-import { summaryFor } from "./ownership.ts";
+import { trendingOwnershipFor } from "./ownership.ts";
 import { MOCK_NOW, fixturePlayer } from "./players.ts";
 
 const item = (
@@ -15,7 +15,7 @@ const item = (
 ): TrendingPlayer => ({
   player: fixturePlayer(playerId),
   activityCount,
-  ownership: withOwnership ? summaryFor(playerId) : null,
+  ownership: withOwnership ? trendingOwnershipFor(playerId) : null,
 });
 
 const adds: TrendingPlayer[] = [

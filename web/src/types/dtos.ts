@@ -247,43 +247,24 @@ export type PlayerDetail = {
   yearsExperience?: number | null;
 };
 
-// Whether a player is rostered across the configured leagues (GLOSSARY.md "Ownership headline").
-// It never says whether the player can be added; each league's availableIn entry does.
-export type OwnershipHeadline =
-  | "unowned" // owned in 0 checked leagues
-  | "ownedInSome" // owned in fewer than all
-  | "owned" // owned in every configured league checked
-  | "unknown"; // no league could be checked
-
 export type LeagueRef = {
   provider: string;
   leagueId: string;
   leagueName: string;
 };
 
-export type OwnedLeagueRef = LeagueRef & {
-  teamName: string | null;
-  teamId: string | null; // matched against the league's Viewing-as team; null when unknown
-};
-
-// A league where the player can be got: a free agent, or on waivers until waiverClearsAt (UTC).
-export type AvailableLeagueRef = LeagueRef &
-  ({ state: "freeAgent" } | { state: "onWaivers"; waiverClearsAt?: string });
-
-export type OwnershipSummary = {
-  headline: OwnershipHeadline;
-  ownedLeagues: number;
-  checkedLeagues: number; // leagues with an answer; Unknown and No roster slot leagues excluded
-  unavailableLeagues: number;
-  ownedIn: OwnedLeagueRef[]; // leagues where rostered (with team)
-  availableIn: AvailableLeagueRef[]; // leagues where a free agent or on waivers
-  asOfUtc: string | null; // ownership freshness, separate from trending freshness
+// One configured league's answer about a trending player. The team fields come only with owned; the
+// id is matched against the league's Viewing-as team.
+export type TrendingLeague = LeagueRef & {
+  leagueAvailability: LeagueAvailability;
+  teamId?: string;
+  teamName?: string;
 };
 
 export type TrendingPlayer = {
   player: PlayerDetail;
   activityCount: number;
-  ownership: OwnershipSummary | null;
+  ownership: TrendingLeague[] | null; // null when the lookup failed
 };
 
 export type TrendingSection = {
@@ -350,7 +331,6 @@ export type WaiverRankEntry = (
   playerPageUrl?: string; // absent when the Expert panel has no page for the player
   faabRange?: FaabRange; // absent when the Expert panel gave none
   leagues: WaiverRankLeague[];
-  ownershipHeadline: OwnershipHeadline;
 };
 
 // An Expert panel's suggested FAAB bid, in its own numbers (no unit is stated); 0–0 means bid nothing.

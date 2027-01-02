@@ -186,7 +186,7 @@ describe("Player page: in your leagues", () => {
       return r;
     });
     mocked.getTrendingPlayers.mockResolvedValue(
-      trending([], [trendingItem("d1", 289_000, {})]),
+      trending([], [trendingItem("d1", 289_000)]),
     );
     open();
     await has("Alpha League", "Could drop Bench Warmer (dropped 289k");
@@ -203,10 +203,7 @@ describe("Player page: across Sleeper", () => {
     mocked.getTrendingPlayers.mockImplementation(async (hours) => {
       if (hours === 168) throw new Error("boom");
       return hours === 4
-        ? trending(
-            [trendingItem("p1", 12_000, {})],
-            [trendingItem("p1", 3_000, {})],
-          )
+        ? trending([trendingItem("p1", 12_000)], [trendingItem("p1", 3_000)])
         : trending([], []);
     });
     open();
@@ -244,7 +241,7 @@ function benchADrop() {
     return read;
   });
   mocked.getTrendingPlayers.mockResolvedValue(
-    trending([], [trendingItem("d1", 5_000, {})]),
+    trending([], [trendingItem("d1", 5_000)]),
   );
 }
 

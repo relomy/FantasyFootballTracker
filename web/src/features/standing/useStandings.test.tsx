@@ -11,7 +11,7 @@ import {
   taken,
   unmatched,
 } from "@/test/waiverRanksPage";
-import type { PlayerOwnership, Roster } from "@/types/dtos";
+import type { PlayerOwnership, Roster, TrendingPlayer } from "@/types/dtos";
 import {
   useOwnershipStandings,
   useTrendingStandings,
@@ -19,10 +19,11 @@ import {
 } from "./useStandings";
 import {
   freeIn,
-  makeOwnership,
   makeTrendingPlayer,
+  noSlotIn,
   onWaiversIn,
   ownedIn,
+  unknownIn,
 } from "@/test/marketFixtures";
 
 vi.mock("@/lib/apiClient");
@@ -58,8 +59,8 @@ function render<T>(hook: () => T) {
 
 const roster = (mine: string[]): Roster => rosterWith("L1", mine);
 
-const trendingItem = (o: Parameters<typeof makeOwnership>[0]) =>
-  makeTrendingPlayer({ ownership: makeOwnership(o) });
+const trendingItem = (ownership: TrendingPlayer["ownership"]) =>
+  makeTrendingPlayer({ ownership });
 
 // Each source, asked about "p1", who is taken in the league, by me unless `by` says otherwise.
 const SOURCES = {
@@ -77,9 +78,9 @@ const SOURCES = {
   },
   trending: (by: "me" | "them") => {
     if (by === "them") getRosters.mockResolvedValue(roster([]));
-    const item = trendingItem({
-      ownedIn: [ownedIn("L1", "Alpha", by === "me" ? "t1" : "t2")],
-    });
+    const item = trendingItem([
+      ownedIn("L1", "Alpha", by === "me" ? "t1" : "t2"),
+    ]);
     const result = render(() => useTrendingStandings([league]));
     return () => result.current(item, league);
   },
@@ -152,60 +153,53 @@ const inLeague = (leagueId: string) => ({
   season: 2026,
 });
 
-describe("standings from a trending item's ownership summary", () => {
-  const [first, second, third] = ["L1", "L2", "L3"].map(inLeague) as [
-    typeof league,
-    typeof league,
-    typeof league,
-  ];
-  const three = [first, second, third];
-  const states = (item: ReturnType<typeof trendingItem>) => {
+describe("standings from a trending item's ownership", () => {
+  const three = ["L1", "L2", "L3"].map(inLeague);
+  const standings = (item: ReturnType<typeof trendingItem>) => {
     const result = render(() => useTrendingStandings(three));
-    return three.map((l) => result.current(item, l).state?.state);
+    return three.map((l) => result.current(item, l).state);
   };
+  const states = (item: ReturnType<typeof trendingItem>) =>
+    standings(item).map((s) => s?.state);
 
   it("reads free agent and waivers, with the clear time", () => {
-    const item = trendingItem({
-      checkedLeagues: 2,
-      availableIn: [
-        freeIn("L1", "A"),
-        onWaiversIn("L2", "B", "2026-12-30T08:00:00Z"),
-      ],
-    });
-    const result = render(() => useTrendingStandings(three));
-    expect(result.current(item, first).state?.state).toBe("freeAgent");
-    expect(result.current(item, second).state).toMatchObject({
+    const item = trendingItem([
+      freeIn("L1", "A"),
+      onWaiversIn("L2", "B", "2026-12-30T08:00:00Z"),
+    ]);
+    const [open, waivers] = standings(item);
+    expect(open?.state).toBe("freeAgent");
+    expect(waivers).toMatchObject({
       state: "waivers",
       clearsAt: "2026-12-30T08:00:00Z",
     });
   });
 
-  it("says no roster slot for an unlisted league when none was unavailable", () => {
-    const item = trendingItem({
-      checkedLeagues: 1,
-      availableIn: [freeIn("L1", "A")],
-    });
-    expect(states(item)).toEqual(["freeAgent", "noRosterSlot", "noRosterSlot"]);
+  it("says no roster slot while another league is Unknown", () => {
+    const item = trendingItem([
+      freeIn("L1", "A"),
+      noSlotIn("L2", "B"),
+      unknownIn("L3", "C"),
+    ]);
+    expect(states(item)).toEqual(["freeAgent", "noRosterSlot", "unknown"]);
   });
 
-  // The summary only counts them, so it cannot say which is which.
-  it("couldn't check any unlisted league when one was unavailable", () => {
-    const item = trendingItem({
-      checkedLeagues: 1,
-      unavailableLeagues: 1,
-      availableIn: [freeIn("L1", "A")],
-    });
+  // A trending row says no more than "Couldn't check".
+  it("leaves the reason off an Unknown league", () => {
+    const [unknown] = standings(trendingItem([unknownIn("L1", "A")]));
+    expect(unknown?.reason).toBeUndefined();
+  });
+
+  it("couldn't check a league the item doesn't list", () => {
+    const item = trendingItem([freeIn("L1", "A")]);
     expect(states(item)).toEqual(["freeAgent", "unknown", "unknown"]);
   });
 
-  it("couldn't check any league without a summary", () => {
-    const item = makeTrendingPlayer({ ownership: null });
-    expect(states(item)).toEqual(["unknown", "unknown", "unknown"]);
-  });
-
-  it("couldn't check whether it is mine when the summary names no team", async () => {
-    const item = trendingItem({ ownedIn: [ownedIn("L1", "Alpha")] });
-    const result = render(() => useTrendingStandings([league]));
-    await says(() => result.current(item, league), "owned", true);
+  it("couldn't check any league without ownership", () => {
+    expect(states(trendingItem(null))).toEqual([
+      "unknown",
+      "unknown",
+      "unknown",
+    ]);
   });
 });

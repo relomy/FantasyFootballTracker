@@ -11,12 +11,12 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace FantasyFootball.Api.Tests;
 
-// The trending ownership summary as the real enrichment builds it: the Ownership headline, and
-// "Available in" entries carrying each league's Free agent or On waivers answer. The fake Sleeper
-// provider rosters p1 in every league that loads; p2 (WR) and k3 (K) are on no team.
-public sealed class TrendingOwnershipSummaryApiTests
+// A trending item's ownership as the real enrichment builds it: one entry per configured league, with
+// its League availability and, when Owned, the owning team. The fake Sleeper provider rosters p1 in
+// every league that loads; p2 (WR) and k3 (K) are on no team.
+public sealed class TrendingOwnershipApiTests
 {
-    private static async Task<Dictionary<string, JsonElement>> SummariesAsync(
+    private static async Task<Dictionary<string, JsonElement>> OwnershipAsync(
         Action<ApiTestFactory.FakeSleeperProvider>? arrange = null
     )
     {
@@ -65,8 +65,7 @@ public sealed class TrendingOwnershipSummaryApiTests
                 s.AddSingleton<ITrendingPlayersService>(
                     sp => new OwnershipEnrichingTrendingPlayersService(
                         sp.GetRequiredService<TrendingPlayersService>(),
-                        sp.GetRequiredService<ILeagueRosterSnapshots>(),
-                        sp.GetRequiredService<ITrendingClock>()
+                        sp.GetRequiredService<ILeagueRosterSnapshots>()
                     )
                 );
             });
@@ -86,68 +85,42 @@ public sealed class TrendingOwnershipSummaryApiTests
     }
 
     [Fact]
-    public async Task The_headline_says_whether_the_player_is_rostered_never_whether_addable()
+    public async Task An_owned_entry_carries_the_owning_team()
     {
-        var summaries = await SummariesAsync();
-
-        Assert.Equal("ownedInSome", summaries["p1"].GetProperty("headline").GetString());
-        Assert.Equal("unowned", summaries["p2"].GetProperty("headline").GetString());
-        Assert.False(summaries["p1"].TryGetProperty("availability", out _));
-    }
-
-    [Fact]
-    public async Task Owned_in_carries_the_owning_teams_id_for_the_web_to_match_viewing_as()
-    {
-        var p1 = (await SummariesAsync())["p1"];
-
-        var owned = p1.GetProperty("ownedIn").EnumerateArray().ToArray();
-        Assert.NotEmpty(owned);
-        Assert.All(owned, o => Assert.Equal("r1", o.GetProperty("teamId").GetString()));
-    }
-
-    [Fact]
-    public async Task Available_in_lists_free_agent_and_waiver_leagues_with_the_clear_time()
-    {
-        var p2 = (await SummariesAsync())["p2"];
+        var p1 = (await OwnershipAsync())["p1"];
 
         Assert.Equal(
-            """[{"provider":"sleeper","leagueId":"L-fa","leagueName":"Test League","state":"freeAgent"},"""
-                + """{"provider":"sleeper","leagueId":"L-w","leagueName":"Test League","state":"onWaivers","waiverClearsAt":"2026-12-07T08:00:00+00:00"}]""",
-            p2.GetProperty("availableIn").GetRawText()
-        );
-        Assert.Equal(2, p2.GetProperty("checkedLeagues").GetInt32());
-        Assert.Equal(1, p2.GetProperty("unavailableLeagues").GetInt32());
-    }
-
-    [Fact]
-    public async Task A_league_with_no_roster_slot_leaves_the_headline_count_and_available_in()
-    {
-        var k3 = (await SummariesAsync())["k3"];
-
-        Assert.Equal(1, k3.GetProperty("checkedLeagues").GetInt32());
-        Assert.Equal(1, k3.GetProperty("unavailableLeagues").GetInt32());
-        Assert.Equal(
-            "L-fa",
-            Assert
-                .Single(k3.GetProperty("availableIn").EnumerateArray())
-                .GetProperty("leagueId")
-                .GetString()
+            """{"provider":"sleeper","leagueId":"L-fa","leagueName":"Test League","leagueAvailability":{"state":"owned"},"teamId":"r1","teamName":"Team 1"}""",
+            p1[0].GetRawText()
         );
     }
 
     [Fact]
-    public async Task A_player_no_answered_league_has_a_slot_for_is_unowned_not_unknown()
+    public async Task Every_configured_league_sends_its_own_League_availability()
     {
-        // L-w and now L-fa start no kicker; L-down is unavailable.
-        var k3 = (
-            await SummariesAsync(sleeper => sleeper.LineupPositions["L-fa"] = Positions("QB", "WR"))
-        )["k3"];
+        var p2 = (await OwnershipAsync())["p2"];
 
-        Assert.Equal("unowned", k3.GetProperty("headline").GetString());
-        Assert.Equal(0, k3.GetProperty("checkedLeagues").GetInt32());
-        Assert.Equal(1, k3.GetProperty("unavailableLeagues").GetInt32());
-        Assert.Empty(k3.GetProperty("availableIn").EnumerateArray());
-        Assert.NotEqual(JsonValueKind.Null, k3.GetProperty("asOfUtc").ValueKind);
+        Assert.Equal(
+            """["""
+                + """{"provider":"sleeper","leagueId":"L-fa","leagueName":"Test League","leagueAvailability":{"state":"freeAgent"}},"""
+                + """{"provider":"sleeper","leagueId":"L-w","leagueName":"Test League","leagueAvailability":{"state":"onWaivers","waiverClearsAt":"2026-12-07T08:00:00+00:00"}},"""
+                + """{"provider":"sleeper","leagueId":"L-down","leagueName":"L-down","leagueAvailability":{"state":"unknown","reason":"unavailableLeague"}}]""",
+            p2.GetRawText()
+        );
+    }
+
+    [Fact]
+    public async Task No_roster_slot_stays_apart_from_an_Unknown_league()
+    {
+        var k3 = (await OwnershipAsync())["k3"];
+
+        Assert.Equal(
+            """["""
+                + """{"provider":"sleeper","leagueId":"L-fa","leagueName":"Test League","leagueAvailability":{"state":"freeAgent"}},"""
+                + """{"provider":"sleeper","leagueId":"L-w","leagueName":"Test League","leagueAvailability":{"state":"noRosterSlot"}},"""
+                + """{"provider":"sleeper","leagueId":"L-down","leagueName":"L-down","leagueAvailability":{"state":"unknown","reason":"unavailableLeague"}}]""",
+            k3.GetRawText()
+        );
     }
 
     private static HashSet<string> Positions(params string[] positions) =>

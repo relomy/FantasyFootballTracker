@@ -2,9 +2,7 @@
 // picked by the Viewing-as team. The verdict is never re-derived here.
 import { leagueKey } from "@/lib/leagueMeta";
 import type {
-  AvailableLeagueRef,
   LeagueAvailability,
-  OwnedLeagueRef,
   PlayerOwnership,
   PlayerOwnershipEntry,
   RosterSlot,
@@ -32,7 +30,7 @@ type Ref = { provider: string; leagueId: string };
 export type ViewingAsTeams = ReadonlyMap<string, string | null>;
 
 /** Whether `teamId` is the league's Viewing-as team; no team is ever guessed (#46). */
-function isViewingAsTeam(
+export function isViewingAsTeam(
   ref: Ref,
   teamId: string | null | undefined,
   viewingAs: ViewingAsTeams,
@@ -55,12 +53,6 @@ export function ownedByViewingAsTeam(
   );
 }
 
-/** Mine on a trending summary's Owned in entry: the same rule, from the entry's team id. */
-export const ownedRefIsMine = (
-  ref: OwnedLeagueRef,
-  viewingAs: ViewingAsTeams,
-): boolean => isViewingAsTeam(ref, ref.teamId, viewingAs);
-
 type StateKey = LeagueState["state"];
 type Verdict = Exclude<LeagueAvailability["state"], "owned">;
 
@@ -72,7 +64,7 @@ const FROM_VERDICT: Record<Verdict, StateKey> = {
   noRosterSlot: "noRosterSlot",
 };
 
-/** The state a server verdict (or an Available in entry's state) maps to. */
+/** The state a server verdict maps to. */
 const fromVerdict = (
   base: Ref,
   v: { state: Verdict; waiverClearsAt?: string; reason?: UnknownReason },
@@ -124,10 +116,6 @@ function ownedState(
     slot: entry.slot,
   };
 }
-
-/** The state of a trending summary's Available in entry. */
-export const availableState = (a: AvailableLeagueRef): LeagueState =>
-  fromVerdict({ provider: a.provider, leagueId: a.leagueId }, a);
 
 /** The player's state in one league; "unknown" until ownership loads. */
 export function leagueState(

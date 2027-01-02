@@ -184,7 +184,7 @@ public sealed partial class WaiverRanksApiTests
         );
         // No tag, rank spread or FantasyPros ownership %.
         Assert.Equal(
-            ["player", "waiverRank", "expertNote", "playerPageUrl", "leagues", "ownershipHeadline"],
+            ["player", "waiverRank", "expertNote", "playerPageUrl", "leagues"],
             entries[0].EnumerateObject().Select(p => p.Name)
         );
         Assert.False(entries[2].TryGetProperty("expertNote", out _));
@@ -226,23 +226,18 @@ public sealed partial class WaiverRanksApiTests
             Availability(p4, "L3")
         );
         Assert.Equal("""{"state":"owned"}""", Availability(p1, "L1"));
-        Assert.Equal("unowned", p4.GetProperty("ownershipHeadline").GetString());
-        // Owned in every league that answered, but L3 is Unknown, so not "owned".
-        Assert.Equal("ownedInSome", p1.GetProperty("ownershipHeadline").GetString());
         var league = p4.GetProperty("leagues")[0];
         Assert.Equal("sleeper", league.GetProperty("provider").GetString());
         Assert.Equal("Test League", league.GetProperty("leagueName").GetString());
     }
 
     [Fact]
-    public async Task A_player_rostered_in_every_league_has_the_owned_headline()
+    public async Task Ownership_never_moves_a_Waiver_rank()
     {
         await using var host = new Host(leagues: "L1,L2");
 
         var entries = Rbs(await host.ReadAsync());
 
-        Assert.Equal("owned", entries[2].GetProperty("ownershipHeadline").GetString());
-        // Ownership never moves a Waiver rank.
         Assert.Equal(["RB1", "RB2", "RB3"], Strings(entries, "waiverRank"));
     }
 

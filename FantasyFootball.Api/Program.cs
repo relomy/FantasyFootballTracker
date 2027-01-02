@@ -160,8 +160,7 @@ builder.Services.AddGameStartedSignal(builder.Configuration);
 builder.Services.AddSingleton<ITrendingPlayersService>(
     sp => new OwnershipEnrichingTrendingPlayersService(
         sp.GetRequiredService<TrendingPlayersService>(),
-        sp.GetRequiredService<ILeagueRosterSnapshots>(),
-        sp.GetRequiredService<ITrendingClock>()
+        sp.GetRequiredService<ILeagueRosterSnapshots>()
     )
 );
 

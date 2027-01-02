@@ -22,7 +22,6 @@ internal sealed class WaiverRanksModule(
     SleeperPlayersCatalog catalog,
     ILeagueRosterSnapshots snapshots,
     IPlayerSearchRanker names,
-    TimeProvider clock,
     ILogger<WaiverRanksModule> logger
 ) : IWaiverRanks
 {
@@ -101,11 +100,6 @@ internal sealed class WaiverRanksModule(
         var rosters = await snapshots
             .CaptureAsync([.. matched.Select(p => new PlayerPosition(p.PlayerId, p.Position))], ct)
             .ConfigureAwait(false);
-        var summaries = OwnershipSummaryAggregator.Summarize(
-            rosters,
-            [.. matched.Select(p => p.PlayerId)],
-            clock.GetUtcNow()
-        );
         return
         [
             .. Positions.Select(
@@ -113,7 +107,7 @@ internal sealed class WaiverRanksModule(
                     ToRankingDto(
                         position,
                         reads[i],
-                        [.. matches[i].Select(m => ToEntryDto(m, rosters, summaries))]
+                        [.. matches[i].Select(m => ToEntryDto(m, rosters))]
                     )
             ),
         ];
@@ -136,11 +130,7 @@ internal sealed class WaiverRanksModule(
             _ => WaiverRankingDto.Unavailable(position),
         };
 
-    private static WaiverRankEntryDto ToEntryDto(
-        MatchedRank match,
-        LeagueRosterSnapshot rosters,
-        IReadOnlyDictionary<string, OwnershipSummary> summaries
-    )
+    private static WaiverRankEntryDto ToEntryDto(MatchedRank match, LeagueRosterSnapshot rosters)
     {
         var (ranked, player) = match;
         if (player is null)
@@ -158,8 +148,7 @@ internal sealed class WaiverRanksModule(
             ranked.Note,
             ranked.PlayerPageUrl,
             ranked.Faab,
-            AvailabilityByLeague(rosters, player.PlayerId),
-            summaries[player.PlayerId].Headline
+            AvailabilityByLeague(rosters, player.PlayerId)
         );
     }
 
