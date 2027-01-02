@@ -91,13 +91,13 @@ const verdictOf = (e: PlayerOwnershipEntry): WaiverRankLeague => ({
 export const verdictsFor = (playerId: string): WaiverRankLeague[] =>
   (ownershipFor(playerId)?.ownerships ?? []).map(verdictOf);
 
-const sent = (value: string | null | undefined) => value ?? undefined;
+const orAbsent = (value: string | null | undefined) => value ?? undefined;
 
 // The team fields are on an entry only when it is owned.
 const trendingLeagueOf = (e: PlayerOwnershipEntry): TrendingLeague =>
   Object.assign(verdictOf(e), {
-    teamId: sent(e.teamId),
-    teamName: sent(e.teamName),
+    teamId: orAbsent(e.teamId),
+    teamName: orAbsent(e.teamName),
   });
 
 /** The same for a trending item, which also names the owning team. */
