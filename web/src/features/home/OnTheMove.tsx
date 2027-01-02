@@ -46,7 +46,7 @@ function yoursIn(
     .map(({ player, count, leagues }) => ({
       player,
       count,
-      // The roster just read says what is yours, whatever the trending summary counted.
+      // The roster just read says what is yours, whatever the trending item says.
       leagues: leagues.map((l) =>
         onMyTeam(l.key, player.playerId) ? asMine(l) : l,
       ),
