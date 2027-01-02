@@ -109,9 +109,7 @@ test.describe("Market", () => {
     await expect(
       page.getByRole("button", { name: "Waiver ranks" }),
     ).toHaveAttribute("aria-pressed", "true");
-    // The mock's Footballers ranks are stale, so their notice heads the grid.
     await expect(page.getByRole("heading", { level: 2 })).toHaveText([
-      "These are week 9 ranks",
       "QB",
       "RB",
       "WR",
@@ -129,8 +127,11 @@ test.describe("Market", () => {
 
     await page.getByRole("button", { name: "FantasyPros" }).click();
     await expect(cells(page, "TE")).toHaveText(["Didn't load"]);
+    // The mock's FantasyPros WR list is a stale copy.
     await expect(
-      page.getByRole("heading", { name: "Some ranks didn't load" }),
+      page.getByText(
+        "We couldn't refresh wide receivers. Last updated Tuesday at 3:00 PM. Tight ends didn't load at all.",
+      ),
     ).toBeVisible();
     await expect(
       page.getByText("FantasyPros list cut: RB top 4 of 12."),
