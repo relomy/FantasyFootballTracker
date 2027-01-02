@@ -21,7 +21,7 @@ export type LeagueDropHint =
 const isFresh = (r: ExpertRank) => r.state === "ranked" && !r.stale;
 
 // With no panel ranking them: whether that is known.
-const noneRanks = (states: Set<ExpertRank["state"]>) =>
+const unrankedAnswer = (states: Set<ExpertRank["state"]>) =>
   states.has("unchecked") ? "unchecked" : "no";
 
 // Null while a panel could still turn out to rank the player, or to rank them freshly.
@@ -30,7 +30,7 @@ function stillRanked(ranks: ExpertRanks) {
   if (all.some(isFresh)) return "yes";
   const states = new Set(all.map((r) => r.state));
   if (states.has("pending")) return null;
-  return states.has("ranked") ? "stale" : noneRanks(states);
+  return states.has("ranked") ? "stale" : unrankedAnswer(states);
 }
 
 // The roster's side of the hint, before the experts are asked.
