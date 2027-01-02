@@ -156,9 +156,9 @@ Don't use `font-mono`; figures already line up.
   sentence. A failed read is labelled "Matchup". The card never waits for it.
 - **Drop hint**: at most one per league, a bench player on the Viewing-as team in Sleeper's most
   dropped, ranked by the 7d count, then anyone only in the 24h list; never a starter or anyone in an IR spot or with IR status.
-- **Stale Expert rank**: dashed, with "(may be out of date)", on the player page, player details,
-  player rows, Your team and "Others are dropping"; Waiver ranks cells rely on that view's stale
-  notice. A drop hint's "Still ranked" is marked the same when only stale ranks say so.
+- **Stale Expert rank**: its own position list is stale. Dashed, "(may be out of date)", on the
+  player page and details, player rows, Your team and "Others are dropping"; Waiver ranks cells rely
+  on the view's notice. A drop hint's "Still ranked" is marked when only stale ranks say so.
 - **One open row**: a screen shows one row's or cell's details at a time. Escape closes them and
   returns focus; with the theme menu open it closes only the menu.
 - **No team picked**: a league in view is named above the grid with a link to pick one.

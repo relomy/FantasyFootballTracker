@@ -157,9 +157,11 @@ describe("what needs you", () => {
 
   it("marks a dropped player's rank when it is stale", async () => {
     vi.mocked(api.getWaiverRanks).mockImplementation(async (panel) =>
-      ready([ranking("WR", [entry("WR9", "d1")])], {
-        isStale: panel === "fantasyPros",
-      }),
+      ready([
+        ranking("WR", [entry("WR9", "d1")], {
+          isStale: panel === "fantasyPros",
+        }),
+      ]),
     );
     show([player("d1", "Player d1", { slot: "bench" })], [["d1", 100]]);
     const card = within(await region("Others are dropping")).getByRole("link");

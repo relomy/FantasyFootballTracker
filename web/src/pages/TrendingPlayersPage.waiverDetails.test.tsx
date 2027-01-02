@@ -127,10 +127,11 @@ const rows = (name: string) =>
 
 describe("Waiver ranks player details", () => {
   it("mark the other panel's rank and the drop hint when its ranks are stale", async () => {
+    const stale = structuredClone(PROS);
+    for (const list of stale.positions)
+      if (list.state === "ready") list.isStale = true;
     getWaiverRanks.mockImplementation((panel: ExpertPanel) =>
-      Promise.resolve(
-        panel === "fantasyPros" ? { ...PROS, isStale: true } : RANKS,
-      ),
+      Promise.resolve(panel === "fantasyPros" ? stale : RANKS),
     );
     renderMarket();
     await choose("Ada Addable");

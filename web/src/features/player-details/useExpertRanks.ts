@@ -11,7 +11,7 @@ import type {
 
 export type ExpertRank =
   // `entry` is what the panel sent: its rank, note, FAAB range and page.
-  // `stale`: a later refresh of the panel or of the list that ranked them failed.
+  // `stale`: a later refresh of the list that ranked them failed; other positions don't count.
   | { state: "ranked"; rank: string; stale: boolean; entry: WaiverRankEntry }
   // "unranked": the panel was read and doesn't rank the player.
   // "notOut", "offseason", "notSetUp": the panel has no ranks to read.
@@ -36,12 +36,11 @@ const listOf = (position: string) => (position === "DEF" ? "DST" : position);
 
 const rankedAt = (
   entry: WaiverRankEntry,
-  answer: ReadyWaiverRanks,
   list: ReadyWaiverRanking,
 ): ExpertRank => ({
   state: "ranked",
   rank: entry.waiverRank,
-  stale: answer.isStale || list.isStale,
+  stale: list.isStale,
   entry,
 });
 
@@ -53,7 +52,7 @@ function rankInRead(
   for (const r of data.positions) {
     if (r.state !== "ready") continue;
     const found = r.entries.find((e) => e.player?.playerId === playerId);
-    if (found) return rankedAt(found, data, r);
+    if (found) return rankedAt(found, r);
   }
   const own = data.positions.find((r) => r.position === listOf(position));
   if (own?.state === "unavailable") return { state: "unchecked" };

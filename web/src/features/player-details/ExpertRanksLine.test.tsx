@@ -51,7 +51,7 @@ describe("ExpertRanksLine", () => {
     ],
     [
       "one is stale",
-      () => ready([ranking("WR", [entry("WR9", "p1")])], { isStale: true }),
+      () => ready([ranking("WR", [entry("WR9", "p1")], { isStale: true })]),
       () => ranked("WR7"),
       "FantasyPros WR9 (may be out of date), Footballers WR7",
     ],
