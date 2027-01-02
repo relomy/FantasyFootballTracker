@@ -49,6 +49,12 @@ describe("ExpertRanksLine", () => {
       () => ranked("WR7"),
       "FantasyPros WR9, Footballers WR7",
     ],
+    [
+      "one is stale",
+      () => ready([ranking("WR", [entry("WR9", "p1")])], { isStale: true }),
+      () => ranked("WR7"),
+      "FantasyPros WR9 (may be out of date), Footballers WR7",
+    ],
     ["one ranks", none, () => ranked("WR7"), "Footballers WR7"],
     [
       "one failed",
@@ -96,6 +102,18 @@ describe("ExpertRanksLine", () => {
     const container = line(pros, footballers);
     await waitFor(() => expect(container).toHaveTextContent(text));
     expect(container.textContent).toBe(text);
+  });
+
+  it("outlines only the stale rank with a dashed line", async () => {
+    const container = line(
+      () => ranked("WR9"),
+      () => ready([ranking("WR", [entry("WR7", "p1")], { isStale: true })]),
+    );
+    await waitFor(() => expect(container).toHaveTextContent("Footballers"));
+    const marked = container.querySelectorAll(".border-dashed");
+    expect([...marked].map((m) => m.textContent)).toEqual([
+      "Footballers WR7 (may be out of date)",
+    ]);
   });
 
   it("says nothing while a panel could still rank them", async () => {

@@ -17,6 +17,8 @@ import type { LabelledLeague } from "@/lib/leagueMeta";
 import { isAvailable } from "@/lib/ownershipStates";
 import { providerName } from "@/lib/providerName";
 import { dropHintText } from "./dropHintText";
+import { PanelRank } from "./ExpertRanksLine";
+import { StaleStillRanked } from "./StaleStillRanked";
 import { leagueStatus } from "./leagueStatus";
 import { useNextMatchup } from "@/queries/nextMatchup";
 import type { ExpertPanel, NextMatchup } from "@/types/dtos";
@@ -94,7 +96,12 @@ function Matchup({ player }: { player: DetailsPlayer }) {
 function ToFit({ league: { meta, league } }: { league: DetailsLeague }) {
   const hint = useDropHint(league);
   const text = hint && dropHintText(hint);
-  return text ? <Row label="To fit">{`${meta.code}: ${text}`}</Row> : null;
+  return text ? (
+    <Row label="To fit">
+      {`${meta.code}: ${text}`}
+      <StaleStillRanked hint={hint} />
+    </Row>
+  ) : null;
 }
 
 // The other panel's own rank, never merged with the one on screen.
@@ -109,7 +116,11 @@ function Also({
   const rank = useExpertRanks(player)[other];
   const { label } = panelOf(other);
   if (rank.state === "ranked")
-    return <Row label="Also">{`${label} ${rank.rank}`}</Row>;
+    return (
+      <Row label="Also">
+        <PanelRank panel={other} rank={rank} />
+      </Row>
+    );
   if (rank.state === "pending" && player.playerId)
     return <Row label="Also">Checking…</Row>;
   return rank.state === "unchecked" ? (

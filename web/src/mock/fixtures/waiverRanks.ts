@@ -91,13 +91,14 @@ export const waiverRanks: ReadyWaiverRanks = {
 };
 
 // The Fantasy Footballers answer: no note and no player page, an unmatched player kept, and a FAAB
-// range on the matched RBs. The mock ranks RBs only; the other positions read as not published.
+// range on the matched RBs. The mock ranks RBs, and one WR from a stale copy (the drop hint's
+// player, whom FantasyPros doesn't rank); the other positions read as not published.
 export const ffbsWaiverRanks: ReadyWaiverRanks = {
   panel: "fantasyFootballers",
   state: "ready",
   week: MOCK_NFL_WEEK,
   lastUpdatedUtc: MOCK_NOW,
-  isStale: false,
+  isStale: true,
   positions: [
     { position: "QB", state: "notPublished" },
     ranking("RB", [
@@ -105,7 +106,7 @@ export const ffbsWaiverRanks: ReadyWaiverRanks = {
       unmatched("Remy Offbook", 2),
       { ...entry("m-203", "RB3"), faabRange: { low: 0, high: 0 } },
     ]),
-    { position: "WR", state: "notPublished" },
+    { ...ranking("WR", [entry("m-302", "WR48")]), isStale: true },
     { position: "TE", state: "notPublished" },
     { position: "DST", state: "notPublished" },
   ],

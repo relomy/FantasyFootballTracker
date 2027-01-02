@@ -3,6 +3,7 @@ import { panelOf } from "@/lib/expertPanels";
 import { useWaiverRanks } from "@/queries/waiverRanks";
 import type {
   ExpertPanel,
+  ReadyWaiverRanking,
   ReadyWaiverRanks,
   WaiverRankEntry,
   WaiverRanks,
@@ -10,7 +11,8 @@ import type {
 
 export type ExpertRank =
   // `entry` is what the panel sent: its rank, note, FAAB range and page.
-  | { state: "ranked"; rank: string; entry: WaiverRankEntry }
+  // `stale`: a later refresh of the panel or of the list that ranked them failed.
+  | { state: "ranked"; rank: string; stale: boolean; entry: WaiverRankEntry }
   // "unranked": the panel was read and doesn't rank the player.
   // "notOut", "offseason", "notSetUp": the panel has no ranks to read.
   | {
@@ -32,6 +34,18 @@ type Who = { playerId?: string; position: string };
 // Waiver rankings call a defense DST; player records call it DEF.
 const listOf = (position: string) => (position === "DEF" ? "DST" : position);
 
+// Stale when either the panel's answer or the list that ranked them is.
+const rankedAt = (
+  entry: WaiverRankEntry,
+  answer: ReadyWaiverRanks,
+  list: ReadyWaiverRanking,
+): ExpertRank => ({
+  state: "ranked",
+  rank: entry.waiverRank,
+  stale: answer.isStale || list.isStale,
+  entry,
+});
+
 // Only the player's own position list could have ranked them.
 function rankInRead(
   data: ReadyWaiverRanks,
@@ -40,7 +54,7 @@ function rankInRead(
   for (const r of data.positions) {
     if (r.state !== "ready") continue;
     const found = r.entries.find((e) => e.player?.playerId === playerId);
-    if (found) return { state: "ranked", rank: found.waiverRank, entry: found };
+    if (found) return rankedAt(found, data, r);
   }
   const own = data.positions.find((r) => r.position === listOf(position));
   if (own?.state === "unavailable") return { state: "unchecked" };

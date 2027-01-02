@@ -109,7 +109,9 @@ test.describe("Market", () => {
     await expect(
       page.getByRole("button", { name: "Waiver ranks" }),
     ).toHaveAttribute("aria-pressed", "true");
+    // The mock's Footballers ranks are stale, so their notice heads the grid.
     await expect(page.getByRole("heading", { level: 2 })).toHaveText([
+      "These are week 9 ranks",
       "QB",
       "RB",
       "WR",

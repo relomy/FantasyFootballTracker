@@ -47,13 +47,33 @@ describe("useExpertRanks", () => {
         fantasyFootballers: {
           state: "ranked",
           rank: "WR2",
+          stale: false,
           entry: entry("WR2", "p1"),
         },
         fantasyPros: {
           state: "ranked",
           rank: "WR9",
+          stale: false,
           entry: entry("WR9", "p1"),
         },
+      }),
+    );
+  });
+
+  it.each([
+    ["panel's answer", { isStale: true }, {}],
+    ["position list that ranked them", {}, { isStale: true }],
+  ])("marks a rank stale when the %s is", async (_, answer, list) => {
+    getWaiverRanks.mockImplementation(async (panel: ExpertPanel) =>
+      panel === "fantasyPros"
+        ? ready([ranking("WR", [entry("WR9", "p1")], list)], answer)
+        : lists("WR2"),
+    );
+    const ranks = ranksOf("p1");
+    await waitFor(() =>
+      expect(ranks.current).toMatchObject({
+        fantasyPros: { state: "ranked", stale: true },
+        fantasyFootballers: { state: "ranked", stale: false },
       }),
     );
   });

@@ -2,21 +2,35 @@ import { useMyTeams } from "@/features/standing/useMyTeams";
 import { dropHint, type DropHint } from "@/lib/dropHint";
 import { useRosterTrending } from "@/queries/rosterTrending";
 import type { ConfiguredLeague } from "@/types/dtos";
-import { useExpertRanks, type ExpertRanks } from "./useExpertRanks";
+import {
+  useExpertRanks,
+  type ExpertRank,
+  type ExpertRanks,
+} from "./useExpertRanks";
 
 export type LeagueDropHint =
   | Exclude<DropHint, { state: "candidate" }>
   | (Extract<DropHint, { state: "candidate" }> & {
-      /** Whether an Expert panel still ranks the player; "unchecked" when one couldn't be read. */
-      stillRanked: "yes" | "no" | "unchecked";
+      /**
+       * Whether an Expert panel still ranks the player; "stale" when only stale ranks do,
+       * "unchecked" when one couldn't be read.
+       */
+      stillRanked: "yes" | "stale" | "no" | "unchecked";
     });
 
-// Null while a panel could still turn out to rank the player.
+const isFresh = (r: ExpertRank) => r.state === "ranked" && !r.stale;
+
+// With no panel ranking them: whether that is known.
+const noneRanks = (states: Set<ExpertRank["state"]>) =>
+  states.has("unchecked") ? "unchecked" : "no";
+
+// Null while a panel could still turn out to rank the player, or to rank them freshly.
 function stillRanked(ranks: ExpertRanks) {
-  const states = new Set(Object.values(ranks).map((r) => r.state));
-  if (states.has("ranked")) return "yes";
+  const all = Object.values(ranks);
+  if (all.some(isFresh)) return "yes";
+  const states = new Set(all.map((r) => r.state));
   if (states.has("pending")) return null;
-  return states.has("unchecked") ? "unchecked" : "no";
+  return states.has("ranked") ? "stale" : noneRanks(states);
 }
 
 // The roster's side of the hint, before the experts are asked.

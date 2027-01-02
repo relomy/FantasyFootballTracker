@@ -237,6 +237,28 @@ describe("Player page: across Sleeper", () => {
 });
 
 describe("Player page: waiver ranks", () => {
+  it.each([
+    [false, "(dropped 5k this week). Still ranked."],
+    [true, "(dropped 5k this week). Still ranked (may be out of date)."],
+  ])(
+    "says in a drop hint, stale %s, how old the rank is",
+    async (isStale, text) => {
+      mocked.getRosters.mockImplementation(async (_p, leagueId) => {
+        const read = roster(leagueId, ["t"], "t");
+        read.teams[0]?.players.push({ ...player("d1"), slot: "bench" });
+        return read;
+      });
+      mocked.getTrendingPlayers.mockResolvedValue(
+        trending([], [trendingItem("d1", 5_000, {})]),
+      );
+      mocked.getWaiverRanks.mockResolvedValue(
+        ready([ranking("WR", [entry("WR9", "d1")])], { isStale }),
+      );
+      open();
+      await has("Alpha League", `Could drop Player d1 ${text}`);
+    },
+  );
+
   it("shows each panel's rank, note, FAAB and page, each named", async () => {
     mocked.getWaiverRanks.mockImplementation(async (panel: ExpertPanel) =>
       ready([

@@ -4,6 +4,8 @@ import type { LeagueDropHint } from "./useDropHint";
 
 const STILL = {
   yes: " Still ranked.",
+  // Said by StaleStillRanked, which outlines it.
+  stale: "",
   no: "",
   unchecked: " Couldn't check whether the experts still rank them.",
 };
